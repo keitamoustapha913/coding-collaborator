@@ -1,0 +1,3361 @@
+import { guide } from "./navigation.ts";
+import { test, type TestContext } from "node:test";
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import {
+  readFileSync,
+  writeFileSync,
+  mkdtempSync,
+  rmSync,
+  existsSync,
+  symlinkSync,
+  mkdirSync,
+} from "node:fs";
+import { Store } from "./store.ts";
+import { type Draft } from "./documents.ts";
+import { type Agent } from "./delivery/agents.ts";
+import { type Assignment, validate } from "./delivery/graph.ts";
+import { execute } from "./delivery/environment.ts";
+import { applyEdits } from "./delivery/workspace.ts";
+import { plan, load } from "./delivery/plan.ts";
+import { delivery, isDelivery } from "./delivery/control.ts";
+import { run } from "./delivery/engine.ts";
+
+const noop = () => {};
+function setup(t: TestContext, total = 3, action?: string) {
+  const dir = mkdtempSync(join(tmpdir(), "del-implementation-"));
+  const root = join(dir, "app");
+  mkdirSync(root);
+  const s = new Store(join(dir, "state"), root);
+  t.after(() => {
+    s.db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const id = s.start("Greet");
+  const items = Array.from({ length: total }, (_, i) => ({
+    id: "R-00" + (i + 1),
+    text: "Print " + (i + 1),
+    action: action ?? "Run command " + (i + 1),
+    expected: "result " + (i + 1),
+    notes: [],
+    messages: [1],
+  }));
+  const spec = {
+    items,
+    overview: "Print greetings",
+    example: "Run all commands",
+    details: "CLI",
+    steps: ["start", "print"],
+  } as unknown as Draft;
+  const body = items.map((i) => "## " + i.id + "\n" + i.text).join("\n");
+  const source = s.log(id, "Create CLI commands");
+  s.save(id, source, {
+    mode: "adaptive",
+    context: "hybrid",
+    reply: "ok",
+    notes: [],
+    retire: [],
+    documents: [
+      { name: "SPEC", markdown: body },
+      { name: "BLUEPRINT", markdown: body },
+    ],
+  });
+  s.checkpoint(id, { phase: "saved", target: "both", spec });
+  const assignments: Assignment[] = items.map((i, n) => ({
+    id: i.id,
+    title: i.text,
+    writes: [i.id + ".js"],
+    reads: [],
+    depends: n === 1 ? ["R-001"] : [],
+  }));
+  const calls: string[] = [];
+  const ask: Agent = async (role, ctx: any) => {
+    const task = ctx.task;
+    calls.push(role + " " + (task?.id || ""));
+    switch (role) {
+      case "analyst":
+        return {
+          files: [],
+          assessment: "Small CLI",
+          missing: "",
+          brief:
+            task?.prerequisites?.length >= 2
+              ? {
+                  interfaces: "Use existing dependencies",
+                  preserve: "CLI output",
+                  checks: task.action,
+                  steps: task.writes.map((path: string) => ({
+                    path,
+                    anchor: "NEW",
+                    change: task.expected,
+                  })),
+                }
+              : undefined,
+        };
+      case "planReview":
+        return {
+          approved: true,
+          reason: "Reviewed",
+          examples: [...ctx.proposal.tasks.map((x: any) => x.id), "FINAL"].map(
+            (id) => ({
+              id,
+              change: { action: "run " + id, expected: "greeting" },
+              preserve: [{ action: "run original", expected: "original" }],
+            }),
+          ),
+        };
+      case "planner":
+        return { tasks: assignments, journey: "Run the commands" };
+      case "implementer":
+        return {
+          status: "edited",
+          edits: [
+            {
+              path: task.writes[0],
+              before:
+                ctx.sources.find((f: any) => f.path === task.writes[0])
+                  .content ?? "",
+              after: "console.log('" + task.expected + "')\n",
+            },
+          ],
+        };
+      case "verifier":
+        return {
+          runtime: "node",
+          script:
+            task.id === "FINAL"
+              ? "console.log('journey')"
+              : "require('./" + task.writes[0] + "')",
+        };
+      case "manager":
+        return { action: "ask", reason: "Need clarification" };
+      default:
+        return {
+          approved: true,
+          coverage: ["greeting observed", "original observed"],
+          reason: "Observed expected output",
+        };
+    }
+  };
+  const signal = new AbortController().signal;
+  const opts = { signal, ask, notify: noop, pause: () => false };
+  const prepare = async (agent = ask) => plan(s, id, agent, signal, noop);
+  return { s, id, root, ask, opts, calls, prepare, assignments };
+}
+const pass = async () => ({ ok: true, exit: 0, output: "observed" });
+test("plan approval, Codex workspace outcome checks, targeted reopening, and unchanged independent evidence", async (t) => {
+  const { s, id, root, prepare, opts, calls } = setup(t);
+  const p = await prepare();
+  await assert.rejects(run(s, p, opts), /approved/);
+  assert.equal(existsSync(join(root, "R-001.js")), false);
+  await delivery(s, id, "approve plan", opts);
+  const first = load(s, id)!;
+  assert.equal(first.status, "complete");
+  assert.match(guide(s, id).line, /Step 6.*3\/3 verified/);
+  assert.equal(first.evidence.length, 4);
+  writeFileSync(join(root, "R-001.js"), "console.log('result 1');");
+  calls.length = 0;
+  await delivery(s, id, "resume implementation", opts);
+  const rechecked = load(s, id)!;
+  assert.equal(rechecked.status, "complete");
+  assert.deepEqual(
+    rechecked.evidence.slice(4).map((e) => e.id),
+    ["R-001", "R-002", "FINAL"],
+  );
+  assert.ok(
+    !calls.some((c) => c.includes("R-003") || c.includes("implementer")),
+  );
+  assert.match(
+    readFileSync(join(p.dir, "VERIFICATION.md"), "utf8"),
+    /Historical/,
+  );
+  assert.match(readFileSync(join(p.dir, "COMPLETION.md"), "utf8"), /3\/3/);
+});
+test("manager inserts a prerequisite while an unrelated branch proceeds", async (t) => {
+  const { s, prepare, ask, opts, root } = setup(t);
+  const p = await prepare();
+  p.status = "running";
+  const log: string[] = [];
+  let release!: () => void;
+  const wait = new Promise<void>((r) => (release = r));
+  const agent: Agent = async (role, ctx: any, signal) => {
+    const id = ctx.task?.id;
+    log.push(role + " " + id);
+    if (
+      role === "implementer" &&
+      id === "R-002" &&
+      !existsSync(join(root, "store.js"))
+    )
+      return { status: "prerequisite", reason: "Needs stored data" };
+    if (role === "manager") {
+      release();
+      return {
+        action: "insert",
+        reason: "Store the value first",
+        task: {
+          title: "Storage",
+          action: "Save",
+          expected: "stored",
+          reads: [],
+          writes: ["store.js"],
+          depends: ["R-001"],
+        },
+      };
+    }
+    if (id === "R-003" && role === "implementer") await wait;
+    return ask(role, ctx, signal);
+  };
+  await run(s, p, { ...opts, ask: agent, verify: pass });
+  assert.equal(p.status, "complete");
+  assert.equal(p.tasks.length, 5);
+  assert.equal(log.filter((v) => v.startsWith("manager")).length, 1);
+  assert.ok(log.indexOf("implementer R-003") < log.indexOf("manager R-002"));
+  assert.ok(log.indexOf("reviewer P-1") < log.lastIndexOf("implementer R-002"));
+  assert.deepEqual(p.tasks[1].depends, ["R-001", "P-1"]);
+  assert.ok(
+    readFileSync(join(p.dir, "IMPLEMENTATION.md"), "utf8").includes(
+      "P_1 --> R_002",
+    ),
+  );
+});
+test("verification and review both send concrete corrections back before acceptance", async (t) => {
+  const { s, prepare, opts, ask } = setup(t, 1);
+  const p = await prepare();
+  p.status = "running";
+  let checks = 0,
+    reviews = 0,
+    edits = 0;
+  await run(s, p, {
+    ...opts,
+    verify: async () =>
+      ++checks === 1 ? { ok: false, exit: 1, output: "Wrong output" } : pass(),
+    ask: async (role, ctx: any, signal) => {
+      if (role === "reviewer" && ++reviews === 1)
+        return {
+          approved: false,
+          reason: "Incorrect formatting",
+          correction: "Remove whitespace",
+        };
+      const result = await ask(role, ctx, signal);
+      if (role === "implementer") {
+        if (edits === 1) assert.match(ctx.task.correction, /Wrong output/);
+        if (edits === 2) assert.match(ctx.task.correction, /Remove whitespace/);
+        result.edits[0].after += "// " + ++edits;
+      }
+      return result;
+    },
+  });
+  assert.equal(p.status, "complete");
+  assert.equal(checks, 4);
+  assert.equal(edits, 3);
+  assert.equal(reviews, 3);
+});
+test("blocked outcome escalates after bounded attempts and independent outcomes finish", async (t) => {
+  const { s, prepare, opts, ask } = setup(t);
+  const p = await prepare();
+  p.status = "running";
+  await run(s, p, {
+    ...opts,
+    verify: async (_, check) =>
+      check.script.includes("R-001")
+        ? { ok: false, output: "failed", exit: 1 }
+        : pass(),
+    ask: async (role, ctx: any, signal) => {
+      if (role === "implementer" && ctx.task.correction)
+        return { status: "alreadyWorks" };
+      return ask(role, ctx, signal);
+    },
+  });
+  assert.equal(p.status, "blocked");
+  assert.equal(p.tasks[0].stage, "blocked");
+  assert.equal(p.tasks[2].stage, "done");
+  assert.equal(p.evidence.filter((e) => e.id === "R-001").length, 3);
+});
+test("invalid plans, unauthorized paths, symlinks and stale approvals cannot write", async (t) => {
+  const { root, assignments, s, id, opts, prepare } = setup(t);
+  const ids = assignments.map((a) => a.id);
+  assert.throws(
+    () =>
+      validate(
+        root,
+        [{ ...assignments[0], depends: ["R-002"] }, ...assignments.slice(1)],
+        ids,
+      ),
+    /Circular/,
+  );
+  assert.throws(() => validate(root, assignments.slice(1), ids));
+  symlinkSync(tmpdir(), join(root, "link"));
+  for (const path of ["../out", "link/out", ".git/config", "notallowed"]) {
+    assert.throws(() =>
+      applyEdits(
+        root,
+        path === "notallowed" ? [] : [path],
+        [{ path, before: "", after: "oops" }],
+        s.root,
+      ),
+    );
+  }
+  await prepare();
+  writeFileSync(String(s.docs(id)[0].path), "new requirements");
+  await assert.rejects(delivery(s, id, "approve plan", opts), /changed/);
+});
+test("Codex checks run in the actual project directory", async (t) => {
+  const { root, opts } = setup(t);
+  writeFileSync(join(root, "app.js"), "original");
+  const observed = await execute(
+    root,
+    {
+      runtime: "node",
+      script:
+        "console.log(process.cwd(),require('node:fs').readFileSync('app.js','utf8'))",
+    },
+    opts.signal,
+  );
+  assert.equal(observed.output, root + " original");
+  assert.equal(readFileSync(join(root, "app.js"), "utf8"), "original");
+});
+test("local imports reopen consumers and downstream tasks without touching an independent branch", async (t) => {
+  const { s, root, prepare, opts, ask } = setup(t);
+  writeFileSync(join(root, "shared.js"), "module.exports=1;");
+  const p = await prepare();
+  p.status = "running";
+  const agent: Agent = async (role, ctx: any, signal) => {
+    const data = await ask(role, ctx, signal);
+    if (role === "implementer" && ctx.task.id === "R-001")
+      data.edits[0].after = "require('./shared');" + data.edits[0].after;
+    return data;
+  };
+  await run(s, p, { ...opts, ask: agent, verify: pass });
+  assert.deepEqual(p.tasks[0].imported, ["shared.js"]);
+  writeFileSync(join(root, "shared.js"), "module.exports=2;");
+  p.status = "running";
+  await run(s, p, { ...opts, ask: agent, verify: pass });
+  assert.deepEqual(
+    p.evidence.slice(4).map((e) => e.id),
+    ["R-001", "R-002", "FINAL"],
+  );
+});
+test("approved work can pause and recover without redoing completed edits", async (t) => {
+  const { s, id, prepare, opts, calls } = setup(t, 1);
+  const p = await prepare();
+  p.status = "running";
+  await run(s, p, {
+    ...opts,
+    pause: () => calls.includes("implementer R-001"),
+    verify: pass,
+  });
+  assert.equal(p.status, "paused");
+  assert.equal(p.tasks[0].stage, "verify");
+  const restored = load(s, id)!;
+  restored.status = "running";
+  await run(s, restored, { ...opts, verify: pass });
+  assert.equal(restored.status, "complete");
+  assert.equal(calls.filter((c) => c === "implementer R-001").length, 1);
+});
+test("supervised and milestone modes gate task dispatch", async (t) => {
+  const { s, id, prepare, opts } = setup(t);
+  await prepare();
+  assert.equal(guide(s, id).stage, 4);
+  assert.equal(guide(s, id).next, undefined);
+  await delivery(s, id, "approve plan supervised", opts);
+  assert.match(guide(s, id).line, /Step 5.*1\/3 verified.*approve next/);
+  assert.deepEqual(
+    load(s, id)!
+      .tasks.filter((t) => t.stage === "done")
+      .map((t) => t.id),
+    ["R-001"],
+  );
+  await delivery(s, id, "approve plan milestone", opts);
+  assert.equal(load(s, id)!.tasks.filter((t) => t.stage === "done").length, 3);
+  assert.equal(load(s, id)!.status, "paused");
+  await delivery(s, id, "approve next", opts);
+  assert.equal(load(s, id)!.status, "complete");
+});
+test("stale edits are discarded and the implementer receives fresh code", async (t) => {
+  const { s, root, prepare, opts, ask } = setup(t, 1);
+  const p = await prepare();
+  p.status = "running";
+  let calls = 0;
+  await run(s, p, {
+    ...opts,
+    verify: pass,
+    ask: async (role, ctx: any, signal) => {
+      if (role === "implementer") {
+        if (++calls === 1) writeFileSync(join(root, "R-001.js"), "user edit");
+        else assert.equal(ctx.sources[0].content, "user edit");
+      }
+      return ask(role, ctx, signal);
+    },
+  });
+  assert.equal(calls, 2);
+  assert.equal(p.status, "complete");
+  assert.ok(p.events.some((e) => e.includes("Discarding stale")));
+});
+test("a rejected final journey routes a precise correction and rechecks integration", async (t) => {
+  const { s, prepare, opts, ask } = setup(t, 1);
+  const p = await prepare();
+  p.status = "running";
+  let integrated = 0;
+  await run(s, p, {
+    ...opts,
+    verify: pass,
+    ask: async (role, ctx: any, signal) => {
+      if (role === "reviewer" && ctx.task.id === "FINAL" && ++integrated === 1)
+        return {
+          approved: false,
+          reason: "Mismatch",
+          correction: "Keep newline",
+        };
+      if (role === "manager")
+        return { action: "correct", target: "R-001", reason: "Keep newline" };
+      const result = await ask(role, ctx, signal);
+      if (role === "implementer" && ctx.task.correction)
+        result.edits[0].after += "//corrected";
+      return result;
+    },
+  });
+  assert.equal(p.status, "complete");
+  assert.equal(integrated, 2);
+  assert.deepEqual(
+    p.evidence.map((e) => e.id),
+    ["R-001", "FINAL", "R-001", "FINAL"],
+  );
+});
+test("look-ahead can inspect but cannot write before its prerequisite is approved", async (t) => {
+  const { s, prepare, opts, ask, calls } = setup(t, 2);
+  const p = await prepare();
+  p.status = "running";
+  await run(s, p, {
+    ...opts,
+    verify: pass,
+    ask: async (role, ctx: any, signal) => {
+      if (role === "reviewer" && ctx.task.id === "R-001")
+        assert.ok(calls.includes("analyst R-002"));
+      if (role === "implementer" && ctx.task.id === "R-002")
+        assert.equal(p.tasks[0].stage, "done");
+      return ask(role, ctx, signal);
+    },
+  });
+  assert.equal(p.status, "complete");
+});
+test("an ordinary follow-up preserves the reviewed pair, a revised decision stops the run", async (t) => {
+  const { s, id, prepare, opts } = setup(t, 1);
+  const { turn } = await import("./workflow.ts");
+  const p = await prepare();
+  const response = {
+    reply: "Here is the detail.",
+    notes: [],
+    retire: [],
+    mode: "adaptive",
+    context: "hybrid",
+  };
+  await turn(s, id, "Could you explain that?", async () => response);
+  assert.equal(s.flow(id).spec?.items.length, 1);
+  await turn(s, id, "Change the output format", async () => ({
+    ...response,
+    notes: [
+      {
+        scope: "project",
+        kind: "decision",
+        text: "Change format",
+        reason: "user request",
+      },
+    ],
+  }));
+  await assert.rejects(delivery(s, id, "approve plan", opts), /changed/);
+  assert.equal(load(s, id)?.status, p.status);
+});
+
+test("known missing tools hold the plan by default and allow explicit partial handoff", async (t) => {
+  const { s, id, prepare, assignments, opts, root, calls } = setup(t);
+  assignments[0].tools = ["cmd:greeting-tool"];
+  const p = await prepare();
+  assert.match(
+    await delivery(s, id, "show verification tools R-001", opts),
+    /missing cmd:greeting-tool/,
+  );
+  assert.match(
+    readFileSync(join(p.dir, "IMPLEMENTATION.md"), "utf8"),
+    /missing cmd:greeting-tool/,
+  );
+  await delivery(s, id, "approve plan", opts);
+  assert.equal(load(s, id)?.status, "proposed");
+  assert.equal(existsSync(join(root, "R-003.js")), false);
+  await delivery(s, id, "approve ready tasks only", opts);
+  const first = load(s, id)!;
+  assert.equal(first.status, "blocked");
+  assert.equal(first.tasks[0].waitingForTools, true);
+  assert.equal(first.tasks[2].stage, "done");
+  assert.ok(!calls.includes("implementer R-001"));
+  mkdirSync(join(root, "node_modules", ".bin"), { recursive: true });
+  writeFileSync(
+    join(root, "node_modules", ".bin", "greeting-tool"),
+    "#!/bin/sh\nexit 0\n",
+    { mode: 0o755 },
+  );
+  calls.length = 0;
+  await delivery(s, id, "resume implementation", opts);
+  assert.equal(load(s, id)?.status, "complete");
+  assert.ok(
+    calls.includes("implementer R-001") &&
+      !calls.some((c) => c.includes("R-003")),
+  );
+});
+
+test("browser outcomes and the final journey require tool evidence", async (t) => {
+  const { s, prepare, opts, assignments } = setup(t, 1);
+  assignments[0].writes = ["index.html"];
+  const p = await prepare();
+  assert.deepEqual(
+    p.tasks.map((t) => t.tools),
+    [["browser"], ["browser"]],
+  );
+  p.status = "running";
+  const seen: string[] = [];
+  for (const task of p.tasks)
+    task.approvedPermissions = task.readiness?.access?.requested;
+  await run(s, p, {
+    ...opts,
+    verify: async (_, check) => {
+      seen.push(check.runtime);
+      return pass();
+    },
+  });
+  if (p.tasks[0].readiness?.browser) assert.deepEqual(seen, ["codex", "codex"]);
+  else {
+    assert.equal(p.status, "blocked");
+    assert.deepEqual(seen, []);
+  }
+});
+
+test("a tool identified during analysis is checked before running the verifier", async (t) => {
+  const { s, prepare, opts, ask, calls } = setup(t, 1);
+  const p = await prepare();
+  p.status = "running";
+  await run(s, p, {
+    ...opts,
+    ask: async (role, ctx, signal) => {
+      const data = await ask(role, ctx, signal);
+      if (role === "analyst")
+        data.tools = ["package:deliberator-missing-package"];
+      return data;
+    },
+  });
+  assert.equal(p.tasks[0].waitingForTools, true);
+  assert.ok(!calls.includes("verifier R-001"));
+});
+
+test("a missing browser observation, unrelated approval or external URL cannot establish success", async () => {
+  const { evidence } = await import("./delivery/environment.ts");
+  const e = evidence({
+    available: ["browser", "mcp:local/inspect"],
+    missing: [],
+    browser: "playwright",
+  });
+  const pass = { status: "passed", summary: "It works" };
+  const approval = (name: string, url?: string) => ({
+    mode: "form",
+    serverName: "playwright",
+    _meta: {
+      codex_approval_kind: "mcp_tool_call",
+      tool_name: name,
+      tool_params: { url },
+    },
+  });
+  assert.equal(e.finish(pass).exit, null);
+  assert.equal(
+    e.approve(approval("browser_navigate", "http://localhost.example.com")),
+    false,
+  );
+  assert.equal(e.approve(approval("browser_click")), false);
+  const url = "http://127.0.0.1:8888/";
+  assert.equal(e.approve(approval("browser_navigate", url)), true);
+  const item = {
+    type: "mcpToolCall",
+    server: "playwright",
+    tool: "browser_navigate",
+    status: "completed",
+    arguments: { url },
+    result: { content: [{ text: "Calculate" }] },
+  };
+  e.onItem(item);
+  assert.equal(e.approve(approval("browser_click")), true);
+  assert.equal(e.approve(approval("browser_run_code")), false);
+  assert.equal(e.finish(pass).exit, null);
+  e.onItem({ ...item, server: "local", tool: "inspect" });
+  assert.equal(e.finish(pass).ok, false);
+  e.onItem({ ...item, tool: "browser_snapshot" });
+  assert.equal(e.finish(pass).ok, true);
+  e.onItem({ ...item, tool: "browser_click" });
+  assert.equal(e.finish(pass).ok, false);
+  e.onItem({ ...item, tool: "browser_find" });
+  assert.equal(e.finish(pass).ok, true);
+  e.onItem({ ...item, status: "failed" });
+  assert.equal(e.finish(pass).ok, false);
+});
+
+test("plain HTML preview reads the real workspace and excludes unrelated files", async (t) => {
+  const { preview } = await import("./delivery/preview.ts");
+  const { root } = setup(t, 1);
+  if (process.env.DELIBERATOR_PREVIEW_URL)
+    return t.skip("custom preview URL set");
+  writeFileSync(join(root, "index.html"), "<button>Add</button>");
+  writeFileSync(join(root, "notes.txt"), "private");
+  symlinkSync(join(root, "notes.txt"), join(root, "link.js"));
+  const site = await preview(root);
+  assert.ok(site);
+  try {
+    assert.equal(await (await fetch(site.url)).text(), "<button>Add</button>");
+    writeFileSync(join(root, "index.html"), "<button>Save</button>");
+    assert.equal(await (await fetch(site.url)).text(), "<button>Save</button>");
+    for (const file of ["notes.txt", "link.js", ".env", "%2e%2e%2fother.js"])
+      assert.equal((await fetch(site.url + file)).status, 404);
+  } finally {
+    site.close();
+  }
+});
+
+test("a fresh baseline preview leaves the implementation and live preview intact", async (t) => {
+  if (process.env.DELIBERATOR_PREVIEW_URL)
+    return t.skip("custom preview URL set");
+  const { preview } = await import("./delivery/preview.ts");
+  const { root } = setup(t, 1);
+  writeFileSync(join(root, "index.html"), "<button>New</button>");
+  const live = await preview(root);
+  assert.ok(live);
+  t.after(() => live.close());
+  const baseline = await preview(root, "index.html", "<button>Old</button>");
+  assert.ok(baseline);
+  t.after(() => baseline.close());
+  assert.notEqual(live.url, baseline.url);
+  assert.equal(
+    await (await fetch(baseline.url)).text(),
+    "<button>Old</button>",
+  );
+  assert.equal(await (await fetch(live.url)).text(), "<button>New</button>");
+});
+
+test("planning reports actual Codex permissions and keeps new write access outside the approved scope", async (t) => {
+  const { root, opts, assignments, prepare, s, id } = setup(t, 1);
+  assignments[0].permissions = ["workspace-write"];
+  const p = await prepare();
+  assert.match(
+    await delivery(s, id, "recheck permissions", opts),
+    /workspace-write/,
+  );
+  assert.equal(load(s, id)?.status, "proposed");
+  const report = await delivery(s, id, "show permissions R-001", opts);
+  assert.match(report, /workspace-write/);
+  assert.match(report, /edit assigned files/);
+  assert.equal(existsSync(join(root, "R-001.js")), false);
+  const a = p.tasks[0].readiness!.access!;
+  if (!a.missing.length) {
+    const { environment } = await import("./delivery/environment.ts");
+    await assert.rejects(
+      execute(
+        root,
+        { runtime: "node", script: "console.log(1)" },
+        opts.signal,
+        a,
+      ),
+      /not been approved/,
+    );
+    const ready = await environment(root, opts.signal).inspect([], {
+      permissions: ["workspace-write"],
+      approvedPermissions: ["workspace-write"],
+    });
+    const result = await execute(
+      root,
+      {
+        runtime: "node",
+        script: "require('fs').accessSync('.',2);console.log('writable')",
+      },
+      opts.signal,
+      ready.access,
+    );
+    assert.equal(result.output, "writable");
+  }
+  if (a.profile === "workspace") {
+    const { environment } = await import("./delivery/environment.ts");
+    const denied = await environment(root, opts.signal).inspect([], {
+      permissions: ["workspace-write"],
+      approvedPermissions: [],
+    });
+    assert.match(denied.access!.missing.join(), /Additional approval/);
+    assert.equal(denied.access!.profile, undefined);
+  }
+});
+
+test("missing preview permission pauses before edits and resumes at edit while independent work proceeds", async (t) => {
+  const { root, s, prepare, opts, assignments, calls } = setup(t);
+  const old = process.env.DELIBERATOR_PREVIEW_URL;
+  t.after(() => {
+    if (old === undefined) delete process.env.DELIBERATOR_PREVIEW_URL;
+    else process.env.DELIBERATOR_PREVIEW_URL = old;
+  });
+  process.env.DELIBERATOR_PREVIEW_URL = "https://example.com";
+  assignments[0].tools = ["browser"];
+  const p = await prepare();
+  assert.match(
+    p.tasks[0].readiness!.access!.missing.join(),
+    /local DELIBERATOR_PREVIEW_URL/,
+  );
+  p.status = "running";
+  await run(s, p, { ...opts, verify: pass });
+  assert.equal(p.tasks[0].stage, "blocked");
+  assert.equal(p.tasks[0].previous, "edit");
+  assert.equal(existsSync(join(root, "R-001.js")), false);
+  assert.equal(p.tasks[2].stage, "done");
+  for (const task of p.tasks)
+    task.approvedPermissions = task.readiness?.access?.requested;
+  process.env.DELIBERATOR_PREVIEW_URL = "http://localhost:5173";
+  p.status = "running";
+  await run(s, p, { ...opts, verify: pass });
+  assert.equal(calls.filter((c) => c === "implementer R-001").length, 1);
+  assert.equal(calls.filter((c) => c === "implementer R-003").length, 1);
+});
+
+test("network permission is proposed, approved per task, exercised on loopback and released", async (t) => {
+  const { s, id, prepare, assignments, opts, ask, root } = setup(t, 1);
+  assignments[0].permissions = [
+    "local-server",
+    "workspace-write",
+    "external-network",
+  ];
+  const before = await execute(
+    root,
+    {
+      runtime: "node",
+      script: "require('fs').accessSync('.',2);console.log('writable')",
+    },
+    opts.signal,
+  );
+  const p = await prepare();
+  assert.equal(p.tasks[0].approvedPermissions, undefined);
+  assert.match(
+    await delivery(s, id, "show permissions R-001", opts),
+    /outbound connections/,
+  );
+  assert.equal(p.tasks[0].readiness?.access?.authorized, false);
+  let refreshed = false;
+  const agent: Agent = async (role, ctx: any, signal) => {
+    if (role === "analyst" && ctx.task.id === "R-001") {
+      refreshed =
+        ctx.task.verification.access.authorized === true &&
+        ctx.task.verification.access.pending.length === 0;
+    }
+    if (role === "verifier" && ctx.task.id === "R-001")
+      return {
+        runtime: "node",
+        script:
+          "require('fs').accessSync('.',2);const server=require('net').createServer().listen(0,'127.0.0.1',()=>server.close(()=>console.log('listened')))",
+      };
+    return ask(role, ctx, signal);
+  };
+  for (let i = 0; i < 3; i++) await delivery(s, id, "yes", opts);
+  await delivery(s, id, "approve plan", { ...opts, ask: agent });
+  assert.ok(refreshed, "analyst sees the approved permission scope");
+  const result = load(s, id)!;
+  assert.deepEqual(
+    result.tasks[0].approvedPermissions,
+    assignments[0].permissions,
+  );
+  assert.deepEqual(result.tasks[1].approvedPermissions, []);
+  assert.match(
+    readFileSync(join(p.dir, "VERIFICATION.md"), "utf8"),
+    /Permissions granted · R-001/,
+  );
+  if (p.tasks[0].readiness?.access?.missing.length)
+    assert.equal(result.tasks[0].stage, "blocked");
+  else {
+    assert.equal(result.tasks[0].observation?.output, "listened");
+    assert.equal(result.status, "complete");
+  }
+  const after = await execute(
+    root,
+    {
+      runtime: "node",
+      script: "require('fs').accessSync('.',2);console.log('writable')",
+    },
+    opts.signal,
+  );
+  assert.equal(after.ok, before.ok);
+});
+
+test("late additional access requires an explicit approval and never applies to another branch", async (t) => {
+  const { s, id, prepare, opts, ask, root, calls } = setup(t);
+  await prepare();
+  const agent: Agent = async (role, ctx: any, signal) => {
+    const data = await ask(role, ctx, signal);
+    if (role === "analyst" && ctx.task.id === "R-001")
+      data.permissions = ["local-server"];
+    return data;
+  };
+  const controls = { ...opts, ask: agent };
+  assert.match(
+    await delivery(s, id, "approve plan", controls),
+    /approve permissions R-001/,
+  );
+  assert.equal(existsSync(join(root, "R-001.js")), false);
+  assert.equal(load(s, id)?.tasks[2].stage, "done");
+  await assert.rejects(
+    delivery(s, id, "approve permissions R-003", controls),
+    /No additional/,
+  );
+  await delivery(s, id, "resume implementation", controls);
+  assert.deepEqual(load(s, id)?.tasks[0].approvedPermissions, []);
+  await delivery(s, id, "approve permissions R-001", controls);
+  const result = load(s, id)!;
+  assert.deepEqual(result.tasks[0].approvedPermissions, ["local-server"]);
+  assert.deepEqual(result.tasks[2].approvedPermissions, []);
+  assert.equal(calls.filter((c) => c === "implementer R-003").length, 1);
+  if (!result.tasks[0].readiness?.access?.missing.length)
+    assert.equal(result.status, "complete");
+  await assert.rejects(
+    delivery(s, id, "approve permissions R-001", controls),
+    /No additional/,
+  );
+});
+
+test("a verifier cannot run a newly requested write check until its exact task is approved", async (t) => {
+  const { s, id, prepare, ask, opts, calls } = setup(t, 1);
+  await prepare();
+  const agent: Agent = async (role, ctx: any, signal) => {
+    const data = await ask(role, ctx, signal);
+    if (role === "verifier" && ctx.task.id === "R-001")
+      data.permissions = ["workspace-write"];
+    return data;
+  };
+  const controls = { ...opts, ask: agent };
+  await delivery(s, id, "approve plan", controls);
+  const paused = load(s, id)!;
+  assert.equal(paused.tasks[0].previous, "verify");
+  assert.equal(paused.evidence.length, 0);
+  assert.deepEqual(paused.tasks[0].readiness?.access?.pending, [
+    "workspace-write",
+  ]);
+  await delivery(s, id, "approve permissions R-001", controls);
+  const result = load(s, id)!;
+  assert.equal(calls.filter((c) => c === "implementer R-001").length, 1);
+  if (!result.tasks[0].readiness?.access?.missing.length) {
+    assert.equal(result.status, "complete");
+    assert.deepEqual(result.evidence[0].permissions, ["workspace-write"]);
+    assert.deepEqual(result.evidence[1].permissions, []);
+  }
+});
+
+test("service planning traces credential names without disclosing values and resumes only affected work", async (t) => {
+  const { s, id, ask, prepare, root, calls, opts } = setup(t);
+  const key = "DEL_TEST_PAYMENT_KEY",
+    url = "DEL_TEST_PAYMENT_URL",
+    value = "fictional-payment-value-987654";
+  const oldKey = process.env[key],
+    oldUrl = process.env[url];
+  delete process.env[key];
+  process.env[url] = "https://example.invalid/payments";
+  t.after(() => {
+    for (const [k, v] of [
+      [key, oldKey],
+      [url, oldUrl],
+    ]) {
+      if (v === undefined) delete process.env[k!];
+      else process.env[k!] = v;
+    }
+  });
+  writeFileSync(
+    join(root, ".env.example"),
+    key + "=template-only-example\n" + url + "=example-url",
+  );
+  writeFileSync(join(root, ".env"), key + "=private-file-only");
+  writeFileSync(join(root, "billing.js"), "const auth = process.env." + key);
+  writeFileSync(
+    join(root, "package.json"),
+    JSON.stringify({ dependencies: { "payment-client": "1.0.0" } }),
+  );
+  const service = {
+    name: "Payment provider",
+    credentials: [key],
+    settings: [url],
+    optional: false,
+    remote: true,
+  };
+  const agent: Agent = async (role, ctx: any, signal) => {
+    const serialized = JSON.stringify(ctx);
+    for (const secret of [
+      value,
+      "private-file-only",
+      "template-only-example",
+      process.env[url]!,
+    ])
+      assert.ok(!serialized.includes(secret));
+    const data = await ask(role, ctx, signal);
+    if (role === "analyst" && !ctx.task) {
+      assert.ok(
+        ctx.dependencyHints.some(
+          (h: any) => h.path === "billing.js" && h.variables.includes(key),
+        ),
+      );
+      assert.ok(
+        ctx.dependencyHints.some(
+          (h: any) => h.path === ".env.example" && h.variables.includes(url),
+        ),
+      );
+      assert.ok(
+        ctx.dependencyHints.some((h: any) =>
+          h.packages.includes("payment-client"),
+        ),
+      );
+      data.services = [{ ...service, requirements: ["R-001"] }];
+    }
+    if (role === "planner") {
+      assert.deepEqual(ctx.verification.services[0].missing, [key]);
+      data.tasks[2].services = [
+        {
+          ...service,
+          name: "Optional analytics",
+          optional: true,
+          credentials: ["DEL_OPTIONAL_MISSING"],
+        },
+      ];
+      data.journeyServices = [service];
+    }
+    return data;
+  };
+  const p = await prepare(agent);
+  assert.match(
+    await delivery(s, id, "show external dependencies R-001", opts),
+    /Payment provider.*DEL_TEST_PAYMENT_KEY missing.*DEL_TEST_PAYMENT_URL present/,
+  );
+  assert.deepEqual(p.tasks[0].readiness?.access?.requested, [
+    "external-network",
+  ]);
+  assert.deepEqual(p.tasks[2].readiness?.access?.requested, []);
+  assert.match(
+    readFileSync(join(p.dir, "IMPLEMENTATION.md"), "utf8"),
+    /External dependencies/,
+  );
+  const controls = { ...opts, ask: agent };
+  await delivery(s, id, "yes", controls);
+  assert.match(await delivery(s, id, "yes", controls), /DEL_TEST_PAYMENT_KEY/);
+  assert.match(
+    await delivery(s, id, "approve plan", controls),
+    /hasn’t started/,
+  );
+  await delivery(s, id, "approve ready tasks only", controls);
+  const blocked = load(s, id)!;
+  assert.equal(blocked.tasks[0].previous, "edit");
+  assert.equal(blocked.tasks[2].stage, "done");
+  assert.equal(existsSync(join(root, "R-001.js")), false);
+  assert.equal(existsSync(join(root, "R-002.js")), false);
+  process.env[key] = value;
+  assert.match(
+    await delivery(s, id, "recheck dependencies", controls),
+    /DEL_TEST_PAYMENT_KEY present/,
+  );
+  assert.equal(load(s, id)?.status, "blocked");
+  calls.length = 0;
+  const resumed = load(s, id)!;
+  resumed.status = "running";
+  await run(s, resumed, {
+    ...controls,
+    verify: async () => ({ ok: true, exit: 0, output: "observed " + value }),
+  });
+  assert.equal(resumed.status, "complete");
+  assert.ok(!calls.some((c) => c.includes("R-003")));
+  assert.ok(!JSON.stringify(load(s, id)).includes(value));
+  assert.match(
+    readFileSync(join(p.dir, "VERIFICATION.md"), "utf8"),
+    /\[redacted\]/,
+  );
+  for (const report of ["IMPLEMENTATION", "VERIFICATION", "COMPLETION"])
+    assert.ok(
+      !readFileSync(join(p.dir, report + ".md"), "utf8").includes(value),
+    );
+});
+
+test("service declarations accept names only and distinguish optional dependencies", async () => {
+  const { mergeServices } = await import("./delivery/services.ts");
+  const item = {
+    name: "Storage",
+    credentials: ["BUCKET_TOKEN"],
+    settings: [],
+    optional: false,
+    remote: true,
+  };
+  assert.throws(
+    () => mergeServices([{ ...item, credentials: ["KEY=not-a-name"] }]),
+    /variable names/,
+  );
+  assert.throws(
+    () => mergeServices([{ ...item, name: "https://example.invalid" }]),
+    /short service name/,
+  );
+  assert.equal(mergeServices([item], [item]).length, 1);
+  assert.equal(mergeServices([item], [{ ...item, optional: true }]).length, 2);
+});
+
+test("the planner retries an unmapped service and never silently drops it", async (t) => {
+  const { ask, prepare } = setup(t, 1);
+  let plans = 0;
+  const service = {
+    name: "Mail provider",
+    credentials: ["DEL_TEST_MAIL_TOKEN"],
+    settings: [],
+    optional: false,
+    remote: true,
+  };
+  const p = await prepare(async (role, ctx: any, signal) => {
+    const data = await ask(role, ctx, signal);
+    if (role === "analyst") data.services = [{ ...service, requirements: [] }];
+    if (role === "planner" && ++plans === 2) {
+      assert.match(ctx.correction, /Map the identified service Mail provider/);
+      data.tasks[0].services = [service];
+    }
+    return data;
+  });
+  assert.equal(plans, 2);
+  assert.deepEqual(
+    p.tasks[0].readiness?.services?.[0].missing,
+    service.credentials,
+  );
+});
+
+test("service access failures do not send the implementation agent into a repair loop", async (t) => {
+  const { s, prepare, assignments, opts, calls } = setup(t, 1);
+  assignments[0].services = [
+    {
+      name: "Inventory",
+      credentials: [],
+      settings: [],
+      remote: false,
+      optional: false,
+    },
+  ];
+  const p = await prepare();
+  p.status = "running";
+  await run(s, p, {
+    ...opts,
+    verify: async () => ({
+      ok: false,
+      exit: 1,
+      output: "HTTP 401 Unauthorized",
+    }),
+  });
+  assert.equal(p.tasks[0].waitingForTools, true);
+  assert.match(p.tasks[0].finding!, /Check service access/);
+  assert.equal(p.tasks[0].failedAt, "verify");
+  assert.equal(calls.filter((c) => c === "implementer R-001").length, 1);
+});
+
+test("guided planning answers questions, remembers a refusal and separates permission from final handoff", async (t) => {
+  const { s, id, ask, assignments, opts, root } = setup(t, 1);
+  assignments[0].permissions = ["workspace-write"];
+  const controls = {
+    ...opts,
+    ask: async (role: Parameters<Agent>[0], ctx: any, signal: AbortSignal) => {
+      if (role === "planningGuide")
+        return { reply: "The build needs a local cache." };
+      const data = await ask(role, ctx, signal);
+      if (role === "planner")
+        data.manual = [
+          {
+            kind: "administrator",
+            action: "Ask your administrator to enable the test device",
+            tasks: ["R-001"],
+          },
+        ];
+      return data;
+    },
+  };
+  const say = (text: string) => delivery(s, id, text, controls);
+  assert.match(await say("plan implementation"), /May I use this access/);
+  assert.equal(isDelivery("why?", load(s, id)), true);
+  assert.match(await say("why?"), /local cache[\s\S]*May I use/);
+  assert.match(await say("no"), /On hold/);
+  assert.match(await say("approve plan"), /hasn’t started/);
+  assert.match(await say("approve ready tasks only"), /hasn’t started/);
+  assert.equal(existsSync(join(root, "R-001.js")), false);
+  assert.match(await say("back to discussion"), /saved/);
+  assert.equal(isDelivery("change my goal", load(s, id)), false);
+  assert.match(await say("continue planning"), /On hold/);
+  assert.match(await say("yes"), /test device/);
+  assert.match(await say("approve plan"), /test device/);
+  assert.match(await say("done"), /Ready to begin/);
+  assert.match(await say("yes"), /approve plan/);
+  const waiting = load(s, id)!;
+  assert.equal(waiting.status, "proposed");
+  assert.equal(waiting.tasks[0].approvedPermissions, undefined);
+  assert.ok(!existsSync(join(root, "R-001.js")));
+  assert.equal(waiting.briefing?.history.length, 4);
+  assert.match(
+    readFileSync(join(waiting.dir, "IMPLEMENTATION.md"), "utf8"),
+    /local cache/,
+  );
+  await say("approve plan");
+  assert.equal(load(s, id)?.status, "complete");
+});
+
+test("handoff rechecks previously present tools and a conversational confirmation cannot fake readiness", async (t) => {
+  const { s, id, assignments, root, opts, prepare } = setup(t, 1);
+  assignments[0].tools = ["cmd:demo-runtime"];
+  const folder = join(root, "node_modules", ".bin");
+  mkdirSync(folder, { recursive: true });
+  const file = join(folder, "demo-runtime");
+  const install = () =>
+    writeFileSync(file, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  install();
+  await prepare();
+  rmSync(file);
+  const say = (text: string) => delivery(s, id, text, opts);
+  assert.match(await say("approve plan"), /Missing cmd:demo-runtime/);
+  assert.match(await say("done"), /Missing cmd:demo-runtime/);
+  assert.equal(load(s, id)?.status, "proposed");
+  assert.ok(!existsSync(join(root, "R-001.js")));
+  install();
+  assert.match(await say("check again"), /Ready to begin/);
+  await say("approve plan");
+  assert.equal(load(s, id)?.status, "complete");
+});
+
+test("later human checks are acknowledged separately and never count as verification", async (t) => {
+  const { s, id, prepare, opts, ask } = setup(t, 1);
+  await prepare(async (role, ctx, signal) => {
+    const data = await ask(role, ctx, signal);
+    if (role === "planner")
+      data.manual = [
+        {
+          kind: "later",
+          action: "Inspect a printed receipt",
+          tasks: ["R-001"],
+        },
+      ];
+    return data;
+  });
+  const say = (text: string) => delivery(s, id, text, opts);
+  assert.match(await say("continue planning"), /printed receipt/);
+  assert.match(await say("done"), /printed receipt/);
+  assert.equal(load(s, id)?.briefing?.accepted.length, 0);
+  assert.match(await say("yes"), /ask for your help/);
+  const waiting = load(s, id)!;
+  assert.equal(waiting.status, "proposed");
+  assert.equal(waiting.evidence.length, 0);
+  assert.equal(
+    waiting.briefing?.history[0].answer,
+    "Possible interruption acknowledged",
+  );
+});
+
+test("repeated review feedback becomes a saved conversation, never an approval or a lost draft", async (t) => {
+  const { s, id, opts, ask, root } = setup(t, 1);
+  let reviews = 0;
+  const agent: Agent = async (role, ctx: any, signal) => {
+    if (role === "planner" && reviews) {
+      assert.equal(ctx.previousProposal.tasks[0].id, "R-001");
+      assert.match(ctx.correction, /preview method/);
+    }
+    if (role === "planReview" && ++reviews <= 2)
+      return {
+        approved: false,
+        reason: "Needs details",
+        correction: "Specify the preview method",
+      };
+    if (role === "planningGuide") return { reply: "We need a local server." };
+    return ask(role, ctx, signal);
+  };
+  const say = (text: string) => delivery(s, id, text, { ...opts, ask: agent });
+  assert.match(
+    await say("plan implementation"),
+    /Review still open.*|preview method/,
+  );
+  assert.equal(reviews, 2);
+  assert.match(await say("why?"), /local server/);
+  for (const text of [
+    "yes",
+    "approve plan",
+    "approve ready tasks only",
+    "resume implementation",
+  ])
+    assert.match(await say(text), /Review still open/);
+  assert.ok(!existsSync(join(root, "R-001.js")));
+  assert.equal(load(s, id)?.status, "proposed");
+  assert.match(await say("retry planning"), /Ready to begin/);
+  assert.equal(reviews, 3);
+  assert.equal(load(s, id)?.reviewIssue, undefined);
+});
+
+test("nested calculator preview supports manual checks, stale observations and independent review", async (t) => {
+  const { s, id, assignments, opts, ask, root, calls } = setup(
+    t,
+    1,
+    "Verify in the browser on a real phone",
+  );
+  writeFileSync(join(root, "package.json"), "{}");
+  assignments[0].writes = ["calculator/index.html"];
+  const agent: Agent = async (role, ctx: any, signal) => {
+    const data = await ask(role, ctx, signal);
+    if (role === "planner")
+      data.browserPlan = {
+        staticEntry: "calculator/index.html",
+        manualTasks: ["R-001"],
+        mobileTasks: ["R-001"],
+      };
+    if (role === "planReview") {
+      assert.deepEqual(
+        ctx.browserCoverage.map((x: any) => x.id),
+        ["R-001", "FINAL"],
+      );
+      assert.ok(
+        ctx.browserCoverage.every((x: any) => x.preview.includes("127.0.0.1")),
+      );
+      assert.ok(
+        ctx.proposal.manual.some(
+          (m: any) => m.kind === "setup" && m.action.includes("touchscreen"),
+        ),
+      );
+    }
+    if (role === "implementer") data.edits[0].after = "<h1>Calculator</h1>";
+    return data;
+  };
+  const say = (text: string) => delivery(s, id, text, { ...opts, ask: agent });
+  const first = await say("plan implementation");
+  assert.match(first, /browser.*computer/);
+  assert.match(guide(s, id).line, /Question 1\/3/);
+  assert.doesNotMatch(first, /touchscreen|FINAL|R-001|\.md|localhost/);
+  assert.equal(first.split("?").length, 2);
+  assert.match(
+    await say("show plan"),
+    /R-001[\s\S]*touchscreen[\s\S]*IMPLEMENTATION.md/,
+  );
+  assert.equal(await say("continue planning"), first);
+  const second = await say("yes, I can");
+  assert.match(second, /touchscreen phone/);
+  assert.match(guide(s, id).line, /Question 2\/3/);
+  assert.equal(await say("continue planning"), second);
+  assert.match(await say("yes"), /report what happens/);
+  assert.match(await say("yes"), /Ready to begin/);
+  assert.equal(load(s, id)?.briefing?.accepted.length, 4);
+  assert.equal(load(s, id)?.evidence.length, 0);
+  assert.match(await say("approve plan"), /manual result R-001 pass/);
+  const task = load(s, id)!.tasks[0];
+  assert.equal(task.waitingManual, true);
+  assert.equal(await say("show checklist"), task.finding);
+  const { implementation } = await import("./navigation.ts");
+  const pending = load(s, id)!;
+  pending.tasks[0].finding = "Manual check — " + "step ".repeat(120);
+  const compact = implementation(pending).hint;
+  assert.match(compact, /show checklist/);
+  assert.match(compact, /manual result R-001 pass/);
+  assert.ok(compact.length < 230);
+  assert.equal(task.tools?.includes("browser"), false);
+  const { preview } = await import("./delivery/preview.ts");
+  const site = await preview(root, task.previewEntry);
+  assert.ok(site);
+  try {
+    assert.equal(await (await fetch(site.url)).text(), "<h1>Calculator</h1>");
+  } finally {
+    site.close();
+  }
+  writeFileSync(join(root, "calculator/index.html"), "<h1>Updated</h1>");
+  await say("manual result R-001 pass Firefox 800x600, I saw Calculator");
+  assert.equal(load(s, id)!.evidence.length, 0);
+  await say("manual result R-001 pass Firefox 800x600, I saw Updated");
+  await say(
+    "manual result FINAL pass Firefox 800x600 and touchscreen mobile 400x700, saw Updated",
+  );
+  const result = load(s, id)!;
+  assert.equal(result.status, "complete");
+  assert.deepEqual(
+    result.evidence.map((e) => e.check.runtime),
+    ["manual", "manual"],
+  );
+  assert.ok(!calls.some((c) => c.startsWith("verifier ")));
+  assert.ok(calls.includes("reviewer R-001"));
+  assert.match(
+    readFileSync(join(result.dir, "VERIFICATION.md"), "utf8"),
+    /Manual browser checklist/,
+  );
+});
+
+test("calculator device setup is scoped separately from later manual checks, including R-014 and FINAL", async (t) => {
+  const { root } = setup(t, 1);
+  const { arrangeBrowsers } = await import("./delivery/browser-plan.ts");
+  const { task } = await import("./delivery/graph.ts");
+  const ids = ["R-001", "R-010", "R-014", "R-017", "FINAL"];
+  const tasks = ids.map((id, i) =>
+    task(
+      {
+        id,
+        title: id,
+        depends: [],
+        reads: [],
+        writes: i === 0 ? ["calculator/index.html"] : [],
+      },
+      id,
+      [
+        "calculate",
+        "type on a physical keyboard",
+        "open on desktop and in a browser on a physical phone",
+        "inspect the application logic",
+        "check everything",
+      ][i],
+      "expected",
+      id === "FINAL" ? "integration" : "planned",
+    ),
+  );
+  const steps: import("./delivery/briefing.ts").ManualStep[] = [];
+  const coverage = arrangeBrowsers(
+    root,
+    tasks,
+    {
+      staticEntry: "calculator/index.html",
+      manualTasks: ["R-001", "R-010", "R-017"],
+      mobileTasks: ["R-010", "FINAL"],
+    },
+    steps,
+  );
+  assert.equal(coverage.length, 5);
+  assert.ok(
+    coverage.every(
+      (entry) =>
+        entry.method === "manual browser" &&
+        entry.preview.includes("calculator"),
+    ),
+  );
+  const targets = (name: string) =>
+    steps.find((m) => m.kind === "setup" && m.action.includes(name))?.tasks;
+  assert.deepEqual(targets("touchscreen"), ["R-014", "FINAL"]);
+  assert.deepEqual(targets("physical keyboard"), ["R-010"]);
+  assert.deepEqual(targets("developer tools"), ["R-017"]);
+  assert.ok(steps.some((m) => m.kind === "later" && m.tasks.includes("R-014")));
+});
+
+test("persistent invalid draft is recoverable without exposing unsafe paths to implementation", async (t) => {
+  const { s, id, opts, assignments } = setup(t, 1);
+  assignments[0].writes = ["SPEC.md"];
+  assert.match(
+    await delivery(s, id, "plan implementation", opts),
+    /Review still open/,
+  );
+  assert.equal(load(s, id)?.tasks.length, 0);
+  assert.match(
+    await delivery(s, id, "approve plan", opts),
+    /Review still open/,
+  );
+  assignments[0].writes = ["app.js"];
+  assert.match(await delivery(s, id, "retry planning", opts), /Ready to begin/);
+});
+
+test("calculator clarification survives review failure, retry and returning to the documents", async (t) => {
+  const { s, id, assignments, opts, ask } = setup(
+    t,
+    1,
+    "Verify in the browser on a real phone",
+  );
+  assignments[0].writes = ["calculator/index.html"];
+  let failures = 2;
+  const agent: Agent = async (role, ctx: any, signal) => {
+    assert.notEqual(role, "planningGuide");
+    const data = await ask(role, ctx, signal);
+    if (role === "planner")
+      data.browserPlan = {
+        staticEntry: "calculator/index.html",
+        manualTasks: ["R-001"],
+        mobileTasks: ["R-001"],
+      };
+    if (role === "planReview" && ctx.feedback) {
+      assert.match(ctx.feedback, /browser resolution/);
+      assert.deepEqual(
+        ctx.browserCoverage
+          .filter((c: any) => c.responsive && !c.mobile)
+          .map((c: any) => c.id),
+        ["R-001", "FINAL"],
+      );
+      assert.deepEqual(ctx.proposal.browserPlan.mobileTasks, []);
+      assert.doesNotMatch(
+        JSON.stringify(ctx.proposal.manual),
+        /touchscreen mobile browser|port forward/,
+      );
+      if (failures-- > 0)
+        return { approved: false, correction: "Double-check the preview" };
+    }
+    return data;
+  };
+  const say = (text: string) => delivery(s, id, text, { ...opts, ask: agent });
+  await say("plan implementation");
+  assert.match(await say("yes"), /touchscreen phone/);
+  assert.match(
+    await say(
+      "on phone means on web with browser resolution , not actual phone",
+    ),
+    /Review still open/,
+  );
+  assert.match(await say("retry planning"), /responsive mode/);
+  assert.match(
+    await say(
+      "no, revise implementation plan: Use desktop browser responsive mode at 320 × 568 with touch emulation for all mobile checks, including final verification. Remove the physical phone setup prerequisite.",
+    ),
+    /responsive mode/,
+  );
+  const p = load(s, id)!;
+  assert.equal(p.briefing?.accepted.length, 1);
+  assert.ok(p.tasks.every((t) => t.action.includes("320 × 568")));
+  assert.match(
+    readFileSync(join(p.dir, "VERIFICATION.md"), "utf8"),
+    /FINAL .*touch emulation/,
+  );
+  assert.match(await say("return before planning"), /saved/);
+  assert.equal(guide(s, id).stage, 3);
+  assert.equal(isDelivery("change the requirements", load(s, id)), false);
+  assert.match(await say("continue planning"), /responsive mode/);
+});
+
+test("mobile viewport support is distinct from explicit physical-device requirements", async () => {
+  const { browserPolicy, missedRevision } =
+    await import("./delivery/browser-plan.ts");
+  assert.match(
+    browserPolicy("Responsive layout on mobile browsers at 320 × 568", [
+      "Use responsive mode",
+    ])!,
+    /320 × 568/,
+  );
+  assert.equal(
+    browserPolicy("Test on an actual phone with a responsive layout", []),
+    undefined,
+  );
+  assert.throws(
+    () => browserPolicy("Test on a physical phone", ["use responsive mode"]),
+    /return before planning/,
+  );
+  const question =
+    "no, revise implementation plan: Use desktop browser responsive mode";
+  assert.equal(
+    missedRevision({
+      status: "proposed",
+      briefing: { history: [{ question }] },
+    } as any),
+    question,
+  );
+});
+
+test("read-back separates a planning revision from setup permissions and the implementation handoff", async (t) => {
+  const { s, id, prepare, opts, root } = setup(t, 1);
+  const { readback } = await import("./readback.ts");
+  await prepare();
+  const before = load(s, id)!;
+  const ask = async () => ({
+    summary: "Use a desktop browser at a narrow width, with simulated taps.",
+    question: "",
+  });
+  const first = await readback(
+    s,
+    id,
+    "Use browser emulation",
+    opts.signal,
+    ask,
+  );
+  assert.ok("reply" in first && first.reply.includes("plan only"));
+  assert.deepEqual(load(s, id), before);
+  const yes = await readback(s, id, "yes", opts.signal, ask);
+  assert.ok(
+    "prompt" in yes && yes.prompt.startsWith("revise implementation plan: "),
+  );
+  const start = await readback(
+    s,
+    id,
+    "approve plan supervised",
+    opts.signal,
+    ask,
+  );
+  assert.ok("reply" in start && start.reply.includes("one task at a time"));
+  assert.equal(existsSync(join(root, "R-001.js")), false);
+  const approved = await readback(s, id, "yes", opts.signal, ask);
+  assert.deepEqual(approved, { prompt: "approve plan supervised" });
+});
+
+test("calculator walkthrough checks keystrokes without inventing a physical keyboard prerequisite", async (t) => {
+  const { root } = setup(t, 1);
+  const { arrangeBrowsers } = await import("./delivery/browser-plan.ts");
+  const { task } = await import("./delivery/graph.ts");
+  const tasks = ["R-001", "FINAL"].map((id) =>
+    task(
+      { id, title: "Buttons only", reads: [], writes: [], depends: [] },
+      id,
+      id === "FINAL"
+        ? "Send events without a physical keyboard"
+        : "Try typing arithmetic using the keyboard",
+      "Display unchanged",
+      id === "FINAL" ? "integration" : "planned",
+    ),
+  );
+  const manual: import("./delivery/briefing.ts").ManualStep[] = [];
+  const coverage = arrangeBrowsers(
+    root,
+    tasks,
+    {
+      staticEntry: "",
+      manualTasks: ["R-001", "FINAL"],
+      mobileTasks: [],
+      keyboardTasks: ["R-001", "FINAL"],
+    },
+    manual,
+  );
+  assert.ok(coverage.every((c) => !c.keyboard));
+  assert.ok(!manual.some((m) => m.action.includes("physical keyboard")));
+  assert.match(tasks[0].action, /typing arithmetic/);
+});
+
+test("adding an analyst-selected reference does not repeat analysis or lose file tracking", async (t) => {
+  const { s, root, prepare, opts, ask, calls } = setup(t, 1);
+  writeFileSync(join(root, "reference.js"), "// existing convention");
+  const p = await prepare();
+  p.status = "running";
+  await run(s, p, {
+    ...opts,
+    verify: pass,
+    ask: async (role, ctx: any, signal) => {
+      const result = await ask(role, ctx, signal);
+      if (role === "analyst") return { ...result, files: ["reference.js"] };
+      if (role === "implementer")
+        assert.ok(
+          ctx.sources.some(
+            (f: any) =>
+              f.path === "reference.js" &&
+              f.content === "// existing convention",
+          ),
+        );
+      return result;
+    },
+  });
+  assert.equal(p.status, "complete");
+  assert.equal(calls.filter((c) => c === "analyst R-001").length, 1);
+  assert.ok(p.tasks[0].reads.includes("reference.js"));
+});
+
+test("manager retry after a rejected automated review reruns the check before review", async (t) => {
+  const { s, prepare, opts, ask, calls } = setup(t, 1);
+  const p = await prepare();
+  p.status = "running";
+  let reviews = 0,
+    checks = 0;
+  await run(s, p, {
+    ...opts,
+    verify: async () => ({
+      ok: true,
+      exit: 0,
+      output: "observation " + ++checks,
+    }),
+    ask: async (role, ctx: any, signal) => {
+      if (role === "reviewer" && ctx.task.id === "FINAL" && !reviews++)
+        return {
+          approved: false,
+          reason: "Insufficient observations",
+          correction: "Repeat the check",
+        };
+      if (role === "manager")
+        return { action: "retry", reason: "Run verification again" };
+      return ask(role, ctx, signal);
+    },
+  });
+  assert.equal(p.status, "complete");
+  assert.equal(calls.filter((c) => c === "verifier FINAL").length, 2);
+  assert.deepEqual(
+    p.evidence.map((e) => e.observation.output),
+    ["observation 1", "observation 2", "observation 3"],
+  );
+});
+
+test("resolving a blocker preserves exact evidence even when the confirmation paraphrases it", async (t) => {
+  const { readback } = await import("./readback.ts");
+  const { s, id, prepare, opts } = setup(t, 1);
+  await prepare();
+  const explain = async () => ({
+    summary: "Use the supplied baseline.",
+    question: "",
+  });
+  await readback(
+    s,
+    id,
+    "resolve FINAL: Compare with 322x98 and #111319",
+    opts.signal,
+    explain,
+  );
+  const action = await readback(s, id, "yes", opts.signal, explain);
+  assert.ok("prompt" in action);
+  assert.match(
+    action.prompt,
+    /^resolve FINAL: Compare with 322x98 and #111319/,
+  );
+});
+
+test("an exclusion or a planner suggestion alone never selects a device", async (t) => {
+  const { mobileChoice, browserPolicy, arrangeBrowsers } =
+    await import("./delivery/browser-plan.ts");
+  const { task } = await import("./delivery/graph.ts");
+  const { root, assignments } = setup(t, 1);
+  for (const text of [
+    "No real phone",
+    "No physical device or emulation",
+    "Do not use responsive mode",
+    "Exclude mobile checks, responsive mode and touch emulation",
+  ]) {
+    assert.equal(mobileChoice(text), undefined);
+    assert.equal(
+      browserPolicy("Responsive layout on mobile browsers", [text]),
+      undefined,
+    );
+  }
+  const work = task(
+    assignments[0],
+    "R-001",
+    "Use a desktop browser. No real phone.",
+    "OK",
+  );
+  const manual: import("./delivery/briefing.ts").ManualStep[] = [];
+  const coverage = arrangeBrowsers(
+    root,
+    [work],
+    { staticEntry: "", manualTasks: [work.id], mobileTasks: [work.id] },
+    manual,
+  );
+  assert.equal(coverage[0].mobile, false);
+  assert.equal(coverage[0].responsive, false);
+  assert.doesNotMatch(JSON.stringify(manual), /phone|touchscreen|emulation/i);
+});
+
+test("reviewed standalone creation passes the exact brief and still checks and reviews the result", async (t) => {
+  const { s, root, prepare, opts, ask, assignments, calls } = setup(t, 1);
+  const instructions =
+    "Create one local command. Print result 1 followed by a newline.";
+  Object.assign(assignments[0], {
+    standalone: true,
+    instructions,
+    tools: ["node"],
+  });
+  const p = await prepare();
+  const { isolatedCreation } = await import("./delivery/engine.ts");
+  const task = p.tasks[0];
+  assert.equal(isolatedCreation(root, task), true);
+  for (const change of [
+    { reads: ["app.js"] },
+    { permissions: ["workspace-write"] },
+    { tools: ["browser"] },
+    { depends: ["X"] },
+    { instructions: "" },
+    { finding: "Unexpected output" },
+  ]) {
+    assert.equal(
+      isolatedCreation(root, { ...task, ...change } as typeof task),
+      false,
+    );
+  }
+  p.status = "running";
+  await run(s, p, {
+    ...opts,
+    verify: pass,
+    ask: async (role, ctx: any, signal) => {
+      if (role === "implementer") {
+        assert.equal(ctx.task.instructions, instructions);
+        assert.equal(ctx.task.expected, "result 1");
+        assert.equal(ctx.sources[0].content, null);
+      }
+      return ask(role, ctx, signal);
+    },
+  });
+  assert.equal(p.status, "complete");
+  assert.equal(calls.includes("analyst R-001"), false);
+  assert.ok(
+    calls.includes("verifier R-001") && calls.includes("reviewer R-001"),
+  );
+  assert.equal(isolatedCreation(root, { ...task, revision: 0 }), false);
+});
+
+test("grouped calls preserve per-file edits and verdicts and only retry the rejected check", async (t) => {
+  const { s, prepare, ask, assignments, opts, root } = setup(t, 3);
+  for (const a of assignments)
+    Object.assign(a, {
+      depends: [],
+      standalone: true,
+      instructions: "Write a standalone greeting",
+      tools: ["node"],
+    });
+  const p = await prepare();
+  p.status = "running";
+  const groups: string[] = [];
+  let corrected = 0;
+  const agent: Agent = async (role, c: any, signal) => {
+    if (!c.jobs) {
+      if (role === "verifier" && c.task.id === "R-002") corrected++;
+      return ask(role, c, signal);
+    }
+    groups.push(role);
+    const results: any = {};
+    for (const job of c.jobs) {
+      const id = job.task.id;
+      results[id] =
+        role === "reviewer" && id === "R-002"
+          ? {
+              approved: false,
+              failure: "evidence",
+              reason: "Missing output",
+              correction: "Show output",
+            }
+          : await ask(role, job, signal);
+    }
+    return results;
+  };
+  await run(s, p, { ...opts, ask: agent, verify: pass, concurrency: 2 });
+  assert.equal(p.status, "complete");
+  assert.deepEqual(groups, ["implementer", "verifier", "reviewer"]);
+  assert.equal(corrected, 1);
+  const { register } = await import("./delivery/knowledge.ts");
+  assert.match(
+    register(p, "Greeting").join("\n"),
+    /R-002 · revision 1 · rechecked successfully\s+Missing output Show output/,
+  );
+  for (const [i, a] of assignments.entries()) {
+    assert.match(
+      readFileSync(join(root, a.writes[0]), "utf8"),
+      new RegExp("result " + (i + 1)),
+    );
+    assert.equal(p.tasks[i].revision, 1);
+    assert.equal(
+      p.evidence.filter((e) => e.id === a.id).length,
+      i === 1 ? 2 : 1,
+    );
+  }
+});
+
+test("fresh replay requires an approved matching predecessor and is disabled on correction", async (t) => {
+  const { repeatProcedure, replayRequirements, classifyFailure } =
+    await import("./delivery/engine.ts");
+  const { prepare } = setup(t, 1);
+  const p = await prepare();
+  const [first, final] = p.tasks;
+  const steps = [{ clicks: ["Open"], output: "Ready" }];
+  Object.assign(first, {
+    stage: "done",
+    observation: { ok: true, exit: 0, output: "ok", journey: steps },
+  });
+  assert.equal(replayRequirements(first, p.tasks), undefined);
+  final.repeatBrowserTask = first.id;
+  assert.deepEqual(replayRequirements(first, p.tasks), {
+    action: final.action,
+    workedExample: final.expected,
+    acceptance: final.acceptance,
+  });
+  assert.equal(repeatProcedure(final, p.tasks), undefined);
+  first.verdict = "Reviewed";
+  assert.deepEqual(repeatProcedure(final, p.tasks), steps);
+  final.previewEntry = "other.html";
+  assert.equal(repeatProcedure(final, p.tasks), undefined);
+  final.previewEntry = undefined;
+  classifyFailure(final, "verification", "wrong check");
+  assert.equal(repeatProcedure(final, p.tasks), undefined);
+  assert.equal(final.stage, "verify");
+  classifyFailure(final, "evidence", "still wrong");
+  assert.equal(final.stage, "manager");
+  classifyFailure(first, "environment", "offline");
+  assert.equal(first.waitingForTools, true);
+});
+test("a stale member can leave a group before its sibling requests a call", async (t) => {
+  const { rendezvous } = await import("./delivery/groups.ts");
+  const { prepare, opts } = setup(t, 2);
+  const p = await prepare();
+  const batch = rendezvous(
+    p.tasks.slice(0, 2),
+    async (role, data) => data,
+    opts.signal,
+  );
+  const result = batch.call("R-001", "verifier", { one: 1 });
+  await batch.leave("R-002");
+  assert.deepEqual(await result, { one: 1 });
+});
+test("an integration editor receives the analyst's fresh instructions and only approved files", async (t) => {
+  const { s, prepare, ask, assignments, opts, root } = setup(t, 3);
+  assignments[2].depends = ["R-001", "R-002"];
+  assignments[2].reads = ["R-001.js", "R-002.js"];
+  const p = await prepare();
+  p.status = "running";
+  let analyses = 0,
+    edits = 0;
+  const agent: Agent = async (role, c: any, signal) => {
+    const result = await ask(role, c, signal);
+    if (c.task?.id === "R-003") {
+      if (role === "analyst") {
+        assert.equal(c.awaiting.length, 0);
+        assert.ok(
+          c.sources.find((file: any) => file.path === "R-001.js").content,
+        );
+        result.brief = {
+          interfaces: "values",
+          preserve: "output",
+          checks: "run",
+          steps: [
+            {
+              path: "R-003.js",
+              anchor: "NEW",
+              change: "write result " + ++analyses,
+            },
+          ],
+        };
+      }
+      if (role === "implementer") {
+        edits++;
+        assert.equal(
+          c.integrationBrief.steps[0].change,
+          "write result " + edits,
+        );
+        if (edits === 1) writeFileSync(join(root, "R-003.js"), "// changed");
+      }
+    }
+    return result;
+  };
+  await run(s, p, { ...opts, ask: agent, verify: pass });
+  assert.equal(p.status, "complete");
+  assert.equal(analyses, 2);
+  assert.equal(edits, 2);
+  assert.match(
+    readFileSync(join(p.dir, "IMPLEMENTATION.md"), "utf8"),
+    /Integration handoff/,
+  );
+});
+
+test("knowledge is shared by ID and revision, withdrawn when files change, and saved on disk", async (t) => {
+  const { knowledgeFor, sharedRules, excerpts } =
+    await import("./delivery/knowledge.ts");
+  const { s, prepare, ask, opts, root, id } = setup(t, 3);
+  const rule = {
+    decision: "Use the same greeting",
+    reason: "Keep CLI consistent",
+    tasks: ["R-001", "R-002"],
+  };
+  const p = await prepare(async (role, c, signal) => {
+    const result = await ask(role, c, signal);
+    if (role === "planner") result.sharedDecisions = [rule];
+    return result;
+  });
+  assert.throws(() => sharedRules([rule], ["R-001"]));
+  assert.throws(() =>
+    excerpts(
+      [{ path: "safe", content: "abc" }],
+      [{ path: "other", anchor: "abc" }],
+    ),
+  );
+  p.status = "running";
+  await run(s, p, { ...opts, verify: pass });
+  const stored = load(s, id)!;
+  const [, second, third] = stored.tasks;
+  assert.deepEqual(knowledgeFor(root, stored, second)?.decisions, [rule]);
+  assert.equal(knowledgeFor(root, stored, second)?.facts[0].from, "R-001");
+  assert.equal(knowledgeFor(root, stored, third), undefined);
+  assert.match(
+    readFileSync(join(p.dir, "KNOWLEDGE.md"), "utf8"),
+    /Keep CLI consistent/,
+  );
+  writeFileSync(join(root, "R-001.js"), "changed");
+  assert.deepEqual(knowledgeFor(root, stored, second)?.facts, []);
+});
+test("targeted question uses a checked excerpt and an uncertain review escalates without a new edit", async (t) => {
+  const { s, prepare, ask, opts, root, assignments } = setup(t, 1);
+  assignments[0].reads = ["helper.js"];
+  writeFileSync(join(root, "helper.js"), "function greet() {}");
+  const p = await prepare();
+  p.status = "running";
+  const log: string[] = [];
+  const agent: Agent = async (role, c: any, signal) => {
+    log.push(role);
+    if (role === "architect") {
+      assert.equal(c.sources[0].anchor, "greet()");
+      assert.equal(c.inventory, undefined);
+      return {
+        decision: "Call greet",
+        reason: "Reuse the existing helper",
+        unresolved: "",
+      };
+    }
+    const result = await ask(role, c, signal);
+    if (role === "analyst")
+      return {
+        ...result,
+        question: "Which helper?",
+        references: [{ path: "helper.js", anchor: "greet()" }],
+      };
+    if (role === "implementer")
+      assert.match(c.task.specialistDirection, /Call greet/);
+    if (role === "reviewer" && c.task.id === "R-001") {
+      if (!c.specialistReview)
+        return { approved: true, uncertain: true, reason: "Unclear" };
+      assert.equal(c.openIssue, "Unclear");
+      return {
+        ...result,
+        lesson: "The command prints the requested greeting.",
+      };
+    }
+    return result;
+  };
+  await run(s, p, { ...opts, ask: agent, verify: pass });
+  assert.equal(p.status, "complete");
+  assert.equal(log.filter((v) => v === "architect").length, 1);
+  assert.equal(log.filter((v) => v === "implementer").length, 1);
+  assert.equal(log.filter((v) => v === "reviewer").length, 3);
+  assert.match(p.tasks[0].lesson!.text, /prints/);
+});
+
+test("a reported discrepancy after completion rechecks only affected results before editing", async (t) => {
+  const { s, id, prepare, opts, calls, ask } = setup(t);
+  await prepare();
+  await delivery(s, id, "approve plan", opts);
+  calls.length = 0;
+  let received = false;
+  await delivery(s, id, "resolve R-001: Recheck greeting punctuation", {
+    ...opts,
+    ask: async (role, ctx: any, signal) => {
+      if (role === "verifier" && ctx.task.id === "R-001")
+        received = ctx.task.clarification.includes("greeting punctuation");
+      return ask(role, ctx, signal);
+    },
+  });
+  const p = load(s, id)!;
+  assert.equal(received, true);
+  assert.equal(p.status, "complete");
+  assert.deepEqual(
+    p.evidence.slice(4).map((e) => e.id),
+    ["R-001", "R-002", "FINAL"],
+  );
+  assert.ok(
+    !calls.some((c) => c.includes("R-003") || c.includes("implementer")),
+  );
+});
+
+test("only a diagnosed first product repair can reuse a failed browser sequence", async (t) => {
+  const { repairProcedure } = await import("./delivery/engine.ts");
+  const { prepare } = setup(t, 1);
+  const task = (await prepare()).tasks[0];
+  const journey = [{ clicks: ["Open"], output: "Ready" }];
+  task.observation = { ok: false, exit: 1, output: "Mismatch", journey };
+  task.stage = "edit";
+  task.failures = 1;
+  assert.equal(repairProcedure(task, "product"), undefined);
+  assert.equal(repairProcedure(task, "product", false), undefined);
+  assert.equal(repairProcedure(task, "product", true), journey);
+  assert.equal(repairProcedure(task, "evidence", true), undefined);
+  assert.equal(
+    repairProcedure({ ...task, failures: 2 }, "product", true),
+    undefined,
+  );
+  assert.equal(
+    repairProcedure({ ...task, origin: "integration" }, "product", true),
+    undefined,
+  );
+  assert.equal(
+    repairProcedure({ ...task, stage: "blocked" }, "product", true),
+    undefined,
+  );
+});
+
+test("independent examples block approval when an existing file has no preservation case", async (t) => {
+  const { root, prepare, ask } = setup(t, 1);
+  writeFileSync(join(root, "R-001.js"), "console.log('original')");
+  const p = await prepare(async (role, c: any, signal) => {
+    const data = await ask(role, c, signal);
+    if (role === "planReview") {
+      assert.equal(c.sources[0].content, "console.log('original')");
+      data.examples[0].preserve = [];
+    }
+    return data;
+  });
+  assert.match(p.reviewIssue!, /unchanged/);
+  assert.equal(p.status, "proposed");
+});
+
+test("incomplete coverage cannot approve a changed outcome", async (t) => {
+  const { s, prepare, ask, opts } = setup(t, 1);
+  const p = await prepare();
+  p.status = "running";
+  let reviews = 0;
+  await run(s, p, {
+    ...opts,
+    verify: pass,
+    ask: async (role, c: any, signal) => {
+      const data = await ask(role, c, signal);
+      if (role === "reviewer" && c.task.id === "R-001" && ++reviews === 1)
+        data.coverage = ["only the change"];
+      return data;
+    },
+  });
+  assert.equal(reviews, 2);
+  assert.equal(p.evidence.filter((e) => e.id === "R-001").length, 1);
+  assert.match(p.evidence[0].diagnosis!, /Missing observations/);
+  assert.equal(p.status, "complete");
+});
+
+test("a local integration correction skips reanalysis and reuses the successful procedure with new evidence", async (t) => {
+  const { s, prepare, assignments, ask, opts, root } = setup(t, 3);
+  assignments[2].depends = ["R-001", "R-002"];
+  const p = await prepare();
+  p.status = "running";
+  let analyses = 0,
+    editors = 0,
+    reviews = 0;
+  await run(s, p, {
+    ...opts,
+    verify: pass,
+    ask: async (role, c: any, signal) => {
+      const data = await ask(role, c, signal);
+      if (c.task?.id === "R-003") {
+        if (role === "analyst") analyses++;
+        if (role === "reviewer" && ++reviews === 1)
+          return {
+            approved: false,
+            failure: "product",
+            reason: "format",
+            correction: "Use uppercase",
+            repair: {
+              complexity: "local",
+              path: "R-003.js",
+              anchor: "result 3",
+            },
+          };
+        if (role === "implementer" && ++editors === 2) {
+          assert.equal(c.directRepair.anchor, "result 3");
+          assert.ok(c.editorQuote.luna < c.editorQuote.astra);
+          return {
+            status: "edited",
+            edits: [
+              { path: "R-003.js", before: "result 3", after: "RESULT 3" },
+            ],
+          };
+        }
+      }
+      return data;
+    },
+  });
+  assert.equal(p.status, "complete");
+  assert.equal(analyses, 1);
+  assert.equal(editors, 2);
+  assert.equal(reviews, 2);
+  assert.match(readFileSync(join(root, "R-003.js"), "utf8"), /RESULT 3/);
+  const { repairProcedure } = await import("./delivery/engine.ts");
+  const journey = [{ clicks: ["Open"], output: "ok" }];
+  assert.equal(
+    repairProcedure(
+      {
+        ...p.tasks[2],
+        stage: "edit",
+        failures: 1,
+        observation: { ok: true, exit: 0, output: "observed", journey },
+      },
+      "product",
+      true,
+    ),
+    journey,
+  );
+});
+
+test("correction routing rejects ambiguous and out-of-scope targets, prices only eligible edits", async (t) => {
+  const { localRepair, editorQuote } = await import("./delivery/repairs.ts");
+  const { profile } = await import("./routing.ts");
+  const { root, prepare } = setup(t, 1);
+  const task = (await prepare()).tasks[0];
+  task.stage = "edit";
+  task.failures = 1;
+  writeFileSync(join(root, "R-001.js"), "a a b");
+  const r = {
+    failure: "product",
+    correction: "adjust",
+    repair: { complexity: "local", path: "R-001.js", anchor: "a" },
+  };
+  assert.equal(localRepair(root, task, r), undefined);
+  r.repair.anchor = "b";
+  assert.ok(localRepair(root, task, r));
+  assert.equal(
+    localRepair(root, { ...task, specialistReview: true }, r),
+    undefined,
+  );
+  r.repair.path = "other";
+  assert.equal(localRepair(root, task, r), undefined);
+  const quote = editorQuote(
+    "edit",
+    JSON.stringify({
+      "gpt-6.3-astra": { input: 1, output: 1 },
+      "gpt-6-luna": { input: 5, output: 4 },
+    }),
+  );
+  assert.equal(
+    profile(
+      "implementer",
+      JSON.stringify({ directRepair: r, editorQuote: quote }),
+    ).model,
+    "gpt-6.3-astra",
+  );
+  assert.equal(editorQuote("text", "{}"), undefined);
+});
+
+test("an interrupted plan review retries the same proposal only once", async (t) => {
+  const { prepare, ask } = setup(t, 1);
+  let plans = 0,
+    reviews = 0;
+  const plan = await prepare(async (role, c, signal) => {
+    if (role === "planner") plans++;
+    if (role === "planReview" && ++reviews === 1)
+      throw Error("Codex timed out");
+    return ask(role, c, signal);
+  });
+  assert.equal(plan.status, "proposed");
+  assert.equal(plans, 1);
+  assert.equal(reviews, 2);
+});
+test("an editor cannot widen a local correction beyond its reviewed anchor", async (t) => {
+  const { s, prepare, ask, opts, root } = setup(t, 1);
+  const p = await prepare();
+  p.status = "running";
+  let first = true,
+    refused = false;
+  await run(s, p, {
+    ...opts,
+    verify: pass,
+    ask: async (role, c: any, signal) => {
+      if (role === "reviewer" && first) {
+        first = false;
+        return {
+          approved: false,
+          failure: "product",
+          reason: "format",
+          correction: "adjust",
+          repair: { complexity: "local", path: "R-001.js", anchor: "result 1" },
+        };
+      }
+      if (c.directRepair) {
+        refused = true;
+        return {
+          status: "edited",
+          edits: [
+            {
+              path: "R-001.js",
+              before: c.sources[0].content,
+              after: "unauthorized",
+            },
+          ],
+        };
+      }
+      if (refused && role === "implementer") return { status: "alreadyWorks" };
+      return ask(role, c, signal);
+    },
+  });
+  assert.ok(refused);
+  assert.match(readFileSync(join(root, "R-001.js"), "utf8"), /result 1/);
+});
+test("an immediate verifier refusal is rewritten before execution or diagnosis", async (t) => {
+  const { s, prepare, ask, opts } = setup(t, 1);
+  const p = await prepare();
+  p.status = "running";
+  let scripts = 0;
+  await run(s, p, {
+    ...opts,
+    verify: async (_, check) => {
+      assert.doesNotMatch(check.script, /throw new Error/);
+      return pass();
+    },
+    ask: async (role, c: any, signal) => {
+      assert.ok(!c.diagnosisOnly);
+      if (role === "verifier" && c.task.id === "R-001") {
+        if (++scripts === 1)
+          return {
+            runtime: "node",
+            script: "throw new Error('tools unavailable')",
+          };
+        assert.match(c.task.correction, /controller runs it separately/);
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(scripts, 2);
+  assert.equal(p.status, "complete");
+  assert.equal(p.evidence.length, 2);
+});
+
+test("a named plan correction leaves unrelated assignments intact and the merged plan is reviewed", async (t) => {
+  const { prepare, ask } = setup(t, 3);
+  let reviews = 0,
+    patches = 0;
+  const plan = await prepare(async (role, c: any, signal) => {
+    if (role === "planner" && c.repair) {
+      patches++;
+      assert.deepEqual(
+        c.repair.tasks.map((x: Assignment) => x.id),
+        ["R-002"],
+      );
+      assert.equal(c.previousProposal, undefined);
+      return {
+        tasks: [
+          { ...c.repair.tasks[0], instructions: "Fix only the greeting" },
+        ],
+      };
+    }
+    if (role === "planReview") {
+      if (++reviews === 1)
+        return {
+          approved: false,
+          reason: "One assignment needs a correction",
+          correction: "Fix the greeting",
+          affectedTasks: ["R-002"],
+          affectedSections: [],
+        };
+      assert.equal(c.proposal.tasks.length, 3);
+      assert.equal(c.proposal.tasks[1].instructions, "Fix only the greeting");
+      assert.match(c.priorReview.reason, /One assignment/);
+    }
+    return ask(role, c, signal);
+  });
+  assert.equal(reviews, 2);
+  assert.equal(patches, 1);
+  assert.equal(plan.reviewIssue, undefined);
+  assert.ok(plan.tasks.every((x) => x.acceptance));
+});
+test("a targeted plan cannot change other tasks or permissions", async () => {
+  const { mergeRepair } = await import("./delivery/plan-repair.ts");
+  const plan = { tasks: [{ id: "A" }, { id: "B" }], journeyPermissions: [] };
+  const scope = { ids: ["A"], fields: [] };
+  assert.throws(
+    () => mergeRepair(plan, scope, { tasks: [{ id: "B" }] }),
+    /exactly/,
+  );
+  assert.throws(
+    () =>
+      mergeRepair(plan, scope, {
+        tasks: [{ id: "A" }],
+        journeyPermissions: ["workspace-write"],
+      }),
+    /exceeded/,
+  );
+  assert.deepEqual(
+    mergeRepair(plan, { ids: [], fields: ["journey"] }, { journey: "run" }),
+    { ...plan, journey: "run" },
+  );
+});
+test("matching failures share a diagnostic, batch corrected scripts and still run all checks", async (t) => {
+  const { s, prepare, ask, assignments, opts } = setup(t, 3);
+  for (const a of assignments)
+    Object.assign(a, {
+      depends: [],
+      standalone: true,
+      instructions: "Print message",
+      tools: ["node"],
+    });
+  const p = await prepare();
+  p.status = "running";
+  let diagnoses = 0,
+    corrected = 0;
+  const agent: Agent = async (role, c: any, signal) => {
+    if (c.diagnosisOnly) {
+      assert.equal(c.routineDiagnosis, true);
+      diagnoses++;
+      return {
+        approved: false,
+        reason: "Parse failed",
+        failure: "verification",
+        correction: "Fix syntax",
+      };
+    }
+    if (c.jobs) {
+      if (role === "verifier" && c.jobs[0].task.retryKey) corrected++;
+      const result: any = {};
+      for (const job of c.jobs) {
+        result[job.task.id] =
+          role === "verifier" && !job.task.retryKey
+            ? { runtime: "node", script: "const invalid = ;" }
+            : await ask(role, job, signal);
+      }
+      return result;
+    }
+    return ask(role, c, signal);
+  };
+  await run(s, p, { ...opts, ask: agent, concurrency: 2 });
+  assert.equal(p.status, "complete");
+  assert.equal(diagnoses, 1);
+  assert.equal(corrected, 1);
+  for (const a of assignments)
+    assert.deepEqual(
+      p.evidence.filter((e) => e.id === a.id).map((e) => e.observation.ok),
+      [false, true],
+    );
+});
+test("a failed product diagnosis is never reused across tasks", async () => {
+  const { Diagnoses } = await import("./delivery/efficiency.ts");
+  let n = 0;
+  const cache = new Diagnoses();
+  await Promise.all(
+    [1, 2].map(() =>
+      cache.get(
+        "same",
+        async () => ({ failure: "product", n: ++n }),
+        () => assert.fail(),
+      ),
+    ),
+  );
+  assert.equal(n, 2);
+});
+test("the editor receives narrow source windows with unique landmarks", async (t) => {
+  const { root } = setup(t, 1);
+  const { editorSources } = await import("./delivery/repairs.ts");
+  const path = "large.js";
+  writeFileSync(
+    join(root, path),
+    "z".repeat(9000) + "target" + "a".repeat(9000),
+  );
+  const [source] = editorSources(
+    root,
+    [path],
+    [{ path, anchor: "target" }],
+    true,
+  );
+  assert.ok(source.partial);
+  assert.ok(source.fragments![0].text.includes("target"));
+  assert.ok(JSON.stringify(source).length < 1200);
+});
+
+test("missing examples are corrected by the reviewer without rebuilding the plan", async (t) => {
+  const { prepare, ask, root } = setup(t, 1);
+  writeFileSync(join(root, "R-001.js"), "//existing");
+  let plans = 0,
+    reviews = 0;
+  const p = await prepare(async (role, c: any, signal) => {
+    const data = await ask(role, c, signal);
+    if (role === "planner") plans++;
+    if (role === "planReview") {
+      if (++reviews === 1) data.examples[0].preserve = [];
+      else assert.match(c.priorReview.correction, /unchanged/);
+    }
+    return data;
+  });
+  assert.equal(p.reviewIssue, undefined);
+  assert.equal(plans, 1);
+  assert.equal(reviews, 2);
+});
+test("routine diagnosis uses Luna and uncertain or sensitive work gets Astra", async () => {
+  const { profile } = await import("./routing.ts");
+  const select = (task: object, extra = {}) =>
+    profile(
+      "reviewer",
+      JSON.stringify({
+        diagnosisOnly: true,
+        routineDiagnosis: true,
+        task,
+        ...extra,
+      }),
+    ).model;
+  assert.equal(select({}), "gpt-6-luna");
+  assert.equal(select({}, { specialistReview: true }), "gpt-6.3-astra");
+  assert.equal(select({ title: "Payment credentials" }), "gpt-6.3-astra");
+  assert.equal(select({ tools: ["browser"] }), "gpt-6.3-astra");
+});
+test("the session monitor counts each call once and exposes partial cost coverage", async () => {
+  const { costMonitor } = await import("./delivery/efficiency.ts");
+  const messages: string[] = [];
+  const monitor = costMonitor((m) => messages.push(m));
+  const row = {
+    task: "R-001",
+    role: "reviewer",
+    start: 0,
+    ms: 1,
+    ok: true,
+    bytes: 5,
+    tokens: { totalTokens: 100 },
+    peak: 100,
+    compactions: 0,
+    estimatedUSD: 0.25,
+  };
+  const rows = [row, row, { ...row, estimatedUSD: undefined }];
+  monitor(rows.slice(0, 2));
+  monitor(rows);
+  monitor(rows, true);
+  assert.equal(messages.filter((m) => m.startsWith("Repeated")).length, 1);
+  assert.match(messages.at(-1)!, /300 tokens.*0.5000.*2\/3/);
+});
+
+test("a review reports one field per example even with many inputs", async () => {
+  const { coverageKeys } = await import("./delivery/agents.ts");
+  const change = "Try 1, 2, 3 and 4";
+  assert.deepEqual(coverageKeys({ acceptance: { change, preserve: [] } }), [
+    "change",
+  ]);
+  assert.deepEqual(
+    coverageKeys({ acceptance: { change, preserve: ["A", "B"] } }),
+    ["change", "preserve1", "preserve2"],
+  );
+  assert.deepEqual(coverageKeys({}), []);
+});
+
+test("manager retries a malformed approval without repeating a successful check", async (t) => {
+  const { s, prepare, opts, ask, calls } = setup(t, 1);
+  const p = await prepare();
+  p.status = "running";
+  let reviews = 0,
+    managers = 0;
+  await run(s, p, {
+    ...opts,
+    verify: pass,
+    ask: async (role, ctx: any, signal) => {
+      if (role === "manager") {
+        managers++;
+        return { action: "retry", reason: "Recheck the report" };
+      }
+      const result = await ask(role, ctx, signal);
+      if (role === "reviewer" && ctx.task.id === "R-001" && ++reviews <= 2)
+        result.coverage = ["one", ""];
+      return result;
+    },
+  });
+  assert.equal(p.status, "complete");
+  assert.equal(reviews, 3);
+  assert.equal(managers, 1);
+  assert.equal(calls.filter((c) => c === "verifier R-001").length, 1);
+  assert.equal(p.evidence.filter((e) => e.id === "R-001").length, 1);
+});
+
+test("a real evidence gap after a malformed report still requires fresh observations", async (t) => {
+  const { s, prepare, opts, ask } = setup(t, 1);
+  const p = await prepare();
+  p.status = "running";
+  let reviews = 0,
+    checks = 0;
+  await run(s, p, {
+    ...opts,
+    verify: async () => ({ ok: true, exit: 0, output: "result " + ++checks }),
+    ask: async (role, ctx: any, signal) => {
+      const result = await ask(role, ctx, signal);
+      if (role === "reviewer" && ctx.task.id === "R-001") {
+        if (++reviews === 1) result.coverage = [];
+        if (reviews === 2)
+          return {
+            approved: false,
+            failure: "evidence",
+            reason: "Missing input",
+            correction: "Check another input",
+          };
+      }
+      return result;
+    },
+  });
+  assert.equal(p.status, "complete");
+  assert.deepEqual(
+    p.evidence.filter((e) => e.id === "R-001").map((e) => e.observation.output),
+    ["result 1", "result 2"],
+  );
+});
+
+test("linked edits receive a reviewed contract, a bound check plan and fresh source validation", async (t) => {
+  const { s, prepare, ask, opts } = setup(t, 2);
+  const contract = {
+    id: "R-002",
+    interfaces: "read the greeting",
+    changes: "write the consumer",
+    preserve: "original text",
+    combined: "print the upstream greeting",
+    quick: [],
+  };
+  const p = await prepare(async (role, c: any, signal) => {
+    const result = await ask(role, c, signal);
+    if (role === "planReview") {
+      assert.deepEqual(c.integrationIds, ["R-002"]);
+      result.integrations = [contract];
+    }
+    return result;
+  });
+  const report = () =>
+    readFileSync(join(p.dir, "VERIFICATION_PLAN.md"), "utf8");
+  assert.match(report(), /R-002-V1/);
+  assert.match(report(), /Combined check · print the upstream greeting/);
+  let validated = false;
+  p.status = "running";
+  await run(s, p, {
+    ...opts,
+    verify: pass,
+    ask: async (role, c: any, signal) => {
+      const result = await ask(role, c, signal);
+      if (c.task?.id === "R-002" && role === "analyst") {
+        validated = c.task.integration.interfaces === "read the greeting";
+        result.brief = {
+          interfaces: "read the greeting",
+          steps: [
+            { path: "R-002.js", anchor: "NEW", change: "write the consumer" },
+          ],
+          preserve: "original text",
+          checks: "check the output",
+        };
+      }
+      return result;
+    },
+  });
+  assert.ok(validated);
+  assert.equal(p.status, "complete");
+  assert.match(report(), /~~~~node/);
+});
+
+test("stored procedures never reuse approval or cross dependency and acceptance changes", async (t) => {
+  const { procedureKey, reusableSteps, attachContracts } =
+    await import("./delivery/verification-plan.ts");
+  const { invalidate } = await import("./delivery/graph.ts");
+  const { prepare } = setup(t, 3);
+  const p = await prepare();
+  const task = p.tasks[1];
+  const steps = [{ clicks: ["Open"], output: "Ready" }];
+  const row = {
+    id: task.id,
+    interfaces: "UI",
+    changes: "add button",
+    preserve: "labels",
+    combined: "open",
+    quick: steps,
+  };
+  assert.throws(() => attachContracts(p.tasks, []));
+  assert.throws(() =>
+    attachContracts(p.tasks, [
+      { ...row, quick: [{ clicks: Array(65).fill("a"), output: "ok" }] },
+    ]),
+  );
+  attachContracts(p.tasks, [row]);
+  task.approvedSteps = { key: procedureKey(task), steps };
+  task.stage = "done";
+  task.verdict = "approved";
+  task.observation = { ok: true, exit: 0, output: "ok", journey: steps };
+  p.tasks[2].stage = "done";
+  invalidate(p, ["R-001"], noop);
+  assert.equal(task.stage, "verify");
+  assert.equal(task.verdict, undefined);
+  assert.equal(task.observation, undefined);
+  assert.equal(p.tasks[2].stage, "done");
+  assert.deepEqual(reusableSteps(task), steps);
+  assert.equal(reusableSteps({ ...task, expected: "changed" }), undefined);
+  assert.equal(reusableSteps({ ...task, depends: ["other"] }), undefined);
+  assert.equal(reusableSteps({ ...task, finding: "fresh check" }), undefined);
+});
+
+test("browser review packets preserve mismatches and original evidence", async () => {
+  const { handoff } = await import("./delivery/agents.ts");
+  const original = {
+    task: { analysis: "old" },
+    observation: {
+      ok: true,
+      journey: [],
+      output: 'Go → "ok" expected "ok"\nNext → "bad" expected "good"',
+    },
+  };
+  const copy = handoff(original);
+  assert.equal(
+    copy.observation.output,
+    'Go → "ok"\nNext → "bad" expected "good"',
+  );
+  assert.match(original.observation.output, /expected "ok"/);
+  assert.equal(original.task.analysis, "old");
+});
+
+test("linked local HTML assets are tracked transitively without external resources", async (t) => {
+  const { root } = setup(t, 1);
+  const { imports } = await import("./delivery/workspace.ts");
+  writeFileSync(
+    join(root, "page.html"),
+    '<script src="main.js?v=3"></script><link href="/style.css"><script src="https://example.org/other.js"></script>',
+  );
+  writeFileSync(join(root, "main.js"), 'import "./core.js"');
+  for (const file of ["style.css", "core.js", "other.js"])
+    writeFileSync(join(root, file), "");
+  assert.deepEqual(imports(root, ["page.html"]).sort(), [
+    "core.js",
+    "main.js",
+    "style.css",
+  ]);
+});
+
+test("incomplete integration excerpts can expand once without restarting analysis", async (t) => {
+  const { root, s, prepare, assignments, ask, opts } = setup(t, 3);
+  assignments[2].depends = ["R-001", "R-002"];
+  const path = "R-003.js",
+    original = "// target\n" + " ".repeat(14000);
+  writeFileSync(join(root, path), original);
+  const p = await prepare();
+  p.status = "running";
+  let analyses = 0,
+    editors = 0,
+    managers = 0;
+  await run(s, p, {
+    ...opts,
+    verify: pass,
+    ask: async (role, c: any, signal) => {
+      if (c.task?.id === "R-003") {
+        if (role === "manager") managers++;
+        if (role === "analyst") {
+          analyses++;
+          const r = await ask(role, c, signal);
+          r.brief.steps[0].anchor = "target";
+          return r;
+        }
+        if (role === "implementer") {
+          editors++;
+          if (c.sources[0].partial)
+            return { status: "blocked", reason: "Need surrounding code" };
+          assert.deepEqual(c.sources, [{ path, content: original }]);
+        }
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete");
+  assert.equal(analyses, 1);
+  assert.equal(editors, 2);
+  assert.equal(managers, 0);
+});
+
+test("combined browser checks fail early on a wrong result or required label fit", async () => {
+  const { combinedCheck } = await import("./delivery/browser-batch.ts");
+  const button = { label: "Open", width: 50, height: 25, x: 0, y: 0, index: 0 };
+  const page = {
+    url: "http://localhost",
+    buttons: [button],
+    overflow: false,
+    output: "Ready",
+    viewport: [800, 600],
+  };
+  const quick = [{ clicks: ["Open"], output: "Opened" }];
+  const click = async () => ({ ...page, output: "Opened" });
+  assert.equal((await combinedCheck(quick, page, click)).ok, true);
+  const mismatch = await combinedCheck(quick, page, async () => page);
+  assert.equal(mismatch.combinedFailure, true);
+  assert.match(mismatch.output, /Ready.*expected.*Opened/);
+  const fit = await combinedCheck(quick, page, click, async () => ({
+    overflowingLabels: [{ label: "Open" }],
+  }));
+  assert.equal(fit.ok, false);
+  assert.match(fit.output, /Overflowing button labels/);
+  const missing = await combinedCheck(quick, { ...page, buttons: [] }, click);
+  assert.equal(missing.ok, false);
+});
+
+test("an exact ticket applies once with fresh review, no second editor and a saved audit trail", async (t) => {
+  const { s, prepare, root, ask, opts } = setup(t, 1);
+  const p = await prepare();
+  p.status = "running";
+  let reviews = 0,
+    editors = 0;
+  await run(s, p, {
+    ...opts,
+    verify: pass,
+    ask: async (role, c: any, signal) => {
+      if (c.task?.id === "R-001") {
+        if (role === "implementer") editors++;
+        if (role === "reviewer" && ++reviews === 1)
+          return {
+            approved: false,
+            failure: "product",
+            reason: "format",
+            correction: "Use uppercase",
+            repair: {
+              complexity: "local",
+              path: "R-001.js",
+              anchor: "result 1",
+              replacement: "RESULT 1",
+            },
+          };
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete");
+  assert.equal(editors, 1);
+  assert.equal(reviews, 2);
+  assert.equal(p.tasks[0].tickets?.[0].status, "applied");
+  assert.match(readFileSync(join(root, "R-001.js"), "utf8"), /RESULT 1/);
+  assert.equal(p.evidence.filter((e) => e.id === "R-001").length, 2);
+  assert.ok(
+    JSON.parse(readFileSync(join(p.dir, "COMPONENTS.json"), "utf8"))[0]
+      .verified,
+  );
+  assert.match(
+    readFileSync(join(p.dir, "PERFORMANCE.md"), "utf8"),
+    /exact replacement ticket/,
+  );
+});
+
+test("correction registry keeps approved checks across sessions and binds them to the reviewed contract", async (t) => {
+  const { s, id, prepare, opts, ask } = setup(t, 1);
+  await prepare();
+  await delivery(s, id, "approve plan", opts);
+  const original = load(s, id)!;
+  const first = original.tasks[0].check!;
+  const script =
+    "require('node:assert').ok(true); console.log('additional punctuation example')";
+  const agent: Agent = async (role, ctx: any, signal) =>
+    role === "verifier" && ctx.onlyAdditionalExample
+      ? { runtime: "node", script }
+      : ask(role, ctx, signal);
+  await delivery(s, id, "resolve R-001: Confirm punctuation", {
+    ...opts,
+    ask: agent,
+  });
+  const p = load(s, id)!;
+  assert.equal(p.status, "complete");
+  assert.deepEqual(p.tasks[0].check, first);
+  assert.equal(p.tasks[0].extraChecks?.[0].script, script);
+  assert.match(p.tasks[0].observation!.output, /additional punctuation/);
+  assert.equal(
+    new Set(p.registry!.filter((x) => x.id === "R-001").map((x) => x.version))
+      .size,
+    2,
+  );
+  assert.ok(p.corrections?.[0].ended);
+  assert.match(
+    readFileSync(join(p.dir, "CORRECTIONS.md"), "utf8"),
+    /FIX-1.*Complete/,
+  );
+  assert.deepEqual(
+    JSON.parse(readFileSync(join(p.dir, "REGISTRY.json"), "utf8")),
+    p.registry,
+  );
+  const { beginCorrection, correctionContext } =
+    await import("./delivery/corrections.ts");
+  beginCorrection(p, p.tasks[0], "Check again");
+  assert.equal(
+    correctionContext(p, p.tasks[0]).prior?.extras?.[0].script,
+    script,
+  );
+  p.tasks[0].expected = "Different contract";
+  assert.equal(correctionContext(p, p.tasks[0]).prior, undefined);
+});
+
+test("browser regression examples are bounded and cannot replace approved steps or claim dependencies", async () => {
+  const { addition } = await import("./delivery/corrections.ts");
+  const step = {
+    clicks: ["@repeat(3):A"],
+    output: "AAA",
+    scenario: { name: "Other", depends: ["R-002"] },
+  };
+  assert.deepEqual(addition("FIX-1", [step]), [
+    {
+      clicks: ["A", "A", "A"],
+      output: "AAA",
+      scenario: { name: "FIX-1", depends: [] },
+    },
+  ]);
+  assert.throws(() => addition("x", []));
+  assert.throws(() =>
+    addition("x", [{ ...step, clicks: ["@repeat(2001):A"] }]),
+  );
+  assert.throws(() => addition("x", [{ ...step, output: "" }]));
+});
+
+test("only bounded routine repairs qualify for a small review packet", async () => {
+  const { local } = await import("./delivery/corrections.ts");
+  const { handoff } = await import("./delivery/agents.ts");
+  const task = {
+    id: "R-001",
+    writes: ["one.js"],
+    origin: "planned" as const,
+    tools: ["browser"],
+    failures: 1,
+    escalations: 0,
+    expected: "keep result",
+    instructions: "long description",
+  };
+  assert.ok(local(task as any));
+  for (const risk of [
+    { permissions: ["network"] },
+    { services: [{}] },
+    { origin: "integration" },
+    { title: "credential migration" },
+    { escalations: 1 },
+    { failures: 2 },
+    { writes: ["a", "b"] },
+    { specialistReview: true },
+  ])
+    assert.equal(local({ ...task, ...risk } as any), false);
+  const packet = {
+    incremental: true,
+    task,
+    diagnosisOnly: true,
+    sources: [{ path: "one.js" }, { path: "two.js" }],
+  };
+  assert.deepEqual(handoff(packet).sources, [{ path: "one.js" }]);
+  assert.equal(handoff(packet).task.expected, "keep result");
+  assert.deepEqual(
+    handoff({ ...packet, specialistReview: true }).sources,
+    packet.sources,
+  );
+});
+
+test("linked review sees the approved prerequisite instead of an unresolved report", async (t) => {
+  const { s, id, prepare, opts } = setup(t);
+  await prepare();
+  await delivery(s, id, "approve plan", opts);
+  const p = load(s, id)!;
+  const { beginCorrection, comparison, covered } =
+    await import("./delivery/corrections.ts");
+  beginCorrection(p, p.tasks[0], "reported symptom");
+  const downstream = p.tasks[1];
+  const data = comparison(p, downstream, downstream.snapshot!)!;
+  assert.equal(data.originalReport, undefined);
+  assert.equal(data.reviewedPrerequisite?.verdict, p.tasks[0].verdict);
+  assert.equal(data.identicalFiles, true);
+  const example = [{ clicks: ["Open"], output: "Ready" }];
+  assert.equal(covered(example, example), true);
+  assert.equal(
+    covered(example, [{ clicks: ["Open"], output: "Wrong" }]),
+    false,
+  );
+});
+
+test("an unchanged downstream result gets an independent review before an unrelated edit", async (t) => {
+  const { s, id, prepare, opts, ask, calls } = setup(t);
+  await prepare();
+  await delivery(s, id, "approve plan", opts);
+  calls.length = 0;
+  let secondOpinion = false;
+  const agent: Agent = async (role, ctx: any, signal) => {
+    if (role === "reviewer" && ctx.task.id === "R-002") {
+      assert.equal(ctx.comparison.identicalFiles, true);
+      if (!ctx.specialistReview)
+        return {
+          approved: false,
+          failure: "product",
+          reason: "Disputed reading of preserved greeting",
+          correction: "Change greeting",
+        };
+      secondOpinion = true;
+    }
+    return ask(role, ctx, signal);
+  };
+  await delivery(s, id, "resolve R-001: Confirm punctuation", {
+    ...opts,
+    ask: agent,
+  });
+  assert.equal(load(s, id)!.status, "complete");
+  assert.equal(secondOpinion, true);
+  assert.ok(!calls.some((c) => c.startsWith("implementer")));
+});
+
+test("regression repair accepts an initial reading, requires a real action and escalates ambiguous examples", async () => {
+  const { addition } = await import("./delivery/corrections.ts");
+  const { profile } = await import("./routing.ts");
+  const start = { clicks: [], output: "Ready" };
+  assert.throws(() => addition("x", [start]));
+  assert.equal(
+    addition("x", [start, { clicks: ["Open"], output: "Opened" }]).length,
+    2,
+  );
+  assert.match(profile("regression", "{}").model, /luna/);
+  assert.match(
+    profile("regression", JSON.stringify({ specialistReview: true })).model,
+    /astra/,
+  );
+});
+
+test("an explicit fresh-page recipe preserves the reported control sequence and literal expectation", async () => {
+  const { reportedSteps } = await import("./delivery/corrections.ts");
+  const labels = ["Open", "Save"];
+  assert.deepEqual(
+    reportedSteps(
+      'On a fresh page click Open, Save. Expected output "Saved ok", observed failure.',
+      labels,
+    ),
+    [{ clicks: labels, output: "Saved ok" }],
+  );
+  assert.equal(
+    reportedSteps(
+      "On a fresh page click Open, Delete. Expected output Gone.",
+      labels,
+    ),
+    undefined,
+  );
+  assert.equal(
+    reportedSteps("Click Open. Expected output Ready.", labels),
+    undefined,
+  );
+  assert.equal(
+    reportedSteps("On a fresh page click Save. Expected output 2.5.", labels),
+    undefined,
+  );
+});
+
+test("planning and independent review see cited exchanges while execution inherits blueprint-specific sources and checks", async (t) => {
+  const { s, id, prepare, ask, opts } = setup(t, 1);
+  const { contract } = await import("./delivery/plan.ts");
+  const message = s.log(
+    id,
+    "Keep punctuation in exports.\nConfirmed meaning — Retain the final period.",
+  );
+  const chart = { title: "Export", steps: ["Greet", "Save"], branches: [] };
+  s.save(id, message, {
+    mode: "adaptive",
+    context: "hybrid",
+    reply: "The period remains.",
+    diagram: chart,
+    notes: [
+      {
+        kind: "implication",
+        scope: "session",
+        text: "Preserve punctuation",
+        reason: "Consumers compare exact strings",
+      },
+    ],
+    retire: [],
+    documents: [],
+  });
+  const note = s.notes(id)[0].id;
+  const personal = s.log(id, "Private preference");
+  s.save(id, personal, {
+    mode: "adaptive",
+    context: "hybrid",
+    reply: "Recorded",
+    notes: [
+      {
+        kind: "preference",
+        scope: "personal",
+        text: "Private preference",
+        reason: "For me",
+      },
+    ],
+    retire: [],
+    documents: [],
+  });
+  const flow = s.flow(id),
+    spec = flow.spec!;
+  spec.visuals = { kind: "service", connections: [], pages: [] };
+  const { reviewedSources } = await import("./delivery/contract.ts");
+  const answer = s.log(id, "Yes");
+  const sources = reviewedSources(
+    s,
+    id,
+    [{ ...spec.items[0], messages: [personal, answer] }],
+    [],
+  );
+  assert.deepEqual(
+    sources.map((m) => m.id),
+    [answer],
+  );
+  assert.equal(sources[0].prompt, undefined);
+  const related = reviewedSources(
+    s,
+    id,
+    [{ ...spec.items[0], messages: [personal] }],
+    [],
+  );
+  assert.equal(related.length, 0);
+  const blueprint = {
+    ...spec,
+    items: [
+      {
+        ...spec.items[0],
+        messages: [1, message],
+        notes: [note],
+        action: "Export it",
+        expected: "Exact punctuation",
+        text: "Keep the period",
+      },
+    ],
+  };
+  s.checkpoint(id, { ...flow, spec, blueprint, seal: contract(s, id) });
+  s.log(id, "Unlinked later message");
+  const seen: string[] = [];
+  let reviews = 0,
+    verifications = 0;
+  const agent: Agent = async (role, ctx: any, signal) => {
+    if (role === "planner" || role === "planReview") {
+      seen.push(role);
+      const linked = ctx.reviewedSources.find((x: any) => x.id === message);
+      assert.match(linked.original, /Keep punctuation.*Confirmed meaning/s);
+      assert.deepEqual(linked.discussion.diagram, chart);
+      assert.equal(linked.discussion.reply, "The period remains.");
+      assert.doesNotMatch(
+        JSON.stringify(ctx.reviewedSources),
+        /Private preference|Unlinked later/,
+      );
+    }
+    if (role === "implementer") {
+      assert.equal(ctx.reviewedSources, undefined);
+      assert.equal(ctx.task.outcome.testExpected, "Exact punctuation");
+      assert.ok(ctx.task.notes.some((x: any) => x.id === note));
+    }
+    const result = await ask(role, ctx, signal);
+    if (ctx.task?.id === "R-001") {
+      if (role === "verifier") {
+        verifications++;
+        assert.deepEqual(ctx.task.acceptance.blueprint, {
+          action: "Export it",
+          expected: "Exact punctuation",
+        });
+      }
+      if (role === "reviewer" && ++reviews > 1)
+        result.coverage.push("Export retained the period");
+    }
+    return result;
+  };
+  const p = await prepare(agent);
+  assert.deepEqual(seen, ["planner", "planReview"]);
+  assert.deepEqual(p.items[0].messages, [1, message]);
+  assert.match(
+    readFileSync(join(p.dir, "IMPLEMENTATION.md"), "utf8"),
+    /Export it → Exact punctuation/,
+  );
+  p.status = "running";
+  await run(s, p, { ...opts, ask: agent, verify: pass });
+  assert.equal(p.status, "complete");
+  assert.equal(reviews, 2);
+  assert.equal(verifications, 1);
+  assert.match(
+    readFileSync(join(p.dir, "VERIFICATION_PLAN.md"), "utf8"),
+    /R-001-V3 · Export it → Exact punctuation/,
+  );
+  assert.match(
+    readFileSync(join(p.dir, "VERIFICATION.md"), "utf8"),
+    /Export retained the period/,
+  );
+});
+
+test("an identical approved blueprint example needs only one observation", async (t) => {
+  const { attachExamples, exampleKeys } =
+    await import("./delivery/acceptance.ts");
+  const { prepare } = setup(t, 1);
+  const p = await prepare();
+  const task = p.tasks[0];
+  const example = task.acceptance!;
+  const outcome = {
+    ...p.items[0],
+    test: example.change.action,
+    testExpected: example.change.expected,
+  };
+  attachExamples([task], [example], [], [outcome]);
+  assert.deepEqual(exampleKeys(task.acceptance), ["change", "preserve1"]);
+  outcome.testExpected += " with punctuation";
+  attachExamples([task], [example], [], [outcome]);
+  assert.deepEqual(exampleKeys(task.acceptance), [
+    "change",
+    "preserve1",
+    "blueprint",
+  ]);
+});
+
+test("shared checks need one observation and reuse an exact independent example", async (t) => {
+  const { attachExamples, exampleKeys } =
+    await import("./delivery/acceptance.ts");
+  const { coverageKeys, handoff } = await import("./delivery/agents.ts");
+  const { prepare } = setup(t, 1);
+  const p = await prepare();
+  const task = p.tasks[0],
+    item = p.items[0],
+    original = task.acceptance!;
+  const shared = { ...item, specCheck: item.id };
+  attachExamples([task], [original], [], [shared]);
+  assert.deepEqual(exampleKeys(task.acceptance), [
+    "change",
+    "preserve1",
+    "sharedCheck",
+  ]);
+  assert.deepEqual(
+    coverageKeys(handoff({ task }).task),
+    exampleKeys(task.acceptance),
+  );
+  attachExamples(
+    [task],
+    [{ ...original, change: { action: item.action, expected: item.expected } }],
+    [],
+    [shared],
+  );
+  assert.deepEqual(exampleKeys(task.acceptance), ["change", "preserve1"]);
+});
+
+test("shared blueprint approval requires evidence through planning, review and FINAL", async (t) => {
+  const { s, id, prepare, opts, ask, calls } = setup(t, 1);
+  const { contract } = await import("./delivery/plan.ts");
+  const { handoff, coverageKeys } = await import("./delivery/agents.ts");
+  const flow = s.flow(id),
+    spec = flow.spec!;
+  spec.visuals = { kind: "service", connections: [], pages: [] };
+  const item = spec.items[0];
+  const blueprint = { ...spec, items: [{ ...item, specCheck: item.id }] };
+  s.checkpoint(id, { ...flow, spec, blueprint, seal: contract(s, id) });
+  const p = await prepare();
+  assert.equal(p.tasks[0].acceptance?.sharedCheck, item.id);
+  let reviews = 0;
+  p.status = "running";
+  await run(s, p, {
+    ...opts,
+    verify: pass,
+    ask: async (role, ctx: any, signal) => {
+      const result = await ask(role, ctx, signal);
+      if (ctx.task?.id === item.id && role === "reviewer") {
+        const packet = handoff(ctx);
+        assert.equal(packet.task.action, item.action);
+        assert.equal(packet.task.expected, item.expected);
+        assert.equal(coverageKeys(packet.task).at(-1), "sharedCheck");
+        if (++reviews > 1) result.coverage.push("Observed result 1");
+      }
+      if (ctx.task?.id === "FINAL") assert.equal(reviews, 2);
+      return result;
+    },
+  });
+  assert.equal(p.status, "complete");
+  assert.equal(reviews, 2);
+  assert.equal(calls.filter((c) => c === "verifier R-001").length, 1);
+  assert.match(
+    readFileSync(join(p.dir, "VERIFICATION.md"), "utf8"),
+    /Observed result 1/,
+  );
+});
+
+test("correction checkpoint survives repeated timeouts and resumes without another plan", async (t) => {
+  const { s, id, prepare, ask } = setup(t, 1);
+  let analysis = 0,
+    plans = 0,
+    reviews = 0;
+  const agent: Agent = async (role, c: any, signal) => {
+    if (role === "analyst") analysis++;
+    if (role === "planner") plans++;
+    if (role === "planReview") {
+      reviews++;
+      if (reviews === 1)
+        return { approved: true, reason: "needs examples", examples: [] };
+      assert.match(c.priorReview.correction, /acceptance/);
+      if (reviews < 4) throw Error("Codex timed out");
+    }
+    return ask(role, c, signal);
+  };
+  await assert.rejects(prepare(agent), /timed out/);
+  assert.equal(load(s, id), undefined);
+  const p = await prepare(agent);
+  assert.equal(p.status, "proposed");
+  assert.deepEqual([analysis, plans, reviews], [1, 1, 4]);
+  assert.equal(
+    s.db.prepare("select * from planning_progress").get(),
+    undefined,
+  );
+});
+
+test("one shared retry replaces a group of interpreter flags before any test executes", async (t) => {
+  const { s, prepare, assignments, ask, opts } = setup(t, 4);
+  for (const a of assignments)
+    Object.assign(a, {
+      depends: [],
+      standalone: true,
+      instructions: "Print message",
+      tools: ["node"],
+    });
+  const p = await prepare();
+  p.status = "running";
+  let retries = 0;
+  const agent: Agent = async (role, c: any, signal) => {
+    if (!c.jobs) return ask(role, c, signal);
+    const results: any = {};
+    if (role === "verifier" && c.jobs[0].task.retryKey) retries++;
+    for (const j of c.jobs)
+      results[j.task.id] =
+        role === "verifier" && !j.task.retryKey
+          ? { runtime: "node", script: "-e" }
+          : await ask(role, j, signal);
+    return results;
+  };
+  await run(s, p, { ...opts, ask: agent, concurrency: 4, verify: pass });
+  assert.equal(p.status, "complete");
+  assert.equal(retries, 1);
+  assert.equal(p.evidence.length, 5);
+  assert.ok(p.evidence.every((e) => e.check.script !== "-e"));
+});
+
+test("sealed FINAL keeps the approved sequence through retries and rejects altered steps", async (t) => {
+  const { repeatProcedure } = await import("./delivery/engine.ts");
+  const { procedureKey } = await import("./delivery/verification-plan.ts");
+  const { prepare } = setup(t, 1);
+  const [source, final] = (await prepare()).tasks;
+  const steps = [{ clicks: ["Open"], output: "Ready" }];
+  Object.assign(source, {
+    verdict: "ok",
+    stage: "done",
+    observation: {
+      ok: true,
+      exit: 0,
+      output: "ok",
+      journey: structuredClone(steps),
+    },
+    approvedSteps: { key: procedureKey(source), steps },
+  });
+  Object.assign(final, {
+    repeatBrowserTask: source.id,
+    failures: 2,
+    escalations: 1,
+    clarification: "repeat",
+    finding: "missing evidence",
+  });
+  assert.deepEqual(repeatProcedure(final, [source, final]), steps);
+  source.observation!.journey![0].output = "Changed";
+  assert.equal(repeatProcedure(final, [source, final]), undefined);
+});
+
+test("autonomous manager redirects repeated investigation once and still requires FINAL", async (t) => {
+  const { s, id, prepare, ask, opts } = setup(t, 2);
+  const p = await prepare();
+  p.status = "running";
+  p.mode = "autonomous";
+  const { usageFile } = await import("./usage.ts");
+  const row = {
+    task: "R-001",
+    role: "analyst",
+    ms: 5000,
+    revision: 0,
+    ok: true,
+    bytes: 500,
+    compactions: 0,
+    tokens: { totalTokens: 300 },
+  };
+  const file = usageFile(s.root, id);
+  writeFileSync(
+    file,
+    [row, row].map((r) => JSON.stringify(r)).join("\n") + "\n",
+  );
+  let redirects = 0;
+  await run(s, p, {
+    ...opts,
+    verify: pass,
+    ask: async (role, ctx: any, signal) => {
+      if (role === "manager") {
+        redirects++;
+        assert.equal(ctx.retryAlert.tokens, 600);
+        assert.equal(ctx.task.id, "R-001");
+        const { appendFileSync } = await import("node:fs");
+        appendFileSync(file, JSON.stringify({ ...row, role }) + "\n");
+        return {
+          action: "inspect",
+          reason: "Inspect the CLI entry point only",
+        };
+      }
+      return ask(role, ctx, signal);
+    },
+  });
+  assert.equal(redirects, 1);
+  assert.equal(p.status, "complete");
+  assert.deepEqual(
+    p.tasks.map((x) => x.stage),
+    ["done", "done", "done"],
+  );
+  assert.ok(p.evidence.some((x) => x.id === "FINAL" && x.review));
+});
+test("pressure is scoped to the task, correction cycle and comparable calls", async () => {
+  const { retryAlert } = await import("./delivery/efficiency.ts");
+  const t: any = { id: "A", revision: 2, stage: "edit", failures: 2 };
+  const row: any = {
+    role: "implementer",
+    task: "A, B",
+    revision: 0,
+    ms: 19000,
+    bytes: 200,
+    ok: true,
+    compactions: 0,
+  };
+  assert.equal(retryAlert(t, [row]), undefined);
+  assert.equal(retryAlert(t, [row, { ...row, revision: 1 }])?.shared, true);
+  assert.equal(retryAlert({ ...t, failures: 0 }, [row, row]), undefined);
+  const peers = ["X", "Y", "Z"].map((task) => ({ ...row, task, ms: 12000 }));
+  assert.equal(
+    retryAlert(t, [...peers, { ...row, ms: 47000 }])?.cause,
+    "slow retry",
+  );
+  assert.equal(
+    retryAlert(t, [{ ...row, compactions: 1 }])?.cause,
+    "context compaction",
+  );
+  assert.equal(
+    retryAlert(t, [row, row, { ...row, task: "A", role: "manager" }]),
+    undefined,
+  );
+});
+test("identical visual instructions travel once per batch without changing saved evidence", async () => {
+  const { handoff } = await import("./delivery/agents.ts");
+  const shared = { description: "position ".repeat(120) };
+  const original = {
+    jobs: ["a", "b"].map((id) => ({
+      task: { id, components: [shared, { id }] },
+    })),
+  };
+  const out = handoff(original);
+  assert.ok(JSON.stringify(out).length < JSON.stringify(original).length);
+  for (const [i, j] of out.jobs.entries()) {
+    assert.deepEqual(out.sharedVisuals[j.task.components[0].visualRef], shared);
+    assert.deepEqual(j.task.components[1], original.jobs[i].task.components[1]);
+  }
+  assert.equal(original.jobs[0].task.components[0], shared);
+});
+test("only bounded display proposals go to Luna and final review stays independent", async () => {
+  const { profile } = await import("./routing.ts");
+  const { displayMismatch } = await import("./delivery/efficiency.ts");
+  const obs = {
+    ok: false,
+    exit: 1,
+    combinedFailure: true,
+    output: 'A → "x" expected "y"',
+  };
+  assert.ok(displayMismatch(obs));
+  assert.ok(
+    !displayMismatch({
+      ...obs,
+      output: obs.output + "\nNo visible button matched",
+    }),
+  );
+  const task = {
+    origin: "planned",
+    integration: { quick: [{}] },
+    acceptance: { change: {} },
+    tools: ["browser"],
+    writes: ["view.html"],
+  };
+  const route = (patch = {}, extra = {}) =>
+    profile(
+      "reviewer",
+      JSON.stringify({
+        task: { ...task, ...patch },
+        quickDiagnosis: true,
+        diagnosisOnly: true,
+        ...extra,
+      }),
+    ).model;
+  assert.match(route(), /luna/);
+  for (const patch of [
+    { origin: "integration" },
+    { failures: 1 },
+    { permissions: ["workspace-write"] },
+    { title: "Payment form" },
+    { services: [{}] },
+    { specialistReview: true },
+  ])
+    assert.match(route(patch), /astra/);
+  assert.match(route({}, { specialistReview: true }), /astra/);
+  assert.match(route({}, { diagnosisOnly: false }), /astra/);
+});
+test("manager sees repeated work across redirects without counting other revisions or earlier plans", async () => {
+  const { repeatedWork } = await import("./delivery/efficiency.ts");
+  const t: any = { id: "A", revision: 1 };
+  const row: any = {
+    task: "A",
+    revision: 1,
+    role: "browserVerifier",
+    ms: 500,
+    tokens: { totalTokens: 25 },
+  };
+  assert.deepEqual(
+    repeatedWork(t, [
+      row,
+      { role: "planReview" } as any,
+      row,
+      { ...row, role: "manager" },
+      { ...row, revision: 0 },
+      { ...row, task: "B" },
+      row,
+    ]),
+    [
+      {
+        role: "browserVerifier",
+        calls: 2,
+        elapsedMs: 1000,
+        tokens: 50,
+        shared: false,
+      },
+    ],
+  );
+});

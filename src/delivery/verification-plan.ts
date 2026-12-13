@@ -1,0 +1,178 @@
+import type { Task, Project } from "./graph.ts";
+import type { JourneyStep } from "./workspace.ts";
+
+export type Integration = {
+  id: string;
+  interfaces: string;
+  changes: string;
+  preserve: string;
+  combined: string;
+  fitLabels?: boolean;
+  quick: JourneyStep[];
+};
+
+export function linkedEdits(tasks: Task[]) {
+  return tasks
+    .filter((t) => t.writes.length && t.depends.length)
+    .map((t) => t.id);
+}
+
+export function attachContracts(tasks: Task[], rows: Integration[]) {
+  const ids = linkedEdits(tasks);
+  if (!Array.isArray(rows) || rows.length !== ids.length)
+    throw Error(
+      "Provide one integration contract for each linked edit: " +
+        ids.join(", "),
+    );
+  for (const id of ids) {
+    const row = rows.find((x) => x.id === id);
+    if (
+      !row ||
+      [row.interfaces, row.changes, row.preserve, row.combined].some(
+        (x) => typeof x !== "string" || !x.trim(),
+      )
+    )
+      throw Error("Incomplete integration contract for " + id);
+    if (
+      !Array.isArray(row.quick) ||
+      row.quick.length > 12 ||
+      row.quick.some(
+        (s) =>
+          typeof s.output !== "string" ||
+          s.output.length > 500 ||
+          !Array.isArray(s.clicks) ||
+          !s.clicks.length ||
+          s.clicks.some(
+            (c) => typeof c !== "string" || !c.trim() || c.length > 100,
+          ),
+      ) ||
+      row.quick.flatMap((s) => s.clicks).length > 64
+    )
+      throw Error("Supply a short combined check with exact labels for " + id);
+    tasks.find((t) => t.id === id)!.integration = row;
+  }
+}
+
+export function describeContract(t: Task) {
+  const c = t.integration;
+  return c
+    ? [
+        "Integration contract · " + c.interfaces,
+        "Changes · " + c.changes,
+        "Keep · " + c.preserve,
+        "Combined check · " + c.combined,
+        ...(c.fitLabels
+          ? ["Check that visible button labels fit their controls."]
+          : []),
+        ...c.quick.map(
+          (x, i) =>
+            t.id +
+            "-Q" +
+            (i + 1) +
+            " · " +
+            JSON.stringify(x.clicks) +
+            " → " +
+            JSON.stringify(x.output),
+        ),
+      ]
+    : [];
+}
+export function verificationPlan(p: Project) {
+  return [
+    "# Verification plan",
+    "Checks are grouped by task. Each group depends on its listed inputs and prerequisite groups. FINAL runs on a fresh result.",
+    ...p.tasks.flatMap((t) => {
+      const a = t.acceptance;
+      const rows = a
+        ? [
+            a.change,
+            ...a.preserve,
+            ...(a.sharedCheck ? [t] : []),
+            ...(a.blueprint ? [a.blueprint] : []),
+          ]
+        : [t];
+      const steps = t.observation?.journey;
+      return [
+        "## " + t.id + " · " + t.title,
+        "Prerequisites · " + (t.depends.join(", ") || "none"),
+        "Files · " +
+          [...new Set([...t.reads, ...t.writes, ...(t.imported ?? [])])].join(
+            ", ",
+          ),
+        "Notes · " +
+          p.items
+            .filter((i) => i.id === t.requirement)
+            .flatMap((i) => i.notes)
+            .join(", "),
+        ...(p.rules ?? [])
+          .filter((r) => r.tasks.includes(t.id))
+          .map((r) => "Decision · " + r.decision),
+        ...describeContract(t),
+        ...(t.rebindReason
+          ? [
+              "Original quick procedure superseded. Full check must cover the combined example. " +
+                t.rebindReason,
+            ]
+          : []),
+        ...rows.map(
+          (r, i) =>
+            t.id + "-V" + (i + 1) + " · " + r.action + " → " + r.expected,
+        ),
+        "Status · " + t.stage + " · revision " + t.revision,
+        ...(steps?.length
+          ? [
+              "### Bound browser steps",
+              ...steps.map(
+                (s, i) =>
+                  t.id +
+                  (s.scenario
+                    ? " · Fresh scenario " +
+                      s.scenario.name +
+                      " · depends on " +
+                      (s.scenario.depends.join(", ") || "all") +
+                      " · "
+                    : "") +
+                  "-B" +
+                  (i + 1) +
+                  " · " +
+                  JSON.stringify(s.clicks) +
+                  " → " +
+                  JSON.stringify(s.output),
+              ),
+            ]
+          : []),
+        ...(t.check && ["node", "python"].includes(t.check.runtime)
+          ? ["~~~~" + t.check.runtime + "\n" + t.check.script + "\n~~~~"]
+          : []),
+      ];
+    }),
+  ];
+}
+
+// An approved procedure can outlive a file edit. A verdict cannot.
+export function reusableSteps(t: Task) {
+  if (
+    t.origin !== "planned" ||
+    t.manualBrowser ||
+    t.finding ||
+    t.escalations ||
+    t.failures ||
+    !t.approvedSteps
+  )
+    return;
+  if (t.approvedSteps.key !== procedureKey(t)) return;
+  return t.approvedSteps.steps;
+}
+export function procedureKey(t: Task) {
+  return JSON.stringify([
+    t.id,
+    t.depends,
+    t.previewEntry,
+    t.action,
+    t.expected,
+    t.acceptance,
+    t.integration,
+    t.tools,
+    t.clarification,
+  ]);
+}

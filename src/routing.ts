@@ -1,0 +1,295 @@
+export type Profile = {
+  model: "gpt-6.3-astra" | "gpt-6-luna";
+  effort: "low" | "medium" | "high";
+  reason: string;
+};
+
+type CatalogModel = {
+  model: string;
+  supportedReasoningEfforts: { reasoningEffort: string }[];
+};
+
+export function integrationWork(task: {
+  origin?: string;
+  integration?: unknown;
+  prerequisites?: unknown[];
+  tools?: string[];
+  writes?: string[];
+}) {
+  const n = task.prerequisites?.length ?? 0;
+  return (
+    !!task.integration ||
+    task.origin === "integration" ||
+    n >= 2 ||
+    (n > 0 && !!task.tools?.includes("browser"))
+  );
+}
+export function specialistReview(task: any) {
+  return (
+    task?.specialistReview === true ||
+    task?.origin === "integration" ||
+    integrationWork(task) ||
+    task.permissions?.length > 0 ||
+    task.services?.length > 0 ||
+    task.writes?.length > 1 ||
+    task.manualBrowser ||
+    task.tools?.some((x: string) => x === "browser" || x.startsWith("mcp:")) ||
+    (task.failures > 0 && !(task.failures === 1 && task.retryKey)) ||
+    task.escalations > 0 ||
+    /\b(?:auth(?:entication|orization)?|payments?|billing|permissions?|credentials?|privacy|secrets?|passwords?|deletion|migration|safety|medical|financial|security)\b/i.test(
+      [
+        task.title,
+        task.outcome?.text,
+        task.instructions,
+        task.action,
+        ...(task.writes ?? []),
+      ].join(" "),
+    )
+  );
+}
+// Only relax the browser and integration flags for the first local proposal.
+// Keep the usual sensitive work and access checks, including explicit overrides.
+export function quickCandidate(task: any) {
+  return (
+    task?.origin === "planned" &&
+    !!task.integration?.quick?.length &&
+    !!task.acceptance?.change &&
+    task.writes?.length === 1 &&
+    !task.failures &&
+    !task.escalations &&
+    !task.correction &&
+    !task.clarification &&
+    !specialistReview({
+      ...task,
+      integration: undefined,
+      prerequisites: [],
+      tools: task.tools?.filter((x: string) => x !== "browser"),
+    })
+  );
+}
+export function profile(role: string, input: string): Profile {
+  const astra = "gpt-6.3-astra",
+    luna = "gpt-6-luna";
+  if (role === "readback" || role === "planningGuide")
+    return {
+      model: luna,
+      effort: "medium",
+      reason: "Restate the current request",
+    };
+  if (role === "Discussing") {
+    let prompt;
+    try {
+      prompt = JSON.parse(input).prompt;
+    } catch {}
+    if (
+      typeof prompt === "string" &&
+      prompt.length <= 160 &&
+      !/\?|\b(?:unsure|maybe|instead|either|conflict|or|why|change|revise|depends)\b/i.test(
+        prompt,
+      )
+    )
+      return { model: luna, effort: "medium", reason: "Short clarification" };
+    return { model: astra, effort: "low", reason: "Interactive discussion" };
+  }
+  if (
+    /^(Writing|Repairing) /.test(role) ||
+    ["planner", "planReview", "manager", "architect"].includes(role)
+  )
+    return { model: astra, effort: "medium", reason: "Project-wide decisions" };
+  let data;
+  try {
+    data = JSON.parse(input);
+  } catch {}
+  const task = data?.task;
+  if (
+    role === "reviewer" &&
+    data?.proof &&
+    data.incremental &&
+    data.comparison?.reviewedPrerequisite &&
+    task?.origin === "planned" &&
+    !data.specialistReview
+  )
+    return {
+      model: astra,
+      effort: "low",
+      reason: "Cross-check linked acceptance examples against a fresh replay",
+    };
+  if (
+    role === "reviewer" &&
+    data?.quickDiagnosis &&
+    data.diagnosisOnly &&
+    !data.specialistReview &&
+    quickCandidate(task)
+  )
+    return {
+      model: luna,
+      effort: "high",
+      reason: "Propose one local fix for an observed display mismatch",
+    };
+  if (role === "isolatedDiagnosis")
+    return {
+      model: luna,
+      effort: "medium",
+      reason: "One isolated regression, approved checks passed",
+    };
+  if (role === "validateRepair")
+    return {
+      model: luna,
+      effort: "medium",
+      reason: "Check one changed line against verified source",
+    };
+  if (role === "reviewer" && data?.linkedBrowser && data.diagnosisOnly)
+    return {
+      model: astra,
+      effort: "medium",
+      reason: "Linked browser diagnosis",
+    };
+  if (role === "regression" && data?.specialistReview)
+    return {
+      model: astra,
+      effort: "medium",
+      reason: "Resolve ambiguous regression example",
+    };
+  if (role === "implementer" && data?.directRepair) {
+    const model = data.editorQuote?.model === "gpt-6.3-astra" ? astra : luna;
+    return {
+      model,
+      effort: "medium",
+      reason: data.editorQuote
+        ? "Lower estimated cost for reviewed local correction"
+        : "Reviewed local correction",
+    };
+  }
+  if (role === "implementer" && data?.retryPressure && task?.failures >= 2)
+    return {
+      model: astra,
+      effort: "medium",
+      reason: "Repeated unsuccessful corrections",
+    };
+  if (role === "browserVerifier") {
+    // A script reused for FINAL must cover both sets of acceptance criteria.
+    // Keep interactive fallback tools on the routine profile unless correcting.
+    if (task?.task?.includeForReplay)
+      return {
+        model: astra,
+        effort: "medium",
+        reason: "Design reusable final walkthrough",
+      };
+    const retry = task?.task?.correction || task?.correction;
+    return retry
+      ? { model: astra, effort: "medium", reason: "Repair failed walkthrough" }
+      : { model: luna, effort: "high", reason: "Prepare browser walkthrough" };
+  }
+  if (
+    role === "regression" ||
+    (role === "reviewer" &&
+      data?.incremental &&
+      !data.specialistReview &&
+      data.task?.origin === "planned")
+  )
+    return {
+      model: luna,
+      effort: "medium",
+      reason: "Scoped correction with approved checks",
+    };
+  if (role === "reviewer") {
+    const senior =
+      data?.specialistReview ||
+      (data?.diagnosisOnly && !data?.routineDiagnosis) ||
+      (data?.jobs ?? [data]).some(
+        (j: any) => !j?.task || specialistReview(j.task),
+      );
+    return senior
+      ? {
+          model: astra,
+          effort: "medium",
+          reason: "Sensitive, linked, uncertain or final review",
+        }
+      : {
+          model: luna,
+          effort: "medium",
+          reason: data?.routineDiagnosis
+            ? "Routine check diagnosis"
+            : "Independent routine review",
+        };
+  }
+  if (data?.jobs?.length)
+    return {
+      model: luna,
+      effort: "medium",
+      reason: "Independent modules with approved briefs",
+    };
+  if (!task)
+    return { model: luna, effort: "medium", reason: "Project inventory" };
+  if (role === "analyst")
+    return {
+      model: luna,
+      effort:
+        integrationWork(task) && (!task.integration || task.correction)
+          ? "high"
+          : "medium",
+      reason: "Investigate current sources",
+    };
+  if (integrationWork(task) && role === "implementer")
+    return {
+      model: luna,
+      effort: task.correction ? "high" : "medium",
+      reason: "Apply the integration brief",
+    };
+  if (task.failures >= 2 || (task.escalations > 0 && task.correction))
+    return {
+      model: astra,
+      effort: "medium",
+      reason: "Repeated failure or manager escalation",
+    };
+  const complex =
+    task.origin === "integration" ||
+    task.correction ||
+    task.clarification ||
+    task.writes?.length > 1 ||
+    task.prerequisites?.length > 0 ||
+    task.tools?.includes("browser") ||
+    task.services?.length > 0 ||
+    input.length > 16000;
+  const reason = complex
+    ? "Linked work, correction or integration"
+    : "Scoped task";
+
+  return { model: luna, effort: complex ? "high" : "medium", reason };
+}
+
+export function supported(models: CatalogModel[], route: Profile) {
+  return models.some(
+    (m) =>
+      m.model === route.model &&
+      m.supportedReasoningEfforts.some(
+        (e) => e.reasoningEffort === route.effort,
+      ),
+  );
+}
+
+// One catalog per CLI process. Never change the user's Codex configuration.
+let catalog: CatalogModel[] | undefined;
+export async function selection(
+  request: (method: string, params: object) => Promise<any>,
+  role: string,
+  input: string,
+) {
+  if (process.env.DELIBERATOR_ROUTING === "configured") return;
+  if (!catalog) {
+    const models: CatalogModel[] = [];
+    let cursor;
+    try {
+      do {
+        const page = await request("model/list", { cursor });
+        models.push(...page.data);
+        cursor = page.nextCursor;
+      } while (cursor);
+      catalog = models;
+    } catch {
+      return;
+    }
+  }
+  const route = profile(role, input);
+  if (supported(catalog, route)) return route;
+}

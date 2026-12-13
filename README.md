@@ -1,0 +1,317 @@
+# Deliberator
+
+Discuss a software idea with Codex in your terminal. Deliberator tracks decisions as you talk and can draft a specification and technical blueprint for people and coding agents.
+
+## Start
+
+The app needs Node.js 24.12 or newer and a signed-in Codex CLI. On Linux, both `node main.ts` and `./deliberator` can fall back to the Node runtime bundled with ChatGPT when your default Node is too old. Check with `codex login status` and use `codex login` if needed. The core app runs without installing packages. The optional local Playwright MCP provider is included with `npm ci`.
+
+```sh
+./deliberator
+```
+
+To discuss a different project, change to its directory and run `/absolute/path/to/deliberator`. The current directory identifies the project. Each line you submit is a turn. At `Queue ›`, you can submit a follow-up while a response is in progress. Deliberator processes queued messages in order. Wait for the full paths under “Documents saved” before opening a new revision. Ctrl+C cancels a running response.
+
+| Command | Action |
+| --- | --- |
+| `/new` | Start fresh while keeping project and personal memory |
+| `/resume` | Select a saved discussion by number, or press Enter to cancel |
+| `/help` | Show examples and the local storage location |
+| `/exit` | Close the app |
+
+## Try a conversation
+
+1. “I want a local notes app. SQLite is decided. Tags are a possibility.”
+2. “What assumptions am I making? Ask one question at a time.”
+3. “Stay in critic mode. What would make us regret this decision?”
+4. “What have we decided, and what is still open?”
+5. “Generate a draft specification and blueprint. Leave unresolved issues visible.”
+
+Adaptive mode combines Socratic questioning, advice and critique. Ask to stay in Socratic, advisor, critic or adaptive mode. Hybrid context allows relevant repository inspection. Say “Use repository mode” for grounded analysis or “Use conversational mode” to discuss supplied material only. The client requests a read-only Codex sandbox. Context selection is a conversational feature, not a filesystem isolation guarantee.
+
+## From the first idea to both files
+
+**Understand first, then execute efficiently within the approved scope.** The discussion retains earlier examples, questions and diagrams. The recap separates decisions from alternatives and consequences. Both document writers receive both sides of the discussion. Planning and independent review can check the original exchanges cited by the documents and active notes. Keeping this detail can increase token use before implementation.
+
+After approval, each specialist receives the relevant work, linked decisions and checks. A different test in the blueprint travels with the requirement alongside its specification check. Reusing an earlier analysis or repeating a check should save work without changing what counts as success.
+
+Deliberator restates new requests before acting. Reply **yes** to confirm the meaning, **no** to explain what it missed, or **cancel** to drop the request. You can also give a correction directly. The pending interpretation survives a restart. Read-only questions, navigation and answers to existing approval prompts do not need another round of confirmation. Confirming a change to the plan leaves implementation stopped. When you explicitly ask to start implementation, check the scope and confirm the start separately.
+
+The line above the input shows your current step and the next action. The six steps are discussion, review, documents, planning, implementation and completion. Type **next** when you want to review the discussion. After saving both documents, Deliberator asks whether to plan implementation. Say **yes** to plan or **no** to keep talking. **What’s next?** repeats the current guidance. Navigation never grants access or starts implementation.
+
+The app saves the next step in SQLite. Its discussion prompts focus on the goal, an example, scope and then open exploration. These are prompts to guide the discussion, not proof that your answers are complete. Ask for drafts whenever ready.
+
+1. Say “Generate both documents.” Before the recap, Deliberator asks about unresolved requirements one at a time. For example, when a web app needs a mobile layout, it asks whether to simulate a phone in the browser or test on a real device. Ask “why” for an explanation. Say “leave open” to defer an ordinary question or assumption. Answers are saved separately from approval of the recap. With no idea yet it asks what you want to design.
+2. Correct the recap as often as needed. Say “yes” after checking it, or “keep discussing” to pause drafting. These are ordinary replies. There are still only four slash commands.
+3. The app requests the specification first. It checks for a worked example, scope, numbered requirements, references to your discussion, and an action and expected result for each requirement.
+4. The checked specification is saved as a checkpoint before drafting the blueprint. The blueprint must match the requirement IDs and source references and contain a test for each one. The app publishes the requested pair together after both pass. A specification-only request ends after the first file. A blueprint request requires a checked specification and will prepare one first if necessary.
+5. The app asks for one repair if a draft fails its checks. After an interruption or repeated failure, use `/resume` if needed and say “retry”. The app continues at the saved step. A correction invalidates the earlier review. Revisions preserve prior files.
+
+Document requests and approval use English phrase matching. If a request is missed, use “Generate both documents”, “Write the specification” or “Generate the blueprint”. The app controls the sequence and checks structure. Codex still interprets requirements and writes the prose. The test cases describe how to check the proposed product. Deliberator does not implement that product or run those cases.
+
+## Seeing and checking an idea
+
+New sessions start with their own requirements, decisions and verification choices. Deliberator can reuse project and personal preferences. Previous transcripts stay in their original sessions. Use **/resume** to continue the same work. An excluded test method never selects an alternative.
+
+“Where are we?” reads the current checkpoint directly from SQLite. “What did we discuss last time?” reads the most recently active other session in this project. Neither advances the conversation.
+
+Ask “Show me what happens when I type 8 ÷ 0” or “Draw where we are and what needs to change.” Deliberator uses everyday examples and draws simple flows and choices directly in the terminal. Pictures adapt to the available width and appear again on resume. Ask for text only when preferred.
+
+When asking for documents, try “Generate both drafts and show which decisions still need checking.” Both files include a discussion map. Follow a note link such as N12 to see the reasoning and the original message number. Type “Show message 42” with that number to read the exact prompt locally, even after it leaves the recent conversation. The lookup only works in the same project.
+
+The app flags unlinked decisions and requirements in the current discussion, invalid note references, and differences between numbered requirements such as R-001 or REQ-002 in paired documents. This checks links and identifiers. Read the example and the open choices to verify the meaning. The generated map contains summaries of active session notes and cited project notes, excluding personal notes. Review the files before sharing. Previous revisions stay unchanged.
+
+## Reading the illustrated documents
+
+Compare the [bookmarks specification](examples/bookmarks/SPEC.md) and [blueprint](examples/bookmarks/BLUEPRINT.md) with the [API specification](examples/api/SPEC.md) and [blueprint](examples/api/BLUEPRINT.md). These examples use live test discussions with the source prompt embedded for portability.
+
+Both files include the same architecture and data flow. A Mermaid flowchart is paired with a numbered Markdown table so all connections remain readable without a diagram viewer. Follow a requirement link to see its test, sources, and the flows or screen regions it affects. The blueprint repeats the specified behavior alongside its implementation guidance.
+
+For a visual product, describe the screens and controls in your own words. For example, “A web app with two screens, a library with a narrow folder sidebar and a detail screen.” Each screen has a text sketch, sample content, placement and width rules, interactions, screen states and any requested small-screen behavior. For an API without a user interface, say “backend only, no UI”. This keeps the architecture and omits the page layouts. Check the planned format in the recap before confirming. Exact placement still needs your review if the original idea left choices open.
+
+Session counts cover active non-personal notes from this discussion. Decisions and requirements are categories within that total. The separate memory count covers other available project and personal notes. Each draft preserves distinct earlier sketches from the current discussion, labeled as historical examples. Repeated sketches, earlier document handoffs and sketches from turns containing personal notes are excluded. Existing files are unchanged. Resume the session and ask to regenerate both documents for a new illustrated revision.
+
+## From documents to implementation
+
+Open Deliberator **in the directory you want to change**. Keep the data directory outside the project. Verification runs through Codex in that same workspace or Git worktree. Checks run in place with the permissions of your Codex setup. Only approve plans for trusted projects. Use a separate worktree if you want to keep current edits apart from implementation work.
+
+1. Generate both documents, review the recap and confirm it. If a session predates structured specifications, regenerate both first.
+2. Say **plan implementation**. An analyst inspects the project inventory and selects relevant source files. A planner proposes a graph and a separate reviewer checks it. An invalid or rejected plan gets one automatic revision with its previous draft and review feedback. If review is still open, ask what needs fixing, say **retry planning**, or request a revision. Implementation stays locked until review passes. No product edits happen during planning.
+3. Deliberator asks one setup question at a time. Say **back** to choose requirements, specification or blueprint, or make a correction directly with **Change R-016 to use the desktop browser at a mobile width**. Say **cancel** before entering a change to return to the same planning question. Review the correction and say **yes** to save a new linked pair. The old plan stays locked and the app offers to plan again. Say **show plan** for the full checklist and file assignments, or open `IMPLEMENTATION.md`. Resuming a session returns you to the unanswered question. Ask “Why do you need that?” or “Could we use an existing server?” A question or a refusal leaves the current decision open. Say **yes** to accept just the current request. Confirm any manual setup, such as a test account, administrator-installed software or a physical device. Keep passwords and tokens out of chat. If an installation needs administrator privileges, handle it outside Deliberator. Say **check again** for an automatic check. A reply of “done” cannot override a failed check. To request another plan, say “Revise implementation plan: reuse the existing formatter”.
+4. After the review, say **approve plan** to recheck the environment and authorize editing in the current directory and running checks. The default is autonomous. Approval includes adding necessary supporting tasks. For smaller batches use one of the alternatives below.
+5. The terminal prints the report paths. “Show evidence R-001” retrieves the check results. An integrated journey and independent review must pass before completion.
+
+| Natural-language reply | Effect |
+| --- | --- |
+| back to discussion | Save the current question and return to the project discussion |
+| continue planning | Resume the saved setup conversation |
+| approve ready tasks only | Explicitly start independent work while automatic checks are unresolved. Permission decisions and manual confirmations still have to be completed |
+| approve plan supervised | Authorize one ready requirement and its necessary supporting work |
+| approve plan milestone | Authorize the current group of ready requirements |
+| approve next | Advance by one task or group in the selected mode |
+| approve task R-002 | Select a ready task in supervised mode |
+| implementation status | Read stage, verified outcomes and blockers |
+| show dependencies | List services, required configuration and missing credential names. Add a task ID for one requirement |
+| recheck dependencies | Refresh dependency and permission checks without editing the project |
+| show permissions | See saved permission checks, plan approvals and missing access for each requirement |
+| approve permissions R-002 | Grant only the pending access for this task and resume work |
+| recheck permissions | Refresh the report without starting implementation or changing the plan |
+| show verification tools | Show the most recently checked tools and missing prerequisites per task. Add a task ID to narrow the list |
+| show changes | List files edited per task |
+| show activity | Read the latest events |
+| pause implementation | Finish active steps and stop dispatching, or stop idle monitoring |
+| resume implementation | Resume after a pause or interruption using saved checkpoints |
+| resolve R-002: use the existing date formatter | Give the manager a clarification for a blocked task |
+
+Ctrl+C cancels running work. Use `/resume` and select the session after restarting. The terminal accepts queued messages during execution. Pause and exit requests stop new dispatch while active steps finish. Status replies can be previewed during execution and printed in full when the queue drains. These phrases use English pattern matching. No extra slash commands are needed.
+
+Decisions and planning questions are saved with the plan. Use `/resume` after restarting. Revising the plan starts a fresh approval review. Deliberator distinguishes user-confirmed setup from automatic checks. It flags foreseeable later interruptions separately. Acknowledging a possible future check does not verify its result.
+
+### Scheduling, corrections and evidence
+
+The scheduler prioritizes work that unlocks other tasks. It starts with two workers. After two measured, small handoffs it can run four independent steps in parallel. A failed agent call, a compaction, or a request using at least 70% of its context window reduces new dispatch to one worker until the last four calls are clear. In-flight work finishes. An existing `DELIBERATOR_CONCURRENCY` setting from 1 to 6 overrides this automatic scheduling. An idle analyst can look ahead while an earlier task finishes. Conflicting file assignments are serialized. Editors receive selected source and return exact text replacements. Deliberator checks the path and original content before applying an edit directly to the working tree. It keeps private before/after backups. It does not create commits, install packages, deploy software or automatically roll back an entire run.
+
+### Model selection and handoffs
+
+See [what changed and the calculator results](IMPROVEMENTS.md).
+
+Deliberator checks the models and reasoning levels advertised by the local Codex App Server. Selection applies to the current thread only. If a requested combination is unavailable, Deliberator uses the configured Codex selection for that call. Set `DELIBERATOR_ROUTING=configured` before launch to keep the configured selection for all roles.
+
+| Work | Model | Reasoning |
+| --- | --- | --- |
+| Confirmations, short straightforward clarifications and setup explanations | GPT-6 Luna | Medium |
+| Longer or ambiguous discussion | GPT-6.3 Astra | Low |
+| Specifications, blueprints, planning, plan review and manager decisions | GPT-6.3 Astra | Medium |
+| Project inventory and investigation | GPT-6 Luna | Medium, high for integration |
+| Unresolved technical decisions | GPT-6.3 Astra | Medium |
+| Apply the source-specific integration brief | GPT-6 Luna | Medium, high for corrections |
+| Other edits and designing checks | GPT-6 Luna | Medium for a scoped change, high for linked or complex work |
+| Browser walkthrough design | GPT-6 Luna | High, with Astra medium for scripts reused at FINAL and for corrections |
+| Routine independent review | GPT-6 Luna | Medium |
+| Sensitive, uncertain, linked and final review | GPT-6.3 Astra | Medium |
+
+Corrections, dependencies, multi-file writes, browser or service checks, integration and large handoffs trigger the higher setting for the assigned role. The implementation plan includes instructions alongside each requirement's acceptance criteria. For a reviewed standalone creation, the planner's analysis can be reused when the target is absent, no other files or services are needed and verification uses only a plain runtime. Existing files and linked changes receive their own analysis. Each edit still passes through path and source checks, verification and independent review. Model selection grants no permissions.
+
+### Independent acceptance examples
+
+Before edits start, the plan reviewer supplies an action and expected result for each requirement and FINAL. Changes to existing files also need a distinct example of behavior to preserve. Deliberator checks the entries, records them in IMPLEMENTATION.md and passes them to the editor, verifier and reviewer. An approval without an observation for each example sends the check back for evidence. The reviewer still judges whether the evidence is correct. Old approved plans keep their previous checks until replanned.
+
+When a blueprint adds a different action or expected result, new plans carry it into VERIFICATION_PLAN.md and require a separate observation in the review. An exact match with an existing acceptance example needs only one observation. If a reviewer leaves a field empty, Deliberator first asks them to check the recorded evidence again. Missing evidence still requires verification.
+
+### Sharing verification between documents
+
+A blueprint can adopt its own requirement’s specification check by ID. Deliberator fills in the original action and result, so BLUEPRINT.md remains readable on its own. A reference to another requirement or a conflicting result triggers a draft correction. Any additional behavior still needs its own check. Similar wording alone never merges two tests.
+
+The verifier uses the shared action and result once. If an independent example already covers that exact pair, its observation satisfies the shared check. Otherwise review requires a separate observation for the pair. FINAL still runs independently.
+
+Execution handoffs omit generated paragraphs when the complete requirement or action and result already appear in the same task. Successful browser reviews can refer to an identical layout value by ID and record a repeated button press with its count. The underlying evidence remains in the project history. Failed checks, diagnosis and specialist escalation bypass these browser reductions.
+
+### Integration handoff
+
+The planner records shared decisions once with reasons and the IDs they apply to. For example, a set of pages can use a common layout decision. Each page receives that decision, while an unrelated background job does not. A grouped request includes one copy per decision.
+
+Luna reads the current files and receives the verified findings of direct prerequisites. If it identifies an unresolved technical choice, Astra receives a focused question, the relevant requirements and decisions, and up to six short excerpts selected from files already in scope. The controller checks that the quoted landmarks exist. A gap the specialist cannot resolve goes to the manager. For integration work, a separate Luna editor receives ordered changes and any specialist direction. File changes invalidate stale instructions.
+
+A separate reviewer checks actual verification evidence. Planning can flag a task for specialist review in any language. Routine checks use Luna. Sensitive work, complex integrations, failed checks and the final journey go to Astra. An uncertain routine review requests a second assessment. Agents cannot expand permissions or accept a missing observation. If a specialist is still unsure, the manager must resolve the issue before completion.
+
+The project register is regenerated from saved state. Approved decisions last for that plan. A finding from a completed task is reused only while its revision and file fingerprints still match. Changes reopen affected checks. The register is local to one project and plan.
+
+### Reusing the approved project description
+
+New sessions save the checked blueprint alongside the specification. After verifying the saved documents and decisions still match the approved pair, planning joins behavior, design and tests by requirement ID. Both sets of source links are preserved. The tool inventory uses a smaller view without page geometry, while the planner and reviewer receive the layouts. The reviewer receives one copy of each distinct environment profile. Sessions without a stored blueprint still use the original Markdown documents.
+
+For a repeatable browser walkthrough the first verification brief includes the final worked example and interaction requirements. The browser driver runs the worked example as one ordered sequence before the remaining checks. It requires actual interactions and reads a fresh display value at each checkpoint. The final stage repeats the steps on a new page and has its own verdict. A check that omits an essential step still needs correction. Once script design starts, an incomplete script or interrupted browser tool call returns an explicit failure. An approved replay that cannot use its original local browser setup pauses for that setup. Neither case silently starts a second interactive walkthrough. Pages outside the scripted driver’s scope can still use the interactive verifier.
+
+### Integration and reusable checks
+
+Before approval the plan reviewer supplies an integration contract for each assignment that writes files and depends on another assignment. It records the interfaces, changes, existing behavior to keep and a combined example. For one approved write target, the controller can prepare the handoff from the reviewed contract if the target and shared inputs still match planning and every prerequisite has a current verified result. An analyst checks missing information, changed inputs or unresolved questions. Short files are supplied in full. If excerpts leave the editor blocked, the controller retries once with complete assigned files within the context limit.
+
+Open the verification plan link in the implementation report to see each task's checks, input files, dependencies and linked decisions. IDs ending in V plus a number identify acceptance examples. Q steps are quick checks and B steps are browser checkpoints recorded after binding to the actual interface.
+
+On supported local pages with buttons and an output element, a short sequence of visible labels and expected text can run before designing the complete walkthrough. When the contract calls for label fit, this also checks for overflowing labels. A mismatch goes to diagnosis. A confirmed faulty procedure requires a corrected check of the same behavior. Node and Python verification scripts are instructed to exercise the combined example first. Other interfaces continue through the available browser, MCP or manual checks.
+
+A change reopens the affected tasks and downstream tasks. Local HTML script and stylesheet references are tracked alongside declared files and imports. Checks sharing one task or continuous browser state run together because earlier interactions can affect later results. The controller can reuse reviewed steps when their task contract is still valid. Each reopened task needs new observations and review. FINAL still runs independently.
+
+### Grouped implementation and recovery
+
+In autonomous mode the scheduler can combine up to four independent new modules (six when recent calls are metered and show low context pressure) with the same plain runtime in a single request per role. This is limited to reviewed standalone briefs with separate target files, no dependencies, no extra permissions and no prior failures. Related jobs share linked notes. Each edit stays confined to its own file, and each check runs separately. Every outcome still receives its own review decision. A failure leaves successful siblings alone. Usage lists the participating IDs together and counts the shared call once.
+
+For a failed automated check an independent reviewer diagnoses the problem. A product defect goes to editing, a faulty check or missing evidence goes back to verification, and unavailable access returns to setup. Ambiguous problems and repeated verification failures go to the manager. Repeated corrections and escalations can select Astra medium. On supported button-driven local pages the approved plan may designate a browser task to repeat at FINAL. The controller replays only the recorded clicks and expectations from a reviewed task on a fresh page. The new observations require independent review. When diagnosis identifies a product defect on the first attempt, the controller can reuse the same browser steps once after an edit in the same run. It starts from a fresh page and requests a new review. A faulty check needs a new procedure.
+
+After completion, use the existing `resolve R-001: describe what you observed` action with the affected requirement ID to report a discrepancy. Deliberator reopens that requirement and its dependents, then checks the report before making changes. New requirements still belong in a document revision.
+
+### Direct corrections
+
+For a first, unambiguous product defect, the reviewer can identify one exact piece of text in a single approved file. The controller checks the file version and uniqueness of that text. If eligible, the editor receives the correction directly. An edit that widens the target returns to investigation. A change across handlers or files, an uncertain issue, or a task flagged for specialist review requires further investigation. The original verification procedure can run again after a product correction, including when a reviewer spots a defect in a completed browser run. Every repair still needs new observations and review.
+
+### Avoiding repeated work
+
+When a plan review identifies specific tasks or sections to fix, the planner can change only those parts. The controller checks the merged plan and requests another independent review. A broad rejection can still require a new draft.
+
+During implementation, compatible independent tasks can share a correction request. A confirmed problem in identical check scripts can share a diagnosis within the run. Each task still needs its own observations and approval. The reviewer gets one field per example. When an approval omits observations, the controller requests a corrected report. A manager retry also reuses the recorded evidence while the inputs are unchanged. A genuine evidence rejection still requires a new check.
+
+The terminal flags a third call for the same task and role and summarizes measured session usage at the end. No spending limit is required.
+
+### Estimated costs
+
+Deliberator estimates API-equivalent USD costs automatically. [OpenAI standard rates](https://developers.openai.com/api/docs/pricing/) checked December 13, 2026 are stored locally for short context. Per million uncached input, cached input and output tokens respectively, Astra 6.3 costs $8, $0.40 and $40. Luna 6 costs $0.10, $0.01 and $0.50. These estimates exclude subscription pricing, credits and non-token fees. The CLI shows coverage when some calls cannot be priced. Old log entries with model and token counts use the published snapshot. Recorded estimates retain their original rates. To override the table, set the optional environment variable `DELIBERATOR_PRICES` to a JSON object keyed by model ID. Each entry supplies numeric `input`, `cached` and `output` prices per million tokens. Cached input is deducted from the regular input count. Missing rates or measurements and unsupported cache write pricing leave the total unavailable. The manager receives measured estimates and counts by role when it investigates a blocker. For a direct correction the controller compares eligible editor prices using the same approximate input size and a 500-token output estimate. This estimate sets no response limit. The less expensive eligible editor is preferred, subject to model availability and configured routing. Missing prices keep the default editor. Specialist review and verification remain mandatory where required.
+
+### Agent context and usage
+
+Say **show usage** during a session. The implementation folder contains **USAGE.md**, with totals by role, model and reasoning setting and the sequence of handoffs, including retries. The local session log under `DELIBERATOR_HOME` records measurements and field names, without copying prompts or replies. Token counts come from the last cumulative Codex usage update for each fresh thread. Cached input is included in input. The peak is the largest reported single request relative to its window. Calls with no usage event are counted separately from measured calls. Agent time can overlap.
+
+Each specialist starts with its assigned outcome, relevant design and notes, prerequisite results, selected files and any correction. Duplicate fields are removed from the outgoing copy. Planning and final integration cover the whole project. Scheduling uses measurements directly, without calling a model to monitor the other agents or requiring a token allowance. The project manager model still handles exceptions.
+
+For compatible static pages with buttons and a single output, Playwright MCP inspects the local preview. During an approved replay, the bundled Playwright driver runs the early combined check on its own page. Only a successful check unlocks the complete walkthrough. The driver accepts only the controller's local static preview, blocks external requests and can run up to six independent scenarios at once, depending on CPU and available memory. Longer scenarios start first. Each uses a separate browser context. Results stay in the original order. Repeated actions still produce real clicks. Configured external providers and other interfaces keep their existing verification paths.
+
+The main journey always runs. For a reviewed procedure, a named independent scenario can retain its evidence if the shared inputs, scenario definition and all its declared independent module revisions still match. Unknown dependencies, changes to shared files and FINAL require fresh execution. The verification report labels reused evidence. All scenarios remain subject to review.
+
+The editor receives a larger or smaller source window based on successful handoff sizes in this project. Deliberator uses numeric measurements from up to eight earlier project sessions. It does not import their text. When the reviewer supplies a certain, exact, single replacement within the approved write set, the controller checks the file snapshot and unique anchor before applying it. Ambiguous changes require investigation. Every edit still requires fresh evidence and review.
+
+### Manual browser checks
+
+When the approved documents require manual browser verification, the plan identifies the affected outcomes and final journey. For responsive web layouts, desktop browser emulation can cover phone-sized screens and taps. Reports label these results as emulated. Explicit physical-device requirements still need a device or a change to the reviewed documents. Say “use desktop responsive mode” to revise mobile checks, or “return before planning” to discuss the documents. Retries keep revisions for the same document pair. Confirming access does not count as a verification result.
+
+For a static site the plan can name an HTML entry such as `calculator/index.html`, even inside a larger Node repository. Deliberator serves that directory with its built-in Node HTTP server on an available loopback port. The interactive terminal prints a preview URL while awaiting a manual check. The URL can change between checks. A phone cannot reach your computer’s loopback address directly. Use a trusted port forward or serve the same files locally on the phone. A configured local `DELIBERATOR_PREVIEW_URL` takes precedence.
+
+Follow the actions and expectations in `VERIFICATION.md`. Report the actual result in the terminal, for example `manual result R-014 pass Desktop Chrome 1280x800 and mobile Safari 390x844, opened the page and saw readable rounded controls on both.` Use `fail` with the observed problem for a correction. Deliberator checks the file snapshot before recording the observation and sends passing reports to independent review. Changes invalidate affected results.
+
+### External dependencies
+
+Planning looks for services such as payment providers, databases, storage and messaging in the specification, blueprint and selected project sources. It also collects package names from package.json, common environment variable references in code, and variable names from root .env.example, .env.sample and .env.template files. This is a bounded scan. Review dynamically configured integrations and any proposed variable names in IMPLEMENTATION.md.
+
+Say **show dependencies** or **show dependencies R-001** to see each task’s required and optional services, credential names, other settings and affected downstream tasks. VERIFICATION.md also includes this assessment. A fixed Codex command checks whether named variables are nonempty and returns only presence flags. Planning never calls the service to test a login. A present variable does not establish that the account is authorized or the service is reachable.
+
+Missing required configuration pauses the affected task before edits. Independent branches continue. Optional integrations do not block work. Configure test credentials outside chat in the environment used to launch Deliberator. Private dotenv files are not loaded by the checker. If you change exported variables in another shell, restart Deliberator from that shell and use `/resume`. Say **recheck dependencies** and then **resume implementation**. Keep secrets out of source, documents and command output. Exact matches for known credential values are filtered from captured verification output, but encoded values or project-specific secret stores may escape filtering.
+
+### Verification tools and permissions
+
+Planning checks whether Deliberator can edit assigned paths and whether Codex can read the workspace and run commands. For checks that need a local server, it tries opening and immediately closing a temporary loopback port. It checks the configured network policy without contacting external services. Access to specific services and MCP authorizations may remain unconfirmed until use.
+
+Say **show permissions R-001** to inspect a task. **Approve plan** authorizes the listed access for each task. Supervised and milestone modes still control when tasks run. Deliberator uses the selected profile only in the verification process, which ends after the check. It leaves global Codex settings unchanged. The saved plan retains approval for retries and rechecks of that same task.
+
+- **Workspace-write** lets verification commands write across the workspace, for example to create build output.
+- **Local server** can require command networking so a browser can reach the project. **This also permits outbound connections** under the selected network policy. To avoid requesting server startup for a browser check, provide an existing local preview URL before planning.
+- **External network** allows commands to reach external services subject to Codex policy. The verifier is instructed to make only approved read-only test calls. The profile does not restrict traffic to an individual endpoint. Service permissions and credentials are separate.
+- **Browser and MCP tools** are listed per task. Provider policies and additional authorization requirements still apply.
+
+Deliberator tests temporary permission profiles using fixed checks during planning. Project commands run only after approval. Deliberator does not select full access or replace custom profiles. If Codex denies a permission, the task stays blocked. Say **recheck permissions** after correcting the environment, then **resume implementation** to retry.
+
+If a task later needs more access, it pauses while independent work continues. Inspect the request and say **approve permissions R-001** to grant the pending access for that task. Ordinary resume does not grant permissions. Decisions and verification profiles are recorded in the implementation reports.
+
+During **plan implementation**, the verification manager asks Codex which MCP tools it can see. The analyst and planner use the repository, specification and blueprint to select checks for each outcome and the final journey. The plan lists required tools and missing prerequisites. The manager checks again during task analysis and before verification. Availability means a tool was found. Permissions and runtime behavior are tested when the check runs.
+
+- For local behavior, Codex app-server runs a Node or Python script with `command/exec` in the project directory. A check can use project commands and installed dependencies. Scripts time out after 60 seconds.
+- Automated web interface checks use a Playwright-compatible MCP server. Deliberator prefers a configured provider with `browser_navigate` and `browser_snapshot`. As a fallback, run `npm ci` in Deliberator and have Chrome or Chromium on PATH. The fallback launches a headless browser for the session without changing global Codex settings. Approval of the plan includes local browser navigation and ordinary interactions like clicks and form input. Plain HTML projects with a root `index.html` and no `package.json` get a temporary local preview of their actual files. For a running development server, set `DELIBERATOR_PREVIEW_URL=http://127.0.0.1:5173` to its actual address before starting Deliberator. Otherwise the verifier can try the project’s own startup command if Codex permits it. Playwright may write snapshots under `.playwright-mcp/`.
+- Plans can require specific commands, npm packages, environment variable names and MCP tools. Discovery checks variable presence only. A tool check needs recorded successful calls from Codex, plus independent review of the observed behavior. Browser checks require local navigation and a recorded inspection of the page after the last interaction. Additional permission requests, unavailable tools and missing dependencies can block verification.
+
+Say **show verification tools** to see saved readiness. If a tool is missing, provide it and say **resume implementation**. Unrelated branches can finish while the affected task waits. A command exit code or a claim of success alone cannot complete a requirement. The reviewer checks the evidence against the original acceptance criteria.
+
+Ordinary failures return to editing with the action, expected result and observations. Repeated failures or missing prerequisites wake the manager. It can reuse work, insert a supporting task, request analysis, retry, route a correction or ask for help. Dependencies are checked for cycles. Added tasks inherit the original requirement. They do not increase the number of user outcomes. Independent branches continue when a different branch is blocked. Changes to approved documents or decisions require a fresh reviewed plan.
+
+The app watches a completed interactive session while it is open. Changing a mapped input invalidates affected evidence, reopens the corresponding requirements and their dependents, and reruns the final journey. Previously approved work can be edited automatically if rechecking fails. Pause before making unrelated changes that you do not want automatically corrected. Closed sessions do not run in the background. Resuming checks for changes made while closed. Impact analysis uses declared files, task relationships and common static local imports. List dynamic dependencies, assets, configuration and shared files explicitly when reviewing the plan. Unmapped dependencies can be missed. Tasks sharing a file may both be rechecked.
+
+### Reporting a problem after completion
+
+Use the existing **resolve** message with the requirement ID and what you saw. For example, **resolve R-002: On a fresh page click Open, Save. Expected output "Saved", observed "Pending".**
+
+Deliberator reopens the requirement and its dependents. It runs their approved checks on the current files. During a correction, every affected browser scenario runs again, even if an edit restores an earlier version of a file. Unrelated outcomes keep their approvals.
+
+For supported local button pages, a fresh-page instruction with known, comma-separated labels and one explicit expected display can become a check directly. If the saved suite passes, Deliberator checks for missing coverage. It can request a single new example for less structured reports. An independent example needs the local browser driver. For a Node or Python check, an additional script must stay within the existing runtime and permission scope. New examples enter the registry after review. Manual checks still need human observations.
+
+After a fresh failure, an earlier exact replacement can run again only if it matches the failed file state and would restore the approved fingerprint of all watched files. For an isolated one-line change, Luna checks the cause against the failed example and approved source before an edit. When all approved scenarios pass and only the explicitly reported example fails, Luna can diagnose that example separately. Broader linked browser failures go directly to Astra.
+
+If the watched files return to their approved state, Deliberator compares the fresh walkthrough with the approved procedure and observations. The reviewer gets the starting display, buttons pressed and resulting display for each checkpoint. The full record stays in the verification report. The shorter handoff requires matching layouts, script order and resource statuses. Rejection, missing coverage or uncertainty triggers a full review.
+
+A local diagnosis can use a smaller source excerpt and an earlier approval. Uncertainty, sensitive work and disputed findings can trigger a specialist review. The final journey has its own fresh run and review. Elapsed time in the correction report includes pauses until completion.
+
+### Reports and limits
+
+The app stores implementation checkpoints in SQLite. It writes the following reports to `~/.deliberator/implementation/<session>/<run>/` by default.
+
+- `KNOWLEDGE.md` links the goal, shared decisions, supporting messages, task instructions and verified findings.
+- `CORRECTIONS.md` follows each post-completion report through verification and review, including retries, elapsed time, token counts, compactions and estimated costs.
+- `REGISTRY.json` records approved check versions, their file fingerprints, review decisions and browser steps or scripts.
+- `USAGE.md` lists the models, estimated API costs and information passed to each call.
+- `COMPONENTS.json` maps approved tasks, interfaces, decisions, dependencies and verified revisions.
+- `PERFORMANCE.md` records measured usage, elapsed time, repeat requests, accepted handoff sizes and controller actions.
+- `IMPLEMENTATION.md` tracks the graph, file scopes, original decisions and changes to the route.
+- `VERIFICATION_PLAN.md` maps checks to the work and lists bound procedures.
+- `VERIFICATION.md` records scripts, file fingerprints, captured results, reviews and superseded evidence.
+- `COMPLETION.md` reports current coverage, unresolved work and the final outcome.
+
+The files are regenerated from saved state. Edit the plan through the discussion. Selected source, reports of failures and observed output can be sent to Codex. Reports and backups may contain sensitive project content. Keep them private. Workers use separate short-lived Codex conversations. Input is bounded, so large files and large assignments may need smaller tasks. Hidden paths, symbolic links, generated directories, some sensitive file types and binary edits are excluded. The initial workflow targets text-based projects with locally runnable checks. Work that requires remote services, desktop automation, unavailable browser tooling or expanded permissions may need human intervention.
+
+## Storage and privacy
+
+Deliberator stores plaintext SQLite history in `~/.deliberator/history.sqlite` and numbered revisions in `~/.deliberator/documents/<session>/<revision>/`. Set DELIBERATOR_HOME to change the storage directory. Keep it outside shared or tracked folders. The app prints the paths to SPEC.md and BLUEPRINT.md. A revision creates new files, preserving your edits to old copies. Review generated content before relying on it.
+
+Each model request launches a local Codex app-server process and uses your configured Codex account. Discussion requests include the session opening, earlier transcript, recent messages with illustrations, active notes, the current session’s drafts, and the opening and last four messages of the most recently active other session in this directory. Document requests include the current transcript, non-personal notes and current drafts. Very long inputs can exceed the model’s context limit. Repository inspection can supply additional content. Avoid including private material you do not want sent to Codex.
+
+Prompts are saved before a request. Responses, mode changes and model-extracted notes are recorded on successful completion. SQLite keeps a local copy of the full transcript. Ask to review or correct notes if the model misclassifies something. Retiring a note preserves its history. Personal preferences carry across projects, project decisions across sessions in one directory, and exploratory notes stay in one session.
+
+## Development
+
+With Node 24.12 or newer and Codex CLI available, run `node --test src/test.ts src/*.test.ts`. Tests use real Codex workspace commands and tool discovery with simulated agent replies. With npm installed, run `npm ci` and `npm run check` for static checks.
+
+### Planning and verification recovery
+
+A plan interrupted during review keeps its generated inventory, proposal and pending example corrections in the session database. Retrying planning checks the current documents, planning inputs, available tools and source excerpts before reusing a matching draft. A timeout or disconnect during either review attempt triggers one automatic retry. Review approval and execution permissions are still required. Finishing the plan clears the temporary checkpoint.
+
+For a local static button-driven application, the desktop verifier records page height, viewport height, vertical scroll position, bottom control bounds after scrolling down, and the original top controls after scrolling up. It restores the initial position. It also reports the widest observed output and its internal scroll position. Other drivers may need different checks.
+
+When a single counted button entry should display exactly the repeated text, the browser procedure can use `@repeat(N):label` and `@repeatedInput`. The driver expands both from the same bounded count and compares against the real output. A literal expectation remains literal. A reviewed local sequence assigned to FINAL runs again on a fresh page. The controller checks the observed sequence against the approved steps, including after a retry.
+
+The controller rejects empty test scripts and standalone interpreter flags before execution. Compatible affected tasks can request replacement scripts together. Each task still runs and reviews its own evidence. A failed product assertion remains a separate issue.
+
+### Autonomous execution and retry monitoring
+
+After approval, Deliberator prepares the relevant blueprint section and visual references once per requirement for the current run. It refreshes file contents, decisions, findings and verified dependency facts as the work progresses. In a grouped request, matching visual descriptions of at least 160 characters can travel once in `sharedVisuals`. Each job retains its own ordered references. The browser receives the same scoped task information, with exact duplicate design and test text removed. Saved documents and raw observations stay intact.
+
+On the first automated browser check of a planned integration, Luna can propose a single-line correction for an observed display mismatch. The task must have an approved example and one assigned file. Sensitive work, explicit specialist requests, additional permissions, services, manual checks and ambiguous findings remain with specialists. The controller checks that the proposed source fragment is unique and current. If a local correction cannot be established, Astra receives the full diagnosis request. Applying a change still requires fresh verification and independent review. This routing uses the existing model availability and configuration rules.
+
+In autonomous mode the scheduler checks for pressure before another investigation, edit or verification request. It can wake the manager before a third attempt, after context compaction, or before repeating an unusually slow request. With three or more comparable successful calls, the slow threshold is three times the median with a 45-second minimum. Otherwise it is two minutes. These automatic thresholds apply between requests. A long first call can finish normally. An exact pending repair ticket can proceed directly.
+
+The manager receives the affected task, prior finding, call count, elapsed time, token usage and an indication of shared requests. A manager decision starts a new retry window for the task. Unrelated ready work stays eligible. Look for `Manager redirect` in the performance report. Manual checks, access approvals, independent review and FINAL remain in force. No user spending limit is required.
+
+When the same revision returns to the manager, it also sees the last three directions for that revision and totals for repeated roles across earlier interventions. This keeps a series of short retries visible even if each individual request finishes quickly. Changing the plan or revision separates the histories.

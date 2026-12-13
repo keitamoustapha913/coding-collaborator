@@ -1,0 +1,312 @@
+import { dirname, basename, join } from "node:path";
+import { existsSync } from "node:fs";
+import type { Task, Project } from "./graph.ts";
+import type { ManualStep } from "./briefing.ts";
+import { safePath } from "./workspace.ts";
+import { webTask, needs } from "./environment.ts";
+
+// Keep the report wording stable so saved plans use the same questions.
+export const browserChecks = [
+  {
+    group: "desktop",
+    setup: "Confirm access to a desktop browser for the local preview.",
+    later:
+      "During verification, perform the planned manual browser checks and report browser, viewport, input sequence, actual result and pass or fail. Repeat affected checks after changes.",
+    question:
+      "Once the app is built, we’ll try it in a browser. Can you open a browser like Chrome or Firefox on your computer?",
+    label: "the desktop browser",
+  },
+  {
+    group: "mobile",
+    setup:
+      "Confirm a touchscreen mobile browser can reach the same app. Use a trusted port forward to the preview or serve the same files locally on the phone. The computer’s localhost address alone will not work on another device.",
+    later:
+      "Repeat the interaction and appearance checks on the touchscreen mobile browser.",
+    question:
+      "We’ll also need to try the app on a touchscreen phone. The preview link on your computer won’t work there by itself. Do you have a way to open the same app on your phone?",
+    label: "the touchscreen phone",
+  },
+  {
+    group: "responsive",
+    setup:
+      "Confirm desktop browser responsive mode with touch emulation is available.",
+    later:
+      "Repeat mobile checks in desktop responsive mode with touch emulation. Record the viewport and mark the results as emulated.",
+    question:
+      "Can you use your computer’s browser to simulate a phone screen and taps in responsive mode?",
+    label: "the simulated phone screen",
+  },
+  {
+    group: "keyboard",
+    setup: "Confirm a physical keyboard is available for the desktop checks.",
+    later: "Check physical keyboard input separately from on-screen controls.",
+    question:
+      "Can you use a physical keyboard to try the app on your computer?",
+    label: "keyboard input",
+  },
+  {
+    group: "devTools",
+    setup:
+      "Confirm browser developer tools are available to inspect application state.",
+    later:
+      "Inspect internal state in developer tools during the specified interaction.",
+    question:
+      "We’ll need to see what’s happening inside the app. Can you open the Developer Tools panel in your browser?",
+    label: "the Developer Tools panel",
+  },
+] as const;
+
+const hardware =
+  /\b(?:(?:physical|real|actual) (?:touchscreen )?(?:mobile )?(?:phone|smartphone)s?|touchscreen (?:mobile )?phones?)\b/i;
+// An exclusion is not an instruction to select a different test method.
+// Only positive statements may supply evidence for a device check.
+export function requestedScope(text: string) {
+  return text
+    .split(
+      /(?:[.!?;\n]|,\s*(?=(?:use|test|check|verify|instead|revise|please)\b)|\b(?:but|instead use|rather use)\b)/i,
+    )
+    .map((part) =>
+      part.replace(
+        /\b(?:no|not|never|without|exclude|excluding|remove|skip|avoid|don’t|don't|rather than|instead of)\b.*$/i,
+        "",
+      ),
+    )
+    .join("\n");
+}
+
+export function requiresPhone(text: string) {
+  return hardware.test(requestedScope(text));
+}
+
+function phoneSetup(text: string) {
+  return (
+    requiresPhone(text) ||
+    /\b(?:phone-local|port forward(?:ing)?|touchscreen mobile browser|on (?:your|a) phone)\b/i.test(
+      text,
+    )
+  );
+}
+
+export function mobileChoice(input: string) {
+  const text = requestedScope(input);
+  if (
+    /\b(?:responsive mode|touch emulation|browser resolution|browser emulation|device emulation|emulat(?:e|ed|ing) (?:a )?(?:phone|mobile)|simulat(?:e|ed) (?:a )?(?:phone|mobile))\b/i.test(
+      text,
+    )
+  )
+    return "responsive";
+  if (requiresPhone(text)) return "physical";
+}
+
+// Older versions logged explicit revisions as questions instead of routing them.
+export function missedRevision(p: Project) {
+  if (p.planFeedback || p.status !== "proposed") return;
+  return p.briefing?.history.findLast(
+    (h) =>
+      /^(?:no[, ]+)?revise (?:the )?implementation plan:/i.test(h.question) &&
+      mobileChoice(h.question) === "responsive",
+  )?.question;
+}
+
+export function browserPolicy(documents: string, feedback: string[]) {
+  const choice = feedback.map(mobileChoice).findLast(Boolean);
+  if (choice === "responsive" && requiresPhone(documents))
+    throw Error(
+      "The reviewed documents specify physical hardware. Say “return before planning” to change the requirement first.",
+    );
+  // Describing a layout does not select a testing method.
+  if (choice !== "responsive") return;
+  const viewport = [...feedback]
+    .reverse()
+    .concat(documents)
+    .map((t) => t.match(/\b([2-9]\d{2})\s*[x×]\s*(\d{3,4})\b/i))
+    .find(Boolean);
+  return (
+    "For mobile checks use desktop browser responsive mode" +
+    (viewport
+      ? " at " + viewport[1] + " × " + viewport[2]
+      : " at a narrow viewport") +
+    " with touch emulation. Report the result as emulated, not physical-device evidence."
+  );
+}
+
+export type BrowserPlan = {
+  staticEntry: string;
+  manualTasks: string[];
+  mobileTasks: string[];
+  keyboardTasks?: string[];
+  developerToolsTasks?: string[];
+};
+export const previewCapability =
+  "The local static button/output browser driver records viewport and control geometry, label fit, colors, document scroll down and back, bottom and top bounds, horizontal overflow, widest output and internal scroll. Specify the user interactions for reachability and any additional measurement needs. Deliberator has a built-in Node HTTP static preview. Set browserPlan.staticEntry to the actual relative HTML path for vanilla HTML/CSS/JS (even under a folder in an existing Node repo). Deliberator serves that directory on 127.0.0.1 with an ephemeral port. No extra executable, project server script, npm install or separate server permission needed. Existing DELIBERATOR_PREVIEW_URL takes precedence. Manual browser checks use the user's browser instead of Playwright. Desktop localhost does not automatically reach a phone. Deliberator automatically generates the manual checklist in VERIFICATION.md from task actions and expectations and records human reports. Use writes=[] for verification-only tasks. All Markdown paths, test files and fixtures are protected. Never add them to writes.";
+
+export function arrangeBrowsers(
+  root: string,
+  tasks: Task[],
+  plan: BrowserPlan | undefined,
+  manual: ManualStep[],
+  responsiveCheck?: string,
+  requirements: { id: string; text: string }[] = [],
+) {
+  if (
+    responsiveCheck &&
+    (manual.some((m) => phoneSetup(m.action)) ||
+      tasks.some((t) => t.origin === "integration" && phoneSetup(t.action)))
+  )
+    throw Error(
+      "Remove the physical phone and connection instructions. " +
+        responsiveCheck,
+    );
+  const writes = tasks.flatMap((t) => t.writes);
+  const known = (file: string) =>
+    writes.includes(file) || existsSync(safePath(root, file));
+  const candidates = [
+    ...new Set(
+      writes.filter(
+        (f) =>
+          /(^|\/)index\.html$/i.test(f) &&
+          !known(join(dirname(f), "package.json")),
+      ),
+    ),
+  ];
+  const entry =
+    plan?.staticEntry?.trim() || (candidates.length === 1 ? candidates[0] : "");
+  if (entry && (!/\.html?$/i.test(entry) || !known(entry)))
+    throw Error("Choose an existing or planned static HTML entry.");
+  const byHand = new Set(plan?.manualTasks ?? []);
+  const assigned = new Set(plan?.mobileTasks ?? []);
+  const mobile = new Set<string>();
+  const hardwareTargets = new Set(
+    tasks
+      .filter(
+        (t) =>
+          t.origin === "planned" &&
+          requiresPhone(
+            [
+              t.action,
+              t.expected,
+              requirements.find((r) => r.id === t.id)?.text,
+            ].join("\n"),
+          ),
+      )
+      .map((t) => t.id),
+  );
+  if (
+    !hardwareTargets.size &&
+    manual.some((step) => requiresPhone(step.action))
+  )
+    throw Error(
+      "Remove device prerequisites that are absent from the approved requirements.",
+    );
+  const responsive = new Set<string>();
+  const keyboard = new Set(plan?.keyboardTasks ?? []);
+  const needsHardware = (text: string) =>
+    /\bphysical keyboard\b/i.test(
+      text.replace(
+        /\b(?:no|without|not|remove|avoid)(?: a| the)? physical keyboard/gi,
+        "",
+      ),
+    );
+  const hardwareRequired = tasks.some(
+    (t) => t.origin === "planned" && needsHardware(t.action + " " + t.expected),
+  );
+  const devTools = new Set(plan?.developerToolsTasks ?? []);
+  for (const id of [...byHand, ...assigned, ...keyboard, ...devTools])
+    if (!tasks.some((t) => t.id === id))
+      throw Error("Unknown browser task " + id);
+  for (const t of tasks) {
+    const multi = /\b(mobile|touchscreen|phone|responsive mode)\b/i.test(
+      requestedScope(t.action + " " + t.expected),
+    );
+    if (
+      responsiveCheck &&
+      (multi ||
+        assigned.has(t.id) ||
+        (t.origin === "integration" && responsive.size))
+    ) {
+      responsive.add(t.id);
+      if (byHand.size) byHand.add(t.id);
+      t.action += " " + responsiveCheck;
+    }
+    if (
+      multi &&
+      byHand.size &&
+      /\bbrowsers?\b/i.test(t.action + " " + t.expected)
+    )
+      byHand.add(t.id);
+    if (
+      !responsiveCheck &&
+      ((hardwareTargets.has(t.id) &&
+        (byHand.has(t.id) || assigned.has(t.id))) ||
+        (t.origin === "integration" &&
+          hardwareTargets.size &&
+          assigned.has(t.id)))
+    ) {
+      mobile.add(t.id);
+      if (byHand.size) byHand.add(t.id);
+    }
+    // Keyboard events can be dispatched in a browser. A planner's task
+    // assignment alone cannot turn that behavior into a hardware requirement.
+    if (!hardwareRequired) keyboard.delete(t.id);
+    else if (needsHardware(t.action)) keyboard.add(t.id);
+    if (
+      /developer tools|devtools|inspect the application logic|observe the stored/i.test(
+        t.action,
+      )
+    )
+      devTools.add(t.id);
+    if (t.origin === "integration" && byHand.size) byHand.add(t.id);
+    const browser =
+      byHand.has(t.id) ||
+      mobile.has(t.id) ||
+      responsive.has(t.id) ||
+      webTask(t.writes) ||
+      t.tools?.includes("browser") ||
+      (t.origin === "integration" &&
+        tasks.some((x) => x.tools?.includes("browser")));
+    if (!browser) continue;
+    t.manualBrowser = byHand.has(t.id);
+    t.previewEntry = entry || undefined;
+    t.tools = t.manualBrowser
+      ? needs(t.tools).filter((n) => n !== "browser")
+      : needs(t.tools, ["browser"]);
+    if (entry) {
+      t.reads = [...new Set([...t.reads, entry])].filter(
+        (f) => !t.writes.includes(f),
+      );
+    }
+  }
+  const ids = tasks.filter((t) => t.manualBrowser).map((t) => t.id);
+  if (ids.length) {
+    const groups = { desktop: byHand, mobile, responsive, keyboard, devTools };
+    for (const kind of ["setup", "later"] as const) {
+      for (const check of browserChecks) {
+        const tasks = ids.filter((id) => groups[check.group].has(id));
+        if (tasks.length) manual.push({ kind, tasks, action: check[kind] });
+      }
+    }
+  }
+  return tasks
+    .filter((t) => t.manualBrowser || t.tools?.includes("browser"))
+    .map((t) => ({
+      id: t.id,
+      method: t.manualBrowser ? "manual browser" : "Playwright MCP",
+      preview: previewDescription(t.previewEntry),
+      mobile: mobile.has(t.id),
+      responsive: responsive.has(t.id),
+      keyboard: keyboard.has(t.id),
+      developerTools: devTools.has(t.id),
+    }));
+}
+export function previewDescription(entry?: string) {
+  if (process.env.DELIBERATOR_PREVIEW_URL)
+    return "Existing local preview via DELIBERATOR_PREVIEW_URL";
+  if (!entry) return "Use project startup tools or a configured local preview";
+  return (
+    "Deliberator starts a Node HTTP server for " +
+    dirname(entry) +
+    " on 127.0.0.1 at an available port and serves /" +
+    basename(entry) +
+    "."
+  );
+}

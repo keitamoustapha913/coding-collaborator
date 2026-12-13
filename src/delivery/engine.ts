@@ -1,0 +1,2026 @@
+import {
+  reportedSteps,
+  replayProof,
+  comparison,
+  covered,
+  addition,
+  correctionContext,
+  finishCorrections,
+  candidate,
+  register,
+} from "./corrections.ts";
+import { experience, samples, adapt, readyBrief } from "./performance.ts";
+import { scenarioImpact } from "./performance.ts";
+import { procedureKey, reusableSteps } from "./verification-plan.ts";
+import {
+  displayMismatch,
+  checkKey,
+  costMonitor,
+  Diagnoses,
+  retryAlert,
+  repeatedWork,
+} from "./efficiency.ts";
+import {
+  editorSources,
+  restoredRepair,
+  lineProposal,
+  localRepair,
+  managerCosts,
+  editorQuote,
+} from "./repairs.ts";
+import { excerpts, knowledgeFor } from "./knowledge.ts";
+import {
+  integrationWork,
+  specialistReview,
+  quickCandidate,
+} from "../routing.ts";
+import { groupFor, rendezvous } from "./groups.ts";
+import { capacity, readings, usage } from "../usage.ts";
+import { mergeServices, redact } from "./services.ts";
+import { required } from "./permissions.ts";
+import {
+  execute,
+  environment,
+  exercise,
+  captureLayout,
+  needs,
+  webTask,
+  describe,
+} from "./environment.ts";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import type { Store } from "../store.ts";
+import { exampleKeys } from "./acceptance.ts";
+import { handoff, type Agent, type Role } from "./agents.ts";
+import {
+  imports,
+  applyEdits,
+  files,
+  packet,
+  signature,
+  type Check,
+  type Observation,
+} from "./workspace.ts";
+import { event, persist, verifyContract } from "./plan.ts";
+import {
+  watched,
+  insert,
+  invalidate,
+  paths,
+  ready,
+  validate,
+  type Project,
+  type Stage,
+  type Task,
+} from "./graph.ts";
+
+type RunOptions = {
+  manual?: { id: string; snapshot: string; ok: boolean; output: string };
+  ask: Agent;
+  signal: AbortSignal;
+  notify?: (message: string) => void;
+  verify?: (
+    root: string,
+    check: Check,
+    signal: AbortSignal,
+  ) => Promise<Observation>;
+  concurrency?: number;
+  pause?: () => boolean;
+};
+function scope(p: Project, t: Task) {
+  return t.origin === "integration"
+    ? [...new Set(p.tasks.flatMap(watched))]
+    : watched(t);
+}
+
+export function refresh(s: Store, p: Project) {
+  const stale = p.tasks.filter(
+    (t) =>
+      t.snapshot &&
+      t.stage !== "blocked" &&
+      signature(s.project, scope(p, t)) !== t.snapshot,
+  );
+  if (stale.length) {
+    invalidate(
+      p,
+      stale.map((t) => t.id),
+      (msg) => event(p, msg),
+    );
+    for (const t of stale) event(p, t.id + " · inputs changed");
+    persist(s, p);
+  }
+  return stale.length > 0;
+}
+
+function route(t: Task, stage: Stage, issue: string) {
+  t.failedAt = stage;
+  t.finding = issue;
+  t.stage = "manager";
+}
+export function classifyFailure(t: Task, kind: string, issue: string) {
+  if (kind === "environment") {
+    t.previous = "verify";
+    t.failedAt = "verify";
+    t.stage = "blocked";
+    t.waitingForTools = true;
+    t.finding = issue;
+    delete t.check;
+  } else if (kind === "verification" || kind === "evidence") {
+    delete t.check;
+    delete t.approvedSteps;
+    t.finding = issue;
+    if (++t.failures > 1 || t.manualBrowser) route(t, t.stage, issue);
+    else t.stage = "verify";
+  } else if (kind === "product") correction(t, issue);
+  else route(t, t.stage, issue);
+}
+export function replayRequirements(t: Task, tasks: Task[]) {
+  const final = tasks.find(
+    (x) =>
+      x.origin === "integration" &&
+      x.repeatBrowserTask === t.id &&
+      x.depends.includes(t.id),
+  );
+  if (final)
+    return {
+      action: final.action,
+      workedExample: final.expected,
+      acceptance: final.acceptance,
+    };
+}
+// Only reuse the steps, never the result. A new review still decides coverage.
+export function repairProcedure(
+  t: Task,
+  kind: string,
+  replayCoversFix = false,
+) {
+  if (replayCoversFix !== true) return;
+  const prior = t.observation;
+  if (
+    kind === "product" &&
+    t.stage === "edit" &&
+    t.failures === 1 &&
+    !t.escalations &&
+    t.origin === "planned" &&
+    (prior?.exit === 1 || (prior?.ok && prior.exit === 0)) &&
+    prior.journey?.length
+  )
+    return prior.journey;
+}
+export function repeatProcedure(t: Task, tasks: Task[]) {
+  if (t.origin !== "integration" || !t.repeatBrowserTask) return;
+  const prior = tasks.find((x) => x.id === t.repeatBrowserTask);
+  // Retry the sealed procedure even after an escalation. Never fall back
+  // to a new model-authored sequence for an approved browser replay.
+  if (prior?.approvedSteps) {
+    if (
+      prior.approvedSteps.key !== procedureKey(prior) ||
+      JSON.stringify(prior.approvedSteps.steps) !==
+        JSON.stringify(prior.observation?.journey)
+    )
+      return;
+  } else if (t.finding || t.clarification || t.failures || t.escalations)
+    return;
+  if (
+    prior?.stage === "done" &&
+    prior.verdict &&
+    prior.observation?.ok &&
+    prior.observation.exit === 0 &&
+    prior.previewEntry === t.previewEntry &&
+    t.depends.includes(prior.id) &&
+    prior.observation.journey?.length
+  )
+    return prior.observation.journey;
+}
+function correction(t: Task, issue: string) {
+  t.finding = issue;
+  if (++t.failures > 2 || t.origin === "integration") {
+    route(t, t.stage, issue);
+  } else t.stage = "edit";
+}
+function block(t: Task, reason: string) {
+  t.previous = t.failedAt ?? "analyze";
+  t.stage = "blocked";
+  t.finding = reason;
+}
+function context(p: Project, t: Task) {
+  const linked = p.items.filter((i) => i.id === t.requirement);
+  return {
+    id: t.id,
+    title: t.title,
+    origin: t.origin,
+    reads: t.reads,
+    writes: t.writes,
+    action: t.action,
+    expected: t.expected,
+    instructions: t.instructions,
+    integration: t.integration,
+    rebindReason: t.rebindReason,
+    acceptance: t.acceptance,
+    standalone: t.standalone,
+    specialistReview: t.specialistReview,
+    retryKey: t.retryKey,
+    failures: t.failures,
+    escalations: t.escalations,
+    outcome: linked[0],
+    notes: p.notes.filter((n) => linked.some((i) => i.notes.includes(n.id))),
+    prerequisites: p.tasks
+      .filter((x) => t.depends.includes(x.id))
+      .map((x) => ({
+        id: x.id,
+        title: x.title,
+        files: x.writes,
+        stage: x.stage,
+        ...(t.origin === "integration"
+          ? {}
+          : { action: x.action, expected: x.expected }),
+      })),
+    analysis: t.analysis,
+    manualBrowser: t.manualBrowser,
+    previewEntry: t.previewEntry,
+    tools: t.tools,
+    services: t.services,
+    permissions: t.permissions,
+    verification: t.readiness,
+    correction: t.finding,
+    clarification: t.clarification,
+    reason: t.reason,
+    ...(t.origin === "integration"
+      ? {
+          outcomes: p.items.map((i) => ({
+            id: i.id,
+            action: i.action,
+            expected: i.expected,
+            test: i.test,
+            testExpected: i.testExpected,
+          })),
+        }
+      : {}),
+  };
+}
+function manage(s: Store, p: Project, t: Task, result: any) {
+  const { reason, target, action, task: a } = result;
+  if (!reason?.trim()) throw Error("Manager supplied no rationale");
+  const other = p.tasks.find((x) => x.id === target);
+  const log = (msg: string) => event(p, msg);
+  if (action === "insert" && a && t.origin !== "integration") {
+    const child = insert(
+      p,
+      t,
+      {
+        id: "",
+        tools: needs(a.tools),
+        services: mergeServices(a.services),
+        permissions: required(a.permissions),
+        title: a.title,
+        reads: a.reads,
+        writes: a.writes,
+        depends: a.depends,
+      },
+      a.action,
+      a.expected,
+      s.project,
+    );
+    child.reason = reason;
+    log(child.id + " added before " + t.id + " — " + reason);
+    t.stage = "analyze";
+  } else if (action === "reuse" && other && other !== t) {
+    const changed = {
+      ...t,
+      depends: [...new Set([...t.depends, other.id])],
+      reads: [...new Set([...t.reads, ...other.writes])],
+    };
+    const graph = p.tasks.map((x) => (x === t ? changed : x));
+    validate(
+      s.project,
+      graph,
+      graph.map((x) => x.id),
+    );
+    Object.assign(t, changed);
+    t.stage = "analyze";
+  } else if (action === "inspect")
+    t.stage = t.origin === "integration" ? "verify" : "analyze";
+  else if (action === "retry") {
+    // A rejected check needs fresh evidence. A malformed approval only
+    // needs a new report. The review stage rechecks the file signature.
+    t.stage =
+      t.failedAt === "review" &&
+      !t.manualBrowser &&
+      t.retryKey !== "coverage-format"
+        ? "verify"
+        : (t.failedAt ?? "analyze");
+    if (t.stage === "verify") delete t.check;
+  } else if (action === "correct" && other && other.origin !== "integration") {
+    invalidate(p, [other.id], log);
+    if (other !== t)
+      t.stage = t.origin === "integration" ? "verify" : "analyze";
+    other.stage = "edit";
+    other.finding = reason;
+  } else {
+    block(t, reason);
+    return;
+  }
+  t.finding = reason;
+}
+
+function approvedContext(s: Store, p: Project) {
+  const spec = s.flow(p.session).spec!;
+  const body =
+    s.drafts(p.session).find((d) => d.name === "BLUEPRINT")?.markdown || "";
+  const cache = new Map<string, ReturnType<typeof select>>();
+  function select(t: Task) {
+    const section = body
+      .split("## " + t.requirement + "\n")[1]
+      ?.split("\n## ")[0];
+    const visuals = spec.visuals;
+    return {
+      design: t.requirement ? section : spec.details,
+      components: visuals?.connections.filter((e) =>
+        e.requirements.includes(t.requirement),
+      ),
+      pages: visuals?.pages.filter((page) =>
+        page.rows.flat().some((r) => r.requirements.includes(t.requirement)),
+      ),
+    };
+  }
+  return (t: Task) => {
+    if (!cache.has(t.requirement)) cache.set(t.requirement, select(t));
+    return {
+      ...context(p, t),
+      knowledge: knowledgeFor(s.project, p, t),
+      ...structuredClone(cache.get(t.requirement)!),
+    };
+  };
+}
+
+// A reviewed, isolated creation can reuse the planning analyst's work.
+// Existing code, shared dependencies and corrections always get fresh analysis.
+export function isolatedCreation(root: string, t: Task) {
+  return (
+    t.origin === "planned" &&
+    t.revision === 0 &&
+    t.standalone === true &&
+    !!t.instructions?.trim() &&
+    !t.finding &&
+    !t.reason &&
+    !t.failedAt &&
+    t.writes.length === 1 &&
+    !webTask(t.writes) &&
+    !t.depends.length &&
+    t.reads.every((path) => path === t.writes[0]) &&
+    !t.manualBrowser &&
+    !t.services?.length &&
+    !t.permissions?.length &&
+    !!t.tools?.length &&
+    t.tools.every((tool) => tool === "node" || tool === "python") &&
+    packet(root, t.writes)[0].content === null
+  );
+}
+
+export async function run(s: Store, p: Project, opts: RunOptions) {
+  const { signal, ask } = opts;
+  if (p.status !== "running" || p.reviewIssue)
+    throw Error("The plan must be approved before running.");
+  const root = s.project;
+  const stepContext = approvedContext(s, p);
+  const previousRuns = experience(s, p);
+  const history = () => readings(s.root, p.session);
+  let limit = 0;
+  const active = new Map<string, Promise<void>>();
+  const say = (msg: string) => {
+    event(p, msg);
+    opts.notify?.(msg);
+  };
+  const diagnoses = new Diagnoses();
+  const monitor = costMonitor(say);
+  const save = () => persist(s, p);
+  const local = new AbortController();
+  const stop = AbortSignal.any([signal, local.signal]);
+  const manager = environment(root, stop);
+  function waitForTools(t: Task, reason: string) {
+    t.previous = t.stage;
+    t.failedAt = t.stage;
+    t.stage = "blocked";
+    t.waitingForTools = true;
+    t.finding = reason;
+  }
+  const check = () => {
+    stop.throwIfAborted();
+    verifyContract(s, p);
+  };
+
+  let stopReason = "";
+  const edits = new Map<string, number>();
+  const repairs = new Map<
+    Task,
+    {
+      revision: number;
+      entry?: string;
+      steps: NonNullable<Observation["journey"]>;
+    }
+  >();
+  const tickets = new Map<
+    Task,
+    {
+      snapshot: string;
+      revision: number;
+      repair: NonNullable<ReturnType<typeof localRepair>>;
+    }
+  >();
+  async function step(t: Task, batch?: ReturnType<typeof rendezvous>) {
+    const stage = t.stage,
+      version = t.revision;
+    const label = (msg: string) => say(t.id + " · " + msg);
+    const lastReview = p.evidence.findLast(
+      (e) => e.id === t.id && e.diagnosis && e.revision >= version - 1,
+    );
+    const input = () => ({
+      previousFinding:
+        t.finding &&
+        lastReview?.diagnosis &&
+        !t.finding.includes(lastReview.diagnosis)
+          ? lastReview.diagnosis.slice(0, 800)
+          : undefined,
+      ...stepContext(t),
+      specialistDirection:
+        t.direction?.snapshot === start ? t.direction.answer : undefined,
+    });
+    const transfer =
+      t.writes.length > 0 &&
+      (!!t.integration ||
+        integrationWork({ prerequisites: t.depends, tools: t.tools }));
+    const inspect = (tools: string[]) =>
+      manager.inspect(tools, {
+        manualBrowser: t.manualBrowser,
+        previewEntry: t.previewEntry,
+        services: t.services,
+        permissions: t.permissions,
+        approvedPermissions: t.approvedPermissions ?? [],
+        writes: stage === "verify" ? [] : t.writes,
+        plannedFiles: p.tasks.flatMap((x) => x.writes),
+      });
+    if (stage === "verify" && !t.readiness) delete t.check;
+    if (stage === "verify" && t.origin !== "integration") {
+      t.imported = imports(root, paths(t));
+      t.snapshot = signature(root, scope(p, t));
+    }
+    let start = signature(root, scope(p, t));
+    const { prior, fix, direct } = correctionContext(p, t);
+    const incremental = !!prior && candidate(p, t, direct?.report);
+    function prepareRepair(result: any) {
+      const steps = repairProcedure(
+        t,
+        result.failure,
+        result.repair?.replayCoversFix,
+      );
+      if (steps)
+        repairs.set(t, { revision: version, entry: t.previewEntry, steps });
+      if (result.failure !== "product" || t.stage !== "edit") return;
+      const repair = localRepair(root, t, result);
+      if (repair) {
+        (t.tickets ??= []).push({
+          snapshot: start,
+          revision: version,
+          repair,
+          status: "open",
+          verify: t.integration?.combined ?? t.action,
+        });
+        tickets.set(t, { snapshot: start, revision: version, repair });
+        label(
+          repair.replacement
+            ? "Local correction · exact ticket ready"
+            : "Local correction · sending the reviewed change directly to the editor",
+        );
+      } else {
+        label("Complex correction · checking the affected code again");
+        if (t.origin === "planned" && result.repair) t.stage = "analyze";
+      }
+    }
+    function fresh() {
+      check();
+      if (version !== t.revision || stage !== t.stage) return false;
+      if (start !== signature(root, scope(p, t))) {
+        invalidate(p, [t.id], say);
+        label("Files changed while working. Discarding stale result.");
+        return false;
+      }
+      return true;
+    }
+    const call = async (role: Role, data: object) => {
+      label(
+        role === "manager"
+          ? "Manager investigating " + (t.failedAt ?? "a blocker")
+          : role,
+      );
+      return batch ? batch.call(t.id, role, data) : ask(role, data, stop);
+    };
+    try {
+      check();
+      // Planning checks run before approval. Re-evaluate the exact granted
+      // scope before sharing a stale "unauthorized" snapshot with an agent.
+      if (
+        (stage === "analyze" || stage === "manager") &&
+        t.approvedPermissions?.length &&
+        !t.readiness?.access?.authorized
+      ) {
+        const current = await inspect(t.tools ?? []);
+        if (!fresh()) return;
+        t.readiness = current;
+      }
+      if (stage === "manager") {
+        if (++t.escalations > 3) {
+          block(t, "Escalation limit. " + t.finding);
+          return;
+        }
+        const rows = history();
+        const previousDirections =
+          t.previousDirections?.filter((d) => d.revision === version) ?? [];
+        const repeats = repeatedWork(t, rows);
+        const decision = await call("manager", {
+          repeatedWork: repeats.length ? repeats : undefined,
+          previousDirections: previousDirections.length
+            ? previousDirections
+            : undefined,
+          retryAlert: t.retryAlert,
+          task: input(),
+          costsByRole: managerCosts(rows),
+          failedAt: t.failedAt,
+          issue: t.finding,
+          files: files(root).slice(0, 1500),
+          graph: p.tasks.map(({ id, title, depends, stage, writes }) => ({
+            id,
+            title,
+            depends,
+            stage,
+            writes,
+          })),
+        });
+        if (!fresh()) return;
+        manage(s, p, t, decision);
+        t.previousDirections = [
+          ...previousDirections,
+          {
+            revision: version,
+            action: decision.action,
+            reason: redact(decision.reason, t.services ?? []).slice(0, 500),
+          },
+        ].slice(-3);
+        delete t.retryAlert;
+        label(
+          "Manager → " +
+            decision.action +
+            " · " +
+            decision.reason.replace(/\s+/g, " ").slice(0, 200),
+        );
+        return;
+      }
+      if (stage === "analyze") {
+        if (isolatedCreation(root, t)) {
+          label("Using reviewed instructions for a new independent file");
+          t.stage = "edit";
+          return;
+        }
+        const planned = readyBrief(root, p, t, start);
+        if (planned) {
+          t.fromMap = true;
+          t.integrationBrief = planned;
+          t.stage = "edit";
+          label(
+            "Using the verified component knowledge map and reviewed contract",
+          );
+          return;
+        }
+        delete t.fromMap;
+        if (transfer)
+          label("Preparing integration instructions from current files");
+        const inspected = paths(t);
+        const info = await call("analyst", {
+          awaiting: p.tasks
+            .filter((x) => t.depends.includes(x.id) && x.stage !== "done")
+            .map((x) => x.id),
+          task: input(),
+          inventory: files(root).slice(0, 2000),
+          sources: packet(root, paths(t)),
+        });
+        if (!fresh()) return;
+        if (info.missing?.trim()) {
+          route(t, stage, info.missing);
+          return;
+        }
+        packet(root, info.files);
+        t.reads = [...new Set([...t.reads, ...info.files])];
+        // fresh() above checked the original inputs. Adding an unchanged
+        // reference changes the path set, not the files. Watch the expanded
+        // set across the next await, without repeating a valid analysis.
+        start = signature(root, scope(p, t));
+        t.analysis = info.assessment;
+        if (
+          t.reads.some((path) => !inspected.includes(path)) &&
+          (transfer || info.question?.trim())
+        )
+          return;
+        if (
+          info.question?.trim() &&
+          !(
+            t.direction?.snapshot === start &&
+            t.direction.question === info.question
+          )
+        ) {
+          const prepared = input();
+          const answer = await call("architect", {
+            question: info.question,
+            assessment: info.assessment,
+            requirement: prepared.outcome,
+            expected: t.expected,
+            instructions: t.instructions,
+            integration: t.integration,
+            rebindReason: t.rebindReason,
+            decisions: prepared.notes,
+            knowledge: prepared.knowledge,
+            sources: excerpts(packet(root, inspected), info.references ?? []),
+          });
+          if (!fresh()) return;
+          if (
+            answer.unresolved?.trim() ||
+            !answer.decision?.trim() ||
+            !answer.reason?.trim()
+          ) {
+            route(
+              t,
+              stage,
+              answer.unresolved ||
+                "Specialist could not resolve the technical question",
+            );
+            return;
+          }
+          t.direction = {
+            snapshot: start,
+            question: info.question,
+            answer: answer.decision + " — " + answer.reason,
+          };
+          label("Received specialist direction for the open question");
+        }
+
+        if (transfer) {
+          const b: NonNullable<Task["integrationBrief"]> = info.brief;
+          if (
+            !b?.steps?.length ||
+            !b.interfaces?.trim() ||
+            !b.preserve?.trim() ||
+            !b.checks?.trim() ||
+            b.steps.some(
+              (x) =>
+                !t.writes.includes(x.path) ||
+                !x.anchor.trim() ||
+                !x.change.trim(),
+            ) ||
+            t.writes.some((path) => !b.steps.some((x) => x.path === path))
+          )
+            throw Error(
+              "Incomplete integration brief or change outside assigned files",
+            );
+          t.integrationBrief = { ...b, snapshot: start };
+        }
+        t.services = mergeServices(t.services, info.services);
+        t.permissions = required(t.permissions, info.permissions);
+        t.tools = needs(
+          t.tools,
+          info.tools,
+          webTask(t.writes) ? ["browser"] : [],
+        );
+        if (t.manualBrowser) t.tools = t.tools.filter((n) => n !== "browser");
+        t.readiness = await inspect(t.tools);
+        if (!fresh()) return;
+        t.stage = t.writes.length ? "edit" : "verify";
+        return;
+      }
+      if (stage === "edit") {
+        const savedTicket = t.tickets?.findLast((x) => x.status === "open");
+        const ticket = tickets.get(t) ?? savedTicket;
+        tickets.delete(t);
+        const fix =
+          ticket?.snapshot === start && ticket.revision === version
+            ? ticket.repair
+            : undefined;
+        if (savedTicket && !fix) savedTicket.status = "superseded";
+        if (
+          (ticket && !fix) ||
+          (transfer && !fix && t.integrationBrief?.snapshot !== start)
+        ) {
+          t.stage = "analyze";
+          delete t.integrationBrief;
+          label("Refreshing integration instructions for current files");
+          return;
+        }
+        if (
+          t.standalone &&
+          !t.analysis &&
+          !t.finding &&
+          !isolatedCreation(root, t)
+        ) {
+          t.standalone = false;
+          t.stage = "analyze";
+          return;
+        }
+        t.readiness = await inspect(t.tools ?? []);
+        if (!fresh()) return;
+        if (t.readiness.access?.missing.length || t.readiness.missing.length) {
+          waitForTools(t, describe(t.readiness));
+          return;
+        }
+        if ((edits.get(t.id) || 0) >= 6) {
+          block(
+            t,
+            "Repeated edits in this run. Check for conflicting requirements before continuing.",
+          );
+          return;
+        }
+        if (
+          !opts.verify &&
+          !t.originalLayout &&
+          !t.changes?.length &&
+          t.readiness.browser
+        ) {
+          const baseline = await captureLayout(
+            root,
+            t.readiness,
+            t.writes,
+            stop,
+          ).catch(() => {
+            stop.throwIfAborted();
+            label("Could not measure the initial layout");
+          });
+          if (!fresh()) return;
+          if (baseline) t.originalLayout = redact(baseline, t.services ?? []);
+        }
+        if (transfer && !fix)
+          label(
+            "Passing reviewed requirements and integration instructions to editor",
+          );
+        const rows = history();
+        const policy = adapt(
+          [...previousRuns, ...samples(rows, p.tasks)],
+          rows,
+          t,
+        );
+        const editInput = fix
+          ? {
+              task: {
+                id: t.id,
+                title: t.title,
+                writes: t.writes,
+                acceptance: t.acceptance,
+                expected: t.expected,
+                correction: fix.correction,
+              },
+              directRepair: fix,
+              sources: editorSources(root, [fix.path], [fix], true),
+            }
+          : {
+              task: input(),
+              integrationBrief: transfer ? t.integrationBrief : undefined,
+              priorComputedStyles: t.originalLayout,
+              sources:
+                transfer && t.integrationBrief
+                  ? t.fromMap || policy.repeated
+                    ? packet(root, t.writes, 120000)
+                    : editorSources(
+                        root,
+                        t.writes,
+                        t.integrationBrief.steps,
+                        false,
+                        policy.fullBytes,
+                      )
+                  : packet(root, paths(t)),
+            };
+        const quote =
+          fix && !fix.replacement
+            ? editorQuote(JSON.stringify(editInput))
+            : undefined;
+        if (quote)
+          label(
+            "Local edit estimate · Luna $" +
+              quote.luna.toFixed(5) +
+              " · Astra $" +
+              quote.astra.toFixed(5),
+          );
+        if (fix?.replacement)
+          label("Applying the reviewed exact replacement ticket");
+        let result = fix?.replacement
+          ? {
+              status: "edited",
+              edits: [
+                { path: fix.path, before: fix.anchor, after: fix.replacement },
+              ],
+            }
+          : await call("implementer", {
+              retryPressure: policy.repeated || policy.pressure,
+              ...editInput,
+              editorQuote: quote,
+            });
+        if (!fresh()) return;
+        // A missing excerpt is a handoff issue. Supply only the assigned
+        // write set once, without re-planning or widening permissions.
+        if (
+          !fix &&
+          transfer &&
+          result.status === "blocked" &&
+          editInput.sources.some((s) => "partial" in s && s.partial)
+        ) {
+          label("Retrying the editor with complete assigned files");
+          result = await call("implementer", {
+            ...editInput,
+            sources: packet(root, t.writes, 120000),
+            previousBlocker: result.reason,
+          });
+          if (!fresh()) return;
+        }
+        if (
+          fix &&
+          (result.status !== "edited" ||
+            result.edits?.length !== 1 ||
+            result.edits[0].path !== fix.path ||
+            result.edits[0].before !== fix.anchor ||
+            result.edits[0].after === fix.anchor)
+        ) {
+          t.stage = "analyze";
+          if (savedTicket) savedTicket.status = "superseded";
+          label("Correction needs further investigation");
+          return;
+        }
+        if (result.status === "alreadyWorks") {
+          t.stage = "verify";
+          return;
+        }
+        if (result.status === "blocked" && t.fromMap) {
+          delete t.fromMap;
+          delete t.planKey;
+          t.finding = result.reason;
+          t.stage = "analyze";
+          label("Investigating the missing integration detail");
+          return;
+        }
+        if (result.status !== "edited") {
+          route(t, stage, result.reason);
+          return;
+        }
+        const changed = applyEdits(
+          root,
+          t.writes,
+          result.edits,
+          join(p.dir, "backups"),
+        );
+        if (!changed.length) throw Error("Empty edit");
+        if (fix && savedTicket) savedTicket.status = "applied";
+        edits.set(t.id, (edits.get(t.id) || 0) + 1);
+        t.patches = result.edits.map(
+          (e: { path: string; before: string; after: string }) => ({
+            path: e.path,
+            before: e.before.slice(0, 6000),
+            after: e.after.slice(0, 6000),
+          }),
+        );
+        t.imported = imports(root, paths(t));
+        t.changes = [...new Set([...(t.changes || []), ...changed])];
+        label("Updated " + changed.join(", "));
+        const direct = p.tasks.filter(
+          (x) => x === t || watched(x).some((path) => changed.includes(path)),
+        );
+        invalidate(
+          p,
+          direct.map((x) => x.id),
+          say,
+        );
+        t.snapshot = signature(root, scope(p, t));
+        t.stage = "verify";
+        return;
+      }
+      if (stage === "verify") {
+        const browser =
+          webTask(t.writes) ||
+          (t.origin === "integration" &&
+            p.tasks.some((x) => x.tools?.includes("browser")));
+        t.tools = needs(t.tools, browser ? ["browser"] : []);
+        const viaTools =
+          !t.manualBrowser &&
+          t.tools.some((n) => n === "browser" || n.startsWith("mcp:"));
+        if (t.manualBrowser) t.tools = t.tools.filter((n) => n !== "browser");
+        t.readiness = await inspect(t.tools);
+        if (!fresh()) return;
+        if (t.readiness.missing.length || t.readiness.access?.missing.length) {
+          waitForTools(t, describe(t.readiness));
+          return;
+        }
+        // Older saved sessions only measured styles. Recover coordinates
+        // only for an unambiguous single-file baseline with matching styles.
+        if (
+          !opts.verify &&
+          viaTools &&
+          t.originalLayout &&
+          !t.originalLayout.includes('"positions":')
+        ) {
+          try {
+            const entry = t.readiness.previewEntry ?? "index.html";
+            const dir = join(p.dir, "backups");
+            const originals = readdirSync(dir)
+              .filter((name) => name.endsWith(".json"))
+              .flatMap((name) =>
+                JSON.parse(readFileSync(join(dir, name), "utf8")).filter(
+                  ([path]: [string]) => path === entry,
+                ),
+              );
+            const html = originals.length === 1 && originals[0][1].original;
+            if (
+              typeof html === "string" &&
+              !/<(?:script[^>]+src|link)\b/i.test(html)
+            ) {
+              const measured = await captureLayout(
+                root,
+                t.readiness,
+                t.writes,
+                stop,
+                html,
+              );
+              if (measured) {
+                const { positions, ...styles } = JSON.parse(measured);
+                if (JSON.stringify(styles) === t.originalLayout)
+                  t.originalLayout = redact(measured, t.services ?? []);
+              }
+            }
+          } catch {
+            stop.throwIfAborted();
+            label("Original positions unavailable");
+          }
+          if (!fresh()) return;
+        }
+        const manual =
+          t.manualBrowser && opts.manual?.id === t.id ? opts.manual : undefined;
+        if (t.manualBrowser && (!manual || manual.snapshot !== start)) {
+          t.stage = "blocked";
+          t.waitingManual = true;
+          t.snapshot = start;
+          t.finding =
+            (manual ? "Files changed. Repeat this check. " : "") +
+            "Manual check — " +
+            t.action +
+            (t.acceptance
+              ? " Also check " + JSON.stringify(t.acceptance)
+              : "") +
+            " Expected — " +
+            t.expected +
+            " Report browser, viewport, input and actual result using “manual result " +
+            t.id +
+            " pass <observations>” or “manual result " +
+            t.id +
+            " fail <observations>”.";
+          return;
+        }
+        if (prior && !viaTools && !manual && !t.check)
+          t.check = structuredClone(prior.check);
+        const checkScript: Check = manual
+          ? { runtime: "manual", script: t.action + " — " + t.expected }
+          : viaTools
+            ? {
+                runtime: "codex",
+                script:
+                  t.action +
+                  " — " +
+                  t.expected +
+                  " via " +
+                  describe(t.readiness),
+              }
+            : ((t.check?.runtime !== "codex" ? t.check : undefined) ??
+              (await call("verifier", {
+                task: input(),
+                sources: packet(root, scope(p, t), 120000),
+              })));
+        if (!fresh()) return;
+        // A runtime flag isn't a program. Use a single shared verifier retry
+        // for the malformed members, without executing or diagnosing each.
+        if (
+          !manual &&
+          !viaTools &&
+          (!checkScript?.script?.trim() ||
+            /^(?:(?:node|python3?)\s+)?(?:-e|-c|--eval)$/i.test(
+              checkScript.script.trim(),
+            ))
+        ) {
+          classifyFailure(
+            t,
+            "verification",
+            "Provide complete executable test source for the selected runtime. A missing script or interpreter flag cannot run a check. The controller supplies the invocation.",
+          );
+          if (t.failures === 1)
+            t.retryKey = "missing-script-" + checkScript?.runtime;
+          label("Rejected an empty test or interpreter flag before execution");
+          return;
+        }
+        if (
+          !(
+            manual ? ["manual"] : viaTools ? ["codex"] : ["node", "python"]
+          ).includes(checkScript.runtime) ||
+          !checkScript.script?.trim()
+        )
+          throw Error("Missing runnable acceptance check.");
+        // A script beginning with an unconditional literal exception never
+        // reaches a product check. Do not spend a reviewer call diagnosing it.
+        if (
+          !manual &&
+          !viaTools &&
+          /^\s*(?:throw\s+(?:new\s+)?(?:Error|TypeError)|raise\s+(?:Exception|RuntimeError|ValueError))\s*\(\s*['"]/.test(
+            checkScript.script,
+          )
+        ) {
+          classifyFailure(
+            t,
+            "verification",
+            "The script immediately raises an exception. Write a runnable behavioral check. You only author the script. The controller runs it separately. If a prerequisite is missing, identify it. Returned script: " +
+              checkScript.script.slice(0, 350),
+          );
+          if (t.failures === 1)
+            t.retryKey = "unconditional-exception-" + checkScript.runtime;
+          label("Rejected a script that stops before checking the product");
+          return;
+        }
+        t.check = checkScript;
+        if (!manual && !viaTools) {
+          t.permissions = required(t.permissions, checkScript.permissions);
+          t.readiness = await inspect(needs(t.tools, [checkScript.runtime]));
+          if (!fresh()) return;
+          if (
+            t.readiness.missing.length ||
+            t.readiness.access?.missing.length
+          ) {
+            waitForTools(t, describe(t.readiness));
+            return;
+          }
+        }
+        if (manual) delete opts.manual;
+        label(
+          manual
+            ? "Recording manual observations"
+            : "Exercising the outcome · " + describe(t.readiness),
+        );
+        const repair = repairs.get(t);
+        repairs.delete(t);
+        const retrySteps =
+          viaTools &&
+          repair &&
+          repair.revision + 1 === version &&
+          repair.entry === t.previewEntry &&
+          t.failures === 1 &&
+          !t.escalations
+            ? repair.steps
+            : undefined;
+        if (
+          viaTools &&
+          direct &&
+          !direct.probed &&
+          !direct.added &&
+          prior?.steps &&
+          t.approvedSteps?.scenarios?.length
+        ) {
+          const recipe = reportedSteps(direct.report, [
+            ...new Set(prior.steps.flatMap((x) => x.clicks)),
+          ]);
+          if (recipe) {
+            const extra = addition(direct.id, recipe);
+            if (!covered(prior.steps, extra)) direct.added = extra;
+            direct.probed = true;
+            label(
+              "Running the reported recipe alongside the approved scenarios",
+            );
+          }
+        }
+        const registered =
+          prior?.steps && (direct || t.origin === "planned")
+            ? [...prior.steps, ...(direct?.added ?? [])]
+            : undefined;
+        const saved = viaTools ? (registered ?? reusableSteps(t)) : undefined;
+        const pinned = viaTools ? repeatProcedure(t, p.tasks) : undefined;
+        if (
+          viaTools &&
+          t.origin === "integration" &&
+          t.repeatBrowserTask &&
+          !pinned &&
+          p.tasks.find((x) => x.id === t.repeatBrowserTask)?.approvedSteps
+        ) {
+          block(
+            t,
+            "The approved browser steps changed. Reverify the source requirement before FINAL.",
+          );
+          return;
+        }
+        const procedure = viaTools
+          ? (pinned ?? registered ?? retrySteps ?? saved)
+          : undefined;
+        if (pinned)
+          label("Replaying approved browser steps unchanged on a fresh page");
+        else if (retrySteps)
+          label("Rechecking the repaired product from the first browser step");
+        else if (saved) label("Running the approved checks on current files");
+        else if (procedure)
+          label(
+            "Replaying reviewed browser steps from " +
+              t.repeatBrowserTask +
+              " on a fresh page",
+          );
+        let observed: Observation;
+        try {
+          observed = manual
+            ? { ok: manual.ok, exit: manual.ok ? 0 : 1, output: manual.output }
+            : opts.verify
+              ? await opts.verify(root, checkScript, stop)
+              : viaTools
+                ? await exercise(
+                    root,
+                    t.readiness,
+                    {
+                      ...handoff({ task: input() }).task,
+                      includeForReplay: replayRequirements(t, p.tasks),
+                    },
+                    stop,
+                    procedure,
+                    pinned
+                      ? undefined
+                      : scenarioImpact(root, p, t, !!saved && !fix),
+                  )
+                : await execute(root, checkScript, stop, t.readiness.access);
+          if (
+            pinned &&
+            observed.ok &&
+            (JSON.stringify(pinned) !== JSON.stringify(observed.journey) ||
+              observed.scenarios?.some((s) => s.reused))
+          ) {
+            observed = {
+              ...observed,
+              ok: false,
+              exit: 1,
+              output:
+                "FINAL requires a fresh exact replay of the approved sequence.\n" +
+                observed.output,
+            };
+          }
+          const runExtra = async (script: Check) => {
+            if (
+              script.runtime !== checkScript.runtime ||
+              !script.script?.trim() ||
+              script.permissions?.some((x) => !t.permissions?.includes(x))
+            )
+              throw Error(
+                "Regression requires a different runtime or access. Review verification setup.",
+              );
+            const next = opts.verify
+              ? await opts.verify(root, script, stop)
+              : await execute(root, script, stop, t.readiness!.access);
+            observed = {
+              ...next,
+              ok: next.ok && !!next.output.trim(),
+              output: observed.output + "\nRegression: " + next.output,
+            };
+          };
+          if (!manual && !viaTools)
+            for (const extra of [
+              ...(t.extraChecks ?? []),
+              ...(direct?.extra ? [direct.extra] : []),
+            ]) {
+              if (
+                !observed.ok ||
+                observed.exit !== 0 ||
+                !observed.output.trim()
+              )
+                break;
+              await runExtra(extra);
+            }
+          if (
+            direct &&
+            !manual &&
+            !direct.probed &&
+            fresh() &&
+            observed.exit !== null
+          ) {
+            if (observed.ok && observed.exit === 0 && observed.output.trim()) {
+              if (viaTools && registered) {
+                label("Checking the reported example on a fresh page");
+                const request = {
+                  report: direct.report,
+                  previousIssue: t.failures ? t.finding : undefined,
+                  action: t.action,
+                  expected: t.expected,
+                  controls: [...new Set(registered.flatMap((s) => s.clicks))],
+                  examples: registered
+                    .filter((s) => s.scenario)
+                    .map((s) => s.scenario!.name),
+                };
+                const literal = reportedSteps(request.report, request.controls);
+                const result = literal
+                  ? { steps: literal }
+                  : await call("regression", request);
+                if (!fresh()) return;
+                let extra;
+                try {
+                  extra = addition(direct.id, result.steps);
+                } catch {
+                  label("Checking the new example with a specialist");
+                  const revised = await call("regression", {
+                    ...request,
+                    specialistReview: true,
+                    previousIssue:
+                      "The first proposal did not supply a valid independent example. Include at least one click and the expected visible result. If the report is ambiguous leave steps empty.",
+                  });
+                  if (!fresh()) return;
+                  try {
+                    extra = addition(direct.id, revised.steps);
+                  } catch {
+                    route(
+                      t,
+                      stage,
+                      "Unable to reproduce the report with a valid browser example. Clarify the controls and expected result before editing. " +
+                        direct.report,
+                    );
+                    return;
+                  }
+                }
+                if (!covered(registered, extra)) {
+                  if (!observed.scenarios?.length)
+                    throw Error(
+                      "Independent regression examples need the isolated local browser driver.",
+                    );
+                  direct.added = extra;
+                  const next = await exercise(
+                    root,
+                    t.readiness,
+                    { ...input(), integration: undefined },
+                    stop,
+                    extra,
+                    scenarioImpact(root, p, t, false),
+                  );
+                  observed = {
+                    ...next,
+                    output: observed.output + "\n" + next.output,
+                    journey: [...registered, ...extra],
+                    scenarios:
+                      observed.scenarios && next.scenarios
+                        ? [...observed.scenarios, ...next.scenarios]
+                        : undefined,
+                  };
+                }
+              } else if (!viaTools) {
+                const extra: Check = await call("verifier", {
+                  task: input(),
+                  sources: packet(root, scope(p, t), 120000),
+                  existing: checkScript,
+                  onlyAdditionalExample: direct.report,
+                  previousIssue: t.failures ? t.finding : undefined,
+                });
+                if (!fresh()) return;
+                if (
+                  extra.script !== checkScript.script &&
+                  !t.extraChecks?.some((c) => c.script === extra.script)
+                ) {
+                  await runExtra(extra);
+                  direct.extra = extra;
+                }
+              }
+            }
+            direct.probed = true;
+          }
+        } catch (e) {
+          stop.throwIfAborted();
+          observed = { ok: false, exit: null, output: String(e) };
+        }
+        if (!fresh()) {
+          if (
+            version !== t.revision &&
+            stage === t.stage &&
+            start !== signature(root, scope(p, t))
+          ) {
+            waitForTools(
+              t,
+              "Project files changed during verification. Check the workspace before resuming.",
+            );
+            delete t.check;
+          }
+          return;
+        }
+        observed = {
+          ...observed,
+          output: redact(
+            observed.output,
+            p.tasks.flatMap((x) => x.readiness?.services ?? x.services ?? []),
+          ),
+        };
+        if (
+          !observed.ok &&
+          t.services?.some((s) => !s.optional) &&
+          /\b(?:ENOTFOUND|ECONNREFUSED|EAI_AGAIN|invalid (?:API key|credentials)|authentication failed|HTTP (?:401|403))\b/i.test(
+            observed.output,
+          )
+        ) {
+          observed.exit = null;
+          observed.output =
+            "Check service access and configuration before retrying. " +
+            observed.output;
+        }
+        t.observation = observed;
+        t.snapshot = start;
+        p.evidence.push({
+          id: t.id,
+          revision: t.revision,
+          time: new Date().toISOString(),
+          snapshot: start,
+          profile: t.readiness.access?.profile ?? "configured default",
+          permissions: t.readiness.access?.requested,
+          check: checkScript,
+          additional: [
+            ...(t.extraChecks ?? []),
+            ...(direct?.extra ? [direct.extra] : []),
+          ],
+          observation: observed,
+        });
+        if (observed.scenarios)
+          label(
+            observed.scenarios.length +
+              " browser scenarios · " +
+              observed.scenarios.filter((x) => x.reused).length +
+              " unchanged groups reused",
+          );
+        if (!observed.ok || observed.exit !== 0 || !observed.output.trim()) {
+          const issue =
+            "Reproduce: " +
+            t.action +
+            "\nExpected: " +
+            t.expected +
+            "\nObserved: " +
+            (observed.output || "No evidence, exit " + observed.exit);
+          if (observed.exit === null) waitForTools(t, issue);
+          else if (manual || opts.verify) correction(t, issue);
+          else if (!observed.output.trim())
+            classifyFailure(t, "evidence", issue);
+          else {
+            label("Diagnosing failed check");
+            const task = input();
+            const linkedBrowser = incremental && viaTools && !!t.integration;
+            const restored =
+              incremental &&
+              direct &&
+              prior &&
+              observed.exit === 1 &&
+              !observed.combinedFailure &&
+              !direct.added &&
+              !direct.extra &&
+              observed.scenarios?.some((s) => !s.passed)
+                ? restoredRepair(root, scope(p, t), t, start, prior.snapshot)
+                : undefined;
+            const isolated =
+              linkedBrowser &&
+              direct?.added &&
+              !t.failures &&
+              observed.exit === 1 &&
+              observed.scenarios?.at(-1)?.name === direct.id &&
+              observed.scenarios.at(-1)?.passed === false &&
+              observed.scenarios.length > 1 &&
+              observed.scenarios
+                .slice(0, -1)
+                .every((s) => s.passed && !s.reused) &&
+              reportedSteps(
+                direct.report,
+                prior!.steps!.flatMap((x) => x.clicks),
+              );
+            if (restored)
+              label("Matched an exact repair against the approved snapshot");
+            else if (linkedBrowser && !isolated)
+              label("Linked browser failure · direct specialist diagnosis");
+            const routine =
+              !linkedBrowser &&
+              (incremental || !specialistReview(task)) &&
+              !t.failures &&
+              t.origin === "planned" &&
+              (incremental || !viaTools);
+            const key =
+              routine && !fix ? checkKey(t, checkScript, observed) : undefined;
+            const details = {
+              task,
+              sources: packet(root, scope(p, t), 120000),
+              script: t.check,
+              observation: observed,
+              diagnosisOnly: true,
+              linkedBrowser,
+              incremental,
+              report: direct?.report,
+              additionalChecks: [
+                ...(t.extraChecks ?? []),
+                ...(direct?.extra ? [direct.extra] : []),
+              ],
+            };
+            const proposal =
+              incremental &&
+              direct &&
+              prior &&
+              routine &&
+              !viaTools &&
+              !direct.extra &&
+              observed.exit === 1
+                ? lineProposal(root, scope(p, t), t, prior.snapshot)
+                : undefined;
+            const diagnosis =
+              restored ??
+              (await diagnoses.get(
+                key,
+                async () => {
+                  if (
+                    !incremental &&
+                    displayMismatch(observed) &&
+                    quickCandidate(task)
+                  ) {
+                    label("Checking for a single local display correction");
+                    const proposal = await call("reviewer", {
+                      ...details,
+                      quickDiagnosis: true,
+                      sources: details.sources.filter((f) =>
+                        t.writes.includes(f.path),
+                      ),
+                    });
+                    if (!fresh()) return proposal;
+                    const fix = localRepair(
+                      root,
+                      { ...t, stage: "edit", failures: 1 },
+                      proposal,
+                    );
+                    if (
+                      fix?.replacement &&
+                      proposal.reason?.trim() &&
+                      !/[\r\n]/.test(fix.anchor + fix.replacement)
+                    )
+                      return proposal;
+                    label("No exact local fix · specialist diagnosis");
+                    return ask(
+                      "reviewer",
+                      {
+                        ...details,
+                        specialistReview: true,
+                        openIssue: proposal.reason,
+                      },
+                      stop,
+                    );
+                  }
+                  if (isolated) {
+                    label(
+                      "Only the reported example failed · checking the assigned file",
+                    );
+                    const result = await call("isolatedDiagnosis", {
+                      report: direct.report,
+                      steps: isolated,
+                      actual: observed.scenarios!.at(-1)!.output,
+                      source: details.sources.filter((s) =>
+                        t.writes.includes(s.path),
+                      ),
+                      acceptance: t.acceptance,
+                      expected: t.expected,
+                      decisions: task.knowledge?.decisions,
+                    });
+                    if (!fresh()) return result;
+                    const proposed = {
+                      failure: "product",
+                      approved: false,
+                      uncertain: false,
+                      reason: result.reason,
+                      correction: result.reason,
+                      repair: {
+                        complexity: "local",
+                        path: t.writes[0],
+                        anchor: result.anchor,
+                        replacement: result.replacement,
+                        replayCoversFix: true,
+                      },
+                    };
+                    if (
+                      result.local === true &&
+                      localRepair(
+                        root,
+                        { ...t, stage: "edit", failures: 1 },
+                        proposed,
+                      )?.replacement
+                    )
+                      return proposed;
+                    label("Reported example needs broader diagnosis");
+                    return ask(
+                      "reviewer",
+                      {
+                        ...details,
+                        specialistReview: true,
+                        openIssue: result.reason,
+                      },
+                      stop,
+                    );
+                  }
+                  if (proposal) {
+                    label(
+                      "Checking the changed line against the original approval",
+                    );
+                    const result = await call("validateRepair", {
+                      task: {
+                        id: t.id,
+                        expected: t.expected,
+                        acceptance: t.acceptance,
+                      },
+                      report: direct?.report,
+                      source: details.sources,
+                      script: t.check,
+                      observation: observed,
+                      approvedLine: proposal,
+                    });
+                    if (!fresh()) return result;
+                    if (result.confirmed === true && result.reason?.trim())
+                      return {
+                        failure: "product",
+                        approved: false,
+                        uncertain: false,
+                        reason: result.reason,
+                        correction:
+                          "Restore the reviewed line and rerun all affected checks.",
+                        repair: { ...proposal, complexity: "local" },
+                      };
+                    label(
+                      "Line does not fully explain failure · specialist diagnosis",
+                    );
+                    return ask(
+                      "reviewer",
+                      {
+                        ...details,
+                        specialistReview: true,
+                        openIssue: result.reason,
+                      },
+                      stop,
+                    );
+                  }
+                  const first = await ask(
+                    "reviewer",
+                    { ...details, routineDiagnosis: routine },
+                    stop,
+                  );
+                  if (
+                    !routine ||
+                    (!first.uncertain &&
+                      first.approved === false &&
+                      first.reason?.trim() &&
+                      first.correction?.trim() &&
+                      (first.failure === "verification" ||
+                        first.failure === "evidence" ||
+                        (first.failure === "product" &&
+                          first.repair?.complexity === "local")))
+                  )
+                    return first;
+                  if (!fresh()) return first;
+                  label(
+                    "Specialist diagnosis requested · " +
+                      (first.uncertain
+                        ? "uncertain finding"
+                        : first.repair?.complexity === "complex"
+                          ? "broader change"
+                          : "incomplete repair evidence"),
+                  );
+                  return ask(
+                    "reviewer",
+                    {
+                      ...details,
+                      specialistReview: true,
+                      openIssue: first.reason,
+                    },
+                    stop,
+                  );
+                },
+                () => label("Reused matching verification diagnosis"),
+              ));
+            if (!fresh()) return;
+            const failed = p.evidence.findLast(
+              (e) => e.id === t.id && e.revision === version,
+            );
+            if (
+              direct &&
+              ["verification", "evidence"].includes(diagnosis.failure) &&
+              (direct.added || direct.extra)
+            ) {
+              delete direct.added;
+              delete direct.extra;
+              direct.probed = false;
+            }
+            if (failed)
+              failed.diagnosis = redact(
+                [diagnosis.reason, diagnosis.correction]
+                  .filter(Boolean)
+                  .join(" "),
+                t.services ?? [],
+              );
+            classifyFailure(
+              t,
+              diagnosis.failure,
+              observed.scenarios?.length &&
+                failed?.diagnosis &&
+                diagnosis.reason?.trim() &&
+                diagnosis.correction?.trim() &&
+                !diagnosis.uncertain
+                ? failed.diagnosis
+                : issue + "\n" + diagnosis.reason + "\n" + diagnosis.correction,
+            );
+            if (
+              observed.combinedFailure &&
+              diagnosis.failure === "verification" &&
+              !diagnosis.uncertain &&
+              diagnosis.approved === false &&
+              failed?.diagnosis
+            ) {
+              t.rebindReason = failed.diagnosis;
+              label(
+                "Rebuilding the faulty combined check within the full walkthrough",
+              );
+            }
+            if (key && diagnosis.failure === "verification" && t.failures === 1)
+              t.retryKey = key;
+            prepareRepair(diagnosis);
+          }
+          label(
+            "Failed verification — " +
+              (p.evidence
+                .findLast((e) => e.id === t.id && e.revision === version)
+                ?.diagnosis?.slice(0, 400) || issue.slice(-500)),
+          );
+        } else t.stage = "review";
+        return;
+      }
+      if (stage === "review") {
+        if (!t.observation?.ok || t.snapshot !== start) {
+          t.stage = "verify";
+          return;
+        }
+        const proof =
+          fix && (incremental || t.origin === "integration")
+            ? replayProof(p, t, start)
+            : undefined;
+        if (proof)
+          label("Compared fresh browser evidence with the approved version");
+        const reviewInput = {
+          proof,
+          task: input(),
+          incremental,
+          comparison: comparison(p, t, start),
+          nextStage:
+            replayRequirements(t, p.tasks) &&
+            "Review this run only. The controller schedules the second browser run and separate FINAL review after approval. Both runs must pass before project completion.",
+
+          additionalChecks: [
+            ...(t.extraChecks ?? []),
+            ...(direct?.extra ? [direct.extra] : []),
+          ],
+          sources: packet(root, scope(p, t), 120000),
+          changes: t.changes,
+          latestEdits:
+            !fix ||
+            p.evidence
+              .slice(fix.offset)
+              .some((e) => e.id === t.id && e.snapshot !== start)
+              ? t.patches
+              : undefined,
+          script: t.check,
+          observation: t.observation,
+          originalLayouts: p.tasks
+            .filter(
+              (x) => x.originalLayout && (x === t || t.depends.includes(x.id)),
+            )
+            .map((x) => ({ id: x.id, priorComputedStyles: x.originalLayout })),
+        };
+        let result = await call("reviewer", reviewInput);
+        if (!fresh()) return;
+        const keys = exampleKeys(t.acceptance);
+        const missingCoverage = (r: any) =>
+          keys.length > 0 &&
+          (!Array.isArray(r.coverage) ||
+            r.coverage.length !== keys.length ||
+            keys.some(
+              (_, i) =>
+                typeof r.coverage[i] !== "string" || !r.coverage[i].trim(),
+            ));
+        const uncertain = (r: any) =>
+          r.uncertain ||
+          r.failure === "unclear" ||
+          !r.reason?.trim() ||
+          (r.approved === true && r.failure && r.failure !== "none");
+        // Resolve a dispute over coverage using the same fresh record first.
+        // Asking for an identical rerun cannot clarify which stage owns a check.
+        const disputed =
+          incremental &&
+          !result.approved &&
+          (reviewInput.comparison?.identicalFiles ||
+            ["verification", "evidence"].includes(result.failure));
+        if (
+          disputed ||
+          (proof &&
+            (!result.approved ||
+              uncertain(result) ||
+              missingCoverage(result))) ||
+          (uncertain(result) &&
+            (incremental || !specialistReview(reviewInput.task)))
+        ) {
+          label(
+            "Independent specialist review requested" +
+              (proof
+                ? " · " +
+                  redact(
+                    result.reason?.slice(0, 240) || "Incomplete evidence",
+                    t.services ?? [],
+                  )
+                : ""),
+          );
+          result = await ask(
+            "reviewer",
+            {
+              ...reviewInput,
+              specialistReview: true,
+              openIssue: result.reason,
+            },
+            stop,
+          );
+          if (!fresh()) return;
+        }
+        // A newly disputed interpretation of an unchanged, approved result
+        // needs investigation before it can authorize an unrelated edit.
+        if (
+          reviewInput.comparison?.identicalFiles &&
+          !direct &&
+          result.approved === false &&
+          result.failure === "product"
+        )
+          result = { ...result, failure: "unclear" };
+        if (uncertain(result))
+          result = { ...result, approved: false, failure: "unclear" };
+        const evidence = p.evidence.findLast(
+          (e) => e.id === t.id && e.revision === version,
+        );
+        if (!evidence) throw Error("Missing verification evidence.");
+        if (result.approved && missingCoverage(result)) {
+          if (t.retryKey !== "coverage-format") {
+            t.retryKey = "coverage-format";
+            t.finding =
+              "Missing observations for the required checks (" +
+              keys.join(", ") +
+              "). Check the existing evidence again. Report one field per example and reject if actual observations are missing.";
+            evidence.diagnosis = t.finding;
+            label("Rechecking the review report against the existing evidence");
+            return;
+          }
+          route(
+            t,
+            "review",
+            "Review report is still incomplete. Retry review using the recorded results. Require a rejection if observations are missing.",
+          );
+          return;
+        }
+        // A genuine rejection must not inherit the report-only retry path.
+        if (t.retryKey === "coverage-format") delete t.retryKey;
+        evidence.review =
+          result.reason +
+          (result.approved && t.acceptance
+            ? "\n" + result.coverage.join("\n")
+            : "");
+        if (result.approved !== true || !result.reason?.trim()) {
+          evidence.diagnosis = redact(
+            [result.reason, result.correction].filter(Boolean).join(" "),
+            t.services ?? [],
+          );
+          // A passing addition can be a model's near miss. A code review
+          // can flag it, but a product edit still needs a failing example.
+          if (
+            direct &&
+            (direct.added || direct.extra) &&
+            result.failure === "product" &&
+            !p.evidence
+              .slice(direct.offset)
+              .some(
+                (e) =>
+                  e.id === t.id &&
+                  !e.observation.ok &&
+                  e.observation.exit !== null,
+              )
+          ) {
+            result = { ...result, failure: "evidence" };
+            evidence.diagnosis =
+              "Reproduce the exact report before editing. " +
+              evidence.diagnosis;
+          }
+          if (direct && ["verification", "evidence"].includes(result.failure)) {
+            delete direct.added;
+            delete direct.extra;
+            direct.probed = false;
+          }
+          classifyFailure(
+            t,
+            result.failure ?? "product",
+            // The handoff already carries the requirement and expected result.
+            // Full interaction logs stay in evidence for independent review.
+            t.observation.journey?.length &&
+              result.reason?.trim() &&
+              result.correction?.trim()
+              ? evidence.diagnosis
+              : [
+                  t.action,
+                  t.expected,
+                  t.observation.output,
+                  result.reason,
+                  result.correction,
+                ].join("\n"),
+          );
+          prepareRepair(result);
+          label(
+            "Review requires changes — " + result.correction?.slice(0, 400),
+          );
+          return;
+        }
+        delete t.retryKey;
+        delete t.previousDirections;
+        t.stage = "done";
+        t.verdict = evidence.review;
+        if (t.origin === "planned" && t.observation.journey?.length)
+          t.approvedSteps = {
+            scenarios: t.observation.scenarios,
+            key: procedureKey(t),
+            steps: t.observation.journey,
+          };
+        else delete t.approvedSteps;
+        if (
+          direct?.extra &&
+          !t.extraChecks?.some((x) => x.script === direct.extra!.script)
+        )
+          t.extraChecks = [...(t.extraChecks ?? []), direct.extra];
+        register(p, t);
+        const fact = result.lesson?.trim() || result.reason.trim();
+        t.lesson = {
+          text: redact(fact, t.services ?? []).slice(0, 600),
+          revision: t.revision,
+          snapshot: start,
+        };
+        t.finding = undefined;
+        t.failures = 0;
+        t.escalations = 0;
+        label("Verified and reviewed");
+      }
+    } catch (error) {
+      if (stop.aborted || version !== t.revision) return;
+      if (stage === "manager") block(t, String(error) + " · " + t.finding);
+      else route(t, stage, String(error));
+    } finally {
+      if (t.stage === "blocked" && t.waitingManual)
+        label("Waiting for browser observations");
+      else if (t.stage === "blocked")
+        label(
+          (t.waitingForTools
+            ? "Verification blocked — "
+            : "Needs a decision — ") + t.finding?.slice(0, 600),
+        );
+      save();
+    }
+  }
+  try {
+    check();
+    for (const t of p.tasks) {
+      if (t.waitingForTools) {
+        t.stage = t.previous === "edit" ? "edit" : "verify";
+        delete t.waitingForTools;
+        delete t.finding;
+      }
+    }
+    refresh(s, p);
+    while (true) {
+      check();
+      if (!opts.pause?.()) {
+        const rows = history();
+        const spending = monitor(rows);
+        if (spending && rows.length) event(p, "Usage checkpoint · " + spending);
+        const nextLimit = Math.min(
+          6,
+          Math.max(1, Math.floor(opts.concurrency || capacity(rows))),
+        );
+        if (nextLimit !== limit) {
+          limit = nextLimit;
+          say(
+            "Project manager · up to " + limit + " independent steps at once",
+          );
+        }
+        let candidates = ready(p.tasks, new Set(active.keys()), true);
+        if (p.mode === "autonomous")
+          for (const t of candidates) {
+            if (t.stage === "analyze" && isolatedCreation(root, t)) {
+              t.stage = "edit";
+              say(
+                t.id +
+                  " · Using reviewed instructions for a new independent file",
+              );
+            }
+          }
+        while (new Set(active.values()).size < limit && candidates.length) {
+          const t = candidates.find(
+            (t) => p.mode === "autonomous" || p.approved.includes(t.id),
+          );
+          if (!t) break;
+
+          const pressure =
+            p.mode === "autonomous" && !tickets.has(t) && retryAlert(t, rows);
+          if (pressure) {
+            t.retryAlert = pressure;
+            const reason =
+              pressure.cause +
+              " · " +
+              pressure.role +
+              " · " +
+              pressure.calls +
+              " calls · current revision " +
+              t.revision;
+            say(t.id + " · Manager redirect · " + reason);
+            route(t, t.stage, [reason, t.finding].filter(Boolean).join("\n"));
+          }
+          const group =
+            p.mode === "autonomous" && limit > 1
+              ? groupFor(
+                  t,
+                  candidates.filter(
+                    (candidate) =>
+                      candidate === t || !retryAlert(candidate, rows),
+                  ),
+                  rows
+                    .slice(-4)
+                    .every(
+                      (r) =>
+                        r.ok &&
+                        r.tokens &&
+                        !r.compactions &&
+                        r.window &&
+                        r.peak < r.window * 0.25,
+                    )
+                    ? 6
+                    : 4,
+                )
+              : [t];
+          const batch =
+            group.length > 1 ? rendezvous(group, ask, stop) : undefined;
+          if (batch)
+            say(
+              "Shared " +
+                t.stage +
+                " request · " +
+                group.map((x) => x.id).join(", "),
+            );
+          const worker = Promise.all(
+            group.map((x) =>
+              usage.run(
+                {
+                  root: s.root,
+                  session: p.session,
+                  task: x.id,
+                  revision: x.revision,
+                },
+                async () => {
+                  try {
+                    await step(x, batch);
+                  } finally {
+                    await batch?.leave(x.id);
+                  }
+                },
+              ),
+            ),
+          )
+            .then(() => {})
+            .finally(() => {
+              for (const x of group) active.delete(x.id);
+            });
+          for (const x of group) active.set(x.id, worker);
+          candidates = ready(p.tasks, new Set(active.keys()), true);
+        }
+      }
+      if (!active.size) {
+        if (refresh(s, p)) continue;
+        if (p.tasks.every((t) => t.stage === "done")) p.status = "complete";
+        else if (opts.pause?.() || ready(p.tasks, new Set()).length)
+          p.status = "paused";
+        else p.status = "blocked";
+        break;
+      }
+      await Promise.race(active.values());
+      refresh(s, p);
+    }
+  } catch (e) {
+    stopReason = signal.aborted ? "Cancelled" : String(e);
+    local.abort();
+    await Promise.allSettled(active.values());
+    p.status = "paused";
+  } finally {
+    finishCorrections(p);
+    monitor(history(), true);
+    say(
+      stopReason ||
+        (p.status === "blocked" && p.tasks.some((t) => t.waitingManual)
+          ? "Waiting for a browser check"
+          : "Implementation " + p.status),
+    );
+    save();
+  }
+}

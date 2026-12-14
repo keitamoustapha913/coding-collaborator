@@ -1,3 +1,4 @@
+import type { Layout } from "./understanding.ts";
 import type { Page } from "playwright";
 import { hash } from "./delivery/workspace.ts";
 
@@ -8,6 +9,9 @@ type Screen = {
   title: string;
   controls: string[];
   locationKey?: string;
+  layout?: Layout;
+  signals?: string[];
+  fieldRules?: string[];
 };
 type Edge = { from: string; action: string; to: string };
 export type JourneyMap = {
@@ -29,7 +33,7 @@ const risky =
 const clean = (s: string) =>
   sensitive.test(s) ? "" : s.replace(/\s+/g, " ").trim().slice(0, 55);
 type Action = { label: string; index: number; target: string };
-async function inspect(page: Page, origin: string) {
+export async function inspect(page: Page, origin: string) {
   if (new URL(page.url()).origin !== origin) throw Error("Outside preview");
   const state = await page.evaluate((selector) => {
     const visible = (el: Element) =>
@@ -84,7 +88,93 @@ async function inspect(page: Page, origin: string) {
           },
         ];
       });
-    return { login, heading, items };
+    // Measure rendered rectangles only. Never copy text from containers,
+    // fields, validation messages or live regions.
+    const signals: string[] = [];
+    for (const [selector, label] of [
+      ["[role=alert]", "Alert visible"],
+      ["[role=status]", "Status visible"],
+      ["dialog[open],[role=dialog]", "Dialog visible"],
+      ["[aria-invalid=true]", "Field marked invalid"],
+      ["[aria-busy=true]", "Loading indicator"],
+      ["button:disabled,button[aria-disabled=true]", "Disabled button"],
+    ])
+      if (Array.from(document.querySelectorAll(selector)).some(visible))
+        signals.push(label);
+    const landmarks = Array.from(
+      document.querySelectorAll(
+        "header,nav,main,aside,footer,form,table,dialog,[role=banner],[role=navigation],[role=main],[role=complementary],[role=contentinfo],[role=dialog],[role=search]",
+      ),
+    ).filter(visible);
+    // Some applications have no landmarks. Show the positions of their
+    // headings and controls without inventing sections from CSS class names.
+    const regions = (
+      landmarks.length
+        ? landmarks
+        : Array.from(document.querySelectorAll("h1,h2," + selector))
+            .slice(0, 100)
+            .filter(visible)
+    )
+      .slice(0, 16)
+      .map((el) => {
+        const rect = el.getBoundingClientRect();
+        const role = el.getAttribute("role") ?? "";
+        const name = [
+          "banner",
+          "navigation",
+          "main",
+          "complementary",
+          "contentinfo",
+          "dialog",
+          "search",
+        ].includes(role)
+          ? role
+          : el.tagName.toLowerCase();
+        return {
+          name,
+          x: Math.round(rect.left + scrollX),
+          y: Math.round(rect.top + scrollY),
+          w: Math.round(rect.width),
+          h: Math.round(rect.height),
+          controls: el.matches(selector)
+            ? [text(el)]
+            : Array.from(el.querySelectorAll(selector))
+                .filter(visible)
+                .slice(0, 5)
+                .map(text),
+        };
+      })
+      .sort((a, b) => a.y - b.y || a.x - b.x);
+    const fields = Array.from(
+      document.querySelectorAll<HTMLInputElement>(
+        "input[type=number],input[type=range],input[required],select[required],textarea[required]",
+      ),
+    )
+      .filter(visible)
+      .slice(0, 12)
+      .map((el) => ({
+        label:
+          el.getAttribute("aria-label") ||
+          Array.from(el.labels?.[0]?.childNodes ?? [])
+            .filter((n) => n.nodeType === Node.TEXT_NODE)
+            .map((n) => n.textContent)
+            .join(" "),
+        required: el.required,
+        min: el.matches("input[type=number],input[type=range]")
+          ? el.getAttribute("min")
+          : null,
+        max: el.matches("input[type=number],input[type=range]")
+          ? el.getAttribute("max")
+          : null,
+      }));
+    return {
+      login,
+      heading,
+      items,
+      signals,
+      fields,
+      layout: { width: innerWidth, height: innerHeight, regions },
+    };
   }, interactive);
   const controls: string[] = [],
     actions: Action[] = [];
@@ -118,9 +208,38 @@ async function inspect(page: Page, origin: string) {
     actions.push({ label, index: a.index, target: a.target });
   }
   const title = clean(state.heading) || "Untitled view";
-  const key = hash(JSON.stringify([page.url(), title, controls]));
+  const layout = state.layout;
+  for (const r of layout?.regions ?? [])
+    r.controls = r.controls.map(clean).filter(Boolean);
+  const fieldRules: string[] = [];
+  for (const field of state.fields ?? []) {
+    const label = clean(field.label);
+    if (!label) continue;
+    const numeric = (v: string | null) =>
+      v !== null && /^-?\d{1,4}(?:\.\d{1,4})?$/.test(v);
+    const checks = [
+      field.required ? "required" : "",
+      numeric(field.min) ? "minimum " + field.min : "",
+      numeric(field.max) ? "maximum " + field.max : "",
+    ].filter(Boolean);
+    if (checks.length) fieldRules.push(label + " · " + checks.join(", "));
+  }
+  const signals = state.signals ?? [];
+  const key = hash(
+    JSON.stringify([
+      page.url(),
+      title,
+      controls,
+      signals,
+      fieldRules,
+      layout?.regions.map((r) => r.name),
+    ]),
+  );
   return {
     title,
+    layout,
+    signals,
+    fieldRules,
     controls: controls.slice(0, 12),
     actions,
     key,
@@ -195,6 +314,9 @@ export async function journeys(
       title: state.title,
       locationKey: hash(decodeURIComponent(new URL(page.url()).pathname)),
       controls: state.controls,
+      layout: state.layout,
+      signals: state.signals,
+      fieldRules: state.fieldRules,
     };
     if (!known) {
       seen.set(state.key, screen);

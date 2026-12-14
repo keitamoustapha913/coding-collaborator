@@ -1,4 +1,10 @@
-import { exploration } from "./features.ts";
+import {
+  exploration,
+  inspectSection,
+  reviewedRules,
+  ruleId,
+  pendingRuleCount,
+} from "./features.ts";
 import type { BrowserPrompt } from "./journeys.ts";
 import { join } from "node:path";
 
@@ -72,6 +78,7 @@ function substantive(body: string) {
   return (
     !skipDiscovery.test(body) &&
     !skipArea.test(body) &&
+    !/^show (?:me )?(?:the )?(?:layout|journeys|rules)[.!?]?$/i.test(body) &&
     !routingOnly.test(body) &&
     !reviewApproval.test(body) &&
     !/^(?:hi|hello|hey|no|retry|continue|generate both documents|generate both drafts)[.!]?$/i.test(
@@ -153,7 +160,17 @@ function review(store: Store, id: number, f: Flow) {
       .map((n) => "  • " + n.text + " (message " + n.source + ")")
       .join("\n");
   const choices = list(["requirement", "decision", "scope", "constraint"]);
-  const open = list(["assumption", "question", "contradiction"]);
+  const pending = pendingRuleCount(store, id);
+  const open = [
+    list(["assumption", "question", "contradiction"]),
+    pending
+      ? pending +
+        (pending === 1 ? " possible rule is" : " possible rules are") +
+        " unconfirmed and excluded from the agreed scope."
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
   const alternatives = list(["alternative"]);
   const effects = list(["implication"]);
   const untracked = turns
@@ -359,6 +376,16 @@ export async function turn(
         store.db
           .prepare("INSERT OR REPLACE INTO discovery_answers VALUES(?,?)")
           .run(source, area.key);
+      const rule = area?.rules?.[f.discovery?.ruleIndex ?? 0];
+      if (
+        area &&
+        rule &&
+        f.discovery?.step === "rule" &&
+        data.notes.some((n) => n.reason === discoveryReason)
+      )
+        store.db
+          .prepare("INSERT INTO discovery_rules VALUES(?,?)")
+          .run(source, ruleId(area.key, rule));
       activateExploration?.();
       // Inspect the turn's new notes in the same transaction as the checkpoint.
       if (next.phase === "review") {
@@ -446,6 +473,14 @@ export async function turn(
       return finish(base(store, id), { phase: "review", target: f.target });
     if (discoveryHelp.test(prompt) && !confirmedUnderstanding) {
       const area = d.areas?.[d.cursor ?? 0];
+      const topic =
+        /^show (?:me )?(?:the )?(layout|journeys|rules)[.!?]?$/i.exec(
+          prompt,
+        )?.[1];
+      if (area && topic)
+        return respond(
+          inspectSection(store, id, area.key, topic.toLowerCase()),
+        );
       if (area && /found|find|see|discover/i.test(prompt))
         return respond(
           area.clues.length
@@ -480,7 +515,9 @@ export async function turn(
           ? "I can compare the actual opening screen with your description. Saying no keeps this file-based."
           : d.step === "change"
             ? "For example, you could move a search box to the top without changing how it works."
-            : "For example, if search moves, the same search should still return the same results.";
+            : d.step === "rule"
+              ? "A field setting or a code check suggests this. Tell me the expected result, including where the limit should apply."
+              : "For example, if search moves, the same search should still return the same results.";
       return respond(why);
     }
     const mode = journeyRequest.exec(prompt)?.[1].toLowerCase();
@@ -517,7 +554,8 @@ export async function turn(
             observation,
             areas: run.areas,
             cursor: Math.max(index, 0),
-            step: index >= 0 ? d.step : "change",
+            step: index >= 0 && d.step !== "rule" ? d.step : "change",
+            ruleIndex: undefined,
           },
         );
       }
@@ -540,16 +578,29 @@ export async function turn(
     const change = d.step === "change";
     const cursor = d.cursor ?? 0,
       area = d.areas?.[cursor];
+    const reviewed = reviewedRules(store, id);
+    const ruleIndex =
+      area?.rules?.findIndex(
+        (rule, index) =>
+          index > (d.step === "rule" ? (d.ruleIndex ?? 0) : -1) &&
+          !reviewed.has(ruleId(area.key, rule)),
+      ) ?? -1;
     const nextDiscovery: Discovery | undefined = change
       ? { ...d, step: "keep" }
-      : d.areas?.[cursor + 1]
-        ? { ...d, cursor: cursor + 1, step: "change" }
-        : undefined;
+      : ruleIndex >= 0
+        ? { ...d, step: "rule", ruleIndex }
+        : d.areas?.[cursor + 1]
+          ? { ...d, cursor: cursor + 1, step: "change" }
+          : undefined;
     const note = {
       scope: "session",
-      kind: change ? "requirement" : "constraint",
+      kind: change
+        ? "requirement"
+        : d.step === "rule"
+          ? "decision"
+          : "constraint",
       text:
-        (change ? "Change — " : "Preserve — ") +
+        (change ? "Change — " : d.step === "rule" ? "Rule — " : "Preserve — ") +
         (area ? area.name + " · " : "") +
         confirmedUnderstanding,
       reason: discoveryReason,
@@ -730,7 +781,9 @@ export async function turn(
     );
   }
   const notes = store.notes(id).filter((n) => n.session === id);
-  const discovered = notes.some((n) => n.reason === discoveryReason);
+  const discovered =
+    notes.some((n) => n.reason === discoveryReason) ||
+    pendingRuleCount(store, id) > 0;
   const transcript = store.conversation(id);
   const sources = [
     ...new Set([...evidence.map((m) => m.id), ...(f.revision?.changes ?? [])]),
@@ -763,7 +816,7 @@ export async function turn(
         },
         author +
           (discovered
-            ? "\nTreat discovery file and browser summaries as tentative evidence. Only confirmed discovery decisions define scope. Link each change and preservation constraint to affected outcomes and include observable preservation checks. Phrase preserved behaviour as a user expectation. Never claim it already works based on a test title, screen observation or request."
+            ? "\nTreat discovery file and browser summaries as tentative evidence. Only confirmed discovery decisions define scope. Exclude unconfirmed rules. Show agreed layouts and action-to-result journeys and check each agreed rule at its boundary when applicable. Link each change and preservation constraint to affected outcomes and include observable preservation checks. Phrase preserved behaviour as a user expectation. Never claim it already works based on a test title, screen observation or request."
             : "") +
           (f.revision
             ? "\nApply the approved corrections in revision.changes (user message IDs) to the indicated section and everything that depends on it. Preserve unaffected requirements, IDs and design details. Cite the latest correction in the affected item’s messages in both documents."

@@ -1,5 +1,12 @@
+import {
+  sketch,
+  layoutLines,
+  layoutPreview,
+  changeBetween,
+} from "./understanding.ts";
 import type { Area } from "./features.ts";
 import {
+  inspect,
   journeys,
   journeySummary,
   type BrowserPrompt,
@@ -16,7 +23,8 @@ import type { Store } from "./store.ts";
 
 export const journeyRequest = /^(explore|sign in|demonstrate)[.!]?$/i;
 export type Discovery = {
-  step: "preview" | "change" | "keep";
+  step: "preview" | "change" | "keep" | "rule";
+  ruleIndex?: number;
   summary: string;
   areas?: Area[];
   cursor?: number;
@@ -119,6 +127,18 @@ export function question(d: Discovery) {
       "? Say yes for the opening screen or no to skip.\n“Explore” follows local links and tries tabs and panels. “Sign in” or “demonstrate” opens a private window for you. Use a local test app. Visible labels are recorded."
     );
   const area = d.areas?.[d.cursor ?? 0];
+  const candidate = area?.rules?.[d.ruleIndex ?? 0];
+  if (area && d.step === "rule" && candidate)
+    return [
+      "Section " +
+        ((d.cursor ?? 0) + 1) +
+        "/" +
+        d.areas!.length +
+        " · " +
+        area.name,
+      "Possible rule · " + candidate.text,
+      "What should actually happen here? Give an example or say “skip section” to leave it open.",
+    ].join("\n");
   if (area)
     return [
       "Section " +
@@ -128,9 +148,17 @@ export function question(d: Discovery) {
         " · " +
         area.name,
       d.step === "change" ? area.example : "",
+      d.step === "change" && area.layout ? area.layout : "",
+      d.step === "change" && area.otherPaths
+        ? "Other paths · " + area.otherPaths + " — say “show journeys”"
+        : "",
+      d.step === "change" && area.outcome?.includes("Appeared")
+        ? area.outcome
+        : "",
       d.step === "change"
         ? "What should change here? You can also say “skip section” or “skip discovery”."
-        : "What must keep working here? Give an action and the result you expect.",
+        : "What must keep working here? Give an action and the result you expect." +
+          (area.otherPaths ? " Include any other paths that matter." : ""),
     ]
       .filter(Boolean)
       .join("\n");
@@ -147,7 +175,7 @@ export const skipArea = /^(?:skip (?:this )?section|next section)[.!]?$/i;
 export const skipDiscovery =
   /^(?:skip discovery|use (?:our|the) discussion)[.!]?$/i;
 export const discoveryHelp =
-  /^(?:why|help|explain|what|how|when|where|which|who|can you|could you|i don.t understand|show me what you found)\b|\?$/i;
+  /^(?:why|help|explain|what|how|when|where|which|who|can you|could you|i don.t understand|show me what you found|show (?:me )?(?:the )?(?:layout|journeys|rules))\b|\?$/i;
 export async function inspectPage(
   d: Discovery,
   root: string,
@@ -245,6 +273,8 @@ export async function inspectPage(
       .first()
       .waitFor({ timeout: 2500 })
       .catch(() => {});
+    const opening = await inspect(page, origin);
+    if (opening.login) return "Sign-in required. I didn’t record this screen.";
     const labels = await controls.evaluateAll((els) =>
       els
         .slice(0, 12)
@@ -269,6 +299,7 @@ export async function inspectPage(
           ? k + " · " + [...new Set(names)].slice(0, 5).join(" | ")
           : "";
       }),
+      layoutPreview(opening.layout),
       "I haven’t tested these actions.",
     ]
       .filter(Boolean)
@@ -321,9 +352,30 @@ function saveReport(path: string, map: JourneyMap) {
     ...map.screens.map(
       (s) => "    " + s.id + " · " + s.title + " · " + s.controls.join(" | "),
     ),
+    "## Layout and field hints",
+    ...map.screens.flatMap((s) => [
+      "    " + s.id + " · " + s.title,
+      ...sketch(s.layout).map((line) => "    " + line),
+      ...layoutLines(s.layout).map((line) => "    " + line),
+      ...(s.signals ?? []).map((label) => "    " + label),
+      ...(s.fieldRules ?? []).map(
+        (rule) => "    Possible field rule · " + rule,
+      ),
+    ]),
     "## Transitions",
     ...map.transitions.map(
-      (e) => "    " + e.from + " → " + e.action + " → " + e.to,
+      (e) =>
+        "    " +
+        e.from +
+        " → " +
+        e.action +
+        " → " +
+        e.to +
+        " · " +
+        changeBetween(
+          map.screens.find((s) => s.id === e.from)!,
+          map.screens.find((s) => s.id === e.to)!,
+        ),
     ),
     ...map.limits,
   ];

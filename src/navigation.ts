@@ -126,6 +126,7 @@ function currentStep(store: Store, id: number): Guide {
           preview: "Preview → Yes, no, explore or sign in",
           change: "What changes?",
           keep: "What stays the same?",
+          rule: "Check a possible rule",
         }[f.discovery.step],
       discoveryQuestion(f.discovery),
     );

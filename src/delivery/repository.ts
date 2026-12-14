@@ -1,3 +1,4 @@
+import { guardClues } from "../rule-clues.ts";
 import type { JourneyMap } from "../journeys.ts";
 import { join, dirname } from "node:path";
 import { writeFileSync } from "node:fs";
@@ -5,6 +6,7 @@ import type { Store } from "../store.ts";
 import { content, hash, importCandidates } from "./workspace.ts";
 
 type Facts = {
+  guards: ReturnType<typeof guardClues>;
   bindings: { key: string; handler: string }[];
   requests: string[];
   groups: string[][];
@@ -58,6 +60,7 @@ function parse(path: string, body: string): Facts {
     (m) => ({ key: hash(m[2].trim().replace(/\s+/g, " ")), handler: m[1] }),
   );
   return {
+    guards: kind === "test" ? [] : guardClues(path, body),
     bindings,
     kind,
     symbols,
@@ -69,19 +72,19 @@ function parse(path: string, body: string): Facts {
 export function repository(s: Store, inventory: string[], goal: string) {
   const db = s.db;
   db.exec(
-    "CREATE TABLE IF NOT EXISTS repo_facts_v3(project TEXT,path TEXT,digest TEXT,facts TEXT,PRIMARY KEY(project,path))",
+    "CREATE TABLE IF NOT EXISTS repo_facts_v4(project TEXT,path TEXT,digest TEXT,facts TEXT,PRIMARY KEY(project,path))",
   );
   const old = new Map(
     db
-      .prepare("SELECT path,digest,facts FROM repo_facts_v3 WHERE project=?")
+      .prepare("SELECT path,digest,facts FROM repo_facts_v4 WHERE project=?")
       .all(s.project)
       .map((r) => [String(r.path), r]),
   );
   const put = db.prepare(
-    "INSERT OR REPLACE INTO repo_facts_v3 VALUES(?,?,?,?)",
+    "INSERT OR REPLACE INTO repo_facts_v4 VALUES(?,?,?,?)",
   );
   const remove = db.prepare(
-    "DELETE FROM repo_facts_v3 WHERE project=? AND path=?",
+    "DELETE FROM repo_facts_v4 WHERE project=? AND path=?",
   );
   const paths = new Set(inventory),
     consumers = new Map<string, string[]>(),
@@ -104,6 +107,7 @@ export function repository(s: Store, inventory: string[], goal: string) {
     const cached = old.get(path);
     let facts: Facts = {
       kind: "unindexed",
+      guards: [],
       bindings: [],
       groups: [],
       requests: [],
@@ -293,10 +297,16 @@ export function repository(s: Store, inventory: string[], goal: string) {
           }
         }
       }
+      const rules = new Map<string, ReturnType<typeof guardClues>[number]>();
+      for (const screen of map.screens)
+        for (const text of screen.fieldRules ?? [])
+          rules.set(text, { text, source: screen.title + " (field settings)" });
       const paths = new Set(roots);
       for (const path of paths) {
         const n = byPath.get(path)!;
         if (!n.digest) resolved = false;
+        for (const guard of n.guards)
+          if (!rules.has(guard.text)) rules.set(guard.text, guard);
         for (const next of n.imports) {
           paths.add(next);
           links.add(
@@ -323,6 +333,7 @@ export function repository(s: Store, inventory: string[], goal: string) {
       }
       const files = [...paths].sort();
       return {
+        rules: [...rules.values()],
         links: [...links],
         files,
         resolved,

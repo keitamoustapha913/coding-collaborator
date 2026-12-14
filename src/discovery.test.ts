@@ -526,3 +526,135 @@ test("discovery links verification only to matching, reviewed revisions", () => 
   project.tasks[0].stage = "review";
   assert.match(report(), /Verification pending/);
 });
+
+test("layout, alternative journeys and candidate rules remain separate from confirmed requirements", async (t) => {
+  if (
+    !existsSync("/usr/bin/google-chrome") ||
+    process.env.DELIBERATOR_PREVIEW_URL
+  )
+    return t.skip();
+  const { s, id } = await setup(
+    t,
+    "hybrid",
+    '<h1>Shop</h1><a href="order.html">Order</a>',
+  );
+  writeFileSync(
+    join(s.project, "order.html"),
+    `
+    <style>nav,main{display:inline-block;vertical-align:top}nav{width:20%}main{width:75%}</style>
+    <header><h1>Basket</h1></header><nav>Menu</nav><main>
+    <input type="number" aria-label="Quantity" min="1" max="9" value="724">
+    <a href="info.html">Information</a>
+    <button aria-expanded="false" onclick="document.querySelector('aside').hidden=false">Details</button>
+    <aside role="alert" hidden>private text</aside>
+    </main><script src="limits.js"></script>`,
+  );
+  writeFileSync(join(s.project, "info.html"), "<h1>Guide</h1>");
+  writeFileSync(
+    join(s.project, "limits.js"),
+    'function validate(quantity){if(quantity > 5) throw Error("internal");}',
+  );
+  const result = await turn(s, id, "explore", never);
+  const report = readFileSync(
+    result.result.reply.match(/Journey map · (.+)/)![1],
+    "utf8",
+  );
+  assert.match(report, /nav─+\].*\[main/);
+  assert.match(report, /Alert visible/);
+  assert.doesNotMatch(report, /724|private text|internal/);
+  const askLocal = async (text: string) => {
+    const routed = await readback(s, id, text, signal, never);
+    assert.ok("prompt" in routed);
+    return (await turn(s, id, text, never)).result.reply;
+  };
+  assert.match(await askLocal("show layout"), /Earlier layout/);
+  assert.match(await askLocal("show journeys"), /Information/);
+  assert.match(await askLocal("show rules"), /above 5.*limits.js#L1/);
+  assert.equal(s.notes(id).length, 0);
+  await turn(
+    s,
+    id,
+    "Improve layout",
+    never,
+    "Move the quantity selector to the top.",
+  );
+  const question = await turn(
+    s,
+    id,
+    "Keep information",
+    never,
+    "Information still opens the guide.",
+  );
+  assert.match(question.result.reply, /Quantity · minimum 1, maximum 9/);
+  assert.equal(s.flow(id).discovery?.step, "rule");
+  const restored = new Store(s.root, s.project);
+  try {
+    assert.match(guide(restored, id).hint, /minimum 1, maximum 9/);
+  } finally {
+    restored.db.close();
+  }
+  await turn(s, id, "yes", never);
+  assert.equal(s.notes(id).length, 2);
+  const restated = await readback(
+    s,
+    id,
+    "Actually cap at 6",
+    signal,
+    async () => ({
+      summary: "Allow quantities from one to six.",
+      question: "",
+    }),
+  );
+  assert.ok("reply" in restated);
+  assert.equal(s.notes(id).length, 2);
+  const confirmed = await readback(s, id, "yes", signal, never);
+  assert.ok("prompt" in confirmed);
+  const second = await turn(s, id, confirmed.prompt, never, confirmed.meaning);
+  assert.match(second.result.reply, /above 5/);
+  assert.match(s.notes(id).at(-1)!.text, /one to six/);
+  const recap = await turn(s, id, "skip section", never);
+  assert.match(recap.result.reply, /unconfirmed and excluded/);
+  assert.equal(s.flow(id).phase, "review");
+  const memory = featureMemory(s, id, repository(s, files(s.project), ""));
+  const larger = featureHints(
+    Array.from({ length: 12 }, (_, i) => ({
+      ...memory[0],
+      name: "Section " + i,
+    })),
+  )!;
+  assert.equal(larger.omitted, 0);
+  assert.equal(
+    larger.otherSections.length + larger.unverifiedDiscovery.length,
+    12,
+  );
+  assert.ok(JSON.stringify(larger).length < 2500);
+  assert.equal(memory[0].rules.length, 1);
+  assert.equal(memory[0].alternatives.length, 1);
+  assert.doesNotMatch(
+    JSON.stringify(featureHints(memory)),
+    /above 5|private text|internal/,
+  );
+  assert.equal(commitments(s.notes(id), id).length, 3);
+  assert.equal(s.docs(id).length, 0);
+});
+
+test("simple code checks exclude comments, unrelated data and compound conditions", async () => {
+  const { guardClues } = await import("./rule-clues.ts");
+  const rules = guardClues(
+    "example.ts",
+    `
+  // if (quantity > 3) throw Error()
+  function check(total:number){
+    if (total <= 0) return false;
+    if (total > 5 && valid) return true;
+    if (tokenCount > 10) return false;
+    if (total === 1) return "private";
+  }`,
+  );
+  assert.deepEqual(rules, [
+    {
+      text: "If total is at most 0, the code returns false.",
+      source: "example.ts#L4",
+    },
+  ]);
+});

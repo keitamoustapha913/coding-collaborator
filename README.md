@@ -353,7 +353,7 @@ When an HTML entry or a running loopback preview is available, choose how to ins
 
 Sign-in and demonstrations need a desktop and interactive terminal. Never paste passwords or codes in the terminal. The browser prompt waits five minutes for each answer. Type **cancel** to close the browser. The browser starts without a saved login and closes at the end of each run. You can repeat exploration from the change or preservation question.
 
-During a demonstration, use **mark** at each meaningful change and **done** at the outcome. You can identify a control from the preceding screen by number, such as **mark 1**. Only visible changes in the recorded page address, headings or controls can produce new steps. A user-confirmed journey needs a changed screen and an explicit finish. An unchanged or interrupted path is never reported as completed. Forms and consequential actions are for the user to demonstrate in a test environment.
+During a demonstration, use **mark** at each meaningful change and **done** at the outcome. You can identify a control from the preceding screen by number, such as **mark 1**. Discovery distinguishes changes in the page address, headings, controls, page regions, field constraints and visible signals such as a dialog opening or a field being marked invalid. A change to entered text alone does not count as a new step. A user-confirmed journey needs a changed screen and an explicit finish. An unchanged or interrupted path is never reported as completed. Forms and consequential actions are for the user to demonstrate in a test environment.
 
 **Explore** treats each eligible opening link, tab or panel as a section. A section starts with 12 views, five actions per path, 24 clicks including replays and 25 seconds checked between actions. In a built-in static preview, saying **explore** again doubles the budget for a section that reached its limit, up to four times the original budget. A query-dependent starting page stays within one exploration budget.
 
@@ -373,6 +373,22 @@ What should change here?
 Section 1/2 · Orders
 What must keep working here? Give an action and the result you expect.
 ```
+
+You can ask for more detail during the section review. These requests read the saved observations locally and keep the same question open.
+
+| Say | What you get |
+| --- | --- |
+| **Show layout** | A text sketch of the main path’s last screen, with approximate placement and measured sizes. |
+| **Show journeys** | Up to four paths with the actions taken and the visible change at the end. |
+| **Show rules** | Up to six possible rules with their source, such as a labelled number field’s minimum and maximum. |
+
+The full Markdown journey report includes screen sketches and transitions. Each sketch uses the browser size at observation time. Horizontal placement is approximate, overlapping regions get separate rows, and the measurements give the position and size in pixels. If a page lacks named regions, Deliberator uses headings and controls as landmarks. A sketch does not establish how the page responds at other screen sizes.
+
+After discussing what changes and what stays, Deliberator asks about up to three candidate rules per section, one at a time. For example, a quantity field might allow nine items while a linked function raises an error above five. Explain the desired behaviour in your own words. Check the restatement before confirming. A bare **yes** to the initial rule question cannot approve a guess. **Skip section** leaves remaining candidates unconfirmed. The recap counts outstanding rule clues separately from decisions. Confirmed answers become session decisions that both documents must cite.
+
+Rule discovery uses visible labelled field settings and, when TypeScript is installed, simple numeric comparisons in linked JavaScript or TypeScript files that lead directly to an error, a boolean return or a client error response. It can miss compound conditions and rules in other languages. A matching file may serve several features. The app cannot tell from a code check alone whether the observed journey uses it.
+
+The complete browser map stays local. The additional planning summary budgets 2,400 characters for section entries and favours reviewed sections. It omits stale paths and layouts and excludes the text of unconfirmed rules. The original conversation, confirmed decisions and approved documents retain their existing handling.
 
 Say **show me what you found** for possible code connections in this section. Deliberator compares page paths and visible labels with local files, named click handlers, imports, literal requests, matching server routes and possible rules or data files. These are clues. They cannot establish which code ran. Generated controls, computed routes and indirect calls may be missed.
 

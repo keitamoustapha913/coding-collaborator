@@ -17,6 +17,7 @@ import {
   repairScope,
   type PlanRepair,
 } from "./plan-repair.ts";
+import { reconcileSettings } from "./runner-settings.ts";
 import { recoverSources } from "./planning-sources.ts";
 import { bindInventory } from "./inventory.ts";
 import { projectCases, relevantCases, applyCases } from "./regressions.ts";
@@ -49,12 +50,13 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import type { Store } from "../store.ts";
 import { requirements } from "../trace.ts";
-import { hash, files, packet } from "./workspace.ts";
+import { hash, files, packet, content } from "./workspace.ts";
 import {
   task,
   dependents,
   validate,
   type Project,
+  type Task,
   type Assignment,
 } from "./graph.ts";
 import type { Agent } from "./agents.ts";
@@ -82,6 +84,9 @@ export function contract(s: Store, id: number) {
 export function verifyContract(s: Store, p: Project) {
   const flow = s.flow(p.session);
   if (
+    Object.entries(p.runnerSources ?? {}).some(
+      ([path, digest]) => hash(content(s.project, path) ?? "") !== digest,
+    ) ||
     (p.regressionDigest !== undefined &&
       p.regressionDigest !== hash(JSON.stringify(projectCases(s.project)))) ||
     flow.pending ||
@@ -205,6 +210,18 @@ export function dependencyReport(p: Project, id?: string) {
     lines.push(
       "Provide the required configuration in the verification environment. Keep secrets out of chat. Say “recheck dependencies”, then “resume implementation” after approval.",
     );
+  for (const t of p.tasks)
+    if (!id || id === t.id)
+      for (const r of t.runnerSettings ?? [])
+        lines.push(
+          t.id +
+            " · " +
+            r.setting +
+            " supplied by runner · " +
+            r.path +
+            ":" +
+            r.line,
+        );
   return lines.length ? lines : ["No external services identified."];
 }
 function reports(p: Project, s: Store) {
@@ -594,10 +611,20 @@ export async function plan(
   );
   const detected: (Service & { requirements: string[] })[] = map.services ?? [];
   const sources = packet(s.project, map.files);
+  const remembered = [
+    ...new Set([...progress.files, ...(prior?.planningFiles ?? [])]),
+  ];
+  // Retain names only. Re-read bounded inventory entries on every attempt.
+  for (let n = 0; n < remembered.length && n < 18; n += 6)
+    recoverSources(s.project, inventory, sources, {
+      missingFiles: remembered.slice(n, n + 6),
+    });
+  const planningFiles = () => sources.map((x) => x.path).slice(-18);
+  progress.remember(planningFiles());
   notify("Verification · checking required permissions and project tools");
   const context = {
     projectChecks: requiredCases.length ? requiredCases : undefined,
-    repository: repo.focus(map.files),
+    repository: repo.focus(sources.map((x) => x.path)),
     discoveryClues,
     verificationEnvironment: environmentInfo.guide,
     previewCapability,
@@ -696,6 +723,16 @@ export async function plan(
         responsiveCheck,
         spec.items,
       );
+      const inspectTask = async (t: Task) => {
+        t.readiness = await manager.inspect(t.tools!, {
+          previewEntry: t.previewEntry,
+          manualBrowser: t.manualBrowser,
+          permissions: t.permissions,
+          services: t.services,
+          writes: t.writes,
+          plannedFiles: tasks.flatMap((x) => x.writes),
+        });
+      };
       for (const t of tasks) {
         t.tools = needs(t.tools);
         if (
@@ -734,14 +771,7 @@ export async function plan(
               process.env.DELIBERATOR_PREVIEW_URL,
             ),
           );
-        t.readiness = await manager.inspect(t.tools, {
-          previewEntry: t.previewEntry,
-          manualBrowser: t.manualBrowser,
-          permissions: t.permissions,
-          services: t.services,
-          writes: t.writes,
-          plannedFiles: tasks.flatMap((x) => x.writes),
-        });
+        await inspectTask(t);
       }
       for (const detectedService of detected) {
         if (
@@ -801,6 +831,9 @@ export async function plan(
           ? repo.impact(existingWrites)
           : undefined,
         priorReview,
+        runnerSettings: tasks.flatMap((t) =>
+          (t.runnerSettings ?? []).map((r) => ({ id: t.id, ...r })),
+        ),
         sources: [
           ...sources,
           ...packet(
@@ -854,6 +887,35 @@ export async function plan(
           return reviewPlan();
         });
       let review = await reviewWithRetry();
+      let runnerSources: Record<string, string> | undefined;
+      if (
+        review.approved === false &&
+        Array.isArray(review.runnerSettings) &&
+        review.runnerSettings.length
+      ) {
+        const supplied = reconcileSettings(
+          tasks,
+          reviewInput().sources,
+          review.runnerSettings,
+        );
+        if (supplied.length) {
+          runnerSources = Object.fromEntries(
+            supplied.map((r) => [r.path, r.digest]),
+          );
+          for (const t of tasks) {
+            const bindings = supplied
+              .filter((r) => r.tasks.includes(t.id))
+              .map(({ setting, path, line }) => ({ setting, path, line }));
+            if (!bindings.length) continue;
+            t.runnerSettings = bindings;
+            await inspectTask(t);
+          }
+          notify(
+            "Rechecking runner-provided settings against the source and effective readiness",
+          );
+          review = await reviewWithRetry();
+        }
+      }
       let exampleIssue: string | undefined;
       for (let attempt = 0; review.approved === true; attempt++) {
         try {
@@ -898,6 +960,7 @@ export async function plan(
         issue && !exampleIssue && i < 2
           ? recoverSources(s.project, inventory, sources, review)
           : [];
+      if (added.length) progress.remember(planningFiles());
       if (issue && !exampleIssue && (i === 0 || added.length)) {
         correction = issue;
         if (added.length) {
@@ -926,6 +989,8 @@ export async function plan(
         features,
         rules,
         session: id,
+        runnerSources,
+        planningFiles: planningFiles(),
         planFeedback,
         responsiveCheck,
         briefing: setup,
@@ -965,7 +1030,7 @@ export async function plan(
       repo.save(p.dir, tasks, p.items);
       bindInventory(p);
       persist(s, p);
-      progress.clear();
+      if (!issue) progress.clear();
       return p;
     } catch (e) {
       if (signal.aborted || !checkingDraft) throw e;
@@ -979,6 +1044,7 @@ export async function plan(
       if (i >= 1) {
         const held: Project = {
           session: id,
+          planningFiles: planningFiles(),
           planFeedback,
           responsiveCheck,
           dir: join(s.root, "implementation", String(id), randomUUID()),

@@ -286,6 +286,7 @@ function context(p: Project, t: Task) {
     previewEntry: t.previewEntry,
     tools: t.tools,
     services: t.services,
+    runnerSettings: t.runnerSettings,
     permissions: t.permissions,
     verification: t.readiness,
     correction: t.finding,
@@ -504,7 +505,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           ? linkedEvidence(root, p, t)
           : undefined,
       verificationIssue: t.verificationIssue,
-      partialEvidence: partialEvidence(p, t, start),
+      partialEvidence: partialEvidence(root, p, t, start),
       recordedActivity: recordedActivity(p, t),
       preEdit:
         ["analyze", "verify", "review", "manager"].includes(stage) ||
@@ -1072,7 +1073,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         if (prior && !viaTools && !manual && !t.check)
           t.check = structuredClone(prior.check);
         const inventory = t.tools.includes("inventory");
-        const checkScript: Check = inventory
+        let checkScript: Check = inventory
           ? {
               runtime: "inventory",
               script: "Compare indexed files with approved writes",
@@ -1099,6 +1100,53 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                   sources: packet(root, scope(p, t), 120000),
                 })));
         if (!fresh()) return;
+        if (
+          t.verificationIssue === "evidence" &&
+          t.origin !== "integration" &&
+          !viaTools &&
+          !manual &&
+          !inventory
+        ) {
+          const repeated = (check: Check) =>
+            p.evidence.findLast(
+              (e) =>
+                e.id === t.id &&
+                e.snapshot === start &&
+                e.revision === version &&
+                e.coverageGap &&
+                e.missingChecks?.length &&
+                e.observation.ok &&
+                e.check.runtime === check?.runtime &&
+                e.check.script.trim() === check?.script?.trim(),
+            );
+          const gap = repeated(checkScript);
+          if (gap) {
+            label(
+              "Duplicate procedure would miss the same observations · requesting a targeted check",
+            );
+            checkScript = await call("verifier", {
+              task: input(),
+              sources: packet(root, scope(p, t), 120000),
+              issue:
+                "This procedure already ran without showing the requested observations. Supply a different check for the gap.",
+              missingChecks: gap.missingChecks,
+              repeatedProcedure: redact(
+                gap.check.script,
+                t.services ?? [],
+              ).slice(0, 600),
+            });
+            if (!fresh()) return;
+            if (repeated(checkScript)) {
+              classifyFailure(
+                t,
+                "evidence",
+                "The same procedure cannot show the missing observations. " +
+                  JSON.stringify(gap.missingChecks),
+              );
+              return;
+            }
+          }
+        }
         // A runtime flag isn't a program. Use a single shared verifier retry
         // for the malformed members, without executing or diagnosing each.
         if (
@@ -1515,6 +1563,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           revision: t.revision,
           time: new Date().toISOString(),
           snapshot: start,
+          tools: t.tools?.slice(),
           profile: t.readiness.access?.profile ?? "configured default",
           permissions: t.readiness.access?.requested,
           check: checkScript,
@@ -1960,7 +2009,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         const keys = exampleKeys(t.acceptance);
         const missingCoverage = (r: any) =>
           keys.length > 0 &&
-          (!Array.isArray(r.coverage) ||
+          (r.missingChecks?.length ||
+            !Array.isArray(r.coverage) ||
             r.coverage.length !== keys.length ||
             keys.some(
               (_, i) =>
@@ -1988,7 +2038,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           );
           return (
             "output" in e &&
-            (!old || ("output" in old && e.output.length > old.output.length))
+            (!old ||
+              ("output" in old && e.output.length > old.output.length) ||
+              (e.setup && !old.setup))
           );
         });
         const disputed =
@@ -2104,7 +2156,30 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               "Reproduce the exact report before editing. " +
               evidence.diagnosis;
           }
-          if (result.failure === "evidence") evidence.coverageGap = true;
+          if (result.failure === "evidence") {
+            evidence.coverageGap = true;
+            if (Array.isArray(result.missingChecks)) {
+              evidence.missingChecks = keys.flatMap((key) => {
+                const row = result.missingChecks.find(
+                  (r: any) =>
+                    r?.key === key &&
+                    typeof r.observe === "string" &&
+                    r.observe.trim(),
+                );
+                return row
+                  ? [
+                      {
+                        key,
+                        observe: redact(
+                          row.observe.trim(),
+                          t.services ?? [],
+                        ).slice(0, 480),
+                      },
+                    ]
+                  : [];
+              });
+            }
+          }
           if (direct && ["verification", "evidence"].includes(result.failure)) {
             delete direct.added;
             delete direct.extra;

@@ -488,3 +488,15 @@ When a task edits the named file, the plan includes the example and the reviewer
 After write approval, Deliberator checks the selected temporary directory by creating, reading and removing a file under the Codex command profile. Before a temporary baseline, it also checks the disposable workspace's own access. A failed storage probe supplies no product evidence.
 
 For isolated project suites, the controller records which command results came from another task. It checks the receiving task's revision, file snapshot, command and access settings before and after review. If the evidence is stale, verification runs again. A rejection about shared evidence gets a separate review of the existing observations before another run. A real coverage gap still requires new evidence. FINAL always runs fresh.
+
+### Planning retries and local test settings
+
+During a retry, Deliberator can reuse the analyst's result when its inputs still match. It remembers up to 18 recent planning file paths for the same document pair, checks them against the repository inventory and reloads their current text within the source limits. The planner still receives the approved requirements, decisions and feedback. A new review is required before implementation.
+
+A test runner may supply a temporary setting such as a local data directory. When the analyst lists it as missing, the plan reviewer can identify the exact setting, affected checks and source statement that creates it. Deliberator checks the source reference, recalculates readiness for those assignments and requests another independent review. The dependency report records the source location. A change to that source requires a fresh plan. Remote settings, credentials, explicit environment requirements and user approvals stay in force.
+
+### Targeted verification corrections
+
+A reviewer can request the actual setup for a named prerequisite. Deliberator sends a limited excerpt from the recorded procedure alongside the observed results when the prerequisite is still current. The procedure explains how the check ran. Only observations can establish the outcome.
+
+For incomplete evidence the reviewer identifies the acceptance example and the observation still needed. The verifier receives that request with up to three distinct, successful but incomplete results from the same revision and file snapshot. When a proposed script exactly repeats a procedure that missed a named check, Deliberator asks for a targeted replacement before running it. An unresolved repeat goes back through the recovery process. Each outcome needs its own review, and the final journey still runs afresh.

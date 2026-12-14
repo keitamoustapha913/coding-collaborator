@@ -4871,3 +4871,285 @@ test("a missing file discovered during the second plan review gets one bounded r
   assert.equal(calls, 3);
   assert.equal(plan.reviewIssue, undefined);
 });
+
+test("source-backed local runner settings get fresh readiness and independent review without replanning", async (t) => {
+  const { root, ask, prepare, s } = setup(t, 1);
+  const anchor = "fixture.env.DEL_TEST_DATA = temporaryDirectory()";
+  writeFileSync(join(root, "runner.js"), anchor);
+  let plans = 0,
+    reviews = 0;
+  const p = await prepare(async (role, c: any, signal) => {
+    if (role === "analyst")
+      return {
+        ...(await ask(role, c, signal)),
+        files: ["runner.js"],
+        services: [
+          {
+            name: "Local data",
+            requirements: ["R-001"],
+            remote: false,
+            optional: false,
+            settings: ["DEL_TEST_DATA"],
+            credentials: [],
+          },
+        ],
+      };
+    if (role === "planner") plans++;
+    if (role === "planReview") {
+      const profile = c.verificationPlan[0].readiness;
+      if (!reviews++) {
+        assert.ok(profile.missing.includes("Local data configuration"));
+        return {
+          approved: false,
+          reason: "runner creates data",
+          runnerSettings: [
+            {
+              service: "Local data",
+              tasks: ["R-001"],
+              path: "runner.js",
+              setting: "DEL_TEST_DATA",
+              anchor,
+            },
+          ],
+        };
+      }
+      assert.equal(c.runnerSettings[0].line, 1);
+      assert.deepEqual(profile.services, []);
+      assert.ok(!profile.missing.includes("Local data configuration"));
+    }
+    return ask(role, c, signal);
+  });
+  assert.equal(p.reviewIssue, undefined);
+  assert.deepEqual([plans, reviews], [1, 2]);
+  assert.deepEqual(p.approved, []);
+  const { verifyContract } = await import("./delivery/plan.ts");
+  writeFileSync(join(root, "runner.js"), "// no longer configured");
+  assert.throws(() => verifyContract(s, p), /fresh implementation plan/);
+});
+
+test("runner settings cannot bypass credentials, remote services, explicit requirements or absent proof", async (t) => {
+  const { prepare } = setup(t, 1);
+  const { reconcileSettings } = await import("./delivery/runner-settings.ts");
+  const task = (await prepare()).tasks[0];
+  const anchor = "settings.DATA = makeTemp()";
+  const claim = {
+    service: "Store",
+    tasks: [task.id],
+    path: "check.ts",
+    setting: "DATA",
+    anchor,
+  };
+  for (const kind of [
+    "credential",
+    "remote",
+    "explicit",
+    "missing",
+    "edited",
+  ]) {
+    task.services = [
+      {
+        name: "Store",
+        remote: kind === "remote",
+        optional: false,
+        settings: ["DATA"],
+        credentials: kind === "credential" ? ["DATA"] : [],
+      },
+    ];
+    task.tools = kind === "explicit" ? ["env:DATA"] : [];
+    task.readiness!.services = [
+      { ...task.services[0], present: [], unknown: [], missing: ["DATA"] },
+    ];
+    assert.deepEqual(
+      reconcileSettings(
+        [task],
+        [{ path: claim.path, content: kind === "missing" ? "" : anchor }],
+        [{ ...claim, anchor: kind === "edited" ? "unknown" : anchor }],
+      ),
+      [],
+    );
+    assert.deepEqual(task.services[0].settings, ["DATA"]);
+  }
+});
+
+test("planning retries reload retrieved files and reuse unchanged analysis without retaining the verdict", async (t) => {
+  const { prepare, root, ask } = setup(t, 1);
+  const file = join(root, "rules.md");
+  writeFileSync(file, "old");
+  let analyses = 0,
+    reviews = 0;
+  const agent: Agent = async (role, c: any, signal) => {
+    if (role === "analyst") analyses++;
+    if (role === "planReview" && ++reviews <= 2)
+      return {
+        approved: false,
+        reason: "check",
+        correction: "review behavior",
+        missingFiles: ["rules.md"],
+      };
+    if ((role === "planner" || role === "planReview") && reviews >= 2)
+      assert.equal(
+        c.sources.find((s: any) => s.path === "rules.md").content,
+        "old",
+      );
+    return ask(role, c, signal);
+  };
+  assert.ok((await prepare(agent)).reviewIssue);
+  assert.equal((await prepare(agent)).reviewIssue, undefined);
+  assert.deepEqual([analyses, reviews], [1, 3]);
+  writeFileSync(file, "new");
+  await prepare(async (role, c: any, signal) => {
+    if (role === "planReview")
+      assert.equal(
+        c.sources.find((s: any) => s.path === "rules.md").content,
+        "new",
+      );
+    return ask(role, c, signal);
+  });
+});
+
+test("linked review retrieves a named prerequisite's real setup without another execution", async (t) => {
+  const { s, prepare, ask, opts } = setup(t, 1);
+  const p = await prepare();
+  p.status = "running";
+  let reviews = 0,
+    checks = 0;
+  await run(s, p, {
+    ...opts,
+    verify: async () => {
+      checks++;
+      return pass();
+    },
+    ask: async (role, c: any, signal) => {
+      if (role === "reviewer" && c.task.id === "FINAL") {
+        const row = c.task.linkedEvidence[0];
+        if (!reviews++) {
+          assert.equal(row.setup, undefined);
+          return {
+            approved: false,
+            reason: "missing setup",
+            failure: "evidence",
+            correction: "inspect R-001 setup",
+          };
+        }
+        assert.equal(row.setup, "require('./R-001.js')");
+        assert.ok(c.specialistReview);
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete");
+  assert.deepEqual([reviews, checks], [2, 2]);
+});
+
+test("targeted verification rejects an identical incomplete check and keeps earlier observations for review", async (t) => {
+  const { s, prepare, ask, opts } = setup(t, 1);
+  const p = await prepare();
+  p.status = "running";
+  let reviews = 0,
+    requests = 0;
+  const scripts: string[] = [];
+  const gap = {
+    key: "preserve1",
+    observe: "Inspect the original greeting after reload",
+  };
+  await run(s, p, {
+    ...opts,
+    verify: async (_, check) => {
+      scripts.push(check.script);
+      return { ok: true, exit: 0, output: check.script };
+    },
+    ask: async (role, c: any, signal) => {
+      if (role === "reviewer" && c.task.id === "R-001") {
+        if (!reviews++)
+          return {
+            approved: false,
+            failure: "evidence",
+            reason: "need reload",
+            correction: gap.observe,
+            missingChecks: [gap, { key: "other", observe: "unrelated" }],
+          };
+        assert.match(c.task.partialEvidence.output, /require/);
+        assert.match(c.observation.output, /reload/);
+      }
+      if (role === "verifier" && c.task.id === "R-001" && requests++) {
+        assert.deepEqual(c.task.partialEvidence.missingChecks, [gap]);
+        if (c.repeatedProcedure)
+          return { runtime: "node", script: "console.log('reload')" };
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete");
+  assert.equal(requests, 3);
+  assert.deepEqual(scripts, [
+    "require('./R-001.js')",
+    "console.log('reload')",
+    "console.log('journey')",
+  ]);
+});
+
+test("a reviewer cannot approve with outstanding observations and FINAL still runs independently", async (t) => {
+  const { s, prepare, ask, opts } = setup(t, 1);
+  const p = await prepare();
+  p.status = "running";
+  let reviews = 0,
+    checks = 0;
+  await run(s, p, {
+    ...opts,
+    verify: async () => {
+      checks++;
+      return pass();
+    },
+    ask: async (role, c: any, signal) => {
+      const result = await ask(role, c, signal);
+      if (role === "reviewer" && c.task.id === "R-001" && !reviews++)
+        return {
+          ...result,
+          missingChecks: [{ key: "change", observe: "check greeting" }],
+        };
+      return result;
+    },
+  });
+  assert.equal(p.status, "complete");
+  assert.deepEqual([reviews, checks], [2, 2]);
+});
+
+test("supplemental evidence stays bounded and excludes other revisions, stale shared observations and duplicates", async (t) => {
+  const { s, root, prepare, opts } = setup(t, 1);
+  const { partialEvidence } = await import("./delivery/evidence.ts");
+  const p = await prepare();
+  p.status = "running";
+  await run(s, p, { ...opts, verify: pass });
+  const a = p.tasks[0],
+    row = p.evidence[0];
+  a.verificationIssue = "evidence";
+  a.stage = "verify";
+  for (const output of [
+    "first",
+    "second",
+    "third",
+    "third",
+    "fourth",
+    "stale",
+    "changed",
+  ]) {
+    p.evidence.push({
+      ...row,
+      coverageGap: true,
+      revision: row.revision + Number(output === "changed"),
+      observation: {
+        ...row.observation,
+        output,
+        reuse:
+          output === "stale" ? { stamp: "obsolete", commands: [] } : undefined,
+      },
+    });
+  }
+  const part = partialEvidence(root, p, a, a.snapshot!)!;
+  assert.equal(part.output, "fourth");
+  assert.deepEqual(
+    part.earlier?.map((x) => x.output),
+    ["third", "second"],
+  );
+  assert.equal(partialEvidence(root, p, a, "other"), undefined);
+});

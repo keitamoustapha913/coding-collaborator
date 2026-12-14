@@ -18,9 +18,12 @@ export function planningCheckpoint(
     .prepare("SELECT data FROM planning_progress WHERE session=? AND digest=?")
     .get(id, digest);
   type Entry = { key: string; value: any };
-  const progress: { analyst?: Entry; planner?: Entry; feedback?: Entry } = row
-    ? JSON.parse(String(row.data))
-    : {};
+  const progress: {
+    files?: string[];
+    analyst?: Entry;
+    planner?: Entry;
+    feedback?: Entry;
+  } = row ? JSON.parse(String(row.data)) : {};
   const save = () =>
     s.db
       .prepare(
@@ -49,6 +52,11 @@ export function planningCheckpoint(
   };
   return {
     call,
+    files: progress.files ?? [],
+    remember(paths: string[]) {
+      progress.files = paths;
+      save();
+    },
     feedback: (key: string) =>
       progress.feedback?.key === key ? progress.feedback.value : undefined,
     correct(key: string, value: unknown) {

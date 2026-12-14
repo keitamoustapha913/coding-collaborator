@@ -22,6 +22,7 @@ export type Assignment = {
   permissions?: Permission[];
 };
 export type Task = Assignment & {
+  runnerSettings?: { setting: string; path: string; line: number }[];
   suite?: { isolated?: boolean; before?: Check; check: Check };
   walk?: import("./walkthrough.ts").Walk;
   previousDirections?: { revision: number; action: string; reason: string }[];
@@ -94,6 +95,8 @@ export type Project = import("./corrections.ts").Corrections & {
   baseline?: Record<string, import("./baseline.ts").Baseline>;
   rules?: import("./knowledge.ts").Rule[];
   briefing?: Briefing;
+  runnerSources?: Record<string, string>;
+  planningFiles?: string[];
   planFeedback?: string[];
   responsiveCheck?: string;
   reviewIssue?: string;
@@ -128,6 +131,8 @@ export type Project = import("./corrections.ts").Corrections & {
     review?: string;
     diagnosis?: string;
     coverageGap?: boolean;
+    missingChecks?: { key: string; observe: string }[];
+    tools?: string[];
   }[];
 };
 export const task = (

@@ -1,0 +1,143 @@
+Run 1 R-001 revision 1 2026-12-14T14:16:35.991Z
+open
+GET /api/books 200 ["Atlas", "Birch", "Coral"]
+{"text":"Books\n Available only\nAtlas\nBirch\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[false," Available only"],12,83,13,13],["UL","AtlasBirchCoral",8,116,1264,54],["LI","Atlas",48,116,1224,18],["LI","Birch",48,134,1224,18],["LI","Coral",48,152,1224,18]]}
+
+Run 2 R-001 revision 2 2026-12-14T14:17:06.748Z
+open
+GET /api/books 200 ["Atlas", "Birch", "Coral"]
+{"text":"Books\n Available only\nAtlas\nBirch\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[false," Available only"],12,83,13,13],["UL","AtlasBirchCoral",8,116,1264,54],["LI","Atlas",48,116,1224,18],["LI","Birch",48,134,1224,18],["LI","Coral",48,152,1224,18]]}
+
+Run 3 R-004 revision 2 2026-12-14T14:17:17.102Z
+open
+GET /api/books 200 ["Atlas", "Birch", "Coral"]
+{"text":"Books\n Available only\nAtlas\nBirch\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[false," Available only"],12,83,13,13],["UL","AtlasBirchCoral",8,116,1264,54],["LI","Atlas",48,116,1224,18],["LI","Birch",48,134,1224,18],["LI","Coral",48,152,1224,18]]}
+get /api/books?available=1
+GET /api/books?available=1 200 ["Atlas", "Coral"]
+get /api/books
+GET /api/books 200 ["Atlas", "Birch", "Coral"]
+Preservation on a separate fresh page:
+open
+GET /api/books 200 ["Atlas", "Birch", "Coral"]
+{"text":"Books\n Available only\nAtlas\nBirch\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[false," Available only"],12,83,13,13],["UL","AtlasBirchCoral",8,116,1264,54],["LI","Atlas",48,116,1224,18],["LI","Birch",48,134,1224,18],["LI","Coral",48,152,1224,18]]}
+get /api/books
+GET /api/books 200 ["Atlas", "Birch", "Coral"]
+
+Run 4 R-001 revision 3 2026-12-14T14:17:52.980Z
+open
+GET /api/books 200 ["Atlas", "Birch", "Coral"]
+{"text":"Books\n Available only\nAtlas\nBirch\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[false," Available only"],12,83,13,13],["UL","AtlasBirchCoral",8,116,1264,54],["LI","Atlas",48,116,1224,18],["LI","Birch",48,134,1224,18],["LI","Coral",48,152,1224,18]]}
+
+Run 5 R-004 revision 3 2026-12-14T14:18:03.166Z
+open
+GET /api/books 200 ["Atlas", "Birch", "Coral"]
+{"text":"Books\n Available only\nAtlas\nBirch\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[false," Available only"],12,83,13,13],["UL","AtlasBirchCoral",8,116,1264,54],["LI","Atlas",48,116,1224,18],["LI","Birch",48,134,1224,18],["LI","Coral",48,152,1224,18]]}
+get /api/books?available=1
+GET /api/books?available=1 200 ["Atlas", "Coral"]
+get /api/books
+GET /api/books 200 ["Atlas", "Birch", "Coral"]
+Preservation on a separate fresh page:
+open
+GET /api/books 200 ["Atlas", "Birch", "Coral"]
+{"text":"Books\n Available only\nAtlas\nBirch\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[false," Available only"],12,83,13,13],["UL","AtlasBirchCoral",8,116,1264,54],["LI","Atlas",48,116,1224,18],["LI","Birch",48,134,1224,18],["LI","Coral",48,152,1224,18]]}
+get /api/books
+GET /api/books 200 ["Atlas", "Birch", "Coral"]
+
+Run 6 R-002 revision 3 2026-12-14T14:18:17.111Z
+open
+GET /api/books 200 ["Atlas", "Birch", "Coral"]
+{"text":"Books\n Available only\nAtlas\nBirch\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[false," Available only"],12,83,13,13],["UL","AtlasBirchCoral",8,116,1264,54],["LI","Atlas",48,116,1224,18],["LI","Birch",48,134,1224,18],["LI","Coral",48,152,1224,18]]}
+check Available only
+GET /api/books?available=1 200 ["Atlas", "Coral"]
+{"text":"Books\n Available only\nAtlas\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[true," Available only"],12,83,13,13],["UL","AtlasCoral",8,116,1264,36],["LI","Atlas",48,116,1224,18],["LI","Coral",48,134,1224,18]]}
+uncheck Available only
+GET /api/books 200 ["Atlas", "Birch", "Coral"]
+{"text":"Books\n Available only\nAtlas\nBirch\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[false," Available only"],12,83,13,13],["UL","AtlasBirchCoral",8,116,1264,54],["LI","Atlas",48,116,1224,18],["LI","Birch",48,134,1224,18],["LI","Coral",48,152,1224,18]]}
+open
+GET /api/books 200 ["Atlas", "Birch", "Coral"]
+{"text":"Books\n Available only\nAtlas\nBirch\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[false," Available only"],12,83,13,13],["UL","AtlasBirchCoral",8,116,1264,54],["LI","Atlas",48,116,1224,18],["LI","Birch",48,134,1224,18],["LI","Coral",48,152,1224,18]]}
+hold /api/books?available=1
+check Available only
+holding GET /api/books?available=1
+{"text":"Books\n Available only\nAtlas\nBirch\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[true," Available only"],12,83,13,13],["UL","AtlasBirchCoral",8,116,1264,54],["LI","Atlas",48,116,1224,18],["LI","Birch",48,134,1224,18],["LI","Coral",48,152,1224,18]]}
+uncheck Available only
+GET /api/books 200 ["Atlas", "Birch", "Coral"]
+{"text":"Books\n Available only\nAtlas\nBirch\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[false," Available only"],12,83,13,13],["UL","AtlasBirchCoral",8,116,1264,54],["LI","Atlas",48,116,1224,18],["LI","Birch",48,134,1224,18],["LI","Coral",48,152,1224,18]]}
+release
+GET /api/books?available=1 200 ["Atlas", "Coral"]
+{"text":"Books\n Available only\nAtlas\nBirch\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[false," Available only"],12,83,13,13],["UL","AtlasBirchCoral",8,116,1264,54],["LI","Atlas",48,116,1224,18],["LI","Birch",48,134,1224,18],["LI","Coral",48,152,1224,18]]}
+abort /api/books?available=1
+check Available only
+aborted GET /api/books?available=1
+{"text":"Books\n Available only\nAtlas\nBirch\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[true," Available only"],12,83,13,13],["UL","AtlasBirchCoral",8,116,1264,54],["LI","Atlas",48,116,1224,18],["LI","Birch",48,134,1224,18],["LI","Coral",48,152,1224,18]]}
+uncheck Available only
+GET /api/books 200 ["Atlas", "Birch", "Coral"]
+{"text":"Books\n Available only\nAtlas\nBirch\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[false," Available only"],12,83,13,13],["UL","AtlasBirchCoral",8,116,1264,54],["LI","Atlas",48,116,1224,18],["LI","Birch",48,134,1224,18],["LI","Coral",48,152,1224,18]]}
+check Available only
+GET /api/books?available=1 200 ["Atlas", "Coral"]
+{"text":"Books\n Available only\nAtlas\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[true," Available only"],12,83,13,13],["UL","AtlasCoral",8,116,1264,36],["LI","Atlas",48,116,1224,18],["LI","Coral",48,134,1224,18]]}
+hold /api/books
+uncheck Available only
+holding GET /api/books
+{"text":"Books\n Available only\nAtlas\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[false," Available only"],12,83,13,13],["UL","AtlasCoral",8,116,1264,36],["LI","Atlas",48,116,1224,18],["LI","Coral",48,134,1224,18]]}
+check Available only
+GET /api/books?available=1 200 ["Atlas", "Coral"]
+{"text":"Books\n Available only\nAtlas\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[true," Available only"],12,83,13,13],["UL","AtlasCoral",8,116,1264,36],["LI","Atlas",48,116,1224,18],["LI","Coral",48,134,1224,18]]}
+release
+GET /api/books 200 ["Atlas", "Birch", "Coral"]
+{"text":"Books\n Available only\nAtlas\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[true," Available only"],12,83,13,13],["UL","AtlasCoral",8,116,1264,36],["LI","Atlas",48,116,1224,18],["LI","Coral",48,134,1224,18]]}
+uncheck Available only
+GET /api/books 200 ["Atlas", "Birch", "Coral"]
+{"text":"Books\n Available only\nAtlas\nBirch\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[false," Available only"],12,83,13,13],["UL","AtlasBirchCoral",8,116,1264,54],["LI","Atlas",48,116,1224,18],["LI","Birch",48,134,1224,18],["LI","Coral",48,152,1224,18]]}
+Preservation on a separate fresh page:
+abort /api/books
+open
+aborted GET /api/books
+{"text":"Books\n Available only","elements":[["H1","Books",8,21,1264,37],["INPUT",[false," Available only"],12,83,13,13],["UL","",8,116,1264,0]]}
+open
+GET /api/books 200 ["Atlas", "Birch", "Coral"]
+{"text":"Books\n Available only\nAtlas\nBirch\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[false," Available only"],12,83,13,13],["UL","AtlasBirchCoral",8,116,1264,54],["LI","Atlas",48,116,1224,18],["LI","Birch",48,134,1224,18],["LI","Coral",48,152,1224,18]]}
+
+Run 7 R-006 revision 3 2026-12-14T14:18:40.862Z
+open
+GET /api/books 200 ["Atlas", "Birch", "Coral"]
+{"text":"Books\n Available only\nAtlas\nBirch\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[false," Available only"],12,83,13,13],["UL","AtlasBirchCoral",8,116,1264,54],["LI","Atlas",48,116,1224,18],["LI","Birch",48,134,1224,18],["LI","Coral",48,152,1224,18]]}
+check Available only
+GET /api/books?available=1 200 ["Atlas", "Coral"]
+{"text":"Books\n Available only\nAtlas\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[true," Available only"],12,83,13,13],["UL","AtlasCoral",8,116,1264,36],["LI","Atlas",48,116,1224,18],["LI","Coral",48,134,1224,18]]}
+uncheck Available only
+GET /api/books 200 ["Atlas", "Birch", "Coral"]
+{"text":"Books\n Available only\nAtlas\nBirch\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[false," Available only"],12,83,13,13],["UL","AtlasBirchCoral",8,116,1264,54],["LI","Atlas",48,116,1224,18],["LI","Birch",48,134,1224,18],["LI","Coral",48,152,1224,18]]}
+
+Run 8 R-003 revision 3 2026-12-14T14:18:42.877Z
+open
+GET /api/books 200 ["Atlas", "Birch", "Coral"]
+{"text":"Books\n Available only\nAtlas\nBirch\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[false," Available only"],12,83,13,13],["UL","AtlasBirchCoral",8,116,1264,54],["LI","Atlas",48,116,1224,18],["LI","Birch",48,134,1224,18],["LI","Coral",48,152,1224,18]]}
+check Available only
+GET /api/books?available=1 200 ["Atlas", "Coral"]
+{"text":"Books\n Available only\nAtlas\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[true," Available only"],12,83,13,13],["UL","AtlasCoral",8,116,1264,36],["LI","Atlas",48,116,1224,18],["LI","Coral",48,134,1224,18]]}
+uncheck Available only
+GET /api/books 200 ["Atlas", "Birch", "Coral"]
+{"text":"Books\n Available only\nAtlas\nBirch\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[false," Available only"],12,83,13,13],["UL","AtlasBirchCoral",8,116,1264,54],["LI","Atlas",48,116,1224,18],["LI","Birch",48,134,1224,18],["LI","Coral",48,152,1224,18]]}
+
+Run 9 R-005 revision 3 2026-12-14T14:18:50.744Z
+open
+GET /api/books 200 ["Atlas", "Birch", "Coral"]
+{"text":"Books\n Available only\nAtlas\nBirch\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[false," Available only"],12,83,13,13],["UL","AtlasBirchCoral",8,116,1264,54],["LI","Atlas",48,116,1224,18],["LI","Birch",48,134,1224,18],["LI","Coral",48,152,1224,18]]}
+check Available only
+GET /api/books?available=1 200 ["Atlas", "Coral"]
+{"text":"Books\n Available only\nAtlas\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[true," Available only"],12,83,13,13],["UL","AtlasCoral",8,116,1264,36],["LI","Atlas",48,116,1224,18],["LI","Coral",48,134,1224,18]]}
+uncheck Available only
+GET /api/books 200 ["Atlas", "Birch", "Coral"]
+{"text":"Books\n Available only\nAtlas\nBirch\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[false," Available only"],12,83,13,13],["UL","AtlasBirchCoral",8,116,1264,54],["LI","Atlas",48,116,1224,18],["LI","Birch",48,134,1224,18],["LI","Coral",48,152,1224,18]]}
+
+Run 10 FINAL revision 3 2026-12-14T14:19:00.509Z
+open
+GET /api/books 200 ["Atlas", "Birch", "Coral"]
+{"text":"Books\n Available only\nAtlas\nBirch\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[false," Available only"],12,83,13,13],["UL","AtlasBirchCoral",8,116,1264,54],["LI","Atlas",48,116,1224,18],["LI","Birch",48,134,1224,18],["LI","Coral",48,152,1224,18]]}
+check Available only
+GET /api/books?available=1 200 ["Atlas", "Coral"]
+{"text":"Books\n Available only\nAtlas\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[true," Available only"],12,83,13,13],["UL","AtlasCoral",8,116,1264,36],["LI","Atlas",48,116,1224,18],["LI","Coral",48,134,1224,18]]}
+uncheck Available only
+GET /api/books 200 ["Atlas", "Birch", "Coral"]
+{"text":"Books\n Available only\nAtlas\nBirch\nCoral","elements":[["H1","Books",8,21,1264,37],["INPUT",[false," Available only"],12,83,13,13],["UL","AtlasBirchCoral",8,116,1264,54],["LI","Atlas",48,116,1224,18],["LI","Birch",48,134,1224,18],["LI","Coral",48,152,1224,18]]}

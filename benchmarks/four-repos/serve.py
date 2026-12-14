@@ -41,7 +41,7 @@ try:
             sys.exit("Timed out waiting for preview")
     if "--check" in sys.argv:
         for command in [
-            ["node", here / "checks.mjs"],
+            ["node", here / "checks.mjs", *(["web"] if "--web-only" in sys.argv else [])],
             ["node", here / "edge.mjs"],
             *([["node", here / "clean" / "additional.mjs"]] if "--additional" in sys.argv else []),
             [sys.executable, "-B", here / "failure.py"],

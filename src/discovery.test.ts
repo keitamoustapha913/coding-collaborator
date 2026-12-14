@@ -1,0 +1,348 @@
+import { test, type TestContext } from "node:test";
+import assert from "node:assert/strict";
+import {
+  mkdtempSync,
+  writeFileSync,
+  readFileSync,
+  mkdirSync,
+  rmSync,
+  existsSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Store } from "./store.ts";
+import { turn } from "./workflow.ts";
+import { readback } from "./readback.ts";
+import { guide } from "./navigation.ts";
+import { reviewedSources } from "./delivery/contract.ts";
+import { commitments } from "./documents.ts";
+import { inspectPage } from "./discovery.ts";
+
+const never = async () => {
+  throw Error("unexpected model request");
+};
+const signal = new AbortController().signal;
+async function setup(
+  t: TestContext,
+  context = "hybrid",
+  body = "<h1>Books</h1><button>Search</button>",
+) {
+  const root = mkdtempSync(join(tmpdir(), "discover-"));
+  const app = join(root, "app");
+  mkdirSync(app);
+  const s = new Store(join(root, "history"), app);
+  const id = s.start("Update the catalogue");
+  t.after(() => {
+    s.db.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  if (body) writeFileSync(join(app, "index.html"), body);
+  await turn(s, id, "Update the existing catalogue", async () => ({
+    reply: "Let's review.",
+    context,
+    mode: "adaptive",
+    notes: [],
+    retire: [],
+  }));
+  await turn(s, id, "generate both documents", never);
+  return { s, id };
+}
+test("discovery gates review, restores the exact question and carries confirmed choices to planning", async (t) => {
+  const { s, id } = await setup(t);
+  assert.equal(s.flow(id).discovery?.step, "preview");
+  await turn(s, id, "why?", never);
+  assert.equal(s.flow(id).discovery?.step, "preview");
+  await turn(s, id, "no", never);
+  const db = new Store(s.root, s.project);
+  t.after(() => db.db.close());
+  assert.match(guide(db, id).hint, /What should change/);
+  await turn(db, id, "yes", never);
+  assert.equal(db.flow(id).discovery?.step, "change");
+  assert.deepEqual(db.docs(id), []);
+  const answer = async (text: string, summary: string) => {
+    const response = await readback(db, id, text, signal, async () => ({
+      summary,
+      question: "",
+    }));
+    assert.ok("reply" in response);
+    const confirmed = await readback(db, id, "yes", signal, never);
+    if (!("prompt" in confirmed)) throw Error("no readback");
+    return turn(db, id, confirmed.prompt, never, confirmed.meaning);
+  };
+  await answer("Move search up", "Place search above the catalogue.");
+  assert.equal(db.flow(id).discovery?.step, "keep");
+  await turn(db, id, "generate both documents", never);
+  assert.equal(db.flow(id).discovery?.step, "keep");
+  const { result } = await answer(
+    "Keep fuzzy matches",
+    "Typos must still find matching books.",
+  );
+  assert.match(result.reply, /Preserve — Typos/);
+  assert.equal(db.flow(id).phase, "review");
+  assert.deepEqual(
+    commitments(db.notes(id), id).map((n) => n.kind),
+    ["requirement", "constraint"],
+  );
+  const original = reviewedSources(db, id, [], db.notes(id));
+  assert.equal(original.length, 2);
+  assert.match(String(original[1].original), /Keep fuzzy matches/);
+  assert.equal(db.docs(id).length, 0);
+});
+test("discovery skips empty and conversational workspaces and respects explicit opt out", async (t) => {
+  for (const { s, id } of [
+    await setup(t, "conversational"),
+    await setup(t, "hybrid", ""),
+  ]) {
+    assert.equal(s.flow(id).phase, "review");
+    assert.ok(!s.flow(id).discovery);
+  }
+  const { s, id } = await setup(t);
+  await turn(s, id, "skip discovery", never);
+  assert.equal(s.flow(id).phase, "review");
+  assert.deepEqual(s.notes(id), []);
+});
+test("local browser discovery records headings and controls without submitting or adopting them", async (t) => {
+  if (
+    !existsSync("/usr/bin/google-chrome") ||
+    process.env.DELIBERATOR_PREVIEW_URL
+  )
+    return t.skip();
+  const { s, id } = await setup(
+    t,
+    "hybrid",
+    '<h1>Books</h1><input value="private"><button onclick="document.body.innerText=123">Search</button>',
+  );
+  const { result } = await turn(s, id, "yes", never);
+  assert.match(result.reply, /Headings · Books/);
+  assert.match(result.reply, /Controls · Search/);
+  assert.doesNotMatch(result.reply, /private/);
+  assert.equal(s.flow(id).discovery?.step, "change");
+  assert.deepEqual(s.notes(id), []);
+  assert.match(
+    await inspectPage(
+      { step: "preview", summary: "", urlKey: "another preview" },
+      s.project,
+      signal,
+    ),
+    /unopened/,
+  );
+});
+test("server discovery offers linked examples without treating test names or questions as requirements", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "discover-api-")),
+    app = join(root, "app");
+  mkdirSync(app);
+  const s = new Store(join(root, "history"), app);
+  t.after(() => {
+    s.db.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  writeFileSync(join(app, "orders.ts"), "fetch('/api/orders')");
+  writeFileSync(join(app, "server.js"), "router.get('/api/orders', list)");
+  writeFileSync(
+    join(app, "orders.test.ts"),
+    "test('Sorting preserves the selected order', check)",
+  );
+  const id = s.start("Update orders");
+  await turn(s, id, "Rework orders", async () => ({
+    reply: "Ready",
+    context: "hybrid",
+    mode: "adaptive",
+    notes: [],
+    retire: [],
+  }));
+  const { result } = await turn(s, id, "generate both documents", never);
+  assert.match(result.reply, /orders.ts → server.js/);
+  const change = await turn(
+    s,
+    id,
+    "Add sorting",
+    never,
+    "Add sorting to orders.",
+  );
+  assert.match(change.result.reply, /Sorting preserves/);
+  const info = await turn(
+    s,
+    id,
+    "How might I check this?",
+    async (input: any) => {
+      assert.equal(input.context, "conversational");
+      return {
+        reply: "Try selecting an order before sorting.",
+        notes: [{ kind: "decision", text: "Bogus" }],
+      };
+    },
+  );
+  assert.match(info.result.reply, /What must keep/);
+  assert.equal(s.notes(id).length, 1);
+  assert.equal(s.flow(id).discovery?.step, "keep");
+  await turn(s, id, "back to discussion", never);
+  assert.equal(s.flow(id).target, undefined);
+});
+test("both documents distinguish preservation expectations from verified behaviour", async (t) => {
+  const { s, id } = await setup(t);
+  await turn(s, id, "no", never);
+  await turn(s, id, "Change ordering", never, "Sort by author.");
+  await turn(s, id, "Keep matching", never, "Preserve matches.");
+  const notes = s.notes(id);
+  const { saved } = await turn(s, id, "yes", async (input: any) => {
+    assert.deepEqual(
+      input.requiredNoteIds,
+      notes.map((n) => n.id),
+    );
+    return {
+      overview: "Sort the books",
+      example: "Search by title",
+      details: "Order matching books",
+      open: "None",
+      steps: ["Search", "Order"],
+      visuals: {
+        kind: "service",
+        pages: [],
+        connections: [
+          {
+            from: "Query",
+            to: "Books",
+            flow: "search",
+            requirements: ["R-001"],
+          },
+          {
+            from: "Books",
+            to: "Results",
+            flow: "order",
+            requirements: ["R-001"],
+          },
+        ],
+      },
+      items: [
+        {
+          id: "R-001",
+          text: "Sort matching books by author",
+          action: "Search by title",
+          expected: "Same matches in author order",
+          messages: notes.map((n) => n.source),
+          notes: notes.map((n) => n.id),
+        },
+      ],
+    };
+  });
+  assert.equal(saved.length, 2);
+  for (const doc of s.drafts(id)) {
+    assert.match(doc.markdown!, /Discovery did not verify/);
+    assert.match(doc.markdown!, /\[N2\]/);
+  }
+});
+
+test("explore follows local branches, reveals tabs and panels, and keeps the full map out of chat", async (t) => {
+  if (
+    !existsSync("/usr/bin/google-chrome") ||
+    process.env.DELIBERATOR_PREVIEW_URL
+  )
+    return t.skip();
+  const { s, id } = await setup(
+    t,
+    "hybrid",
+    `<h1>Books</h1>
+ <a href="list.html">Browse</a><a href="about.html">About</a>
+ <a href="delete.html">Delete</a><a href="http://example.invalid/">External</a>
+ <button onclick="document.body.innerHTML='<h1>Wrong</h1>'">Submit</button>`,
+  );
+  writeFileSync(
+    join(s.project, "about.html"),
+    '<h1>About us</h1><a href="/">Home</a>',
+  );
+  writeFileSync(
+    join(s.project, "list.html"),
+    `<h1>Library</h1>
+ <button role="tab" aria-selected="false" onclick="this.setAttribute('aria-selected','true'); document.querySelector('details').hidden=false">Details</button>
+ <details hidden><summary>Chapters</summary><a href="end.html">Read</a></details>`,
+  );
+  writeFileSync(
+    join(s.project, "end.html"),
+    '<h1>Chapter one</h1><input value="private">',
+  );
+  writeFileSync(join(s.project, "delete.html"), "<h1>Wrong</h1>");
+  const { result } = await turn(s, id, "explore", never);
+  assert.match(result.reply, /Chapter one/);
+  const file = result.reply.match(/Journey map · (.+)/)![1];
+  const text = readFileSync(file, "utf8");
+  assert.match(text, /About us/);
+  assert.match(text, /flowchart TD/);
+  assert.match(text, /Browse.*Details.*Chapters.*Read.*Chapter one/);
+  assert.doesNotMatch(text, /Wrong|private|http:|list\.html/);
+  assert.ok(result.reply.length < 900);
+  assert.equal(s.notes(id).length, 0);
+  assert.equal(s.flow(id).discovery?.step, "change");
+});
+
+test("private discovery keeps sign-in out of model requests, notes and history", async (t) => {
+  const { s, id } = await setup(t);
+  const before = s.history(id);
+  const result = await readback(s, id, "sign in as sample", signal, never);
+  assert.ok("reply" in result);
+  assert.deepEqual(s.history(id), before);
+  assert.deepEqual(await readback(s, id, "sign in", signal, never), {
+    prompt: "sign in",
+  });
+  const reply = await turn(s, id, "sign in", never);
+  assert.match(reply.result.reply, /interactive terminal/);
+  assert.equal(s.notes(id).length, 0);
+});
+test("manual checkpoints capture a complete multi-screen path without input values or sign-in observations", async (t) => {
+  if (
+    !existsSync("/usr/bin/google-chrome") ||
+    process.env.DELIBERATOR_PREVIEW_URL
+  )
+    return t.skip();
+  const { s } = await setup(
+    t,
+    "hybrid",
+    '<h1>Private account</h1><input type="password"><a href="start.html">Enter demo</a>',
+  );
+  writeFileSync(
+    join(s.project, "start.html"),
+    '<h1>Dashboard</h1><a href="review.html">Review</a>',
+  );
+  writeFileSync(
+    join(s.project, "review.html"),
+    "<h1>Review</h1><input value=\"private\"><button onclick=\"document.querySelector('h1').innerText='Finished'\">Finish</button>",
+  );
+  const { preview } = await import("./delivery/preview.ts");
+  const { journeys } = await import("./journeys.ts");
+  const { chromium } = await import("playwright");
+  const site = (await preview(s.project))!;
+  t.after(() => site.close());
+  const browser = await chromium.launch({
+    executablePath: "/usr/bin/google-chrome",
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(site.url);
+  const origin = new URL(site.url).origin;
+  const blocked = await journeys(page, origin, signal);
+  assert.equal(blocked?.paths[0].status, "partial");
+  assert.doesNotMatch(JSON.stringify(blocked), /Private account|Enter demo/);
+  await page.getByText("Enter demo").click();
+  let n = 0;
+  const map = await journeys(page, origin, signal, async () => {
+    if (n++ === 0) {
+      await page.getByText("Review").click();
+      return "mark 1";
+    }
+    await page.getByText("Finish", { exact: true }).click();
+    return "done 1";
+  });
+  assert.equal(map?.paths[0].status, "user-confirmed");
+  assert.deepEqual(map?.paths[0].steps, ["S1", "Review", "S2", "Finish", "S3"]);
+  assert.deepEqual(
+    map?.screens.map((s) => s.title),
+    ["Dashboard", "Review", "Finished"],
+  );
+  assert.doesNotMatch(
+    JSON.stringify(map),
+    /private|start.html|http:|password/i,
+  );
+  const cancelled = await journeys(page, origin, signal, async () => "cancel");
+  assert.equal(cancelled, undefined);
+  const incomplete = await journeys(page, origin, signal, async () => "done");
+  assert.equal(incomplete?.paths[0].status, "partial");
+});

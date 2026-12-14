@@ -315,3 +315,50 @@ In autonomous mode the scheduler checks for pressure before another investigatio
 The manager receives the affected task, prior finding, call count, elapsed time, token usage and an indication of shared requests. A manager decision starts a new retry window for the task. Unrelated ready work stays eligible. Look for `Manager redirect` in the performance report. Manual checks, access approvals, independent review and FINAL remain in force. No user spending limit is required.
 
 When the same revision returns to the manager, it also sees the last three directions for that revision and totals for repeated roles across earlier interventions. This keeps a series of short retries visible even if each individual request finishes quickly. Changing the plan or revision separates the histories.
+
+### Planning changes to an existing application
+
+Start planning as usual. Deliberator indexes the eligible project files locally, then uses the approved outcomes to rank relevant files. Use **show plan** to find the reports in the implementation directory. No extra command or token setting is required.
+
+* **REPOSITORY.json** records the planning snapshot, directory counts, file fingerprints, selected symbols, local imports, callers, route hints and possible API links. It contains metadata, without source bodies. The private project cache rechecks content hashes each planning pass, reparses changed sources and resolves edges again so additions and deletions are reflected.
+* **BASELINE.md** lists what should change, which examples should keep working, potentially affected files and related tests. Planning records expectations only. The report adds observed results after approval, then links them to the independent review of the edited application.
+
+The analyst gets a ranked list when the inventory exceeds 7,000 characters. Each planning role gets up to 5,000 characters of repository link entries plus summary fields. The planner and independent reviewer still get the approved document context, active notes and cited conversation. The review prioritizes the actual files selected for editing. These sizes apply only to repository hints. Source selections, documents and observations have separate limits.
+
+After approval, Deliberator checks eligible preservation examples before dispatching edits. It can use the approved local browser or a Node or Python check. It records those calls separately in usage history. In supervised and milestone modes only authorized tasks are eligible. It cannot retroactively measure the original workspace once implementation changes have begun.
+
+* **Observed** means a check returned output successfully. The report shows the evidence so you can judge what was covered.
+* **Failed check** records a problem before editing. The cause might be an existing defect or a faulty check.
+* **Unverified** means the original behaviour could not be established. This includes manual checks, external services, checks requiring explicit elevated permissions, unavailable tools and stale files. These gaps are reported and do not automatically halt implementation.
+
+The reviewer compares the original evidence with fresh results for the required examples. A baseline never counts as a post-edit pass. Later revisions need their own review. The comparison covers planned examples, not every behaviour in the application.
+
+Static relationships are hints. Dynamic imports, aliases, framework conventions and generated routes can be missed. Matching literal URL paths may also suggest unrelated endpoints. The index follows the existing workspace exclusions and text size limit of 512,000 bytes. It labels unsupported files as unindexed. Large tasks may still need smaller source selections.
+
+### Application discovery before requirements review
+
+When you ask to review an existing app redesign or use **next** to prepare the documents, Deliberator checks the current project before the requirements recap. Hybrid mode uses wording in the conversation to recognize work on an existing app. Repository mode also runs discovery without those cues. Empty projects and conversational-only sessions bypass it.
+
+The local repository index supplies a short selection of relevant files, possible routes and connections. An existing test title can suggest an example to discuss. Discovery does not run the test. The complete file graph stays local.
+
+When an HTML entry or a running loopback preview is available, choose how to inspect the app. For framework apps, set `DELIBERATOR_PREVIEW_URL` to the local test server. Use a disposable test account and non-sensitive data. Headings and visible control labels can appear in the report and discussion.
+
+| Answer | What happens |
+| --- | --- |
+| **Yes** | Read the opening page headings and controls without clicking. |
+| **No** | Continue with file-based discovery. |
+| **Explore** | Follow eligible links on the same origin and try tabs, expandable buttons and disclosure panels. |
+| **Sign in** | Open a fresh visible browser. Sign in there, then type **explore** or **demonstrate** at the terminal’s browser prompt. |
+| **Demonstrate** | Show a journey yourself. Reach the starting screen, then type **ready**. |
+
+Sign-in and demonstrations need a desktop and interactive terminal. Never paste passwords or codes in the terminal. The browser prompt waits five minutes for each answer. Type **cancel** to close the browser. The browser starts without a saved login and closes at the end of each run. You can repeat exploration from the change or preservation question.
+
+During a demonstration, use **mark** at each meaningful change and **done** at the outcome. You can identify a control from the preceding screen by number, such as **mark 1**. Only visible changes in the recorded page address, headings or controls can produce new steps. A user-confirmed journey needs a changed screen and an explicit finish. An unchanged or interrupted path is never reported as completed. Forms and consequential actions are for the user to demonstrate in a test environment.
+
+Automatic exploration has a 12-view limit, five actions per branch, a 24-click budget including replays, and a 25-second exploration budget checked between actions. It avoids form submissions and skips query links and common destructive action labels. Heuristics cannot guarantee that every link is harmless. Loading a page runs its JavaScript. The browser request filter permits same-origin GET requests during automation. During sign-in and demonstrations, the user controls the browser and same-origin writes are allowed. Cross-origin login, popups and WebSockets are unsupported.
+
+The journey report under `DELIBERATOR_HOME/discovery/<session>/` contains a Mermaid diagram, screens, controls, transitions and observed or partial paths. No model is called to navigate, mark screens or draw the map. One compact example enters the conversation. Form values, browser storage and raw page bodies are not collected for the map. Approved requirements and verification are still separate steps.
+
+You get one question at a time about what should change and what should keep working. You can ask what Deliberator found, request an explanation, correct a restatement or say **back to discussion**. Say **skip discovery** to review what's already recorded. **/resume** restores the pending question. No additional slash command is needed.
+
+Confirmed changes and preservation constraints become session notes linked to the original answers. Both documents must cite those commitments. Review the recap before approving the documents. Preview labels and code clues cannot establish working behaviour. The later implementation baseline and independent verification still require observations.

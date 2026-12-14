@@ -1,3 +1,4 @@
+import { question as discoveryQuestion } from "./discovery.ts";
 import { pendingReadback, readbackPrompt } from "./readback.ts";
 import { revisionHint } from "./revision.ts";
 import type { Store } from "./store.ts";
@@ -116,6 +117,17 @@ function currentStep(store: Store, id: number): Guide {
           : 1,
       "Interrupted → Say “retry”",
       progress(f),
+    );
+  if (f.discovery)
+    return step(
+      1,
+      "Application discovery · " +
+        {
+          preview: "Preview → Yes, no, explore or sign in",
+          change: "What changes?",
+          keep: "What stays the same?",
+        }[f.discovery.step],
+      discoveryQuestion(f.discovery),
     );
   if (f.phase === "clarify" && f.clarification)
     return step(

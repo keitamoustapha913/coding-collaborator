@@ -191,6 +191,27 @@ export function applyEdits(
 export function imports(root: string, entries: string[]) {
   const seen = new Set(entries),
     todo = [...seen];
+  while (todo.length) {
+    const from = todo.pop()!;
+    if (!/\.(?:[cm]?[jt]sx?|py|css|html?)$/i.test(from)) continue;
+    const filename = safePath(root, from);
+    if (!existsSync(filename) || lstatSync(filename).size > 512000) continue;
+    const body = readFileSync(filename, "utf8");
+    for (const candidates of importCandidates(from, body)) {
+      const next = candidates.find((c) =>
+        lstatSync(safePath(root, c), { throwIfNoEntry: false })?.isFile(),
+      );
+      if (next && !seen.has(next)) {
+        seen.add(next);
+        todo.push(next);
+      }
+    }
+  }
+  return [...seen].filter((f) => !entries.includes(f));
+}
+
+export function importCandidates(from: string, body: string) {
+  const groups: string[][] = [];
   const extensions = [
     ".ts",
     ".tsx",
@@ -202,54 +223,39 @@ export function imports(root: string, entries: string[]) {
     ".json",
     ".css",
   ];
-  while (todo.length) {
-    const from = todo.pop()!;
-    if (!/\.(?:[cm]?[jt]sx?|py|css|html?)$/i.test(from)) continue;
-    const filename = safePath(root, from);
-    if (!existsSync(filename) || lstatSync(filename).size > 512000) continue;
-    const body = readFileSync(filename, "utf8");
-    const modules = [
-      ...body.matchAll(
-        /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\(\s*|@import\s*)["'](\.{1,2}\/[^"'\n]+)["']/g,
-      ),
-    ].map((m) => join(dirname(from), m[1]));
-    if (/\.html?$/i.test(from)) {
-      // Only local text dependencies. Never resolve external URLs or asset data.
-      for (const [, ref] of body.matchAll(
-        /<(?:script\b[^>]*?\ssrc|link\b[^>]*?\shref)\s*=\s*["']([^"'?#]+\.(?:[cm]?js|css))(?:[?#][^"']*)?["']/gi,
-      )) {
-        if (/^(?:[a-z]+:|\/\/)/i.test(ref)) continue;
-        modules.push(
-          ref.startsWith("/") ? ref.slice(1) : join(dirname(from), ref),
-        );
-      }
-    }
-    if (from.endsWith(".py")) {
-      for (const [, name] of body.matchAll(
-        /^\s*(?:from|import)\s+([\w.]+)/gm,
-      )) {
-        if (name.startsWith("..")) continue;
-        const path = name.replace(/^\./, "").replaceAll(".", "/");
-        modules.push(join(dirname(from), path), path);
-      }
-    }
-    for (const mod of modules) {
-      if (!mod.split("/").every(valid)) continue;
-      const candidates = [
-        mod,
-        ...extensions.map((e) => mod + e),
-        ...extensions.map((e) => join(mod, "index" + e)),
-        join(mod, "__init__.py"),
-      ];
-      if (mod.endsWith(".js")) candidates.push(mod.slice(0, -3) + ".ts");
-      const next = candidates.find((c) =>
-        lstatSync(safePath(root, c), { throwIfNoEntry: false })?.isFile(),
+  const modules = [
+    ...body.matchAll(
+      /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\(\s*|@import\s*)["'](\.{1,2}\/[^"'\n]+)["']/g,
+    ),
+  ].map((m) => join(dirname(from), m[1]));
+  if (/\.html?$/i.test(from)) {
+    // Only local text dependencies. Never resolve external URLs or asset data.
+    for (const [, ref] of body.matchAll(
+      /<(?:script\b[^>]*?\ssrc|link\b[^>]*?\shref)\s*=\s*["']([^"'?#]+\.(?:[cm]?js|css))(?:[?#][^"']*)?["']/gi,
+    )) {
+      if (/^(?:[a-z]+:|\/\/)/i.test(ref)) continue;
+      modules.push(
+        ref.startsWith("/") ? ref.slice(1) : join(dirname(from), ref),
       );
-      if (next && !seen.has(next)) {
-        seen.add(next);
-        todo.push(next);
-      }
     }
   }
-  return [...seen].filter((f) => !entries.includes(f));
+  if (from.endsWith(".py")) {
+    for (const [, name] of body.matchAll(/^\s*(?:from|import)\s+([\w.]+)/gm)) {
+      if (name.startsWith("..")) continue;
+      const path = name.replace(/^\./, "").replaceAll(".", "/");
+      modules.push(join(dirname(from), path), path);
+    }
+  }
+  for (const mod of modules) {
+    if (!mod.split("/").every(valid)) continue;
+    const candidates = [
+      mod,
+      ...extensions.map((e) => mod + e),
+      ...extensions.map((e) => join(mod, "index" + e)),
+      join(mod, "__init__.py"),
+    ];
+    if (mod.endsWith(".js")) candidates.push(mod.slice(0, -3) + ".ts");
+    groups.push(candidates);
+  }
+  return groups;
 }

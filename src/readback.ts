@@ -1,3 +1,9 @@
+import {
+  question as discoveryQuestion,
+  skipDiscovery,
+  discoveryHelp,
+  journeyRequest,
+} from "./discovery.ts";
 import { createHash } from "node:crypto";
 import { exchange } from "./server.ts";
 import type { Store } from "./store.ts";
@@ -87,6 +93,14 @@ export async function readback(
 ): Promise<Result> {
   const old = pendingReadback(s, id);
   const flow = s.flow(id);
+  if (
+    flow.discovery &&
+    (sensitive.test(text) || /^sign in (?:with|as) /i.test(text))
+  )
+    return {
+      reply:
+        "Enter sign-in details only in the browser. Type “sign in” here to open it.",
+    };
   const p = load(s, id);
   const pass = { prompt: text };
   const current = stamp(s, id);
@@ -185,6 +199,14 @@ export async function readback(
   }
   if (!old) {
     if (
+      flow.discovery &&
+      (journeyRequest.test(text) ||
+        skipDiscovery.test(text) ||
+        discoveryHelp.test(text) ||
+        flow.discovery.step === "preview")
+    )
+      return pass;
+    if (
       (flow.pending &&
         /^(?:retry|try again|continue|resume)[.!]?$/i.test(text)) ||
       (!flow.clarification && /^no[.!]?$/i.test(text)) ||
@@ -255,7 +277,7 @@ export async function readback(
     } else if (
       reviewApproval.test(text) ||
       (request(text) && !revision?.edit) ||
-      question.test(text)
+      (!flow.discovery && question.test(text))
     )
       return pass;
   }
@@ -281,6 +303,7 @@ export async function readback(
     question: old?.question,
     stage: flow.phase,
     focus:
+      (flow.discovery ? discoveryQuestion(flow.discovery) : undefined) ??
       flow.clarification?.prompt ??
       flow.revision?.section ??
       (p?.status === "proposed" ? promptFor(p) : undefined),

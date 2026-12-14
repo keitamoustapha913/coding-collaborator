@@ -7,6 +7,7 @@ import { renderDiagram, type Diagram } from "./diagram.ts";
 import { Store } from "./store.ts";
 import { readings, usageSummary, usage } from "./usage.ts";
 import { exchange } from "./server.ts";
+import { journeyRequest } from "./discovery.ts";
 import { turn, recall, reviewApproval } from "./workflow.ts";
 
 import {
@@ -169,7 +170,10 @@ try {
     if (prompt === "/exit") break;
     if (
       fromQueue &&
-      ((waiting && acceptsReadback.test(prompt)) ||
+      ((session &&
+        store.flow(session).discovery &&
+        (journeyRequest.test(prompt) || reviewApproval.test(prompt))) ||
+        (waiting && acceptsReadback.test(prompt)) ||
         (here.stage === 2 && reviewApproval.test(prompt)) ||
         (here.stage >= 4 && deliveryApproval(prompt)))
     ) {
@@ -370,11 +374,12 @@ try {
     let project: Project | undefined;
     let detail = "";
 
+    let browserWaiting = false;
     let lastPaint = 0;
     // Keep the editable line under readline's control, even while Codex
     // streams. Bound the preview so redrawing never scrolls away the input.
     function paint() {
-      if (!tty) return;
+      if (!tty || browserWaiting) return;
       lastPaint = Date.now();
       const elapsed = Math.floor((lastPaint - started) / 1000);
       const stage = writing ? writing : reply ? "Finishing" : "Thinking";
@@ -522,6 +527,35 @@ try {
           return data;
         },
         decision.meaning,
+        signal,
+        interactive
+          ? async (message) => {
+              browserWaiting = true;
+              finish();
+              const wait = AbortSignal.any([
+                signal,
+                AbortSignal.timeout(300000),
+              ]);
+              try {
+                return await new Promise<string>((resolve) => {
+                  const cancel = () => resolve("cancel");
+                  rl.once("close", cancel);
+                  wait.addEventListener("abort", cancel, { once: true });
+                  rl.question(
+                    "\n" + clean(message) + "\n  Browser › ",
+                    { signal: wait },
+                    (text) => {
+                      rl.off("close", cancel);
+                      wait.removeEventListener("abort", cancel);
+                      resolve(text.trim().toLowerCase());
+                    },
+                  );
+                });
+              } finally {
+                browserWaiting = false;
+              }
+            }
+          : undefined,
       );
       finish();
       out.write(clean(result.reply).slice(tty ? 0 : reply.length));

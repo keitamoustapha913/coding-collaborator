@@ -1,3 +1,4 @@
+import { captureBaselines } from "./baseline.ts";
 import {
   reportedSteps,
   replayProof,
@@ -1660,7 +1661,12 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             : undefined;
         if (proof)
           label("Compared fresh browser evidence with the approved version");
+        const before = p.baseline?.[t.id];
         const reviewInput = {
+          originalBehaviour:
+            before && !incremental
+              ? { status: before.status, evidence: before.evidence }
+              : undefined,
           proof,
           task: input(),
           incremental,
@@ -1838,6 +1844,13 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         }
         delete t.retryKey;
         delete t.previousDirections;
+        if (before && t.acceptance)
+          before.after = {
+            revision: t.revision,
+            observations: t.acceptance.preserve.map((_, i) =>
+              redact(result.coverage[i + 1], t.services ?? []),
+            ),
+          };
         t.stage = "done";
         t.verdict = evidence.review;
         if (t.origin === "planned" && t.observation.journey?.length)
@@ -1890,6 +1903,10 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
       }
     }
     refresh(s, p);
+    if (p.baseline && !opts.pause?.())
+      await usage.run({ root: s.root, session: p.session }, () =>
+        captureBaselines(root, p, ask, stop, save, say, opts.verify),
+      );
     while (true) {
       check();
       if (!opts.pause?.()) {

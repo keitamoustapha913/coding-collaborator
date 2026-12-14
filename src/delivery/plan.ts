@@ -1,3 +1,5 @@
+import { repository } from "./repository.ts";
+import { baselinePlan, baselineReport } from "./baseline.ts";
 import { planningCheckpoint } from "./checkpoint.ts";
 import { correctionReport } from "./corrections.ts";
 import {
@@ -185,6 +187,11 @@ function reports(p: Project, s: Store) {
   const plan = [
     "# Implementation plan",
     sources,
+    ...(p.baseline
+      ? [
+          "[Repository map](REPOSITORY.json) · [Behaviour baseline](BASELINE.md)",
+        ]
+      : []),
     summary(p).replaceAll("\n", "  \n"),
     "[Corrections](CORRECTIONS.md) · [Component map](COMPONENTS.json) · [Performance](PERFORMANCE.md) · [Verification plan](VERIFICATION_PLAN.md) · [Verification evidence](VERIFICATION.md) · [Completion report](COMPLETION.md)",
     "## External dependencies",
@@ -389,6 +396,7 @@ function reports(p: Project, s: Store) {
   ];
   return {
     KNOWLEDGE: register(p, s.flow(p.session).spec?.overview ?? ""),
+    ...(p.baseline ? { BASELINE: baselineReport(p) } : {}),
     IMPLEMENTATION: plan,
     VERIFICATION: verification,
     VERIFICATION_PLAN: verificationPlan(p),
@@ -493,6 +501,12 @@ export async function plan(
       ? projectBrief(spec, { ...flow.blueprint, visuals: spec.visuals })
       : undefined;
   const items = brief?.outcomes ?? spec.items;
+  notify("Mapping project files, callers and tests locally");
+  const repo = repository(
+    s,
+    inventory,
+    [spec.overview, ...items.map((i) => i.text + " " + i.action)].join(" "),
+  );
   const discussion = reviewedSources(s, id, items, notes);
   const progress = planningCheckpoint(s, id, digest, ask, notify);
   const map = await progress.call(
@@ -507,7 +521,9 @@ export async function plan(
       ...(brief
         ? { project: inventoryBrief(brief) }
         : { documents: drafts, requirements: spec.items }),
-      inventory: inventory.slice(0, 2000),
+      inventory:
+        JSON.stringify(inventory).length <= 7000 ? inventory : repo.shortlist,
+      repository: repo.focus(),
     },
     signal,
   );
@@ -515,6 +531,7 @@ export async function plan(
   const sources = packet(s.project, map.files);
   notify("Verification · checking required permissions and project tools");
   const context = {
+    repository: repo.focus(map.files),
     previewCapability,
     mobileVerification: mobile,
     mcp,
@@ -668,8 +685,12 @@ export async function plan(
       notify("Reviewer · checking the plan");
       const reviewInput = () => ({
         ...context,
+        repository: repo.focus([...existingWrites, ...map.files]),
         integrationIds: linkedEdits(tasks),
         existingWrites,
+        affected: existingWrites.length
+          ? repo.impact(existingWrites)
+          : undefined,
         priorReview,
         sources: [
           ...sources,
@@ -790,6 +811,13 @@ export async function plan(
         events: [],
         evidence: [],
       };
+      if (!issue) {
+        p.baseline = baselinePlan(s.project, tasks, inventory);
+        for (const t of tasks) {
+          const record = p.baseline[t.id];
+          if (record) record.impact = repo.impact([...new Set(t.writes)]);
+        }
+      }
       for (const t of tasks)
         if (t.integration) t.planKey = integrationKey(s.project, t, tasks);
       verifyContract(s, p);
@@ -799,6 +827,8 @@ export async function plan(
           ? "Review pending. Implementation is locked."
           : "Plan reviewed. No source changes authorized yet.",
       );
+      mkdirSync(p.dir, { recursive: true, mode: 0o700 });
+      repo.save(p.dir);
       persist(s, p);
       progress.clear();
       return p;

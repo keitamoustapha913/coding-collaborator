@@ -238,6 +238,10 @@ export function promptFor(p: Project) {
       p.briefing?.manual.some((m) => m.kind === "later")
         ? "I’ll ask for your help with the agreed checks later."
         : "",
+      Object.keys(p.baseline ?? {}).length
+        ? "After approval I’ll check what should keep working before editing. See " +
+          join(p.dir, "BASELINE.md")
+        : "",
       "Ready to begin? Say “show plan” to review the details or “approve plan” to let me edit the project and run checks automatically.",
       "I’ll ask before expanding the scope or using new permissions.",
     ]
@@ -314,6 +318,7 @@ export function planDetails(p: Project) {
         " · " +
         i.tasks.join(", "),
     ),
+    ...(p.baseline ? [join(p.dir, "REPOSITORY.json")] : []),
     ...["IMPLEMENTATION", "VERIFICATION", "COMPLETION"].map((name) =>
       join(p.dir, name + ".md"),
     ),

@@ -3359,3 +3359,131 @@ test("manager sees repeated work across redirects without counting other revisio
     ],
   );
 });
+
+test("repository map reuses unchanged facts and resolves new callers beyond the old inventory limit", async (t) => {
+  const { s, root } = setup(t, 1);
+  const { repository } = await import("./delivery/repository.ts");
+  const { files } = await import("./delivery/workspace.ts");
+  for (let i = 0; i < 2010; i++)
+    writeFileSync(join(root, "a" + i + ".js"), "export const sample=1");
+  writeFileSync(
+    join(root, "zCheckout.tsx"),
+    "import {Tax} from './tax';export function Checkout(){}",
+  );
+  writeFileSync(join(root, ".env"), "PRIVATE=hidden");
+  symlinkSync(join(root, "zCheckout.tsx"), join(root, "shortcut.js"));
+  const scan = () => repository(s, files(root), "Improve checkout");
+  const first = scan();
+  assert.equal(first.parsed, 2011);
+  assert.ok(first.shortlist.includes("zCheckout.tsx"));
+  assert.ok(JSON.stringify(first.focus()).length < 5600);
+  assert.equal(scan().parsed, 0);
+  writeFileSync(join(root, "tax.ts"), "export const Tax=1");
+  const second = scan();
+  assert.equal(second.parsed, 1);
+  assert.deepEqual(second.focus(["tax.ts"]).links[0].usedBy, ["zCheckout.tsx"]);
+  assert.notEqual(first.fingerprint, second.fingerprint);
+  writeFileSync(join(root, "zCheckout.tsx"), "export function Checkout(){}");
+  const third = scan();
+  assert.equal(third.parsed, 1);
+  assert.deepEqual(third.focus(["tax.ts"]).links[0].usedBy, []);
+  assert.ok(
+    !third.shortlist.includes(".env") &&
+      !third.shortlist.includes("shortcut.js"),
+  );
+});
+test("planning keeps the original discussion and links pre-edit observations to independent preservation evidence", async (t) => {
+  const { s, root, prepare, ask, assignments, opts } = setup(t, 1);
+  assignments[0].tools = ["node"];
+  writeFileSync(join(root, "R-001.js"), "console.log('original')\n");
+  const stages: string[] = [];
+  const agent: Agent = async (role, c: any, signal) => {
+    if (role === "planner" || role === "planReview") {
+      assert.equal(c.repository.links[0].path, "R-001.js");
+      assert.equal(c.reviewedSources[0].original, "Create CLI commands");
+      stages.push(role);
+    }
+    if (
+      role === "verifier" &&
+      c.task.instructions?.startsWith("Before edits")
+    ) {
+      stages.push("baseline");
+      return { runtime: "node", script: "require('./R-001.js')" };
+    }
+    if (role === "implementer") stages.push("edit");
+    if (role === "reviewer" && c.task.id === "R-001") {
+      assert.equal(c.originalBehaviour.status, "observed");
+      assert.equal(c.originalBehaviour.evidence, "original");
+      stages.push("review");
+    }
+    const result = await ask(role, c, signal);
+    if (role === "implementer")
+      result.edits[0].after += "console.log('original')\n";
+    return result;
+  };
+  const p = await prepare(agent);
+  assert.equal(p.baseline?.["R-001"].status, "pending");
+  assert.ok(existsSync(join(p.dir, "REPOSITORY.json")));
+  p.status = "running";
+  await run(s, p, { ...opts, ask: agent });
+  assert.equal(p.status, "complete");
+  assert.deepEqual(stages, [
+    "planner",
+    "planReview",
+    "baseline",
+    "edit",
+    "review",
+  ]);
+  const report = readFileSync(join(p.dir, "BASELINE.md"), "utf8");
+  assert.match(report, /Before edits · observed/);
+  assert.match(report, /After edits · original observed/);
+});
+test("baseline failures and missing access stay separate from acceptance and never recapture on resume", async (t) => {
+  const { s, root, prepare, assignments, ask, opts } = setup(t, 2);
+  for (const a of assignments) {
+    a.tools = ["node"];
+    writeFileSync(join(root, a.writes[0]), "console.log('old')");
+  }
+  const p = await prepare();
+  p.tasks[1].manualBrowser = true;
+  const { captureBaselines } = await import("./delivery/baseline.ts");
+  let attempts = 0;
+  const capture = () =>
+    captureBaselines(root, p, ask, opts.signal, noop, noop, async () => {
+      attempts++;
+      return { ok: false, exit: 1, output: "original failed" };
+    });
+  await assert.rejects(capture(), /Approve/);
+  p.status = "running";
+  p.mode = "supervised";
+  await capture();
+  assert.equal(attempts, 0);
+  assert.equal(p.baseline?.["R-001"].status, "pending");
+  p.mode = "autonomous";
+  await capture();
+  await capture();
+  assert.equal(attempts, 1);
+  assert.equal(p.baseline?.["R-001"].status, "failed check");
+  assert.equal(p.baseline?.["R-002"].status, "unverified");
+  assert.equal(p.evidence.length, 0);
+});
+test("repository map links literal API clients and downstream tests and drops removed edges", async (t) => {
+  const { s, root } = setup(t, 1);
+  const { repository } = await import("./delivery/repository.ts");
+  const { files } = await import("./delivery/workspace.ts");
+  writeFileSync(join(root, "server.js"), "router.get('/api/cart', list)");
+  writeFileSync(join(root, "cart.ts"), "fetch('/api/cart')");
+  writeFileSync(join(root, "cart.test.ts"), "import './cart'");
+  const scan = () => repository(s, files(root), "update cart");
+  const repo = scan();
+  assert.deepEqual(repo.focus(["cart.ts"]).links[0].possibleHandlers, [
+    "server.js",
+  ]);
+  assert.deepEqual(repo.impact(["server.js"]), {
+    possibleDependents: 2,
+    examples: ["cart.ts", "cart.test.ts"],
+    relatedTests: ["cart.test.ts"],
+  });
+  rmSync(join(root, "cart.ts"));
+  assert.equal(scan().impact(["server.js"]).possibleDependents, 0);
+});

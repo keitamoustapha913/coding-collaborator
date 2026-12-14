@@ -1,0 +1,347 @@
+import type { Page } from "playwright";
+import { hash } from "./delivery/workspace.ts";
+
+// Only semantic labels and the observed transitions leave the browser.
+// No form values, URLs, markup, cookies, or network payloads in the report.
+type Screen = { id: string; title: string; controls: string[] };
+type Edge = { from: string; action: string; to: string };
+export type JourneyMap = {
+  screens: Screen[];
+  transitions: Edge[];
+  paths: {
+    steps: string[];
+    status: "observed" | "user-confirmed" | "partial";
+  }[];
+  limits: string[];
+};
+export type BrowserPrompt = (message: string) => Promise<string>;
+
+const interactive =
+  "a[href],summary,[role=tab],button[aria-expanded],button,[role=button]";
+const sensitive = /@|\d{5}|password|secret|token|[a-z0-9_-]{30,}/i;
+const risky =
+  /\b(?:logout|log out|sign out|signout|delete|remove|destroy|submit|send|pay|buy|place order|confirm|save|reset|cancel|unsubscribe|revoke|activate|disable|enable|download|export|approve|accept|reject|purchase|transfer|checkout|publish|erase|disconnect|archive)\b/i;
+const clean = (s: string) =>
+  sensitive.test(s) ? "" : s.replace(/\s+/g, " ").trim().slice(0, 55);
+type Action = { label: string; index: number; target: string };
+async function inspect(page: Page, origin: string) {
+  if (new URL(page.url()).origin !== origin) throw Error("Outside preview");
+  const state = await page.evaluate((selector) => {
+    const visible = (el: Element) =>
+      el.getClientRects().length &&
+      getComputedStyle(el).visibility === "visible";
+    const text = (el: Element) =>
+      el.getAttribute("aria-label") || (el as HTMLElement).innerText || "";
+    const login = Array.from(
+      document.querySelectorAll(
+        "input[type=password],input[autocomplete=one-time-code]",
+      ),
+    ).some(visible);
+    if (login) return { login, heading: "Sign-in required", items: [] };
+    const h = Array.from(
+      document.querySelectorAll("h1,h2,[role=heading]"),
+    ).find(visible);
+    const active = Array.from(
+      document.querySelectorAll(
+        "[role=tab][aria-selected=true],details[open] > summary,button[aria-expanded=true]",
+      ),
+    ).find(visible);
+    const heading = [h ? text(h) : document.title, active ? text(active) : ""]
+      .filter(Boolean)
+      .join(" / ");
+    const items = Array.from(document.querySelectorAll(selector))
+      .slice(0, 100)
+      .flatMap((el, index) => {
+        if (!visible(el) || el.matches(":disabled,[aria-disabled=true]"))
+          return [];
+        const anchor = el instanceof HTMLAnchorElement;
+        const link =
+          anchor &&
+          !el.hasAttribute("download") &&
+          !el.hasAttribute("ping") &&
+          (!el.target || el.target === "_self");
+        const toggle =
+          !anchor &&
+          !el.closest("form") &&
+          el.matches(
+            "details:not([open]) > summary,[role=tab]:not([aria-selected=true]),button[aria-expanded=false]",
+          );
+        return [
+          {
+            label: text(el),
+            index,
+            allowed: link || toggle,
+            target: link ? el.href : "",
+            state:
+              el.getAttribute("aria-selected") ??
+              el.getAttribute("aria-expanded") ??
+              (el.closest("details[open]") ? "open" : ""),
+          },
+        ];
+      });
+    return { login, heading, items };
+  }, interactive);
+  const controls: string[] = [],
+    actions: Action[] = [];
+  for (const a of state.items) {
+    const label = clean(a.label);
+    if (!label) continue;
+    controls.push(
+      label +
+        (/^(?:open|true|false)$/.test(a.state) ? " (" + a.state + ")" : ""),
+    );
+    if (!a.allowed || risky.test(label.replace(/[-_]/g, " "))) continue;
+    if (a.target) {
+      let u;
+      try {
+        u = new URL(a.target);
+        decodeURI(u.pathname + u.hash);
+      } catch {
+        continue;
+      }
+      if (
+        !["http:", "https:"].includes(u.protocol) ||
+        u.origin !== origin ||
+        u.username ||
+        u.password ||
+        u.search ||
+        u.href === page.url() ||
+        risky.test(decodeURI(u.pathname + u.hash).replace(/[-_]/g, " "))
+      )
+        continue;
+    }
+    actions.push({ label, index: a.index, target: a.target });
+  }
+  const title = clean(state.heading) || "Untitled view";
+  const key = hash(JSON.stringify([page.url(), title, controls]));
+  return {
+    title,
+    controls: controls.slice(0, 12),
+    actions,
+    key,
+    login: state.login,
+  };
+}
+
+export async function journeys(
+  page: Page,
+  origin: string,
+  signal: AbortSignal,
+  manual?: BrowserPrompt,
+) {
+  const map: JourneyMap = {
+    screens: [],
+    transitions: [],
+    paths: [],
+    limits: [],
+  };
+  const seen = new Map<string, Screen>();
+  const limit = (v: string) => {
+    if (!map.limits.includes(v)) map.limits.push(v);
+  };
+  const read = async () => {
+    signal.throwIfAborted();
+    await page.waitForLoadState("domcontentloaded", { timeout: 3000 });
+    await page.waitForTimeout(150);
+    const state = await inspect(page, origin);
+    const known = seen.get(state.key);
+    const screen = known ?? {
+      id: "S" + (seen.size + 1),
+      title: state.title,
+      controls: state.controls,
+    };
+    if (!known) {
+      seen.set(state.key, screen);
+      map.screens.push(screen);
+    }
+    if (state.login) limit("Sign-in screen reached");
+    return { ...state, screen, known };
+  };
+  await page
+    .locator(
+      "h1:visible,h2:visible,button:visible,a[href]:visible,input[type=password]:visible",
+    )
+    .first()
+    .waitFor({ timeout: 2000 })
+    .catch(() => {});
+  const start = page.url();
+  const first = await read();
+  const initial = first.screen.id;
+  if (first.login) {
+    map.paths.push({ steps: [initial], status: "partial" });
+    return map;
+  }
+  if (manual) {
+    const steps = [initial];
+    let current = first;
+    while (steps.length < 31 && !current.login) {
+      const options = current.screen.controls.slice(0, 5);
+      const answer = await manual(
+        (options.length
+          ? "Visible controls · " +
+            options.map((v, i) => i + 1 + " " + v.slice(0, 26)).join(" | ") +
+            "\n"
+          : "") +
+          "Use the browser. Type mark after each step, done at the outcome, or cancel. Optionally add the control number, e.g. mark 1.",
+      );
+      signal.throwIfAborted();
+      if (answer === "cancel") return;
+      const match = /^(mark|done)(?: ([1-5]))?$/.exec(answer);
+      if (!match || (match[2] && !options[Number(match[2]) - 1])) continue;
+      const action = match[2] ? options[Number(match[2]) - 1] : "User step";
+      const next = await read();
+      if (current.key !== next.key) {
+        map.transitions.push({
+          from: current.screen.id,
+          action,
+          to: next.screen.id,
+        });
+        steps.push(action, next.screen.id);
+        current = next;
+      }
+      if (match[1] === "done" && steps.length > 1 && !next.login) {
+        map.paths.push({ steps, status: "user-confirmed" });
+        return map;
+      }
+      if (match[1] === "done") break;
+    }
+    limit("No confirmed end state recorded");
+    map.paths.push({ steps, status: "partial" });
+    return map;
+  }
+  const queue = [{ state: first, steps: [initial] }];
+  const started = Date.now();
+  const actionLimit = 24;
+  let clicks = 0;
+  let attempts = 0;
+  let currentUrl = start;
+  let current = first;
+  // Replay a prefix only when switching branches. Never transfer an observation
+  // to another branch when the page changed during reconstruction.
+  async function click(a: Action) {
+    signal.throwIfAborted();
+    if (clicks >= actionLimit || Date.now() - started > 25000)
+      throw Error("Limit");
+    clicks++;
+    const control = page.locator(interactive).nth(a.index);
+    await control.click({ timeout: 1800 });
+    return read();
+  }
+  outer: while (queue.length) {
+    const { state, steps } = queue.shift()!;
+    let extended = false;
+    let failed = false;
+    for (const action of state.actions) {
+      signal.throwIfAborted();
+      if (
+        steps.length >= 11 ||
+        attempts >= actionLimit ||
+        clicks >= actionLimit ||
+        seen.size >= 12 ||
+        Date.now() - started > 25000
+      ) {
+        limit("Exploration limit reached");
+        map.paths.push({ steps, status: "partial" });
+        break outer;
+      }
+      attempts++;
+      try {
+        if (current.key !== state.key || page.url() !== currentUrl) {
+          if (new URL(start).search) {
+            limit("Query-dependent path not replayed");
+            failed = true;
+            continue;
+          }
+          await page.goto(start, {
+            waitUntil: "domcontentloaded",
+            timeout: 3500,
+          });
+          current = await read();
+          for (let i = 1; i < steps.length; i += 2) {
+            if (current.screen.id !== steps[i - 1]) break;
+            const choices = current.actions.filter((a) => a.label === steps[i]);
+            if (choices.length !== 1) break;
+            current = await click(choices[0]);
+          }
+        }
+        if (current.key !== state.key) {
+          failed = true;
+          limit("A branch could not be reproduced");
+          continue;
+        }
+        const fresh = await inspect(page, origin);
+        const match = fresh.actions.find(
+          (a) =>
+            a.index === action.index &&
+            a.label === action.label &&
+            a.target === action.target,
+        );
+        if (!match || fresh.key !== state.key) {
+          failed = true;
+          limit("Page changed during exploration");
+          continue;
+        }
+        const next = await click(match);
+        current = next;
+        currentUrl = page.url();
+        if (next.key === state.key) continue;
+        map.transitions.push({
+          from: state.screen.id,
+          action: action.label,
+          to: next.screen.id,
+        });
+        if (!next.known) {
+          extended = true;
+          queue.push({
+            state: next,
+            steps: [...steps, action.label, next.screen.id],
+          });
+        }
+      } catch {
+        signal.throwIfAborted();
+        failed = true;
+        currentUrl = "";
+        limit("A control or destination was unavailable");
+      }
+    }
+    if (!extended && steps.length > 1)
+      map.paths.push({
+        steps,
+        status: failed || state.login ? "partial" : "observed",
+      });
+  }
+  if (map.limits.length)
+    for (const pending of queue)
+      map.paths.push({ steps: pending.steps, status: "partial" });
+  return map;
+}
+export function journeySummary(map: JourneyMap) {
+  const names = new Map(map.screens.map((s) => [s.id, s.title]));
+  const sample = map.paths
+    .slice()
+    .sort(
+      (a, b) =>
+        Number(a.status === "partial") - Number(b.status === "partial") ||
+        b.steps.length - a.steps.length,
+    )[0];
+  return [
+    map.screens.length + " views · " + map.transitions.length + " transitions",
+    sample && sample.steps.length > 1
+      ? (sample.status === "user-confirmed"
+          ? "You marked this journey complete"
+          : sample.status === "partial"
+            ? "Partial path"
+            : "Observed path") +
+        "\n" +
+        sample.steps
+          .map((v, i) => (i % 2 ? "[" + v + "]" : names.get(v)))
+          .join(" → ")
+          .slice(0, 440)
+      : "No multi-step path confirmed.",
+    ...map.limits,
+    ...(map.limits.includes("Sign-in screen reached")
+      ? ["Type “sign in” to continue in a fresh window."]
+      : []),
+    "These observations still need verification.",
+  ].join("\n");
+}

@@ -1,3 +1,6 @@
+import { play, eligible } from "./walkthrough.ts";
+import { fixtureEvidence } from "./records.ts";
+import { hash as digest } from "./workspace.ts";
 import { captureBaselines, priorEvidence } from "./baseline.ts";
 import {
   reportedSteps,
@@ -1140,33 +1143,50 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               t.repeatBrowserTask +
               " on a fresh page",
           );
+        const replay =
+          !procedure &&
+          !manual &&
+          !opts.verify &&
+          viaTools &&
+          t.walk &&
+          eligible(t) &&
+          !t.finding &&
+          t.approvedPermissions?.includes("browser")
+            ? t.walk.steps
+            : undefined;
+        if (replay) {
+          label("Replaying planned checks in a fresh local browser");
+          checkScript.script = "Local Playwright · " + JSON.stringify(replay);
+        }
         let observed: Observation;
         try {
           observed = manual
             ? { ok: manual.ok, exit: manual.ok ? 0 : 1, output: manual.output }
             : opts.verify
               ? await opts.verify(root, checkScript, stop)
-              : viaTools
-                ? await exercise(
-                    root,
-                    t.readiness,
-                    {
-                      ...handoff({ task: input() }).task,
-                      includeForReplay: replayRequirements(t, p.tasks),
-                    },
-                    stop,
-                    procedure,
-                    pinned
-                      ? undefined
-                      : scenarioImpact(root, p, t, !!saved && !fix),
-                  )
-                : await execute(
-                    root,
-                    checkScript,
-                    stop,
-                    t.readiness.access,
-                    t.tools,
-                  );
+              : replay
+                ? await play(replay, t.readiness, stop)
+                : viaTools
+                  ? await exercise(
+                      root,
+                      t.readiness,
+                      {
+                        ...handoff({ task: input() }).task,
+                        includeForReplay: replayRequirements(t, p.tasks),
+                      },
+                      stop,
+                      procedure,
+                      pinned
+                        ? undefined
+                        : scenarioImpact(root, p, t, !!saved && !fix),
+                    )
+                  : await execute(
+                      root,
+                      checkScript,
+                      stop,
+                      t.readiness.access,
+                      t.tools,
+                    );
           if (
             pinned &&
             observed.ok &&
@@ -1935,6 +1955,16 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
       }
     }
     refresh(s, p);
+    if (
+      p.tasks.some((t) => t.walk) &&
+      p.environmentPlan?.preview !==
+        digest(process.env.DELIBERATOR_PREVIEW_URL ?? "")
+    )
+      throw Error("Restore the approved browser preview or revise the plan.");
+    if (fixtureEvidence(p.environmentPlan)?.some((f) => !f.unchanged))
+      throw Error(
+        "The verification fixtures have changed. Restore the originals or revise the plan.",
+      );
     if (p.baseline && !opts.pause?.())
       await usage.run({ root: s.root, session: p.session }, () =>
         captureBaselines(root, p, ask, stop, save, say, opts.verify),
@@ -2047,8 +2077,13 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
       }
       if (!active.size) {
         if (refresh(s, p)) continue;
-        if (p.tasks.every((t) => t.stage === "done")) p.status = "complete";
-        else if (opts.pause?.() || ready(p.tasks, new Set()).length)
+        if (p.tasks.every((t) => t.stage === "done")) {
+          if (fixtureEvidence(p.environmentPlan)?.some((f) => !f.unchanged))
+            throw Error(
+              "A protected fixture changed. Check its contents before completion.",
+            );
+          p.status = "complete";
+        } else if (opts.pause?.() || ready(p.tasks, new Set()).length)
           p.status = "paused";
         else p.status = "blocked";
         break;

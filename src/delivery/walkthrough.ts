@@ -1,0 +1,285 @@
+import { createRequire } from "node:module";
+import { executable } from "./capabilities.ts";
+import { localPage } from "./preview.ts";
+import type { Task } from "./graph.ts";
+import type { Readiness } from "./environment.ts";
+import type { Observation } from "./workspace.ts";
+
+export const operations = [
+  "open",
+  "click",
+  "check",
+  "uncheck",
+  "get",
+  "abort",
+  "hold",
+  "release",
+] as const;
+export type Step = { op: (typeof operations)[number]; target: string };
+export type Walk = { steps: Step[]; before: Step[] };
+const require = createRequire(import.meta.url);
+export function driver() {
+  if (!localPage(process.env.DELIBERATOR_PREVIEW_URL ?? "")) return;
+  try {
+    require.resolve("playwright");
+  } catch {
+    return;
+  }
+  return ["google-chrome", "chromium", "chromium-browser"]
+    .map((n) => executable(n))
+    .find(Boolean);
+}
+export function localRoute(base: string, path: string) {
+  const url = new URL(path || "/", base);
+  if (
+    !localPage(url.href) ||
+    url.origin !== new URL(base).origin ||
+    !/^\/(?!\/)/.test(path) ||
+    url.hash
+  )
+    throw Error("Use a path on the approved preview.");
+  return url.href;
+}
+export function validateSteps(steps: Step[], base: string) {
+  if (!steps.length || steps.length > 16 || steps[0].op !== "open")
+    throw Error("Start with open. Limit the walk to 16 steps.");
+  let pending = false,
+    held = false;
+  for (const { op, target } of steps) {
+    if (
+      !operations.includes(op) ||
+      typeof target !== "string" ||
+      target.length > 180
+    )
+      throw Error("Invalid browser operation");
+    if (
+      ["get", "open", "abort", "hold"].includes(op) &&
+      !(op === "open" && !target)
+    )
+      localRoute(base, target);
+    if (["click", "check", "uncheck"].includes(op) && !target.trim())
+      throw Error("Name the control");
+    if (pending && !["open", "click", "check", "uncheck"].includes(op))
+      throw Error("Trigger the prepared request next");
+    pending = false;
+    if (op === "hold" || op === "abort") {
+      if (held) throw Error("Release the held response first");
+      pending = true;
+      held = op === "hold";
+    }
+    if (op === "release") {
+      if (!held) throw Error("No response to release");
+      held = false;
+    }
+  }
+  if (held || pending) throw Error("Finish the request scenario");
+}
+export function eligible(t: Task) {
+  return (
+    t.tools?.includes("browser") &&
+    !t.manualBrowser &&
+    t.readiness?.browser === "deliberator_browser" &&
+    !t.permissions?.length &&
+    !t.tools.some((n) => /^(mcp|env):/.test(n)) &&
+    !t.services?.some((s) => s.remote || s.credentials.length)
+  );
+}
+export function attachWalks(
+  tasks: Task[],
+  rows: { id: string; steps: Step[]; before: Step[] }[],
+  base: string,
+) {
+  for (const row of rows) {
+    const t = tasks.find((t) => t.id === row.id);
+    if (!t || !eligible(t) || !row.steps.length) continue;
+    validateSteps(row.steps, base);
+    if (row.before.length) validateSteps(row.before, base);
+    t.walk = { steps: row.steps, before: row.before };
+  }
+  for (const t of tasks) {
+    const source = tasks.find((x) => x.id === t.repeatBrowserTask);
+    if (source?.walk && eligible(t))
+      t.walk = { steps: structuredClone(source.walk.steps), before: [] };
+  }
+}
+export const walkGuide =
+  "For replayIds supply one walks row per id. Use only a read-only local desktop journey. steps exercises all approved examples for this task, before covers only original behavior on the untouched app (empty for FINAL). Each begins with open target empty for configured URL. Up to 16 steps. click uses exact accessible button or link name. check and uncheck use exact checkbox label. get observes a same-origin GET JSON endpoint. abort or hold sets up interception of the next matching real fetch/XHR triggered by the following action. release delivers the held real response after another action. For get/hold/abort use exact origin-relative path including query. Use empty target for release. Every action records visible text, control geometry, check states and real GET request and JSON result. Use [] for unsupported actions so the agent can verify them. Never invent destructive interactions or credentials.";
+// Execute data only. No generated JavaScript or arbitrary URLs enter the driver.
+export async function play(
+  steps: Step[],
+  r: Readiness,
+  signal: AbortSignal,
+): Promise<Observation> {
+  const base = process.env.DELIBERATOR_PREVIEW_URL ?? "",
+    chrome = driver();
+  if (
+    !chrome ||
+    !r.access?.authorized ||
+    !r.access.requested?.includes("browser") ||
+    r.access.pending?.length ||
+    r.access.missing.length
+  )
+    throw Error("Local browser approval and preview required");
+  validateSteps(steps, base);
+  signal.throwIfAborted();
+  const { chromium } = require("playwright") as typeof import("playwright");
+  const browser = await chromium.launch({
+    executablePath: chrome,
+    headless: true,
+  });
+  const close = () => void browser.close().catch(() => {});
+  signal.addEventListener("abort", close, { once: true });
+  const log: string[] = [];
+  let release: (() => void) | undefined;
+  try {
+    signal.throwIfAborted();
+    const ctx = await browser.newContext({
+      serviceWorkers: "block",
+      acceptDownloads: false,
+    });
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(4000);
+    let armed: Step | undefined;
+    let intercepted = false;
+    const waiting = new Set<import("playwright").Request>();
+    let heldRequest: import("playwright").Request | undefined;
+    page.on("request", (r) => {
+      if (["fetch", "xhr"].includes(r.resourceType())) waiting.add(r);
+    });
+    page.on("requestfinished", (r) => waiting.delete(r));
+    page.on("requestfailed", (r) => waiting.delete(r));
+    const origin = new URL(base).origin;
+    await ctx.routeWebSocket("**/*", (s) => s.close());
+    await ctx.route("**/*", async (route) => {
+      const req = route.request(),
+        u = new URL(req.url());
+      if (req.method() !== "GET" || u.origin !== origin || req.redirectedFrom())
+        return route.abort();
+      const api = ["fetch", "xhr"].includes(req.resourceType());
+      if (!api) return route.continue();
+      const special =
+        armed && u.href === localRoute(base, armed.target) ? armed : undefined;
+      if (special) {
+        armed = undefined;
+        intercepted = true;
+      }
+      const path = u.pathname + u.search;
+      if (special?.op === "abort") {
+        log.push("aborted GET " + path);
+        return route.abort();
+      }
+      try {
+        const response = await route.fetch({ maxRedirects: 0, timeout: 4000 });
+        if (special?.op === "hold") {
+          heldRequest = req;
+          log.push("holding GET " + path);
+          await new Promise<void>((resolve) => {
+            release = resolve;
+          });
+        }
+        log.push(
+          "GET " +
+            path +
+            " " +
+            response.status() +
+            " " +
+            (await body(response)),
+        );
+        await route.fulfill({ response });
+      } catch {
+        await route.abort().catch(() => {});
+      }
+    });
+    async function body(response: import("playwright").APIResponse) {
+      if (!response.headers()["content-type"]?.includes("json")) return "";
+      return (await response.text()).slice(0, 600);
+    }
+    async function view() {
+      await page.evaluate(
+        () =>
+          new Promise<void>((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => done())),
+          ),
+      );
+      const state = await page.evaluate(() => ({
+        text: document.body.innerText.slice(0, 650),
+        elements: Array.from(
+          document.querySelectorAll(
+            "h1,h2,input[type=checkbox],button,ul,ol,li",
+          ),
+        )
+          .slice(0, 14)
+          .map((el) => {
+            const { x, y, width, height } = el.getBoundingClientRect();
+            return [
+              el.tagName,
+              el instanceof HTMLInputElement
+                ? [el.checked, el.labels?.[0]?.innerText]
+                : el.textContent?.trim().slice(0, 48),
+              ...[x, y, width, height].map(Math.round),
+            ];
+          }),
+      }));
+      log.push(JSON.stringify(state));
+    }
+    for (const step of steps) {
+      const { op, target } = step;
+      signal.throwIfAborted();
+      log.push(op + " " + target);
+      if (op === "hold" || op === "abort") {
+        armed = step;
+        intercepted = false;
+        continue;
+      }
+      if (op === "get") {
+        const res = await ctx.request.get(localRoute(base, target), {
+          maxRedirects: 0,
+          timeout: 4000,
+        });
+        log.push(
+          "GET " + target + " " + res.status() + " " + (await body(res)),
+        );
+        continue;
+      }
+      const expectRequest = armed?.op;
+      if (op === "release") {
+        if (!release) throw Error("No response was held");
+        heldRequest = undefined;
+        release();
+        release = undefined;
+      } else if (op === "open")
+        await page.goto(target ? localRoute(base, target) : base, {
+          waitUntil: "domcontentloaded",
+        });
+      else if (op === "click")
+        await page
+          .getByRole("button", { name: target, exact: true })
+          .or(page.getByRole("link", { name: target, exact: true }))
+          .click();
+      else
+        await page
+          .getByRole("checkbox", { name: target, exact: true })
+          .setChecked(op === "check");
+      await page.waitForTimeout(100);
+      const busy = () =>
+        (expectRequest && !intercepted) ||
+        (expectRequest === "hold" && !release) ||
+        [...waiting].some((r) => r !== heldRequest);
+      for (let i = 0; i < 100 && busy(); i++) await page.waitForTimeout(40);
+      if (busy()) throw Error("Expected request did not settle");
+      await view();
+    }
+    return { ok: true, exit: 0, output: log.join("\n") };
+  } catch (e) {
+    signal.throwIfAborted();
+    return {
+      ok: false,
+      exit: 1,
+      output: log.join("\n") + "\n" + String(e).slice(0, 350),
+    };
+  } finally {
+    release?.();
+    signal.removeEventListener("abort", close);
+    await browser.close();
+  }
+}

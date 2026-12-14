@@ -22,6 +22,7 @@ export type Assignment = {
   permissions?: Permission[];
 };
 export type Task = Assignment & {
+  walk?: import("./walkthrough.ts").Walk;
   previousDirections?: { revision: number; action: string; reason: string }[];
   retryAlert?: ReturnType<typeof import("./efficiency.ts").retryAlert>;
   rebindReason?: string;
@@ -83,6 +84,7 @@ export type Task = Assignment & {
 };
 export type Mode = "supervised" | "milestone" | "autonomous";
 export type Project = import("./corrections.ts").Corrections & {
+  environmentPlan?: import("./records.ts").EnvironmentPlan;
   baseline?: Record<string, import("./baseline.ts").Baseline>;
   rules?: import("./knowledge.ts").Rule[];
   briefing?: Briefing;

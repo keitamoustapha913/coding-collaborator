@@ -253,7 +253,12 @@ export function promptFor(p: Project) {
       : "";
   if (next.type === "permission")
     return (
-      prefix + next.why + "\nMay I use this access for the planned checks?"
+      prefix +
+      next.why +
+      (next.key === "permission browser" && p.tasks.some((t) => t.walk)
+        ? " I’ll replay planned interactions in a fresh, local Playwright browser and record visible results and GET responses."
+        : "") +
+      "\nMay I use this access for the planned checks?"
     );
   if (next.type === "later") {
     const labels = current.flatMap((t) => {

@@ -1,3 +1,5 @@
+import { play } from "./walkthrough.ts";
+import { fixtureEvidence } from "./records.ts";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { Task, Project } from "./graph.ts";
@@ -7,6 +9,7 @@ import {
   packet,
   hash,
   content,
+  files,
   signature,
   type Observation,
   type Check,
@@ -111,6 +114,7 @@ export async function captureBaselines(
   if (p.status !== "running" || p.reviewIssue)
     throw Error("Approve the plan before baseline checks.");
   const manager = environment(root, signal);
+  const walks = new Map<string, Observation>();
   for (const t of p.tasks) {
     const b = p.baseline?.[t.id];
     if (
@@ -186,6 +190,16 @@ export async function captureBaselines(
               !t.approvedPermissions?.includes("browser")
             )
               throw Error("Browser not approved.");
+            if (t.walk?.before.length) {
+              const key = JSON.stringify(t.walk.before);
+              const prior = walks.get(key);
+              if (prior) return prior;
+              const result = await play(t.walk.before, r, signal);
+              if (result.ok) {
+                walks.set(key, result);
+                return result;
+              }
+            }
             return exercise(root, r, task, signal);
           }
           if (
@@ -254,7 +268,7 @@ export async function captureBaselines(
 // Restrict the handoff to requested paths and bounded evidence. The first
 // backup found need not be the original after a correction. Match by digest.
 export function priorEvidence(root: string, p: Project, paths: string[]) {
-  if (!p.baseline || !Object.keys(p.baseline).length) return;
+  if (!p.baseline) return;
   const selected = new Set(paths);
   const observed = Object.entries(p.baseline)
     .filter(
@@ -273,13 +287,35 @@ export function priorEvidence(root: string, p: Project, paths: string[]) {
           ? b.evidence.slice(0, 800) + " [truncated]"
           : b.evidence,
     }));
-  const evidence = { observed };
+  const evidence = { observed, fixtures: fixtureEvidence(p.environmentPlan) };
   try {
     const map = join(p.dir, "REPOSITORY.json");
     if (statSync(map).size > 4000000) return evidence;
     const inventory: { path: string; digest: string | null }[] = JSON.parse(
       readFileSync(map, "utf8"),
     ).files;
+    const currentPaths = inventory.length <= 25 ? files(root) : undefined;
+    const scopeDelta = currentPaths
+      ? {
+          added: currentPaths
+            .filter((f) => !inventory.some((x) => x.path === f))
+            .slice(0, 30),
+          removed: inventory
+            .filter((x) => !currentPaths.includes(x.path))
+            .map((x) => x.path),
+          modified: inventory
+            .filter(
+              (x) =>
+                x.digest &&
+                currentPaths.includes(x.path) &&
+                hash(content(root, x.path)!) !== x.digest,
+            )
+            .map((x) => x.path),
+          count: currentPaths.length,
+          exclusions:
+            "Product inventory excludes hidden paths, caches, vendor and build output. Compare the same scope.",
+        }
+      : undefined;
     const tracked = inventory
       .filter((x) => selected.has(x.path) && x.digest)
       .slice(0, 20);
@@ -314,6 +350,7 @@ export function priorEvidence(root: string, p: Project, paths: string[]) {
     }
     return {
       ...evidence,
+      scopeDelta,
       planningInventory:
         inventory.length <= 25 ? inventory.map((x) => x.path) : undefined,
       planningHashes: tracked.map(({ path, digest }) => ({ path, digest })),

@@ -1,3 +1,5 @@
+import { capabilities, environmentPlan, setupGaps } from "./records.ts";
+import { attachWalks, eligible } from "./walkthrough.ts";
 import { featureMemory, featureHints, featureReport } from "../features.ts";
 import { repository } from "./repository.ts";
 import { baselinePlan, baselineReport } from "./baseline.ts";
@@ -211,6 +213,25 @@ function reports(p: Project, s: Store) {
     ),
     "  " + t.id.replace("-", "_") + '["' + t.id + " · " + t.stage + '"]',
   ]);
+  const environmentLines = p.environmentPlan
+    ? [
+        "## Verification environment",
+        ...p.environmentPlan.checks.map(
+          (c) =>
+            c.id +
+            " · " +
+            c.method +
+            " · " +
+            (c.requirements.join(", ") || "No extra access"),
+        ),
+        "Local fixture fingerprints · " + p.environmentPlan.fixtures.length,
+        ...p.tasks
+          .filter((t) => t.walk)
+          .map(
+            (t) => t.id + " · Playwright steps\n\n" + JSON.stringify(t.walk),
+          ),
+      ]
+    : [];
   const plan = [
     "# Implementation plan",
     sources,
@@ -221,6 +242,7 @@ function reports(p: Project, s: Store) {
       : []),
     summary(p).replaceAll("\n", "  \n"),
     "[Corrections](CORRECTIONS.md) · [Component map](COMPONENTS.json) · [Performance](PERFORMANCE.md) · [Verification plan](VERIFICATION_PLAN.md) · [Verification evidence](VERIFICATION.md) · [Completion report](COMPLETION.md)",
+    ...environmentLines,
     "## External dependencies",
     ...dependencyReport(p),
     "## Planning conversation",
@@ -368,6 +390,7 @@ function reports(p: Project, s: Store) {
             ),
         ]
       : []),
+    ...environmentLines,
     "## External dependencies",
     ...dependencyReport(p),
     "## Permission decisions",
@@ -525,6 +548,7 @@ export async function plan(
   notify("Verification · discovering Codex tools");
   const mcp = await manager.catalog();
   notify("Analyst · mapping external services and required configuration");
+  const environmentInfo = capabilities();
   const hints = dependencyHints(s.project, inventory);
   const brief =
     flow.seal === digest && flow.blueprint
@@ -544,6 +568,7 @@ export async function plan(
   const map = await progress.call(
     "analyst",
     {
+      verificationEnvironment: environmentInfo.guide,
       goal: spec.overview,
       feedback: planFeedback.join("\n"),
       mobileVerification: mobile,
@@ -566,6 +591,7 @@ export async function plan(
   const context = {
     repository: repo.focus(map.files),
     discoveryClues,
+    verificationEnvironment: environmentInfo.guide,
     previewCapability,
     mobileVerification: mobile,
     mcp,
@@ -728,6 +754,9 @@ export async function plan(
       notify("Reviewer · checking the plan");
       const reviewInput = () => ({
         ...context,
+        replayIds: environmentInfo.preview
+          ? tasks.filter(eligible).map((t) => t.id)
+          : [],
         repository: repo.focus([...existingWrites, ...map.files]),
         integrationIds: linkedEdits(tasks),
         existingWrites,
@@ -792,6 +821,13 @@ export async function plan(
       for (let attempt = 0; review.approved === true; attempt++) {
         try {
           attachExamples(tasks, review.examples, existingWrites, items);
+          for (const task of tasks) delete task.walk;
+          if (environmentInfo.preview && review.walks)
+            attachWalks(
+              tasks,
+              review.walks,
+              process.env.DELIBERATOR_PREVIEW_URL!,
+            );
           if (review.integrations !== undefined)
             attachContracts(tasks, review.integrations);
           break;
@@ -834,6 +870,7 @@ export async function plan(
       }
       signal.throwIfAborted();
       const p: Project = {
+        environmentPlan: environmentPlan(environmentInfo, tasks),
         features,
         rules,
         session: id,
@@ -856,6 +893,7 @@ export async function plan(
         evidence: [],
       };
       if (!issue) {
+        setup.manual.push(...setupGaps(tasks, setup.manual));
         p.baseline = baselinePlan(s.project, tasks, inventory);
         for (const t of tasks) {
           const record = p.baseline[t.id];

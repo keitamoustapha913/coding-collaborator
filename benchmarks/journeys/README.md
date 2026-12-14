@@ -78,3 +78,5 @@ For a new Deliberator exercise, run `python3 -B "$d/prepare.py" --with-regressio
 Omit the flag for an exact historical fixture or to replay saved patches. The earlier benchmarks and their patches remain unchanged.
 
 See the [sixth live benchmark](sixth/README.md) for the first full run with these additional checks.
+
+See the [seventh live benchmark](seventh/README.md) for the comparison after planning and verification changes.

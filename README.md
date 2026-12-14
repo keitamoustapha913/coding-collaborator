@@ -355,9 +355,28 @@ Sign-in and demonstrations need a desktop and interactive terminal. Never paste 
 
 During a demonstration, use **mark** at each meaningful change and **done** at the outcome. You can identify a control from the preceding screen by number, such as **mark 1**. Only visible changes in the recorded page address, headings or controls can produce new steps. A user-confirmed journey needs a changed screen and an explicit finish. An unchanged or interrupted path is never reported as completed. Forms and consequential actions are for the user to demonstrate in a test environment.
 
-Automatic exploration has a 12-view limit, five actions per branch, a 24-click budget including replays, and a 25-second exploration budget checked between actions. It avoids form submissions and skips query links and common destructive action labels. Heuristics cannot guarantee that every link is harmless. Loading a page runs its JavaScript. The browser request filter permits same-origin GET requests during automation. During sign-in and demonstrations, the user controls the browser and same-origin writes are allowed. Cross-origin login, popups and WebSockets are unsupported.
+**Explore** treats each eligible opening link, tab or panel as a section. A section starts with 12 views, five actions per path, 24 clicks including replays and 25 seconds checked between actions. In a built-in static preview, saying **explore** again doubles the budget for a section that reached its limit, up to four times the original budget. A query-dependent starting page stays within one exploration budget.
+
+Finished sections are checkpointed locally. After an interruption, say **retry** in the same session. Deliberator reopens the starting page and can reuse completed sections of a static preview when their indexed dependencies still match. It retries partial sections and rechecks sections affected by changed files. Configured servers, signed-in browsing, demonstrations and unmatched pages need fresh observation. Saved paths are labelled as earlier observations. Dynamic loading, changing data and unindexed files can escape file-based change detection.
+
+Automatic exploration avoids form submissions and skips query links and common destructive action labels. Heuristics cannot guarantee that every link is harmless. Loading a page runs its JavaScript. The browser request filter permits same-origin GET requests during automation. During sign-in and demonstrations, the user controls the browser and same-origin writes are allowed. Cross-origin login, popups and WebSockets are unsupported.
 
 The journey report under `DELIBERATOR_HOME/discovery/<session>/` contains a Mermaid diagram, screens, controls, transitions and observed or partial paths. No model is called to navigate, mark screens or draw the map. One compact example enters the conversation. Form values, browser storage and raw page bodies are not collected for the map. Approved requirements and verification are still separate steps.
+
+After exploring, you review one section at a time. For example, Deliberator could ask the following questions in separate turns.
+
+```text
+Section 1/2 · Orders
+Store → [Orders] → All orders
+What should change here?
+
+Section 1/2 · Orders
+What must keep working here? Give an action and the result you expect.
+```
+
+Say **show me what you found** for possible code connections in this section. Deliberator compares page paths and visible labels with local files, named click handlers, imports, literal requests, matching server routes and possible rules or data files. These are clues. They cannot establish which code ran. Generated controls, computed routes and indirect calls may be missed.
+
+Say **skip section** to leave unanswered questions open and continue, or **skip discovery** to finish discovery. Decisions stay in this session. Planning checks for changed sources and receives a small selection of current clues alongside the approved material. The implementation folder’s **KNOWLEDGE.md** links the planning snapshot to note IDs, open questions, tasks and verification results. A revised task needs matching evidence and review before it is marked verified again.
 
 You get one question at a time about what should change and what should keep working. You can ask what Deliberator found, request an explanation, correct a restatement or say **back to discussion**. Say **skip discovery** to review what's already recorded. **/resume** restores the pending question. No additional slash command is needed.
 

@@ -1,9 +1,11 @@
+import type { JourneyMap } from "../journeys.ts";
 import { join, dirname } from "node:path";
 import { writeFileSync } from "node:fs";
 import type { Store } from "../store.ts";
 import { content, hash, importCandidates } from "./workspace.ts";
 
 type Facts = {
+  bindings: { key: string; handler: string }[];
   requests: string[];
   groups: string[][];
   symbols: string[];
@@ -49,7 +51,14 @@ function parse(path: string, body: string): Facts {
       ),
     ),
   ];
+  const bindings = Array.from(
+    body.matchAll(
+      /<(?:button|a|summary)\b[^>]{0,500}?\bonclick\s*=\s*["'{]\s*([\w$.]+)[^>]{0,300}>([^<>]{1,80})</gi,
+    ),
+    (m) => ({ key: hash(m[2].trim().replace(/\s+/g, " ")), handler: m[1] }),
+  );
   return {
+    bindings,
     kind,
     symbols,
     routes,
@@ -60,19 +69,19 @@ function parse(path: string, body: string): Facts {
 export function repository(s: Store, inventory: string[], goal: string) {
   const db = s.db;
   db.exec(
-    "CREATE TABLE IF NOT EXISTS repo_facts_v2(project TEXT,path TEXT,digest TEXT,facts TEXT,PRIMARY KEY(project,path))",
+    "CREATE TABLE IF NOT EXISTS repo_facts_v3(project TEXT,path TEXT,digest TEXT,facts TEXT,PRIMARY KEY(project,path))",
   );
   const old = new Map(
     db
-      .prepare("SELECT path,digest,facts FROM repo_facts_v2 WHERE project=?")
+      .prepare("SELECT path,digest,facts FROM repo_facts_v3 WHERE project=?")
       .all(s.project)
       .map((r) => [String(r.path), r]),
   );
   const put = db.prepare(
-    "INSERT OR REPLACE INTO repo_facts_v2 VALUES(?,?,?,?)",
+    "INSERT OR REPLACE INTO repo_facts_v3 VALUES(?,?,?,?)",
   );
   const remove = db.prepare(
-    "DELETE FROM repo_facts_v2 WHERE project=? AND path=?",
+    "DELETE FROM repo_facts_v3 WHERE project=? AND path=?",
   );
   const paths = new Set(inventory),
     consumers = new Map<string, string[]>(),
@@ -95,6 +104,7 @@ export function repository(s: Store, inventory: string[], goal: string) {
     const cached = old.get(path);
     let facts: Facts = {
       kind: "unindexed",
+      bindings: [],
       groups: [],
       requests: [],
       routes: [],
@@ -233,7 +243,97 @@ export function repository(s: Store, inventory: string[], goal: string) {
     budget -= path.length + 3;
     if (budget < 6) break;
   }
+  // Only compare digests with indexed paths. A browser label or address
+  // cannot cause a new file to be opened.
+  function featureIndex(entry?: string) {
+    const locations = new Map<string, string[]>(),
+      controls = new Map<string, { path: string; handler: string }[]>();
+    const base = entry ? dirname(entry) : ".";
+    const locate = (url: string, path: string) => {
+      const key = hash(url);
+      if (!locations.has(key)) locations.set(key, []);
+      locations.get(key)!.push(path);
+    };
+    for (const n of indexed) {
+      if (n.kind === "test") continue;
+      if (n.path === entry) locate("/", n.path);
+      if (base === "." || n.path.startsWith(base + "/"))
+        locate(
+          "/" + (base === "." ? n.path : n.path.slice(base.length + 1)),
+          n.path,
+        );
+      for (const route of n.routes) locate(route, n.path);
+      for (const b of n.bindings) {
+        if (!controls.has(b.key)) controls.set(b.key, []);
+        controls.get(b.key)!.push({ path: n.path, handler: b.handler });
+      }
+    }
+    return (map: JourneyMap) => {
+      const links = new Set<string>(),
+        roots = new Set<string>();
+      let resolved = true;
+      for (const screen of map.screens) {
+        const found = locations.get(screen.locationKey ?? "") ?? [];
+        if (!found.length) resolved = false;
+        for (const path of found) {
+          roots.add(path);
+          links.add(screen.title + " → " + path);
+        }
+        for (const control of screen.controls) {
+          const label = control.replace(/ \((?:open|true|false)\)$/, "");
+          for (const b of controls.get(hash(label)) ?? []) {
+            if (
+              found.some((f) => f.endsWith(".html")) &&
+              b.path.endsWith(".html") &&
+              !found.includes(b.path)
+            )
+              continue;
+            roots.add(b.path);
+            links.add(label + " → " + b.path + " → " + b.handler);
+          }
+        }
+      }
+      const paths = new Set(roots);
+      for (const path of paths) {
+        const n = byPath.get(path)!;
+        if (!n.digest) resolved = false;
+        for (const next of n.imports) {
+          paths.add(next);
+          links.add(
+            path +
+              " → " +
+              next +
+              (byPath.get(next)?.kind === "data" ? " (data)" : ""),
+          );
+        }
+        for (const url of n.requests) {
+          const targets = handlers.get(url);
+          if (!targets) links.add(path + " → " + url + " → unknown");
+          for (const next of targets ?? []) {
+            paths.add(next);
+            links.add(path + " → " + url + " → " + next);
+          }
+        }
+        for (const symbol of n.symbols.filter((v) =>
+          /^(?:validat|can[A-Z]|allow|check|calculat|is[A-Z]|enforce|require)/.test(
+            v,
+          ),
+        ))
+          links.add(path + " → " + symbol + " (possible rule)");
+      }
+      const files = [...paths].sort();
+      return {
+        links: [...links],
+        files,
+        resolved,
+        stamp: resolved
+          ? hash(JSON.stringify(files.map((p) => [p, byPath.get(p)?.digest])))
+          : fingerprint,
+      };
+    };
+  }
   return {
+    featureIndex,
     parsed,
     fingerprint,
     shortlist,

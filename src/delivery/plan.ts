@@ -1,3 +1,4 @@
+import { featureMemory, featureHints, featureReport } from "../features.ts";
 import { repository } from "./repository.ts";
 import { baselinePlan, baselineReport } from "./baseline.ts";
 import { planningCheckpoint } from "./checkpoint.ts";
@@ -395,7 +396,10 @@ function reports(p: Project, s: Store) {
     ),
   ];
   return {
-    KNOWLEDGE: register(p, s.flow(p.session).spec?.overview ?? ""),
+    KNOWLEDGE: [
+      ...register(p, s.flow(p.session).spec?.overview ?? ""),
+      ...featureReport(p),
+    ],
     ...(p.baseline ? { BASELINE: baselineReport(p) } : {}),
     IMPLEMENTATION: plan,
     VERIFICATION: verification,
@@ -507,6 +511,8 @@ export async function plan(
     inventory,
     [spec.overview, ...items.map((i) => i.text + " " + i.action)].join(" "),
   );
+  const features = featureMemory(s, id, repo);
+  const discoveryClues = featureHints(features);
   const discussion = reviewedSources(s, id, items, notes);
   const progress = planningCheckpoint(s, id, digest, ask, notify);
   const map = await progress.call(
@@ -524,6 +530,7 @@ export async function plan(
       inventory:
         JSON.stringify(inventory).length <= 7000 ? inventory : repo.shortlist,
       repository: repo.focus(),
+      discoveryClues,
     },
     signal,
   );
@@ -532,6 +539,7 @@ export async function plan(
   notify("Verification · checking required permissions and project tools");
   const context = {
     repository: repo.focus(map.files),
+    discoveryClues,
     previewCapability,
     mobileVerification: mobile,
     mcp,
@@ -791,6 +799,7 @@ export async function plan(
       }
       signal.throwIfAborted();
       const p: Project = {
+        features,
         rules,
         session: id,
         planFeedback,

@@ -1,6 +1,7 @@
 import {
   question as discoveryQuestion,
   skipDiscovery,
+  skipArea,
   discoveryHelp,
   journeyRequest,
 } from "./discovery.ts";
@@ -202,6 +203,7 @@ export async function readback(
       flow.discovery &&
       (journeyRequest.test(text) ||
         skipDiscovery.test(text) ||
+        skipArea.test(text) ||
         discoveryHelp.test(text) ||
         flow.discovery.step === "preview")
     )

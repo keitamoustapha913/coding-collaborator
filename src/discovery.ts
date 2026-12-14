@@ -1,8 +1,10 @@
+import type { Area } from "./features.ts";
 import {
   journeys,
   journeySummary,
   type BrowserPrompt,
   type JourneyMap,
+  type ModuleProgress,
 } from "./journeys.ts";
 import { dirname } from "node:path";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -16,6 +18,8 @@ export const journeyRequest = /^(explore|sign in|demonstrate)[.!]?$/i;
 export type Discovery = {
   step: "preview" | "change" | "keep";
   summary: string;
+  areas?: Area[];
+  cursor?: number;
   example?: string;
   observation?: string;
   entry?: string;
@@ -114,6 +118,22 @@ export function question(d: Discovery) {
       (d.origin ?? d.entry) +
       "? Say yes for the opening screen or no to skip.\n“Explore” follows local links and tries tabs and panels. “Sign in” or “demonstrate” opens a private window for you. Use a local test app. Visible labels are recorded."
     );
+  const area = d.areas?.[d.cursor ?? 0];
+  if (area)
+    return [
+      "Section " +
+        ((d.cursor ?? 0) + 1) +
+        "/" +
+        d.areas!.length +
+        " · " +
+        area.name,
+      d.step === "change" ? area.example : "",
+      d.step === "change"
+        ? "What should change here? You can also say “skip section” or “skip discovery”."
+        : "What must keep working here? Give an action and the result you expect.",
+    ]
+      .filter(Boolean)
+      .join("\n");
   if (d.step === "change")
     return "What should change in this app? Give one example, or say “skip discovery” to use our discussion.";
   return (
@@ -123,6 +143,7 @@ export function question(d: Discovery) {
     "What must keep working after that change? Describe an action and the result you expect."
   );
 }
+export const skipArea = /^(?:skip (?:this )?section|next section)[.!]?$/i;
 export const skipDiscovery =
   /^(?:skip discovery|use (?:our|the) discussion)[.!]?$/i;
 export const discoveryHelp =
@@ -134,6 +155,8 @@ export async function inspectPage(
   mode = "preview",
   prompt?: BrowserPrompt,
   report?: string,
+  progress?: ModuleProgress,
+  recorded?: (map: JourneyMap) => void,
 ) {
   const interactive = mode === "sign in" || mode === "demonstrate";
   if (interactive && !prompt)
@@ -207,10 +230,12 @@ export async function inspectPage(
         origin,
         signal,
         manual ? prompt : undefined,
+        manual ? undefined : progress,
       );
       if (!map) return "Discovery cancelled. No journey recorded.";
       signal.throwIfAborted();
       if (report) saveReport(report, map);
+      recorded?.(map);
       return journeySummary(map) + (report ? "\nJourney map · " + report : "");
     }
     const controls = page.locator(

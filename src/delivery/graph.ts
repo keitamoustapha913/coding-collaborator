@@ -104,6 +104,7 @@ export type Project = import("./corrections.ts").Corrections & {
     test?: string;
     testExpected?: string;
   })[];
+  features?: import("../features.ts").FeatureMemory;
   notes: Note[];
   events: string[];
   evidence: {

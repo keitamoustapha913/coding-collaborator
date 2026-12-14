@@ -3,7 +3,12 @@ import { hash } from "./delivery/workspace.ts";
 
 // Only semantic labels and the observed transitions leave the browser.
 // No form values, URLs, markup, cookies, or network payloads in the report.
-type Screen = { id: string; title: string; controls: string[] };
+type Screen = {
+  id: string;
+  title: string;
+  controls: string[];
+  locationKey?: string;
+};
 type Edge = { from: string; action: string; to: string };
 export type JourneyMap = {
   screens: Screen[];
@@ -123,12 +128,52 @@ async function inspect(page: Page, origin: string) {
   };
 }
 
+export type ModuleProgress = {
+  load(key: string): { map?: JourneyMap; scale: number };
+  save(
+    key: string,
+    name: string,
+    map: JourneyMap,
+    scale: number,
+    reused: boolean,
+  ): void;
+};
+type Branch = {
+  action: Action;
+  rootKey: string;
+  siblings: Set<string>;
+  scale: number;
+};
+function appendBranch(all: JourneyMap, branch: JourneyMap) {
+  const ids = new Map<string, string>();
+  for (const [i, screen] of branch.screens.entries()) {
+    const id = i === 0 ? all.screens[0].id : "S" + (all.screens.length + 1);
+    ids.set(screen.id, id);
+    if (i) all.screens.push({ ...screen, id });
+  }
+  for (const edge of branch.transitions)
+    all.transitions.push({
+      ...edge,
+      from: ids.get(edge.from)!,
+      to: ids.get(edge.to)!,
+    });
+  for (const path of branch.paths)
+    all.paths.push({
+      ...path,
+      steps: path.steps.map((v, i) => (i % 2 ? v : ids.get(v)!)),
+    });
+  for (const limit of branch.limits)
+    if (!all.limits.includes(limit)) all.limits.push(limit);
+}
+
 export async function journeys(
   page: Page,
   origin: string,
   signal: AbortSignal,
   manual?: BrowserPrompt,
-) {
+  progress?: ModuleProgress,
+  branch?: Branch,
+): Promise<JourneyMap | undefined> {
   const map: JourneyMap = {
     screens: [],
     transitions: [],
@@ -148,6 +193,7 @@ export async function journeys(
     const screen = known ?? {
       id: "S" + (seen.size + 1),
       title: state.title,
+      locationKey: hash(decodeURIComponent(new URL(page.url()).pathname)),
       controls: state.controls,
     };
     if (!known) {
@@ -167,6 +213,8 @@ export async function journeys(
   const start = page.url();
   const first = await read();
   const initial = first.screen.id;
+  if (branch && first.key !== branch.rootKey)
+    throw Error("Opening screen changed");
   if (first.login) {
     map.paths.push({ steps: [initial], status: "partial" });
     return map;
@@ -209,9 +257,54 @@ export async function journeys(
     map.paths.push({ steps, status: "partial" });
     return map;
   }
+  if (progress && first.actions.length && !new URL(start).search) {
+    const siblings = new Set(
+      first.actions.map((a) => a.target).filter(Boolean),
+    );
+    const counts = new Map<string, number>();
+    for (const action of first.actions) {
+      signal.throwIfAborted();
+      const ordinal = (counts.get(action.label) ?? 0) + 1;
+      counts.set(action.label, ordinal);
+      const name = action.label + (ordinal > 1 ? " (" + ordinal + ")" : "");
+      const key = hash(
+        JSON.stringify([
+          start.slice(origin.length),
+          first.title,
+          name,
+          action.target.slice(origin.length),
+        ]),
+      );
+      const saved = progress.load(key);
+      let part = saved.map;
+      if (!part) {
+        if (
+          page.url() !== start ||
+          (await inspect(page, origin)).key !== first.key
+        )
+          await page.goto(start, {
+            waitUntil: "domcontentloaded",
+            timeout: 3500,
+          });
+        part = await journeys(page, origin, signal, undefined, undefined, {
+          action,
+          rootKey: first.key,
+          siblings,
+          scale: saved.scale,
+        });
+        if (!part) return;
+      }
+      signal.throwIfAborted();
+      progress.save(key, name, part, saved.scale, !!saved.map);
+      appendBranch(map, part);
+    }
+    return map;
+  }
   const queue = [{ state: first, steps: [initial] }];
   const started = Date.now();
-  const actionLimit = 24;
+  const scale = branch?.scale ?? 1;
+  const actionLimit = 24 * scale;
+  const duration = 25000 * scale;
   let clicks = 0;
   let attempts = 0;
   let currentUrl = start;
@@ -220,7 +313,7 @@ export async function journeys(
   // to another branch when the page changed during reconstruction.
   async function click(a: Action) {
     signal.throwIfAborted();
-    if (clicks >= actionLimit || Date.now() - started > 25000)
+    if (clicks >= actionLimit || Date.now() - started > duration)
       throw Error("Limit");
     clicks++;
     const control = page.locator(interactive).nth(a.index);
@@ -232,13 +325,23 @@ export async function journeys(
     let extended = false;
     let failed = false;
     for (const action of state.actions) {
+      if (
+        branch &&
+        (state === first
+          ? action.index !== branch.action.index ||
+            action.target !== branch.action.target ||
+            action.label !== branch.action.label
+          : action.target &&
+            (action.target === start || branch.siblings.has(action.target)))
+      )
+        continue;
       signal.throwIfAborted();
       if (
-        steps.length >= 11 ||
+        steps.length >= 10 * scale + 1 ||
         attempts >= actionLimit ||
         clicks >= actionLimit ||
-        seen.size >= 12 ||
-        Date.now() - started > 25000
+        seen.size >= 12 * scale ||
+        Date.now() - started > duration
       ) {
         limit("Exploration limit reached");
         map.paths.push({ steps, status: "partial" });
@@ -301,7 +404,11 @@ export async function journeys(
         signal.throwIfAborted();
         failed = true;
         currentUrl = "";
-        limit("A control or destination was unavailable");
+        limit(
+          clicks >= actionLimit || Date.now() - started > duration
+            ? "Exploration limit reached"
+            : "A control or destination was unavailable",
+        );
       }
     }
     if (!extended && steps.length > 1)
@@ -310,6 +417,7 @@ export async function journeys(
         status: failed || state.login ? "partial" : "observed",
       });
   }
+  if (branch && !map.transitions.length) limit("No visible change confirmed");
   if (map.limits.length)
     for (const pending of queue)
       map.paths.push({ steps: pending.steps, status: "partial" });

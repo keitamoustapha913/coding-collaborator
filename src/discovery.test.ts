@@ -1,3 +1,11 @@
+import {
+  featureMemory,
+  exploration,
+  featureHints,
+  featureReport,
+} from "./features.ts";
+import { repository } from "./delivery/repository.ts";
+import { files } from "./delivery/workspace.ts";
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -345,4 +353,176 @@ test("manual checkpoints capture a complete multi-screen path without input valu
   assert.equal(cancelled, undefined);
   const incomplete = await journeys(page, origin, signal, async () => "done");
   assert.equal(incomplete?.paths[0].status, "partial");
+});
+
+test("section memory resumes, rechecks dependent sources and keeps approved choices scoped", async (t) => {
+  if (
+    !existsSync("/usr/bin/google-chrome") ||
+    process.env.DELIBERATOR_PREVIEW_URL
+  )
+    return t.skip();
+  const { s, id } = await setup(
+    t,
+    "hybrid",
+    '<h1>Store</h1><a href="orders.html">Orders</a><a href="help.html">Help</a>',
+  );
+  const write = (file: string, body: string) =>
+    writeFileSync(join(s.project, file), body);
+  write(
+    "orders.html",
+    '<h1>All orders</h1><button onclick="lookup()">Find</button><script src="orders.js"></script>',
+  );
+  write("orders.js", 'function lookup(){return fetch("/orders")}');
+  write("server.js", 'import "./models.js"; app.get("/orders", validateOrder)');
+  write("models.js", "export function validateOrder(){}");
+  write("help.html", "<h1>Help centre</h1>");
+  const memory = () =>
+    featureMemory(s, id, repository(s, files(s.project), "orders"));
+  const first = await turn(s, id, "explore", never);
+  assert.match(first.result.reply, /Section 1\/2 · Orders/);
+  const info = await turn(s, id, "show me what you found", never);
+  assert.match(info.result.reply, /orders.js → \/orders → server.js/);
+  assert.doesNotMatch(info.result.reply, /help.html/);
+  const [orders, help] = memory();
+  assert.match(orders.clues.join("\n"), /Find → orders.html → lookup/);
+  assert.match(orders.clues.join("\n"), /orders.js → \/orders → server.js/);
+  assert.match(orders.clues.join("\n"), /models.js → validateOrder/);
+  assert.ok(!help.clues.join("").includes("models.js"));
+  assert.equal(orders.open.length, 2);
+  assert.deepEqual(
+    featureMemory(s, s.start("Other"), repository(s, files(s.project), "")),
+    [],
+  );
+  await turn(s, id, "Sort newest first", never, "List newest orders first.");
+  const db = new Store(s.root, s.project);
+  t.after(() => db.db.close());
+  assert.match(guide(db, id).hint, /Section 1\/2 · Orders.*\nWhat must keep/);
+  write("models.js", "export function validateOrder(){return true}");
+  const changed = memory();
+  assert.deepEqual(
+    changed.map((f) => f.stale),
+    [true, false],
+  );
+  assert.deepEqual(changed[0].clues, []);
+  const again = await turn(db, id, "explore", never);
+  assert.match(again.result.reply, /1 of 2 sections from saved observations/);
+  assert.equal(db.flow(id).discovery?.step, "keep");
+  await turn(
+    db,
+    id,
+    "Still find order",
+    never,
+    "Search must find an order by number.",
+  );
+  assert.match(guide(db, id).hint, /Section 2\/2 · Help/);
+  assert.equal(memory()[0].notes.length, 2);
+  assert.deepEqual(memory()[0].open, []);
+  assert.equal(memory()[1].open.length, 2);
+  await turn(db, id, "Improve help", never, "Group questions by topic.");
+  await turn(db, id, "Keep FAQ", never, "Every answer remains searchable.");
+  assert.equal(db.flow(id).phase, "review");
+  assert.equal(commitments(db.notes(id), id).length, 4);
+  assert.ok(memory().every((f) => !f.open.length));
+});
+
+test("an interrupted browser scan resumes completed branches and expands only the limited branch", async (t) => {
+  if (
+    !existsSync("/usr/bin/google-chrome") ||
+    process.env.DELIBERATOR_PREVIEW_URL
+  )
+    return t.skip();
+  const { s, id } = await setup(
+    t,
+    "hybrid",
+    '<h1>Home</h1><a href="info.html">Info</a><a href="1.html">Browse</a>',
+  );
+  writeFileSync(join(s.project, "info.html"), "<h1>Information</h1>");
+  for (let i = 1; i <= 7; i++)
+    writeFileSync(
+      join(s.project, i + ".html"),
+      "<h1>Page " +
+        i +
+        "</h1>" +
+        (i < 7 ? '<a href="' + (i + 1) + '.html">Continue</a>' : ""),
+    );
+  const d = s.flow(id).discovery!;
+  const stop = new AbortController();
+  const run = exploration(s, id, 0, d.entry, true);
+  await assert.rejects(
+    inspectPage(d, s.project, stop.signal, "explore", undefined, undefined, {
+      load: run.progress.load,
+      save(...args) {
+        run.progress.save(...args);
+        stop.abort();
+      },
+    }),
+    /abort/i,
+  );
+  assert.equal(run.areas.length, 1);
+  assert.deepEqual(
+    featureMemory(s, id, repository(s, files(s.project), "")),
+    [],
+  );
+  const resumed = await turn(s, id, "explore", never);
+  assert.match(resumed.result.reply, /1 of 2 sections from saved observations/);
+  assert.match(resumed.result.reply, /Exploration limit reached/);
+  const extended = await turn(s, id, "explore", never);
+  assert.match(extended.result.reply, /Page 7/);
+  assert.doesNotMatch(extended.result.reply, /Exploration limit reached/);
+  await turn(s, id, "skip section", never);
+  assert.match(guide(s, id).hint, /Section 2\/2 · Browse/);
+  assert.equal(s.notes(id).length, 0);
+  const memory = featureMemory(s, id, repository(s, files(s.project), ""));
+  assert.equal(memory[0].open.length, 2);
+  assert.ok(
+    JSON.stringify(featureHints(Array(100).fill(memory[0]))).length < 2500,
+  );
+  assert.equal(
+    exploration(s, id, 100, d.entry, false).progress.load(run.areas[0].key).map,
+    undefined,
+  );
+});
+
+test("discovery links verification only to matching, reviewed revisions", () => {
+  const project = {
+    features: [
+      {
+        name: "Browse",
+        notes: [7],
+        path: "Home → Catalogue",
+        clues: [],
+        open: [],
+      },
+    ],
+    items: [{ id: "R1", notes: [7] }],
+    tasks: [
+      {
+        id: "T1",
+        requirement: "R1",
+        revision: 1,
+        stage: "done",
+        snapshot: "abc",
+        verdict: "pass",
+      },
+    ],
+    evidence: [
+      {
+        id: "T1",
+        revision: 1,
+        snapshot: "abc",
+        observation: { ok: true },
+        time: "today",
+      },
+    ],
+  };
+  const report = () =>
+    featureReport(
+      project as unknown as import("./delivery/graph.ts").Project,
+    ).join("\n");
+  assert.match(report(), /Verified · today/);
+  project.tasks[0].revision++;
+  assert.match(report(), /Verification pending/);
+  project.tasks[0].revision--;
+  project.tasks[0].stage = "review";
+  assert.match(report(), /Verification pending/);
 });

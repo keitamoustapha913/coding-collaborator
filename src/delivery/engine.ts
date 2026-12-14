@@ -1,3 +1,5 @@
+import { confirmedCases } from "./regressions.ts";
+import { audit } from "./inventory.ts";
 import { linkedEvidence, partialEvidence } from "./evidence.ts";
 import { suiteRunner } from "./suite-runner.ts";
 import { playWalk, eligible, compactWalk } from "./walkthrough.ts";
@@ -126,6 +128,7 @@ function route(t: Task, stage: Stage, issue: string) {
   t.finding = issue;
   t.stage = "manager";
 }
+
 export function classifyFailure(t: Task, kind: string, issue: string) {
   t.verificationIssue =
     kind === "verification" || kind === "evidence" ? kind : undefined;
@@ -307,6 +310,16 @@ function manage(s: Store, p: Project, t: Task, result: any) {
   const other = p.tasks.find((x) => x.id === target);
   const log = (msg: string) => event(p, msg);
   if (action === "insert" && a && t.origin !== "integration") {
+    if (
+      needs(a.tools).some(
+        (n) =>
+          n === "inventory" ||
+          (n.startsWith("pyroot:") && !t.tools?.includes(n)),
+      )
+    )
+      throw Error(
+        "Use only approved module directories for inserted work and reserve inventory for planned audits",
+      );
     const child = insert(
       p,
       t,
@@ -513,6 +526,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         integrationWork({ prerequisites: t.depends, tools: t.tools }));
     const inspect = (tools: string[]) =>
       manager.inspect(tools, {
+        pythonPath: t.readiness?.pythonPath,
         manualBrowser: t.manualBrowser,
         previewEntry: t.previewEntry,
         services: t.services,
@@ -651,6 +665,15 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         return;
       }
       if (stage === "analyze") {
+        if (
+          !t.writes.length &&
+          !t.finding &&
+          (t.suite || t.tools?.includes("inventory"))
+        ) {
+          t.stage = "verify";
+          label("Using the approved verification procedure");
+          return;
+        }
         if (isolatedCreation(root, t)) {
           label("Using reviewed instructions for a new independent file");
           t.stage = "edit";
@@ -743,15 +766,20 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           t.integrationBrief = { ...b, snapshot: start };
         }
         t.services = mergeServices(t.services, info.services);
-        t.permissions = required(t.permissions, info.permissions);
-        t.tools = needs(
-          t.tools,
-          inventoryTools(info.tools),
-          webTask(t.writes, t) ? ["browser"] : [],
-        );
-        if (t.manualBrowser || t.suite)
-          t.tools = t.tools.filter((n) => n !== "browser");
-        t.readiness = await inspect(t.tools);
+        // The approved suite owns the invocation. Analysis can discover a
+        // service, but speculative alternative test runners need no grants.
+        if (!t.suite && !t.tools?.includes("inventory")) {
+          t.permissions = required(t.permissions, info.permissions);
+          t.tools = needs(
+            t.tools,
+            inventoryTools(info.tools).filter(
+              (n) => !n.startsWith("pyroot:") && n !== "inventory",
+            ),
+            webTask(t.writes, t) ? ["browser"] : [],
+          );
+          if (t.manualBrowser) t.tools = t.tools.filter((n) => n !== "browser");
+        }
+        t.readiness = await inspect(t.tools ?? []);
         if (!fresh()) return;
         t.stage = t.writes.length ? "edit" : "verify";
         return;
@@ -1042,23 +1070,29 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           t.check = structuredClone(t.suite.check);
         if (prior && !viaTools && !manual && !t.check)
           t.check = structuredClone(prior.check);
-        const checkScript: Check = manual
-          ? { runtime: "manual", script: t.action + " — " + t.expected }
-          : viaTools
-            ? {
-                runtime: "codex",
-                script:
-                  t.action +
-                  " — " +
-                  t.expected +
-                  " via " +
-                  describe(t.readiness),
-              }
-            : ((t.check?.runtime !== "codex" ? t.check : undefined) ??
-              (await call("verifier", {
-                task: input(),
-                sources: packet(root, scope(p, t), 120000),
-              })));
+        const inventory = t.tools.includes("inventory");
+        const checkScript: Check = inventory
+          ? {
+              runtime: "inventory",
+              script: "Compare indexed files with approved writes",
+            }
+          : manual
+            ? { runtime: "manual", script: t.action + " — " + t.expected }
+            : viaTools
+              ? {
+                  runtime: "codex",
+                  script:
+                    t.action +
+                    " — " +
+                    t.expected +
+                    " via " +
+                    describe(t.readiness),
+                }
+              : ((t.check?.runtime !== "codex" ? t.check : undefined) ??
+                (await call("verifier", {
+                  task: input(),
+                  sources: packet(root, scope(p, t), 120000),
+                })));
         if (!fresh()) return;
         // A runtime flag isn't a program. Use a single shared verifier retry
         // for the malformed members, without executing or diagnosing each.
@@ -1082,11 +1116,13 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         }
         if (
           !(
-            manual
-              ? ["manual"]
-              : viaTools
-                ? ["codex"]
-                : ["node", "python", "command"]
+            inventory
+              ? ["inventory"]
+              : manual
+                ? ["manual"]
+                : viaTools
+                  ? ["codex"]
+                  : ["node", "python", "command"]
           ).includes(checkScript.runtime) ||
           !checkScript.script?.trim()
         )
@@ -1111,8 +1147,27 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           label("Rejected a script that stops before checking the product");
           return;
         }
+        if (
+          t.failures &&
+          p.evidence.some(
+            (e) =>
+              e.id === t.id &&
+              e.snapshot === start &&
+              e.revision === version &&
+              e.observation.exit === 124 &&
+              e.check.runtime === checkScript.runtime &&
+              e.check.script.trim() === checkScript.script.trim(),
+          )
+        ) {
+          route(
+            t,
+            "verify",
+            "Unchanged timed-out script. Require an alternative check with equivalent assertions.",
+          );
+          return;
+        }
         t.check = checkScript;
-        if (!manual && !viaTools) {
+        if (!inventory && !manual && !viaTools) {
           t.permissions = required(t.permissions, checkScript.permissions);
           const command = nativeCheck(checkScript, t.tools);
           t.readiness = await inspect(
@@ -1217,46 +1272,52 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             ? await playWalk(replay, t.readiness, stop)
             : undefined;
           const supplement = t.finding && local?.ok ? local.output : undefined;
-          observed = manual
-            ? { ok: manual.ok, exit: manual.ok ? 0 : 1, output: manual.output }
-            : !viaTools && !local && t.suite && !fix
-              ? await runSuite(
-                  t,
-                  checkScript,
-                  (c) =>
-                    opts.verify
-                      ? opts.verify(root, c, stop)
-                      : execute(root, c, stop, t.readiness!.access, t.tools),
-                  label,
-                )
-              : opts.verify
-                ? await opts.verify(root, checkScript, stop)
-                : local && !t.finding
-                  ? local
-                  : viaTools
-                    ? await exercise(
-                        root,
-                        t.readiness,
-                        {
-                          ...handoff({ task: input() }).task,
-                          freshLocalObservations:
-                            supplement && compactWalk(supplement),
-                          escalations: t.escalations,
-                          includeForReplay: replayRequirements(t, p.tasks),
-                        },
-                        stop,
-                        procedure,
-                        pinned
-                          ? undefined
-                          : scenarioImpact(root, p, t, !!saved && !fix),
-                      )
-                    : await execute(
-                        root,
-                        checkScript,
-                        stop,
-                        t.readiness.access,
-                        t.tools,
-                      );
+          observed = inventory
+            ? audit(root, p)
+            : manual
+              ? {
+                  ok: manual.ok,
+                  exit: manual.ok ? 0 : 1,
+                  output: manual.output,
+                }
+              : !viaTools && !local && t.suite && !fix
+                ? await runSuite(
+                    t,
+                    checkScript,
+                    (c) =>
+                      opts.verify
+                        ? opts.verify(root, c, stop)
+                        : execute(root, c, stop, t.readiness!.access, t.tools),
+                    label,
+                  )
+                : opts.verify
+                  ? await opts.verify(root, checkScript, stop)
+                  : local && !t.finding
+                    ? local
+                    : viaTools
+                      ? await exercise(
+                          root,
+                          t.readiness,
+                          {
+                            ...handoff({ task: input() }).task,
+                            freshLocalObservations:
+                              supplement && compactWalk(supplement),
+                            escalations: t.escalations,
+                            includeForReplay: replayRequirements(t, p.tasks),
+                          },
+                          stop,
+                          procedure,
+                          pinned
+                            ? undefined
+                            : scenarioImpact(root, p, t, !!saved && !fix),
+                        )
+                      : await execute(
+                          root,
+                          checkScript,
+                          stop,
+                          t.readiness.access,
+                          t.tools,
+                        );
           if (supplement)
             observed = {
               ...observed,
@@ -1473,7 +1534,20 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             t.expected +
             "\nObserved: " +
             (observed.output || "No evidence, exit " + observed.exit);
-          if (
+          if (inventory) route(t, "verify", issue);
+          else if (
+            observed.exit === 124 &&
+            !t.failures &&
+            ["python", "node"].includes(checkScript.runtime)
+          ) {
+            classifyFailure(
+              t,
+              "verification",
+              "The verification script timed out. Use bounded waits and a different harness. Preserve every assertion and reproduce any product timeout. " +
+                issue.slice(0, 600),
+            );
+            label("Rebuilding timed-out verifier once");
+          } else if (
             checkScript.runtime === "node" &&
             !t.failures &&
             observed.exit === 1 &&
@@ -2052,6 +2126,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         t.stage = "done";
         delete t.verificationIssue;
         t.verdict = evidence.review;
+        t.regressions = confirmedCases(t, result.regressions);
         if (t.origin === "planned" && t.observation.journey?.length)
           t.approvedSteps = {
             scenarios: t.observation.scenarios,
@@ -2229,6 +2304,13 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             throw Error(
               "A protected fixture changed. Check its contents before completion.",
             );
+          if (p.inventoryHash) {
+            const result = audit(root, p);
+            if (!result.ok)
+              throw Error(
+                "File scope changed before completion: " + result.output,
+              );
+          }
           p.status = "complete";
         } else if (opts.pause?.() || ready(p.tasks, new Set()).length)
           p.status = "paused";

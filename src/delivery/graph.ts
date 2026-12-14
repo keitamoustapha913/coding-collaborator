@@ -42,6 +42,8 @@ export type Task = Assignment & {
     verify: string;
   }[];
   integration?: import("./verification-plan.ts").Integration;
+  regressions?: import("./acceptance.ts").Example[];
+  replacements?: string[];
   acceptance?: import("./acceptance.ts").Acceptance;
   requirement: string;
   action: string;
@@ -86,6 +88,7 @@ export type Task = Assignment & {
 };
 export type Mode = "supervised" | "milestone" | "autonomous";
 export type Project = import("./corrections.ts").Corrections & {
+  inventoryHash?: string;
   environmentPlan?: import("./records.ts").EnvironmentPlan;
   baseline?: Record<string, import("./baseline.ts").Baseline>;
   rules?: import("./knowledge.ts").Rule[];

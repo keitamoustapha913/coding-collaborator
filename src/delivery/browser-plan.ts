@@ -2,6 +2,7 @@ import { dirname, basename, join } from "node:path";
 import { existsSync } from "node:fs";
 import type { Task, Project } from "./graph.ts";
 import type { ManualStep } from "./briefing.ts";
+import { required, type Permission } from "./permissions.ts";
 import { safePath } from "./workspace.ts";
 import { webTask, needs, nativeCheck } from "./environment.ts";
 
@@ -133,6 +134,7 @@ export function browserPolicy(documents: string, feedback: string[]) {
 type Invocation = { argv: string[]; stdout: string };
 export type BrowserPlan = {
   suites?: {
+    permissions?: Permission[];
     isolated?: boolean;
     tasks: string[];
     before: Invocation[];
@@ -201,6 +203,7 @@ export function arrangeBrowsers(
         nativeCheck(check, t.tools);
         return check;
       };
+      t.permissions = required(t.permissions, suite.permissions);
       t.suite = {
         isolated: suite.isolated === true,
         check: commands(suite.checks),

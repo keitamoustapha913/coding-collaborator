@@ -15,6 +15,7 @@ import { readback } from "./readback.ts";
 import { discover } from "./discovery.ts";
 import { investigate } from "./investigation.ts";
 import { repository } from "./delivery/repository.ts";
+import { executable } from "./delivery/capabilities.ts";
 import { adapters, type Adapter } from "./delivery/adapters.ts";
 import { files, imports } from "./delivery/workspace.ts";
 import { execute, nativeCheck, webTask } from "./delivery/environment.ts";
@@ -314,7 +315,7 @@ test("direct command sequences validate every declared tool, exact newlines and 
   assert.equal(py.ok, true);
   assert.deepEqual(py.invocation, {
     cwd: "project root",
-    argv: ["python3", "-B", "-c"],
+    argv: [executable("python3"), "-B", "-c"],
   });
 });
 test("loopback previews do not request external access on their own", async () => {
@@ -378,6 +379,7 @@ test("declared project browser commands own TSX verification and the fresh final
     suites: [
       {
         tasks: ["A", "FINAL"],
+        permissions: ["local-server" as const, "workspace-write" as const],
         before: [{ argv: ["node", "original.mjs"], stdout: "ok\n" }],
         checks: [{ argv: ["node", "real.mjs"], stdout: "passed\n" }],
       },
@@ -386,6 +388,8 @@ test("declared project browser commands own TSX verification and the fresh final
   const a = build("A"),
     final = build("FINAL");
   assert.deepEqual(arrangeBrowsers(root, [a, final], plan, []), []);
+  assert.deepEqual(a.permissions, ["local-server", "workspace-write"]);
+  assert.deepEqual(final.permissions, a.permissions);
   assert.equal(webTask(a.writes, a), false);
   assert.ok(a.suite?.before);
   assert.equal(final.suite?.before, undefined);

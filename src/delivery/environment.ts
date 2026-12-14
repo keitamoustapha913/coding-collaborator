@@ -1,6 +1,7 @@
+import { pythonScript } from "./asgi.ts";
 import { executable } from "./capabilities.ts";
 import { buttonJourney, originalLayout } from "./browser-batch.ts";
-import { content } from "./workspace.ts";
+import { content, safePath } from "./workspace.ts";
 import {
   mergeServices,
   describeService,
@@ -15,7 +16,7 @@ import {
   type Access,
 } from "./permissions.ts";
 import { preview, localPage } from "./preview.ts";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { statSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,6 +24,7 @@ import { appServer, exchange } from "../server.ts";
 import type { Check, Observation } from "./workspace.ts";
 
 export type Readiness = {
+  pythonPath?: string;
   available: string[];
   missing: string[];
   browser?: string;
@@ -76,12 +78,22 @@ export function needs(...lists: (string[] | undefined)[]) {
   for (const t of tools)
     if (
       typeof t !== "string" ||
-      !/^(?:node|python|browser|cmd:[\w+-][\w.+-]*|py:[A-Za-z_]\w*|env:[A-Za-z_]\w*|package:(?:@[\w-]+\/)?[\w-][\w.-]*|mcp:[\w.-]+\/[\w.-]+)$/.test(
+      !/^(?:node|python|inventory|pyroot:(?:\.\.\/)?[\w-][\w.-]*(?:\/[\w-][\w.-]*)*|browser|cmd:[\w+-][\w.+-]*|py:[A-Za-z_]\w*|env:[A-Za-z_]\w*|package:(?:@[\w-]+\/)?[\w-][\w.-]*|mcp:[\w.-]+\/[\w.-]+)$/.test(
         t,
       )
     )
       throw Error("Invalid verification tool " + t);
   return tools;
+}
+function packageRoots(root: string, tools: string[]) {
+  return needs(tools.filter((x) => x.startsWith("pyroot:"))).map((x) => {
+    const path = x.slice(7);
+    const dir = path.startsWith("../")
+      ? safePath(dirname(root), path.slice(3))
+      : safePath(root, path);
+    if (dir.includes(delimiter)) throw Error("Invalid module directory");
+    return dir;
+  });
 }
 export function webTask(
   paths: string[],
@@ -92,6 +104,7 @@ export function webTask(
     suite?: unknown;
   },
 ) {
+  if (task?.tools?.includes("inventory")) return false;
   if (task?.tools?.includes("browser")) return true;
   if (task?.suite && task.tools?.some((x) => x.startsWith("cmd:")))
     return false;
@@ -138,8 +151,12 @@ export function environment(root: string, signal: AbortSignal) {
   }
   // Probe the interpreter's installed top-level modules without importing
   // application code, executing package initializers or loading .pth files.
-  const modules = new Map<string, boolean>();
-  async function inspectModules(names: string[]) {
+  const moduleSets = new Map<string, Map<string, boolean>>();
+  async function inspectModules(
+    names: string[],
+    roots: string[],
+    modules: Map<string, boolean>,
+  ) {
     const unknown = names.filter((name) => !modules.has(name));
     if (!unknown.length) return;
     const python = executable("python3");
@@ -157,10 +174,12 @@ export function environment(root: string, signal: AbortSignal) {
             "-c",
             `
 import sys, sysconfig, site, json, importlib.util
+sys.path[:0]=json.loads(sys.argv.pop(1))
 sys.path.extend(site.getsitepackages())
 sys.path.extend(sysconfig.get_path(k) for k in ("purelib","platlib"))
 print(json.dumps([n for n in sys.argv[1:] if importlib.util.find_spec(n) is not None]))
 `,
+            JSON.stringify(roots),
             ...unknown,
           ],
         });
@@ -176,12 +195,35 @@ print(json.dumps([n for n in sys.argv[1:] if importlib.util.find_spec(n) is not 
   }
   async function inspect(
     tools: string[],
-    scope: Scope & { services?: Service[] } = {},
+    scope: Scope & { services?: Service[]; pythonPath?: string } = {},
   ): Promise<Readiness> {
     const result: Readiness = { available: [], missing: [] };
     const requested = needs(tools);
+    if (
+      requested.some(
+        (n) => n === "python" || n.startsWith("py:") || n.startsWith("pyroot:"),
+      )
+    ) {
+      result.pythonPath = scope.pythonPath ?? executable("python3");
+      if (scope.pythonPath && scope.pythonPath !== executable("python3"))
+        result.missing.push(
+          "Approved Python interpreter changed. Restore it or revise the plan.",
+        );
+    }
+    const roots = packageRoots(root, requested);
+    const key = JSON.stringify([
+      executable("python3"),
+      roots.map((dir) => [
+        dir,
+        statSync(dir, { throwIfNoEntry: false })?.mtimeMs,
+      ]),
+    ]);
+    const modules = moduleSets.get(key) ?? new Map<string, boolean>();
+    moduleSets.set(key, modules);
     await inspectModules(
       requested.filter((n) => n.startsWith("py:")).map((n) => n.slice(3)),
+      roots,
+      modules,
     );
     for (const name of requested) {
       const [type, value] = name.split(":");
@@ -206,7 +248,12 @@ print(json.dumps([n for n in sys.argv[1:] if importlib.util.find_spec(n) is not 
           result.missing.push(name + " (Codex discovery failed)");
           continue;
         }
-      } else if (type === "node") found = true;
+      } else if (type === "node" || type === "inventory") found = true;
+      else if (type === "pyroot")
+        found = !!statSync(packageRoots(root, [name])[0], {
+          throwIfNoEntry: false,
+        })?.isDirectory();
+      else if (type === "python") found = !!executable("python3");
       else if (type === "py") found = modules.get(value) === true;
       else if (type === "package") {
         try {
@@ -214,7 +261,7 @@ print(json.dumps([n for n in sys.argv[1:] if importlib.util.find_spec(n) is not 
           found = true;
         } catch {}
       } else if (type === "env") continue;
-      else found = !!executable(type === "python" ? "python3" : value, root);
+      else found = !!executable(value, root);
       (found ? result.available : result.missing).push(name);
     }
     const services = mergeServices(scope.services);
@@ -285,6 +332,7 @@ export function describe(r?: Readiness) {
   if (!r) return "Tools not checked";
   return [
     "Codex workspace",
+    ...(r.pythonPath ? ["Python · " + r.pythonPath] : []),
     ...(r.services ?? []).map(describeService),
     ...(r.access?.available ?? []),
     ...(r.access?.approval.length
@@ -354,8 +402,23 @@ export async function execute(
   access?: Access,
   tools: string[] = [],
 ): Promise<Observation> {
-  if (check.runtime === "codex" || check.runtime === "manual")
+  if (
+    check.runtime === "inventory" ||
+    check.runtime === "codex" ||
+    check.runtime === "manual"
+  )
     throw Error("Tool checks need a verification task");
+  const roots = packageRoots(root, tools);
+  if (
+    roots.some(
+      (dir) => !statSync(dir, { throwIfNoEntry: false })?.isDirectory(),
+    )
+  )
+    return {
+      ok: false,
+      exit: null,
+      output: "Approved module directory unavailable",
+    };
   const commands = nativeCheck(check, tools);
   if (!commands) return run();
   const observations: string[] = [];
@@ -382,7 +445,12 @@ export async function execute(
             "-e",
             check.script,
           ]
-        : ["python3", "-B", "-c", check.script];
+        : [
+            executable("python3") ?? "python3",
+            "-B",
+            "-c",
+            pythonScript(check.script),
+          ];
     // A project browser suite may have a writable workspace but a read-only
     // system temp directory. Keep transient profiles under the granted root.
     const scratch =
@@ -404,6 +472,7 @@ export async function execute(
             timeoutMs: 60000,
             outputBytesCap: 8192,
             env: {
+              ...(roots.length ? { PYTHONPATH: roots.join(delimiter) } : {}),
               ...(scratch
                 ? { TMPDIR: scratch, TEMP: scratch, TMP: scratch }
                 : {}),

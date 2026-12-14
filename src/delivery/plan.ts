@@ -17,6 +17,8 @@ import {
   repairScope,
   type PlanRepair,
 } from "./plan-repair.ts";
+import { bindInventory } from "./inventory.ts";
+import { relevantCases, applyCases } from "./regressions.ts";
 import { attachExamples, describeExamples } from "./acceptance.ts";
 import { projectBrief, inventoryBrief, reviewedSources } from "./contract.ts";
 import { register, sharedRules } from "./knowledge.ts";
@@ -283,6 +285,7 @@ function reports(p: Project, s: Store) {
             ]
           : []),
         ...describeExamples(t.acceptance),
+        ...(t.replacements ?? []).map((r) => "Replaced regression — " + r),
         ...describeContract(t),
         ...(t.tickets ?? []).map(
           (x, i) =>
@@ -689,11 +692,33 @@ export async function plan(
       );
       for (const t of tasks) {
         t.tools = needs(t.tools);
+        if (
+          t.tools.includes("inventory") &&
+          context.repository.indexed !== context.repository.files
+        )
+          throw Error(
+            "Choose a targeted check for " +
+              t.id +
+              " because inventory cannot compare unindexed files.",
+          );
         t.services = mergeServices(
           t.services,
           detected.filter((d) => d.requirements?.includes(t.id)),
         );
         t.permissions = required(t.permissions);
+        if (
+          t.tools.includes("inventory") &&
+          (t.tools.length !== 1 ||
+            t.origin !== "planned" ||
+            t.writes.length ||
+            t.permissions.length ||
+            t.services.length ||
+            t.manualBrowser ||
+            t.suite)
+        )
+          throw Error(
+            "Inventory is only for a standalone read-only source audit without other tools or grants",
+          );
         if (t.tools.includes("browser"))
           Object.assign(
             t,
@@ -752,7 +777,9 @@ export async function plan(
       ];
       checkingDraft = false;
       notify("Reviewer · checking the plan");
+      const regressions = relevantCases(s, tasks);
       const reviewInput = () => ({
+        regressions: regressions.length ? regressions : undefined,
         ...context,
         replayIds: environmentInfo.preview
           ? tasks.filter(eligible).map((t) => t.id)
@@ -821,6 +848,8 @@ export async function plan(
       for (let attempt = 0; review.approved === true; attempt++) {
         try {
           attachExamples(tasks, review.examples, existingWrites, items);
+          for (const t of tasks) delete t.replacements;
+          applyCases(tasks, regressions, review.superseded);
           for (const task of tasks) delete task.walk;
           if (environmentInfo.preview && review.walks)
             attachWalks(
@@ -911,6 +940,7 @@ export async function plan(
       );
       mkdirSync(p.dir, { recursive: true, mode: 0o700 });
       repo.save(p.dir, tasks, p.items);
+      bindInventory(p);
       persist(s, p);
       progress.clear();
       return p;

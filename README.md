@@ -442,3 +442,13 @@ If a passing check covered only part of an example, a retry can see that partial
 Plans must name real commands. Deliberator rejects literal placeholders such as `cmd:executable` and checks declared commands, Node packages, Python modules and permissions before handoff. For example, `py:sqlite3` means the installed top-level Python module. The check uses isolated Python without importing the project or initializing third-party packages. It checks whether the module can be located. It cannot prove the module will run or discover every indirect dependency.
 
 When a project runner prepares its own environment, describe the actual runner during planning. Dependencies available only through that runner, custom import paths or startup hooks may be invisible to isolated Python. You can ask for a different verification method or use **check again** after a setup change. Deliberator does not automatically install packages or grant additional permissions.
+
+### What carries over to the next verification
+
+A reviewer can record up to two edge cases per edited task when a successful observation contains the quoted result. Once the project completes, later plans in the same workspace and Deliberator history look up cases for files they will edit. The implementation plan lists these under **Keep working**. They need fresh coverage. If an approved requirement changes the expected behavior, the plan review must identify the replacement and explain why. Old scripts and access grants stay with the original implementation.
+
+For Python projects, the plan can record a runner’s module directories. For example, `python`, `py:example` and `pyroot:src` tell Deliberator to check for `example` with `src` on the import path and use that path for the task’s checks. One parent step is supported for adjacent package directories. Check these paths in the plan. Links and absolute paths are rejected. A changed Python interpreter requires a setup check.
+
+A project browser suite declares its permissions once for the tasks that use it, including FINAL when assigned. A separate `inventory` task compares indexed text files with the original snapshot, checks for changes outside approved writes and repeats that check before completion. It does not cover ignored directories, runtime behavior or actions outside the workspace.
+
+Python verification scripts can use `from deliberator_asgi import request` for an in-process HTTP request. The helper returns status, header pairs and response bytes. It has a ten-second request timeout and leaves startup and shutdown to the test. Use the actual browser or project runner for journeys that require them. A timed-out generated script gets one chance to be rewritten with the same assertions. A timeout never counts as a pass.

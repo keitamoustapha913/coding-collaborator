@@ -64,6 +64,12 @@ function toolAdvice(tool: string) {
     return "Set this variable outside the chat in the environment used to launch Deliberator.";
   if (tool.startsWith("mcp:"))
     return "Connect this MCP provider in Codex and sign in if required.";
+  if (tool.startsWith("pyroot:"))
+    return (
+      "Check the package directory " +
+      tool.slice(7) +
+      " used by the project runner or revise the plan."
+    );
   if (tool.startsWith("py:"))
     return (
       "I couldn’t locate the Python module " +

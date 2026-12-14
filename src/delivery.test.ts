@@ -4262,3 +4262,125 @@ test("an unavailable declared Python module holds approval before the first edit
   assert.equal(load(s, id)?.status, "proposed");
   assert.ok(!existsSync(join(root, "R-001.js")));
 });
+
+test("approved module directories reach real Python checks and bounded ASGI responses only for their task", async (t) => {
+  const { root, opts } = setup(t, 1);
+  const { environment, needs } = await import("./delivery/environment.ts");
+  const path = join(root, "..", "shared");
+  mkdirSync(path);
+  writeFileSync(join(path, "demo_dep.py"), "value=42");
+  const manager = environment(root, opts.signal);
+  const tools = ["python", "pyroot:../shared", "py:demo_dep"];
+  const planned = await manager.inspect(tools);
+  assert.deepEqual(planned.missing, []);
+  assert.ok(planned.pythonPath);
+  assert.match(
+    (
+      await manager.inspect(tools, { pythonPath: "/other/python3" })
+    ).missing.join(),
+    /interpreter changed/,
+  );
+  assert.deepEqual((await manager.inspect(["py:demo_dep"])).missing, [
+    "py:demo_dep",
+  ]);
+  assert.throws(() => needs(["pyroot:../../elsewhere"]));
+  symlinkSync(path, join(root, "link"));
+  await assert.rejects(manager.inspect(["pyroot:link"]), /link/);
+  const result = await execute(
+    root,
+    {
+      runtime: "python",
+      script:
+        "from deliberator_asgi import request\nimport asyncio,demo_dep\nasync def app(scope,receive,send):\n assert scope['query_string']==b'q=42' and (await receive())['body']==b'example'\n await send(dict(type='http.response.start',status=201))\n await send(dict(type='http.response.body',body=b'hello',more_body=True))\n await send(dict(type='http.response.body',body=b' world'))\n assert (await receive())['type']=='http.disconnect'\nassert asyncio.run(request(app,'POST','/?q='+str(demo_dep.value),b'example'))==(201,[],b'hello world')\nprint('checked')",
+    },
+    opts.signal,
+    undefined,
+    tools,
+  );
+  assert.equal(result.output, "checked");
+  rmSync(path, { recursive: true });
+  assert.ok(
+    (await manager.inspect(tools)).missing.includes("pyroot:../shared"),
+  );
+});
+test("approved inventory audits use no agent-generated script or extra grants and detect scope drift", async (t) => {
+  const { s, root, prepare, opts, assignments, calls } = setup(t, 2);
+  Object.assign(assignments[1], { writes: [], tools: ["inventory"] });
+  const p = await prepare();
+  p.status = "running";
+  await run(s, p, { ...opts, verify: pass });
+  assert.equal(p.status, "complete", JSON.stringify(p.events.slice(-6)));
+  assert.ok(
+    !calls.includes("analyst R-002") && !calls.includes("verifier R-002"),
+  );
+  assert.ok(calls.includes("reviewer R-002"));
+  assert.deepEqual(p.tasks[1].permissions, []);
+  assert.match(p.tasks[1].observation!.output, /R-001.js/);
+  writeFileSync(join(root, "surprise.txt"), "unplanned");
+  const { audit } = await import("./delivery/inventory.ts");
+  assert.equal(audit(root, p).ok, false);
+});
+test("completed reviewed edge cases carry into the next plan as separate required evidence", async (t) => {
+  const { s, prepare, opts, ask } = setup(t, 1);
+  const p = await prepare();
+  p.status = "running";
+  const example = {
+    action: "Run with no arguments",
+    expected: "usage displayed",
+  };
+  await run(s, p, {
+    ...opts,
+    verify: pass,
+    ask: async (role, input: any, signal) => {
+      const r = await ask(role, input, signal);
+      if (role === "reviewer")
+        r.regressions = [
+          { ...example, observed: "observed" },
+          { ...example, action: "not exercised", observed: "unseen case" },
+        ];
+      return r;
+    },
+  });
+  assert.equal(p.status, "complete");
+  assert.deepEqual(p.tasks[0].regressions, [example]);
+  const { relevantCases } = await import("./delivery/regressions.ts");
+  assert.equal(
+    relevantCases(s, [{ ...p.tasks[0], writes: ["other.js"] }]).length,
+    0,
+  );
+  const isolated = new Store(s.root, join(s.project, "other"));
+  try {
+    assert.equal(relevantCases(isolated, p.tasks).length, 0);
+  } finally {
+    isolated.db.close();
+  }
+  const next = await prepare();
+  assert.deepEqual(next.tasks[0].acceptance?.preserve.at(-1), example);
+  next.status = "running";
+  await run(s, next, { ...opts, verify: pass });
+  assert.notEqual(
+    next.status,
+    "complete",
+    "two coverage entries cannot prove three examples",
+  );
+});
+test("a timed out generated check gets one replacement without editing the product", async (t) => {
+  const { s, prepare, opts, ask, calls } = setup(t, 1);
+  const p = await prepare();
+  p.status = "running";
+  let count = 0;
+  await run(s, p, {
+    ...opts,
+    ask: async (role, input: any, signal) => {
+      const r = await ask(role, input, signal);
+      if (role === "verifier" && input.task.correction)
+        r.script += "\n// bounded";
+      return r;
+    },
+    verify: async () =>
+      count++ === 0 ? { exit: 124, ok: false, output: "timeout" } : pass(),
+  });
+  assert.equal(p.status, "complete", JSON.stringify(p.events.slice(-6)));
+  assert.equal(calls.filter((x) => x === "implementer R-001").length, 1);
+  assert.equal(count, 3);
+});

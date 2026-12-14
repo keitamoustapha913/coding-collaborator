@@ -171,6 +171,7 @@ export async function captureBaselines(
       if (signature(root, b.files) !== b.snapshot)
         throw Error("Files changed since planning.");
       const r = await manager.inspect(t.tools ?? [], {
+        pythonPath: t.readiness?.pythonPath,
         approvedPermissions: t.approvedPermissions ?? [],
         previewEntry: t.previewEntry,
         permissions: approvedSuite ? t.permissions : [],

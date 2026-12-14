@@ -321,6 +321,7 @@ export async function delivery(
       const plannedFiles = p.tasks.flatMap((t) => t.writes);
       for (const t of p.tasks) {
         t.readiness = await manager.inspect(t.tools ?? [], {
+          pythonPath: t.readiness?.pythonPath,
           permissions: t.permissions,
           manualBrowser: t.manualBrowser,
           previewEntry: t.previewEntry,

@@ -228,3 +228,107 @@ test("native verification binds the declared tool and compares observed output i
   assert.equal(observed.ok, false);
   assert.match(observed.output, /Observed output · "5/);
 });
+test("direct command sequences validate every declared tool, exact newlines and expected errors", async (t) => {
+  const { root, put } = fixture(t);
+  put(
+    "run.mjs",
+    "if(!process.argv[2])throw new TypeError('missing input');console.log(process.argv[2])",
+  );
+  const first = { argv: ["node", "run.mjs", " sky "], stdout: " sky \n" };
+  const last = {
+    argv: ["node", "run.mjs"],
+    stdout: "",
+    exit: 1,
+    stderrIncludes: "TypeError: missing input",
+  };
+  const check = (...steps: object[]) => ({
+    runtime: "command" as const,
+    script: JSON.stringify(steps),
+  });
+  const tools = ["cmd:node"];
+  assert.throws(() =>
+    nativeCheck(check(first, { argv: ["other"], stdout: "a" }), tools),
+  );
+  assert.throws(() => nativeCheck(check(), tools));
+  assert.throws(() => nativeCheck(check(...Array(17).fill(first)), tools));
+  const result = await execute(
+    root,
+    check(first, last),
+    signal,
+    undefined,
+    tools,
+  );
+  assert.equal(result.ok, true, result.output);
+  assert.match(result.output, /exit 1/);
+  assert.equal(
+    (
+      await execute(
+        root,
+        check({ ...first, stdout: " sky " }),
+        signal,
+        undefined,
+        tools,
+      )
+    ).ok,
+    false,
+  );
+  assert.equal(
+    (
+      await execute(
+        root,
+        check(first, { ...last, stderrIncludes: "not the error" }),
+        signal,
+        undefined,
+        tools,
+      )
+    ).ok,
+    false,
+  );
+  const py = await execute(
+    root,
+    {
+      runtime: "python",
+      script: "import sys; assert sys.dont_write_bytecode; print(1)",
+    },
+    signal,
+  );
+  assert.equal(py.ok, true);
+  assert.deepEqual(py.invocation, {
+    cwd: "project root",
+    argv: ["python3", "-B", "-c"],
+  });
+});
+test("loopback previews do not request external access on their own", async () => {
+  const { previewScope } = await import("./delivery/services.ts");
+  const local = "http://127.0.0.1:4300/";
+  const preview = {
+    name: "Preview",
+    remote: true,
+    settings: ["DELIBERATOR_PREVIEW_URL"],
+    credentials: [],
+    optional: false,
+  };
+  const other = { ...preview, name: "Shipping", settings: ["SHIPPING_URL"] };
+  const result = previewScope(
+    [preview],
+    ["external-network", "workspace-write"],
+    local,
+  );
+  assert.deepEqual(result.permissions, ["workspace-write"]);
+  assert.equal(result.services[0].remote, false);
+  for (const services of [
+    [preview, other],
+    [{ ...preview, credentials: ["SIGN_IN"] }],
+    [],
+    [other],
+  ])
+    assert.deepEqual(
+      previewScope(services, ["external-network"], local).permissions,
+      ["external-network"],
+    );
+  assert.deepEqual(
+    previewScope([preview], ["external-network"], "https://example.org")
+      .permissions,
+    ["external-network"],
+  );
+});

@@ -27,6 +27,7 @@ export type JourneyStep = {
   output: string;
 };
 export type Observation = {
+  invocation?: { cwd: "project root"; argv: string[] };
   scenarios?: import("./scenarios.ts").ScenarioResult[];
   combinedFailure?: boolean;
   journey?: JourneyStep[];

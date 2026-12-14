@@ -1,0 +1,39 @@
+diff --git a/catalog.py b/catalog.py
+index 0435e4c..7ed5b1b 100644
+--- a/catalog.py
++++ b/catalog.py
+@@ -1,2 +1,6 @@
+ def books(connection, query):
+-    return [row[0] for row in connection.execute("select title from books order by title")]
++    if '1' in query.get('available', []):
++        sql = "SELECT title FROM books WHERE available = 1 ORDER BY title"
++    else:
++        sql = "select title from books order by title"
++    return [row[0] for row in connection.execute(sql)]
+diff --git a/site/index.html b/site/index.html
+index 8c30d5a..2b56de8 100644
+--- a/site/index.html
++++ b/site/index.html
+@@ -1,11 +1,17 @@
+ <!doctype html><meta charset="utf-8"><title>Library</title>
+-<main><h1>Books</h1><ul id="books"></ul></main>
++<main><h1>Books</h1><label for="available" style="display:block;margin-left:40px"><input id="available" type="checkbox"> Available only</label><ul id="books"></ul></main>
+ <script>
++let requestGeneration = 0;
+ async function load(){
+-  const titles = await (await fetch('/api/books')).json();
+-  document.querySelector('#books').replaceChildren(...titles.map(t=>{
+-    const item=document.createElement('li');item.textContent=t;return item;
+-  }));
++  const generation = ++requestGeneration;
++  const available = document.querySelector('#available').checked;
++  const titles = await (await fetch(available ? '/api/books?available=1' : '/api/books')).json();
++  if (generation === requestGeneration && document.querySelector('#available').checked === available) {
++    document.querySelector('#books').replaceChildren(...titles.map(t=>{
++      const item=document.createElement('li');item.textContent=t;return item;
++    }));
++  }
+ }
++document.querySelector('#available').addEventListener('change', load);
+ load();
+ </script>

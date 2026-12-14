@@ -1,0 +1,20 @@
+diff --git a/bin/tally.pl b/bin/tally.pl
+index 70d8410..5f29667 100644
+--- a/bin/tally.pl
++++ b/bin/tally.pl
+@@ -1,6 +1,15 @@
+ use strict;
+ use warnings;
+ # Usage: perl bin/tally.pl 3 2 7
++if (@ARGV && $ARGV[0] eq '--max') {
++    shift @ARGV;
++    my $maximum = shift @ARGV;
++    for (@ARGV) {
++        $maximum = $_ if $_ > $maximum;
++    }
++    print "$maximum\n";
++    exit 0;
++}
+ my $total=0;
+ $total += $_ for @ARGV;
+ print "$total\n";

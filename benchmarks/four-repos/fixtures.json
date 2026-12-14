@@ -1,0 +1,30 @@
+{
+  "cli": {
+    "prompt": "Improve this existing Perl terminal tool for a warehouse clerk. One small outcome: add optional leading --max for a nonempty list of signed integers in bin/tally.pl. perl bin/tally.pl --max -8 -2 -5 prints -2 and a newline; without the flag perl bin/tally.pl 3 2 7 still prints 12 and a newline. Both exit 0. No other changes, no dependencies. Verify both via actual Perl calls.",
+    "files": {
+      "bin/tally.pl": "use strict;\nuse warnings;\n# Usage: perl bin/tally.pl 3 2 7\nmy $total=0;\n$total += $_ for @ARGV;\nprint \"$total\\n\";\n"
+    }
+  },
+  "library": {
+    "prompt": "Improve this existing Python library for inventory clients. One outcome: add optional keyword prefix to label in src/labels.py. label('  blue ', prefix='sku:') returns 'sku:BLUE', preserving prefix exactly. label('  blue ') still returns 'BLUE'. No other changes or dependencies. Verify through real public calls using python3 -B.",
+    "files": {
+      "src/labels.py": "\"\"\"Public library for inventory labels.\"\"\"\n__all__ = [\"label\"]\ndef label(name: str) -> str:\n    \"\"\"Return a trimmed, uppercase label.\"\"\"\n    return name.strip().upper()\n"
+    }
+  },
+  "mono": {
+    "prompt": "Improve the existing terminal monorepo. One outcome: only apps/brief/main.mjs should accept a leading --quiet flag that omits its 'brief: ' prefix. node apps/brief/main.mjs --quiet ' sky ' prints SKY. Without flag it still prints brief: SKY. node apps/report/main.mjs ' sky ' must keep printing report: SKY. All three exit 0 with a newline. No edits to shared code or the report app. Verify all three commands.",
+    "files": {
+      "shared/title.mjs": "export function title(name) { return name.trim().toUpperCase() }\n",
+      "apps/brief/main.mjs": "import { title } from '../../shared/title.mjs'; console.log('brief: '+title(process.argv[2]))\n",
+      "apps/report/main.mjs": "import { title } from '../../shared/title.mjs'; console.log('report: '+title(process.argv[2]))\n"
+    }
+  },
+  "web": {
+    "prompt": "Improve this existing full-stack library catalogue. One outcome: add an Available only checkbox between Books heading and list. Initially unchecked shows Atlas, Birch, Coral. Check it to request GET /api/books?available=1 and show only Atlas and Coral, then uncheck to restore the full list via /api/books. Filter on the server in catalog.py using the SQLite available column, preserve default sorted title array. Only edit catalog.py and site/index.html. The test server is already running on DELIBERATOR_PREVIEW_URL, dynamically reloads both files, no installation needed. Verify with a real desktop browser. No other changes.",
+    "files": {
+      "catalog.py": "def books(connection, query):\n    return [row[0] for row in connection.execute(\"select title from books order by title\")]\n",
+      "server.py": "from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer\nimport sqlite3,json,runpy,urllib.parse\nfrom pathlib import Path\ndb = Path(__file__).resolve().parent.parent/'sample.sqlite'\nwith sqlite3.connect(db) as c:\n c.execute('create table if not exists books(title text, available integer)')\n c.execute('delete from books')\n c.executemany('insert into books values(?,?)',[('Atlas',1),('Birch',0),('Coral',1)])\nclass Handler(BaseHTTPRequestHandler):\n def do_GET(self):\n  u=urllib.parse.urlsplit(self.path)\n  if u.path=='/api/books':\n   with sqlite3.connect(db) as c:\n    data=runpy.run_path('catalog.py')['books'](c,urllib.parse.parse_qs(u.query))\n   content=json.dumps(data).encode()\n   mime='application/json'\n  elif u.path=='/':\n   content=Path('site/index.html').read_bytes()\n   mime='text/html'\n  else:\n   self.send_error(404)\n   return\n  self.send_response(200)\n  self.send_header('Content-Type',mime)\n  self.send_header('Cache-Control','no-store')\n  self.end_headers()\n  self.wfile.write(content)\nThreadingHTTPServer(('127.0.0.1',39147),Handler).serve_forever()\n",
+      "site/index.html": "<!doctype html><meta charset=\"utf-8\"><title>Library</title>\n<main><h1>Books</h1><ul id=\"books\"></ul></main>\n<script>\nasync function load(){\n  const titles = await (await fetch('/api/books')).json();\n  document.querySelector('#books').replaceChildren(...titles.map(t=>{\n    const item=document.createElement('li');item.textContent=t;return item;\n  }));\n}\nload();\n</script>\n"
+    }
+  }
+}

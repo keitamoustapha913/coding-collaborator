@@ -31,6 +31,7 @@ import {
 } from "./browser-plan.ts";
 import { briefing, promptFor, topics } from "./briefing.ts";
 import {
+  previewScope,
   dependencyHints,
   mergeServices,
   type Service,
@@ -84,6 +85,29 @@ export function verifyContract(s: Store, p: Project) {
       "The approved documents or decisions changed. Prepare and approve a fresh implementation plan.",
     );
 }
+// Mode is an authorization setting. Show observed interruptions separately,
+// including projects saved before this report was introduced.
+export function executionHistory(p: Project) {
+  const entries = p.events.map((line) => line.slice(line.indexOf(" · ") + 3));
+  const approved = entries.findIndex((line) =>
+    line.startsWith("Execution authorized · "),
+  );
+  if (approved < 0) return [];
+  const later = entries.slice(approved + 1);
+  const count = (prefix: string) =>
+    later.filter((line) => line.startsWith(prefix)).length;
+  const manual = p.evidence.filter((e) => e.check.runtime === "manual").length;
+  return [
+    "After authorization · Stops for blockers " +
+      count("Implementation blocked") +
+      " · Clarifications " +
+      count("Clarification on ") +
+      " · Extra permission grants " +
+      count("Permissions granted · ") +
+      " · Manual result entries " +
+      manual,
+  ];
+}
 export function summary(p: Project) {
   const done = p.tasks.filter(
     (t) => t.origin === "planned" && t.stage === "done",
@@ -95,7 +119,9 @@ export function summary(p: Project) {
       "/" +
       p.items.length +
       " verified outcomes · " +
-      p.mode,
+      p.mode +
+      " mode",
+    ...executionHistory(p),
     ...p.tasks.map(
       (t) =>
         t.id +
@@ -642,6 +668,15 @@ export async function plan(
           detected.filter((d) => d.requirements?.includes(t.id)),
         );
         t.permissions = required(t.permissions);
+        if (t.tools.includes("browser"))
+          Object.assign(
+            t,
+            previewScope(
+              t.services,
+              t.permissions,
+              process.env.DELIBERATOR_PREVIEW_URL,
+            ),
+          );
         t.readiness = await manager.inspect(t.tools, {
           previewEntry: t.previewEntry,
           manualBrowser: t.manualBrowser,

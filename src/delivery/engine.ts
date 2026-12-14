@@ -1,4 +1,4 @@
-import { captureBaselines } from "./baseline.ts";
+import { captureBaselines, priorEvidence } from "./baseline.ts";
 import {
   reportedSteps,
   replayProof,
@@ -438,6 +438,11 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
       (e) => e.id === t.id && e.diagnosis && e.revision >= version - 1,
     );
     const input = () => ({
+      preEdit:
+        ["analyze", "verify", "review", "manager"].includes(stage) ||
+        (stage === "edit" && t.finding)
+          ? priorEvidence(root, p, scope(p, t))
+          : undefined,
       previousFinding:
         t.finding &&
         lastReview?.diagnosis &&
@@ -1370,7 +1375,19 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             t.expected +
             "\nObserved: " +
             (observed.output || "No evidence, exit " + observed.exit);
-          if (observed.exit === null) waitForTools(t, issue);
+          if (
+            checkScript.runtime === "node" &&
+            t.tools?.some((tool) => tool.startsWith("cmd:")) &&
+            /spawn(?:Sync)? [^\n]+ EPERM/.test(observed.output)
+          ) {
+            classifyFailure(
+              t,
+              "verification",
+              "The Node subprocess failed to launch. Use runtime command with an array of direct calls to declared cmd: tools and exact stdout including newlines. Retain every approved example and exit code. " +
+                issue.slice(0, 800),
+            );
+            label("Retrying the check without nested Node processes");
+          } else if (observed.exit === null) waitForTools(t, issue);
           else if (manual || opts.verify) correction(t, issue);
           else if (!observed.output.trim())
             classifyFailure(t, "evidence", issue);

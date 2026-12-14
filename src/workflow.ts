@@ -44,7 +44,7 @@ import { instructions, schema, type Response } from "./protocol.ts";
 import { visualInstructions, type Visuals } from "./visuals.ts";
 import type { Store } from "./store.ts";
 
-const discoveryReason = "Confirmed during application discovery.";
+export const discoveryReason = "Confirmed during application discovery.";
 const discoveryNotice =
   "The behaviours to preserve are user expectations. Discovery did not verify them. Check the original app before comparing the edited version.";
 type Target = "spec" | "both" | "blueprint";
@@ -79,6 +79,7 @@ function substantive(body: string) {
   return (
     !skipDiscovery.test(body) &&
     !skipArea.test(body) &&
+    !journeyRequest.test(body) &&
     !/^show (?:me )?(?:the )?(?:layout|journeys|rules)[.!?]?$/i.test(body) &&
     !routingOnly.test(body) &&
     !reviewApproval.test(body) &&

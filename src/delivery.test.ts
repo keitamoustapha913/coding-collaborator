@@ -3523,8 +3523,8 @@ test("native terminal outcome passes through planning, Codex execution and indep
         script: JSON.stringify({
           argv: ["awk", "-f", "odd/place/greet.awk"],
           stdout: ctx.task.instructions?.startsWith("Before edits")
-            ? "original"
-            : "original\nresult 1",
+            ? "original\n"
+            : "original\nresult 1\n",
         }),
       };
     return ask(role, ctx, signal);
@@ -3552,5 +3552,116 @@ test("native terminal outcome passes through planning, Codex execution and indep
     p.evidence.every(
       (e) => e.review && e.observation.output.includes("result 1"),
     ),
+  );
+});
+test("baseline repairs an invalid runtime once without executing it or expanding permissions", async (t) => {
+  const { root, prepare, assignments, opts } = setup(t, 2);
+  for (const a of assignments) {
+    a.tools = ["node"];
+    writeFileSync(join(root, a.writes[0]), "console.log('old')");
+  }
+  const p = await prepare();
+  p.status = "running";
+  p.mode = "autonomous";
+  const { captureBaselines } = await import("./delivery/baseline.ts");
+  let calls = 0,
+    runs = 0;
+  await captureBaselines(
+    root,
+    p,
+    async (_role, c: any) => {
+      calls++;
+      if (!c.correction) return { runtime: "command", script: "{}" };
+      return {
+        runtime: "node",
+        script: "console.log('old')",
+        permissions: c.task.id === "R-001" ? [] : ["external-network"],
+      };
+    },
+    opts.signal,
+    noop,
+    noop,
+    async () => {
+      runs++;
+      return { ok: true, exit: 0, output: "old" };
+    },
+  );
+  assert.equal(calls, 4);
+  assert.equal(runs, 1);
+  assert.equal(p.baseline?.["R-001"].status, "observed");
+  assert.equal(p.baseline?.["R-002"].status, "unverified");
+});
+test("handoffs recover only scoped original content by its planning digest across repeated edits", async (t) => {
+  const { root, prepare, assignments } = setup(t, 2);
+  const { priorEvidence } = await import("./delivery/baseline.ts");
+  const { applyEdits } = await import("./delivery/workspace.ts");
+  const [a, b] = assignments.map((a) => a.writes[0]);
+  writeFileSync(join(root, a), "version1");
+  writeFileSync(join(root, b), "unrelated");
+  const p = await prepare();
+  p.baseline!["R-001"].status = "observed";
+  p.baseline!["R-001"].evidence = "before run";
+  for (const [before, after] of [
+    ["version1", "version2"],
+    ["version2", "version3"],
+  ]) {
+    applyEdits(root, [a], [{ path: a, before, after }], join(p.dir, "backups"));
+  }
+  const proof = priorEvidence(root, p, [a]);
+  assert.ok(proof && "originalSources" in proof);
+  assert.deepEqual(proof.originalSources, { [a]: "version1" });
+  assert.deepEqual(proof.observed, [
+    { id: "R-001", checkExit: 0, result: "before run" },
+  ]);
+  assert.equal(JSON.stringify(proof).includes("unrelated"), false);
+});
+test("an apparent successful Node launch with EPERM retries as direct checks without another edit", async (t) => {
+  const { s, id, prepare, assignments, opts, ask, calls } = setup(t, 1);
+  assignments[0].tools = ["cmd:node", "node"];
+  let tries = 0;
+  const agent: Agent = async (role, c: any, signal) => {
+    if (role === "verifier" && c.task.id === "R-001") {
+      if (!tries++)
+        return {
+          runtime: "node",
+          script: "console.log('Error: spawnSync node EPERM')",
+        };
+      assert.match(c.task.correction, /direct calls/);
+      return {
+        runtime: "command",
+        script: JSON.stringify([
+          { argv: ["node", "R-001.js"], stdout: "result 1\n" },
+        ]),
+      };
+    }
+    return ask(role, c, signal);
+  };
+  await prepare(agent);
+  await delivery(s, id, "approve plan", { ...opts, ask: agent });
+  const p = load(s, id)!;
+  assert.equal(p.status, "complete");
+  assert.equal(tries, 2);
+  assert.equal(calls.filter((x) => x === "implementer R-001").length, 1);
+  assert.equal(p.evidence[0].observation.ok, false);
+  assert.equal(p.evidence[1].check.runtime, "command");
+});
+test("autonomous mode reports interruptions separately from initial approval", async (t) => {
+  const { prepare } = setup(t, 1);
+  const { event, executionHistory, summary } =
+    await import("./delivery/plan.ts");
+  const p = await prepare();
+  event(p, "Permissions granted · R-001 · browser");
+  assert.deepEqual(executionHistory(p), []);
+  event(p, "Execution authorized · autonomous · approved graph");
+  event(p, "Implementation blocked");
+  event(
+    p,
+    "Clarification on R-001 — discussion mentions Implementation blocked",
+  );
+  event(p, "Execution authorized · autonomous · approved graph");
+  event(p, "Permissions granted · FINAL · workspace-write");
+  assert.match(
+    summary(p),
+    /autonomous mode\nAfter authorization · Stops for blockers 1 · Clarifications 1 · Extra permission grants 1 · Manual result entries 0/,
   );
 });

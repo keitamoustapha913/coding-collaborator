@@ -1,6 +1,8 @@
 import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { appServer } from "../server.ts";
+import { localPage } from "./preview.ts";
+import type { Permission } from "./permissions.ts";
 import { safePath } from "./workspace.ts";
 
 export type Service = {
@@ -56,6 +58,33 @@ export function mergeServices(...lists: (Service[] | undefined)[]) {
     });
   }
   return [...map.values()];
+}
+
+// A configured preview is validated as loopback by the browser driver.
+// Keep unrelated remote dependencies and explicit permissions intact.
+export function previewScope(
+  services: Service[],
+  permissions: Permission[],
+  url: string | undefined,
+) {
+  if (!url || !localPage(url)) return { services, permissions };
+  const mapped = services.map((s) =>
+    s.remote &&
+    !s.credentials.length &&
+    s.settings.length === 1 &&
+    s.settings[0] === "DELIBERATOR_PREVIEW_URL"
+      ? { ...s, remote: false }
+      : s,
+  );
+  const onlyPreview =
+    mapped.some((s, i) => s !== services[i]) &&
+    !mapped.some((s) => s.remote || s.credentials.length);
+  return {
+    services: mapped,
+    permissions: onlyPreview
+      ? permissions.filter((x) => x !== "external-network")
+      : permissions,
+  };
 }
 
 // Supply names and source locations only. Never load a private dotenv file.

@@ -68,15 +68,27 @@ test("discovery gates review, restores the exact question and carries confirmed 
   assert.equal(db.flow(id).discovery?.step, "change");
   assert.deepEqual(db.docs(id), []);
   const answer = async (text: string, summary: string) => {
-    const response = await readback(db, id, text, signal, async () => ({
-      summary,
-      question: "",
-    }));
+    const response = await readback(
+      db,
+      id,
+      text,
+      signal,
+      async (input: any) => {
+        assert.equal(input.request, text);
+        assert.equal(input.recent, undefined);
+        assert.equal(input.answerTo, db.flow(id).discovery?.step);
+        if (input.answerTo === "keep")
+          assert.match(input.proposedChange, /Place search above/);
+        else assert.equal(input.proposedChange, undefined);
+        return { summary, question: "" };
+      },
+    );
     assert.ok("reply" in response);
     const confirmed = await readback(db, id, "yes", signal, never);
     if (!("prompt" in confirmed)) throw Error("no readback");
     return turn(db, id, confirmed.prompt, never, confirmed.meaning);
   };
+  db.log(id, "explore");
   await answer("Move search up", "Place search above the catalogue.");
   assert.equal(db.flow(id).discovery?.step, "keep");
   await turn(db, id, "generate both documents", never);
@@ -86,6 +98,7 @@ test("discovery gates review, restores the exact question and carries confirmed 
     "Typos must still find matching books.",
   );
   assert.match(result.reply, /Preserve — Typos/);
+  assert.doesNotMatch(result.reply, /· explore|: explore/);
   assert.equal(db.flow(id).phase, "review");
   assert.deepEqual(
     commitments(db.notes(id), id).map((n) => n.kind),
@@ -657,4 +670,14 @@ test("simple code checks exclude comments, unrelated data and compound condition
       source: "example.ts#L4",
     },
   ]);
+});
+
+test("command clues work without a recognized extension or manifest", async () => {
+  const { analyze, adapters } = await import("./delivery/adapters.ts");
+  for (const source of ["my @args = @ARGV;", "# Usage: tally NUM ..."])
+    assert.ok(
+      analyze("bin/tally", source, adapters).signals.some(
+        (x) => x.surface === "command",
+      ),
+    );
 });

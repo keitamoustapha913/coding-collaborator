@@ -136,7 +136,7 @@ const manifests: Adapter = {
   },
 };
 const interfaces: Adapter = {
-  id: "interaction-1",
+  id: "interaction-2",
   analyze(path, body) {
     const signals: Signal[] = [],
       commands: string[] = [],
@@ -147,7 +147,7 @@ const interfaces: Adapter = {
     )?.[1];
     if (interpreter) commands.push(interpreter);
     if (
-      /\b(?:process\.argv|os\.Args|argparse|sys\.argv|std::env::args|OptionParser|parse_args|ArgumentParser|getopts)\b|\$[@#1]|^\s*usage:\s+\S/im.test(
+      /\b(?:process\.argv|os\.Args|argparse|sys\.argv|std::env::args|OptionParser|parse_args|ArgumentParser|getopts)\b|@ARGV\b|\$[@#1]|^\s*(?:#\s*)?usage:\s+\S/im.test(
         body,
       )
     )

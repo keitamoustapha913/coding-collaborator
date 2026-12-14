@@ -1,13 +1,18 @@
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
 import type { Task, Project } from "./graph.ts";
 import type { Agent } from "./agents.ts";
 import { environment, execute, exercise, nativeCheck } from "./environment.ts";
 import {
   packet,
+  hash,
+  content,
   signature,
   type Observation,
   type Check,
 } from "./workspace.ts";
 import { redact } from "./services.ts";
+import { localPage } from "./preview.ts";
 import { usage } from "../usage.ts";
 
 export type Baseline = {
@@ -18,6 +23,7 @@ export type Baseline = {
   snapshot: string;
   status: "pending" | "observed" | "failed check" | "unverified";
   evidence?: string;
+  invocation?: Observation["invocation"];
   after?: { revision: number; observations: string[] };
 };
 export function baselinePlan(root: string, tasks: Task[], existing: string[]) {
@@ -123,7 +129,19 @@ export async function captureBaselines(
         );
       if (
         t.manualBrowser ||
-        t.services?.length ||
+        (t.services?.length &&
+          !(
+            t.tools?.includes("browser") &&
+            localPage(process.env.DELIBERATOR_PREVIEW_URL ?? "") &&
+            t.services.every(
+              (service) =>
+                !service.remote &&
+                !service.credentials.length &&
+                service.settings.every(
+                  (key) => key === "DELIBERATOR_PREVIEW_URL",
+                ),
+            )
+          )) ||
         t.tools?.some((x) => x.startsWith("mcp:") || x.startsWith("env:")) ||
         t.permissions?.length
       )
@@ -153,7 +171,7 @@ export async function captureBaselines(
         expected: preserve.map((e) => e.expected).join("\n"),
         acceptance: { preserve },
         instructions:
-          "Before edits. Observe only these existing examples with local read-only checks. Report actual results for each. No setup, edits or external services.",
+          "Before edits. Observe only these existing examples with local read-only checks. Report actual results for each. Use only declared runtimes. For multiple commands use a declared harness, literal argument arrays and captured stdout. Check exit status against zero. Avoid matching source formatting. No setup, edits or external services.",
       };
       const observed = await usage.run(
         {
@@ -176,20 +194,32 @@ export async function captureBaselines(
             )
           )
             throw Error("No suitable local runtime.");
-          const check: Check = await ask(
-            "verifier",
-            { task, sources: packet(root, b.files) },
-            signal,
-          );
-          if (
-            !["node", "python", "command"].includes(check.runtime) ||
-            !(
-              nativeCheck(check, t.tools) || t.tools?.includes(check.runtime)
-            ) ||
-            check.permissions?.length ||
-            !check.script?.trim()
-          )
-            throw Error("No eligible preservation script.");
+          const sources = packet(root, b.files);
+          const request = (correction?: string): Promise<Check> =>
+            ask("verifier", { task, sources, correction }, signal);
+          const eligible = (c: Check) => {
+            if (c.permissions?.length || !c.script?.trim()) return false;
+            if (c.runtime === "command") {
+              try {
+                return !!nativeCheck(c, t.tools);
+              } catch {
+                return false;
+              }
+            }
+            return (
+              ["node", "python"].includes(c.runtime) &&
+              !!t.tools?.includes(c.runtime)
+            );
+          };
+          let check = await request();
+          if (!eligible(check)) {
+            signal.throwIfAborted();
+            check = await request(
+              "Return a nonempty read-only script with permissions=[] using a runtime declared in task.tools. For command use a declared cmd: executable and valid argv/stdout JSON.",
+            );
+            if (!eligible(check))
+              throw Error("No eligible preservation script.");
+          }
           return verify
             ? verify(root, check, signal)
             : execute(root, check, signal, r.access, t.tools);
@@ -204,6 +234,7 @@ export async function captureBaselines(
           : observed.ok && observed.exit === 0
             ? "observed"
             : "failed check";
+      b.invocation = observed.invocation;
       const text = redact(observed.output, t.services ?? []);
       b.evidence =
         text.length > 8192
@@ -217,5 +248,78 @@ export async function captureBaselines(
     if (b.status !== "observed")
       notify(t.id + " · Baseline " + b.status + " · see BASELINE.md");
     save();
+  }
+}
+
+// Restrict the handoff to requested paths and bounded evidence. The first
+// backup found need not be the original after a correction. Match by digest.
+export function priorEvidence(root: string, p: Project, paths: string[]) {
+  if (!p.baseline || !Object.keys(p.baseline).length) return;
+  const selected = new Set(paths);
+  const observed = Object.entries(p.baseline)
+    .filter(
+      ([, b]) =>
+        b.status === "observed" && b.files.some((f) => selected.has(f)),
+    )
+    .slice(0, 6)
+    // Only observed checks have both ok=true and exit=0, including
+    // older saved plans that did not print the status in the transcript.
+    .map(([id, b]) => ({
+      id,
+      checkExit: 0,
+      ...(b.invocation ? { invocation: b.invocation } : {}),
+      result:
+        b.evidence && b.evidence.length > 800
+          ? b.evidence.slice(0, 800) + " [truncated]"
+          : b.evidence,
+    }));
+  const evidence = { observed };
+  try {
+    const map = join(p.dir, "REPOSITORY.json");
+    if (statSync(map).size > 4000000) return evidence;
+    const inventory: { path: string; digest: string | null }[] = JSON.parse(
+      readFileSync(map, "utf8"),
+    ).files;
+    const tracked = inventory
+      .filter((x) => selected.has(x.path) && x.digest)
+      .slice(0, 20);
+    const changed = tracked.filter((x) => {
+      const current = content(root, x.path);
+      return current === null || hash(current) !== x.digest;
+    });
+    const originals = new Map<string, string>();
+    const dir = join(p.dir, "backups");
+    let remaining = 6000;
+    if (changed.length && existsSync(dir)) {
+      for (const entry of readdirSync(dir, { withFileTypes: true })
+        .filter((x) => x.isFile() && x.name.endsWith(".json"))
+        .slice(0, 100)) {
+        const file = join(dir, entry.name);
+        if (statSync(file).size > 1200000) continue;
+        for (const [path, { original }] of JSON.parse(
+          readFileSync(file, "utf8"),
+        )) {
+          if (
+            typeof original === "string" &&
+            original.length <= remaining &&
+            !originals.has(path) &&
+            changed.some((x) => x.path === path && x.digest === hash(original))
+          ) {
+            originals.set(path, original);
+            remaining -= original.length;
+          }
+        }
+        if (originals.size === changed.length) break;
+      }
+    }
+    return {
+      ...evidence,
+      planningInventory:
+        inventory.length <= 25 ? inventory.map((x) => x.path) : undefined,
+      planningHashes: tracked.map(({ path, digest }) => ({ path, digest })),
+      originalSources: Object.fromEntries(originals),
+    };
+  } catch {
+    return evidence;
   }
 }

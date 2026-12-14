@@ -1,0 +1,44 @@
+Three original Chrome commands, then extra.py (failed, excerpt)
+Atlas Ada pending, queue Ada
+Atlas Ada approved, reserved, signed out
+Atlas Ada pending, queue Ada
+Atlas Ada cancelled after reload, queue empty, available to Ben
+Atlas Ben approved, reserved, signed out
+Birch Ada pending, queue Ada
+Birch Ada cancelled after reload, queue empty, available to Ben
+Birch Ben approved, reserved, signed out
+PASS empty history after GET /api/mine returned []
+PASS ordinary Atlas approval and no Cancel
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+page.waitForResponse: Target page, context or browser has been closed
+    at press (<fixture>/extra.mjs:20:17)
+    at <fixture>/extra.mjs:79:17 {
+  log: []
+}
+
+Diagnostic replay with the enabled state captured before release and asserted after release
+PASS empty history after GET /api/mine returned []
+PASS ordinary Atlas approval and no Cancel
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Cancel must be disabled while the retry is pending
+
+true !== false
+
+    at file://<fixture>/diagnose.mjs:85:10
+
+Diagnostic continuation logging the mismatch to exercise remaining checks
+PASS empty history after GET /api/mine returned []
+PASS ordinary Atlas approval and no Cancel
+Delayed retry: Cancel enabled = true (expected false)
+DIAGNOSTIC interrupted request, pending while waiting and confirmed retry
+PASS concurrent views, both stale decisions, independent histories and rebooking
+
+Independent parity.py (exit 1)
+PASS owner cancellation, other member, approved, missing and repeat
+Outside SQLite integer range ['OverflowError', 'OverflowError']

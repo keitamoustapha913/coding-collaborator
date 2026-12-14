@@ -1,0 +1,14 @@
+Atlas Ada pending, queue Ada
+Atlas Ada approved, reserved, signed out
+Atlas Ada pending, queue Ada
+Atlas Ada cancelled after reload, queue empty, available to Ben
+Atlas Ben approved, reserved, signed out
+Birch Ada pending, queue Ada
+Birch Ada cancelled after reload, queue empty, available to Ben
+Birch Ben approved, reserved, signed out
+PASS empty history after GET /api/mine returned []
+PASS ordinary Atlas approval and no Cancel
+PASS interrupted request, pending while waiting and confirmed retry
+PASS concurrent views, both stale decisions, independent histories and rebooking
+PASS owner cancellation, other member, approved, missing and repeat
+Outside SQLite integer range [409, 409]

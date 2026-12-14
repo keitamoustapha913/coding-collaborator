@@ -1,0 +1,30 @@
+project,offset_ms,duration_ms,role,task,model,effort,total,cached,output,estimated_USD,compactions,peak,ok
+web,11,9950,readback,,gpt-6-luna,medium,5502,0,177,0.000621,0,5502,True
+web,20009,19977,Discussing,,gpt-6.3-astra,low,14282,0,453,0.128752,0,14282,True
+web,59985,9974,readback,,gpt-6-luna,medium,5333,0,77,0.0005641,0,5333,True
+web,84038,8630,readback,,gpt-6-luna,medium,5455,0,79,0.0005771,0,5455,True
+web,104622,9393,readback,,gpt-6-luna,medium,5469,0,179,0.0006185,0,5469,True
+web,128424,66270,Writing SPEC,,gpt-6.3-astra,medium,11489,0,3077,0.190376,0,11489,True
+web,194712,39357,Writing BLUEPRINT,,gpt-6.3-astra,medium,12596,0,1563,0.150784,0,12596,True
+web,265649,7245,analyst,,gpt-6-luna,medium,11015,0,208,0.0011847,0,11015,True
+web,273324,69693,planner,,gpt-6.3-astra,medium,21670,0,3256,0.277552,0,21670,True
+web,344307,121587,planReview,,gpt-6.3-astra,medium,,,,,0,0,False
+web,465896,14066,planReview,,gpt-6.3-astra,medium,21684,0,260,0.181792,0,21684,True
+web,479963,27242,planner,,gpt-6.3-astra,medium,21149,0,1087,0.203976,0,21149,True
+web,507218,12744,planReview,,gpt-6.3-astra,medium,22022,0,228,0.183472,0,22022,True
+web,534041,5596,readback,,gpt-6-luna,medium,6281,0,172,0.0006969,0,6281,True
+web,543436,13540,analyst,,gpt-6-luna,medium,11449,0,563,0.0013701,0,11449,True
+web,557443,74991,planner,,gpt-6.3-astra,medium,23575,0,3446,0.298872,0,23575,True
+web,633050,36923,planReview,,gpt-6.3-astra,medium,24700,0,1425,0.2432,0,24700,True
+web,693993,8244,analyst,R-004,gpt-6-luna,medium,11213,0,158,0.0011845,0,11213,True
+web,702265,16960,implementer,R-004,gpt-6-luna,high,10406,0,566,0.001267,0,10406,True
+web,719255,73338,verifier,R-004,gpt-6-luna,high,15003,0,3632,0.0029531,0,15003,True
+web,793165,11885,reviewer,R-004,gpt-6.3-astra,medium,13691,0,308,0.119384,0,13691,True
+web,805087,58954,verifier,R-004,gpt-6-luna,high,14965,0,3062,0.0027213,0,14965,True
+web,885069,8949,readback,,gpt-6-luna,medium,6063,0,96,0.0006447,0,6063,True
+web,898089,10999,manager,R-004,gpt-6.3-astra,medium,10620,0,193,0.091136,0,10620,True
+web,909531,33950,verifier,R-004,gpt-6.3-astra,medium,13412,0,1497,0.1552,0,13412,True
+web,944012,11038,reviewer,R-004,gpt-6.3-astra,medium,14995,0,345,0.131,0,14995,True
+web,955068,18065,analyst,R-001,gpt-6-luna,medium,16534,0,606,0.0018958,0,16534,True
+web,1008148,11508,readback,,gpt-6-luna,medium,6141,0,212,0.0006989,0,6141,True
+web,1023550,9661,manager,R-001,gpt-6.3-astra,medium,11905,4224,143,0.0677136,0,11905,True

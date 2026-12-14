@@ -66,3 +66,5 @@ A follow-up check used the patched Chapter House app, installed dependencies fro
 | FINAL | Atlas, Atlas Cancel, Birch Cancel | 3 | 0 |
 
 All checks passed with six executions for ten requests. This controlled replay measures command reuse only. It does not measure overall AI cost, speed or autonomy. The earlier live run used different task assignments.
+
+See the [live follow-up and attempt-inclusive comparison](clean/README.md).

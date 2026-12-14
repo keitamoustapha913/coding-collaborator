@@ -53,12 +53,30 @@ function browserFlags(batch = false) {
   ];
 }
 
+// Schema examples are not dependencies. A planner must correct them before
+// approval. An advisory inventory must not add them to a reviewed task.
+const placeholders = new Set([
+  "cmd:executable",
+  "package:npmName",
+  "env:VARIABLE_NAME",
+  "mcp:server/tool",
+]);
+export function inventoryTools(tools?: string[]) {
+  return needs(tools?.filter((tool) => !placeholders.has(tool)));
+}
 export function needs(...lists: (string[] | undefined)[]) {
   const tools = Array.from(new Set(lists.flatMap((x) => x ?? [])));
+  for (const name of tools)
+    if (placeholders.has(name))
+      throw Error(
+        "Replace the verification placeholder " +
+          name +
+          " with the actual required tool name from the repository.",
+      );
   for (const t of tools)
     if (
       typeof t !== "string" ||
-      !/^(?:node|python|browser|cmd:[\w+-][\w.+-]*|env:[A-Za-z_]\w*|package:(?:@[\w-]+\/)?[\w-][\w.-]*|mcp:[\w.-]+\/[\w.-]+)$/.test(
+      !/^(?:node|python|browser|cmd:[\w+-][\w.+-]*|py:[A-Za-z_]\w*|env:[A-Za-z_]\w*|package:(?:@[\w-]+\/)?[\w-][\w.-]*|mcp:[\w.-]+\/[\w.-]+)$/.test(
         t,
       )
     )
@@ -118,12 +136,54 @@ export function environment(root: string, signal: AbortSignal) {
       return servers;
     });
   }
+  // Probe the interpreter's installed top-level modules without importing
+  // application code, executing package initializers or loading .pth files.
+  const modules = new Map<string, boolean>();
+  async function inspectModules(names: string[]) {
+    const unknown = names.filter((name) => !modules.has(name));
+    if (!unknown.length) return;
+    const python = executable("python3");
+    if (!python) return;
+    try {
+      const namesFound = await appServer(root, [], signal, async (request) => {
+        const result = await request("command/exec", {
+          cwd: root,
+          timeoutMs: 5000,
+          command: [
+            python,
+            "-I",
+            "-S",
+            "-B",
+            "-c",
+            `
+import sys, sysconfig, site, json, importlib.util
+sys.path.extend(site.getsitepackages())
+sys.path.extend(sysconfig.get_path(k) for k in ("purelib","platlib"))
+print(json.dumps([n for n in sys.argv[1:] if importlib.util.find_spec(n) is not None]))
+`,
+            ...unknown,
+          ],
+        });
+        if (result.exitCode !== 0) throw Error("Python module probe failed");
+        return JSON.parse(result.stdout);
+      });
+      if (Array.isArray(namesFound))
+        for (const name of unknown)
+          modules.set(name, namesFound.includes(name));
+    } catch {
+      signal.throwIfAborted();
+    }
+  }
   async function inspect(
     tools: string[],
     scope: Scope & { services?: Service[] } = {},
   ): Promise<Readiness> {
     const result: Readiness = { available: [], missing: [] };
-    for (const name of needs(tools)) {
+    const requested = needs(tools);
+    await inspectModules(
+      requested.filter((n) => n.startsWith("py:")).map((n) => n.slice(3)),
+    );
+    for (const name of requested) {
       const [type, value] = name.split(":");
       let found = false;
       if (type === "browser" || type === "mcp") {
@@ -147,6 +207,7 @@ export function environment(root: string, signal: AbortSignal) {
           continue;
         }
       } else if (type === "node") found = true;
+      else if (type === "py") found = modules.get(value) === true;
       else if (type === "package") {
         try {
           createRequire(join(root, "package.json")).resolve(value);

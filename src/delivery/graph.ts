@@ -66,6 +66,7 @@ export type Task = Assignment & {
   approvedPermissions?: Grant[];
   waitingForTools?: boolean;
   finding?: string;
+  verificationIssue?: "evidence" | "verification";
   clarification?: string;
   reason?: string;
   failedAt?: Stage;
@@ -122,6 +123,7 @@ export type Project = import("./corrections.ts").Corrections & {
     observation: Observation;
     review?: string;
     diagnosis?: string;
+    coverageGap?: boolean;
   }[];
 };
 export const task = (
@@ -201,6 +203,7 @@ export function invalidate(
     t.revision++;
     delete t.retryKey;
     delete t.observation;
+    delete t.verificationIssue;
     delete t.verdict;
     delete t.lesson;
     delete t.snapshot;

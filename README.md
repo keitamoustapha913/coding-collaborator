@@ -428,3 +428,17 @@ For new plans, the planner and reviewer check whether each browser command start
 Sharing requires matching commands, expected results, tool and permission context, and project source contents. It is disabled for external dependencies, manual checks and correction attempts. For projects over 2,000 visible files or 32 MiB of visible source, Deliberator runs the commands again to avoid repeated whole-project hashing. Leave isolation off for suites that depend on changing data, hidden files, build output or shared accounts.
 
 If a disposable server reports a busy port, Deliberator can retry the isolated command once. A generated Node check that mixes module formats goes back to the verifier for a rewrite. A reviewer can also point to a unique fragment in one previously changed file of a multi-file task. This keeps the edit focused while preserving the original acceptance checks and review.
+
+### How verification results reach the next task
+
+When a review depends on earlier tasks, Deliberator looks up their approved results in the current project's verification history. It checks the task revision and the contents of the watched files. Reviewers receive the actual observations with the source task ID and revision. Matching outputs travel once. A reviewer can request a specific task's omitted details before repeating a check.
+
+For example, the final reviewer can compare a fresh browser journey with the database rows recorded by the backend check and the file list from the scope audit. FINAL still has to run and pass. The handoff includes up to 16 prerequisites and 12,000 characters of observation text, with clipped results marked. The complete records stay in the local verification history.
+
+If a passing check covered only part of an example, a retry can see that partial observation separately, marked unapproved. Missing evidence and faulty test scripts go back to verification. A product defect can still go to the agent responsible for the affected file, with dependent work checked again.
+
+### Checking the planned tools
+
+Plans must name real commands. Deliberator rejects literal placeholders such as `cmd:executable` and checks declared commands, Node packages, Python modules and permissions before handoff. For example, `py:sqlite3` means the installed top-level Python module. The check uses isolated Python without importing the project or initializing third-party packages. It checks whether the module can be located. It cannot prove the module will run or discover every indirect dependency.
+
+When a project runner prepares its own environment, describe the actual runner during planning. Dependencies available only through that runner, custom import paths or startup hooks may be invisible to isolated Python. You can ask for a different verification method or use **check again** after a setup change. Deliberator does not automatically install packages or grant additional permissions.

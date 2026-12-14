@@ -3983,3 +3983,282 @@ test("the correct original observation survives the six-result handoff limit", a
   assert.equal(result?.observed.length, 6);
   assert.equal(result?.observed[0].result, "original 7");
 });
+
+test("linked evidence binds approved transitive results to live files, redacts and deduplicates", async (t) => {
+  const { s, root, prepare, opts } = setup(t, 3);
+  const p = await prepare();
+  p.status = "running";
+  await run(s, p, { ...opts, verify: pass });
+  const { linkedEvidence } = await import("./delivery/evidence.ts");
+  const [a, b, c, final] = p.tasks;
+  c.depends = [b.id];
+  assert.deepEqual(
+    linkedEvidence(root, p, c)?.map((e) => e.id),
+    [b.id, a.id],
+  );
+  assert.equal(linkedEvidence(root, p, a), undefined);
+  const entries = linkedEvidence(root, p, final)!;
+  assert.equal(entries.length, 3);
+  assert.deepEqual(entries[1], {
+    id: b.id,
+    runtime: "node",
+    revision: b.revision,
+    snapshot: b.snapshot,
+    exit: 0,
+    sameOutputAs: a.id,
+  });
+  const row = p.evidence.find((e) => e.id === a.id)!;
+  row.observation.output = "fake-setting " + "x".repeat(9000);
+  process.env.DEL_TEST_FIELD = "fake-setting";
+  t.after(() => {
+    delete process.env.DEL_TEST_FIELD;
+  });
+  a.services = [
+    {
+      name: "test",
+      settings: ["DEL_TEST_FIELD"],
+      credentials: [],
+      optional: false,
+      remote: false,
+    },
+  ];
+  delete a.readiness;
+  const e = linkedEvidence(root, p, final)![0];
+  assert.ok(
+    "output" in e &&
+      e.truncated &&
+      e.output.startsWith("[redacted]") &&
+      e.output.length === 4000,
+  );
+  b.revision++;
+  c.stage = "blocked";
+  writeFileSync(join(root, a.writes[0]), "stale");
+  assert.equal(linkedEvidence(root, p, final), undefined);
+});
+
+test("review requests can fetch omitted prerequisite observations without repeating FINAL", async (t) => {
+  const { s, prepare, opts, ask } = setup(t, 1);
+  const p = await prepare();
+  p.status = "running";
+  let checks = 0,
+    reviews = 0;
+  await run(s, p, {
+    ...opts,
+    verify: async () => ({
+      ok: true,
+      exit: 0,
+      output:
+        ++checks === 1 ? "x".repeat(4500) + " row snapshots" : "final run",
+    }),
+    ask: async (role, input: any, signal) => {
+      if (role === "reviewer" && input.task.id === "FINAL") {
+        const [e] = input.task.linkedEvidence;
+        assert.equal(input.observation.output, "final run");
+        if (!reviews++)
+          return {
+            approved: false,
+            failure: "evidence",
+            reason: "Need R-001 row snapshots",
+            correction: "Include missing R-001 output",
+          };
+        assert.match(e.output, /row snapshots$/);
+      }
+      return ask(role, input, signal);
+    },
+  });
+  assert.equal(p.status, "complete");
+  assert.equal(reviews, 2);
+  assert.equal(checks, 2);
+});
+
+test("an evidence-only manager correction cannot reopen reviewed code", async (t) => {
+  const { s, prepare, opts, ask, calls } = setup(t, 1);
+  const p = await prepare();
+  p.status = "running";
+  let reviews = 0,
+    managers = 0;
+  await run(s, p, {
+    ...opts,
+    verify: pass,
+    ask: async (role, input: any, signal) => {
+      if (role === "reviewer" && input.task.id === "FINAL" && reviews++ < 2)
+        return {
+          approved: false,
+          failure: "evidence",
+          reason: "missing comparison",
+          correction: "include the result",
+        };
+      if (role === "manager") {
+        managers++;
+        assert.equal(input.task.verificationIssue, "evidence");
+        assert.equal(input.task.linkedEvidence[0].output, "observed");
+        return {
+          action: "correct",
+          target: "R-001",
+          reason: "reopen the prerequisite",
+        };
+      }
+      return ask(role, input, signal);
+    },
+  });
+  assert.equal(p.status, "complete");
+  assert.equal(managers, 1);
+  assert.equal(calls.filter((c) => c === "implementer R-001").length, 1);
+  assert.equal(p.evidence.filter((e) => e.id === "R-001").length, 1);
+  assert.equal(p.evidence.filter((e) => e.id === "FINAL").length, 3);
+});
+
+test("planning repairs literal tool placeholders and advisory analysis cannot restore them", async (t) => {
+  const { s, prepare, opts, ask, calls } = setup(t, 1);
+  const agent: Agent = async (role, c: any, signal) => {
+    const result = await ask(role, c, signal);
+    if (role === "planner" && !c.correction)
+      return {
+        ...result,
+        tasks: result.tasks.map((x: any) => ({
+          ...x,
+          tools: ["cmd:executable"],
+        })),
+      };
+    if (role === "analyst")
+      return { ...result, tools: ["cmd:executable", "node"] };
+    return result;
+  };
+  const p = await prepare(agent);
+  assert.equal(calls.filter((c) => c === "planner ").length, 2);
+  assert.equal(p.reviewIssue, undefined);
+  p.status = "running";
+  await run(s, p, { ...opts, ask: agent, verify: pass });
+  assert.equal(p.status, "complete");
+  assert.deepEqual(p.tasks[0].tools, ["node"]);
+});
+
+test("planning probes declared Python modules without importing project files", async (t) => {
+  const { root, opts } = setup(t, 1);
+  const { environment, needs } = await import("./delivery/environment.ts");
+  writeFileSync(
+    join(root, "missing_del_test.py"),
+    "raise Exception('not a global module')",
+  );
+  const result = await environment(root, opts.signal).inspect([
+    "python",
+    "py:sqlite3",
+    "py:missing_del_test",
+  ]);
+  assert.ok(result.available.includes("py:sqlite3"));
+  assert.deepEqual(result.missing, ["py:missing_del_test"]);
+  assert.throws(() => needs(["py:../bad"]));
+  assert.throws(() => needs(["cmd:executable"]));
+});
+
+test("coverage retries keep complementary results separate from the current check", async (t) => {
+  const { s, prepare, opts, ask } = setup(t, 1);
+  const p = await prepare();
+  p.status = "running";
+  let checks = 0,
+    reviews = 0;
+  await run(s, p, {
+    ...opts,
+    verify: async () => ({
+      ok: true,
+      exit: 0,
+      output: ["browser", "database", "final"][checks++],
+    }),
+    ask: async (role, input: any, signal) => {
+      if (role === "reviewer" && input.task.id === "R-001") {
+        if (!reviews++)
+          return {
+            approved: false,
+            reason: "missing rows",
+            failure: "evidence",
+            correction: "verify database too",
+          };
+        assert.equal(input.task.partialEvidence.approved, false);
+        assert.equal(input.task.partialEvidence.output, "browser");
+        assert.equal(input.observation.output, "database");
+      }
+      if (role === "reviewer" && input.task.id === "FINAL") {
+        assert.equal(input.task.partialEvidence, undefined);
+        assert.equal(input.observation.output, "final");
+      }
+      return ask(role, input, signal);
+    },
+  });
+  assert.equal(p.status, "complete");
+  assert.equal(reviews, 2);
+  assert.equal(checks, 3);
+});
+
+test("an unavailable optional Python client retries verification only", async (t) => {
+  const { s, prepare, opts, ask, calls } = setup(t, 1);
+  const p = await prepare();
+  p.status = "running";
+  let scripts = 0;
+  await run(s, p, {
+    ...opts,
+    ask: async (role, input: any, signal) => {
+      if (role === "verifier" && input.task.id === "R-001" && !scripts++)
+        return {
+          runtime: "python",
+          script:
+            "import sys\nraise RuntimeError('client requires the optional_client package to be installed.')",
+        };
+      return ask(role, input, signal);
+    },
+  });
+  assert.equal(p.status, "complete");
+  assert.equal(scripts, 2);
+  assert.equal(calls.filter((c) => c === "implementer R-001").length, 1);
+  assert.ok(p.events.some((e) => e.includes("unavailable optional client")));
+});
+
+test("a manager-directed prerequisite fix rechecks the existing dependent without a second edit brief", async (t) => {
+  const { s, prepare, opts, ask, calls } = setup(t, 2);
+  const p = await prepare();
+  p.status = "running";
+  let corrected = false;
+  await run(s, p, {
+    ...opts,
+    verify: pass,
+    ask: async (role, input: any, signal) => {
+      if (role === "reviewer" && input.task.id === "R-002" && !corrected)
+        return {
+          approved: false,
+          uncertain: true,
+          failure: "unclear",
+          reason: "First output needs a newline",
+          correction: "Inspect prerequisite",
+        };
+      if (role === "manager") {
+        corrected = true;
+        return {
+          action: "correct",
+          target: "R-001",
+          reason: "Fix the first output",
+        };
+      }
+      const result = await ask(role, input, signal);
+      if (role === "implementer" && corrected)
+        result.edits[0].after += "//fixed";
+      return result;
+    },
+  });
+  assert.equal(p.status, "complete");
+  assert.equal(calls.filter((c) => c === "implementer R-001").length, 2);
+  assert.equal(calls.filter((c) => c === "implementer R-002").length, 1);
+  assert.equal(calls.filter((c) => c === "analyst R-002").length, 1);
+  assert.deepEqual(
+    p.evidence.map((e) => e.id),
+    ["R-001", "R-002", "R-001", "R-002", "FINAL"],
+  );
+});
+
+test("an unavailable declared Python module holds approval before the first edit", async (t) => {
+  const { s, id, prepare, assignments, root, opts } = setup(t, 1);
+  assignments[0].tools = ["python", "py:missing_del_test"];
+  await prepare();
+  const reply = await delivery(s, id, "approve plan", opts);
+  assert.match(reply, /missing_del_test/i);
+  assert.equal(load(s, id)?.status, "proposed");
+  assert.ok(!existsSync(join(root, "R-001.js")));
+});

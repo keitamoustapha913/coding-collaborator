@@ -1,3 +1,4 @@
+import { linkedEvidence, partialEvidence } from "./evidence.ts";
 import { suiteRunner } from "./suite-runner.ts";
 import { playWalk, eligible, compactWalk } from "./walkthrough.ts";
 import { fixtureEvidence, recordedActivity } from "./records.ts";
@@ -50,6 +51,7 @@ import {
   exercise,
   captureLayout,
   needs,
+  inventoryTools,
   webTask,
   describe,
 } from "./environment.ts";
@@ -125,6 +127,8 @@ function route(t: Task, stage: Stage, issue: string) {
   t.stage = "manager";
 }
 export function classifyFailure(t: Task, kind: string, issue: string) {
+  t.verificationIssue =
+    kind === "verification" || kind === "evidence" ? kind : undefined;
   if (kind === "environment") {
     t.previous = "verify";
     t.failedAt = "verify";
@@ -352,7 +356,11 @@ function manage(s: Store, p: Project, t: Task, result: any) {
   } else if (action === "correct" && other && other.origin !== "integration") {
     invalidate(p, [other.id], log);
     if (other !== t)
-      t.stage = t.origin === "integration" ? "verify" : "analyze";
+      t.stage =
+        t.origin === "integration" ||
+        (t.check && t.changes?.length && t.depends.includes(other.id))
+          ? "verify"
+          : "analyze";
     other.stage = "edit";
     other.finding = reason;
   } else {
@@ -475,6 +483,14 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
       (e) => e.id === t.id && e.diagnosis && e.revision >= version - 1,
     );
     const input = () => ({
+      linkedEvidence:
+        stage === "review" ||
+        stage === "manager" ||
+        (stage === "verify" && t.verificationIssue)
+          ? linkedEvidence(root, p, t)
+          : undefined,
+      verificationIssue: t.verificationIssue,
+      partialEvidence: partialEvidence(p, t, start),
       recordedActivity: recordedActivity(p, t),
       preEdit:
         ["analyze", "verify", "review", "manager"].includes(stage) ||
@@ -582,7 +598,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         const previousDirections =
           t.previousDirections?.filter((d) => d.revision === version) ?? [];
         const repeats = repeatedWork(t, rows);
-        const decision = await call("manager", {
+        let decision = await call("manager", {
           repeatedWork: repeats.length ? repeats : undefined,
           previousDirections: previousDirections.length
             ? previousDirections
@@ -602,6 +618,20 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           })),
         });
         if (!fresh()) return;
+        // A request to supply observations cannot authorize changing the
+        // product or invalidating an already reviewed dependency.
+        if (
+          t.verificationIssue &&
+          ["correct", "insert", "reuse", "inspect"].includes(decision.action)
+        ) {
+          decision = {
+            action: "retry",
+            reason:
+              "Verification only. Keep the approved dependencies unchanged. " +
+              t.finding,
+          };
+          t.failedAt = "verify";
+        }
         manage(s, p, t, decision);
         t.previousDirections = [
           ...previousDirections,
@@ -716,7 +746,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         t.permissions = required(t.permissions, info.permissions);
         t.tools = needs(
           t.tools,
-          info.tools,
+          inventoryTools(info.tools),
           webTask(t.writes, t) ? ["browser"] : [],
         );
         if (t.manualBrowser || t.suite)
@@ -1472,6 +1502,29 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 issue.slice(0, 800),
             );
             label("Retrying the check without nested Node processes");
+          } else if (
+            checkScript.runtime === "python" &&
+            !t.failures &&
+            /requires the [\w.-]+ package to be installed/i.test(
+              observed.output,
+            ) &&
+            !t.tools?.some(
+              (tool) =>
+                tool.startsWith("py:") &&
+                observed.output.includes(
+                  "requires the " + tool.slice(3) + " package",
+                ),
+            )
+          ) {
+            classifyFailure(
+              t,
+              "verification",
+              "The chosen test client needs an undeclared package. Use installed tools for the same checks, without installing packages or weakening assertions. " +
+                issue.slice(-750),
+            );
+            label(
+              "Retrying verification without the unavailable optional client",
+            );
           } else if (observed.exit === null) waitForTools(t, issue);
           else if (manual || opts.verify) correction(t, issue);
           else if (!observed.output.trim())
@@ -1831,12 +1884,31 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           (r.approved === true && r.failure && r.failure !== "none");
         // Resolve a dispute over coverage using the same fresh record first.
         // Asking for an identical rerun cannot clarify which stage owns a check.
+        // If a requested prerequisite was clipped, bring its actual output
+        // forward for independent review before requesting another execution.
+        const requestedEvidence =
+          result.approved === false && result.failure === "evidence"
+            ? linkedEvidence(root, p, {
+                ...t,
+                finding: [result.reason, result.correction].join(" "),
+              })
+            : undefined;
+        const expanded = requestedEvidence?.some((e) => {
+          const old = reviewInput.task.linkedEvidence?.find(
+            (x) => x.id === e.id,
+          );
+          return (
+            "output" in e &&
+            (!old || ("output" in old && e.output.length > old.output.length))
+          );
+        });
         const disputed =
           incremental &&
           !result.approved &&
           (reviewInput.comparison?.identicalFiles ||
             ["verification", "evidence"].includes(result.failure));
         if (
+          expanded ||
           disputed ||
           (proof &&
             (!result.approved ||
@@ -1859,6 +1931,14 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             "reviewer",
             {
               ...reviewInput,
+              ...(expanded
+                ? {
+                    task: {
+                      ...reviewInput.task,
+                      linkedEvidence: requestedEvidence,
+                    },
+                  }
+                : {}),
               specialistReview: true,
               openIssue: result.reason,
             },
@@ -1931,6 +2011,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               "Reproduce the exact report before editing. " +
               evidence.diagnosis;
           }
+          if (result.failure === "evidence") evidence.coverageGap = true;
           if (direct && ["verification", "evidence"].includes(result.failure)) {
             delete direct.added;
             delete direct.extra;
@@ -1969,6 +2050,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             ),
           };
         t.stage = "done";
+        delete t.verificationIssue;
         t.verdict = evidence.review;
         if (t.origin === "planned" && t.observation.journey?.length)
           t.approvedSteps = {

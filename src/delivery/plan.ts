@@ -40,7 +40,7 @@ import {
   describeService,
 } from "./services.ts";
 import { required, grantText } from "./permissions.ts";
-import { describe, environment, needs } from "./environment.ts";
+import { describe, environment, needs, inventoryTools } from "./environment.ts";
 import { join, relative } from "node:path";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -597,7 +597,7 @@ export async function plan(
     mcp,
     dependencyHints: hints,
     detectedServices: detected,
-    verification: await manager.inspect(needs(map.tools), {
+    verification: await manager.inspect(inventoryTools(map.tools), {
       permissions: required(map.permissions),
       services: detected,
       plannedFiles: inventory,

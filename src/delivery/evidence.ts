@@ -1,0 +1,98 @@
+import { watched, type Project, type Task } from "./graph.ts";
+import { signature } from "./workspace.ts";
+import { redact } from "./services.ts";
+
+// Build a read-only view over the existing audit log. Neither the manager
+// nor a reviewer can promote one task's observation to another's verdict.
+export function linkedEvidence(root: string, p: Project, t: Task) {
+  const byId = new Map(p.tasks.map((x) => [x.id, x]));
+  const ids = new Set(t.depends);
+  for (const id of ids)
+    for (const parent of byId.get(id)?.depends ?? []) ids.add(parent);
+  const latest = new Map<string, Project["evidence"][number]>();
+  for (const e of p.evidence) if (ids.has(e.id)) latest.set(e.id, e);
+  const requested = new Set(t.finding?.match(/\b(?:R|REQ|P)-\d+\b/g));
+  const services = p.tasks.flatMap(
+    (x) => x.readiness?.services ?? x.services ?? [],
+  );
+  const entries = [];
+  const seen = new Map<string, string>();
+  let remaining = 12000;
+  const order = (id: string) =>
+    requested.has(id) ? 0 : latest.get(id)?.check.runtime === "command" ? 2 : 1;
+  for (const id of [...ids].sort((a, b) => order(a) - order(b))) {
+    const x = byId.get(id),
+      e = latest.get(id);
+    if (
+      !x ||
+      x === t ||
+      x.stage !== "done" ||
+      !e ||
+      e.revision !== x.revision ||
+      !x.verdict ||
+      e.review !== x.verdict ||
+      e.diagnosis ||
+      !e.observation.ok ||
+      e.observation.exit !== 0 ||
+      !e.observation.output.trim() ||
+      e.snapshot !== x.snapshot ||
+      e.snapshot !== signature(root, watched(x))
+    )
+      continue;
+    const source = {
+      id,
+      revision: e.revision,
+      snapshot: e.snapshot,
+      runtime: e.check.runtime,
+      exit: e.observation.exit,
+    };
+    const output = redact(e.observation.output, services);
+    const other = seen.get(output);
+    if (other) entries.push({ ...source, sameOutputAs: other });
+    else {
+      const limit = Math.min(remaining, requested.has(id) ? 8000 : 4000);
+      if (limit < 1) break;
+      const truncated = output.length > limit;
+      entries.push({ ...source, output: output.slice(0, limit), truncated });
+      if (!truncated) seen.set(output, id);
+      remaining -= Math.min(output.length, limit);
+    }
+    if (entries.length >= 16) break;
+  }
+  return entries.length ? entries : undefined;
+}
+
+// A passing command can leave an example uncovered. Preserve the observed
+// part for reconciliation, never as approval or a substitute for a fresh run.
+export function partialEvidence(p: Project, t: Task, snapshot: string) {
+  if (t.verificationIssue !== "evidence") return;
+  const previous = p.evidence.findLast(
+    (e) =>
+      e.id === t.id &&
+      e.revision === t.revision &&
+      e.snapshot === snapshot &&
+      e.coverageGap &&
+      e.observation.ok &&
+      e.observation.exit === 0 &&
+      e.observation.output.trim(),
+  );
+  if (
+    !previous ||
+    (t.stage === "review" &&
+      previous.observation.output === t.observation?.output)
+  )
+    return;
+  const output = redact(
+    previous.observation.output,
+    p.tasks.flatMap((x) => x.readiness?.services ?? x.services ?? []),
+  );
+  return {
+    revision: previous.revision,
+    snapshot,
+    time: previous.time,
+    runtime: previous.check.runtime,
+    approved: false,
+    output: output.slice(0, 3200),
+    truncated: output.length > 3200,
+  };
+}

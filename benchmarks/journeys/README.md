@@ -76,3 +76,5 @@ See the [third live run, independent quality checks and three-run comparison](li
 For a new Deliberator exercise, run `python3 -B "$d/prepare.py" --with-regressions`. This copies [two regression examples](regressions.json) into the generated application's `.deliberator/regressions.json` after the original Git commit. They cover cancellation while a retry is pending and both identifiers outside SQLite's integer range. Keep this untracked input in place and exclude it from the count of product edits. Record this option in new comparisons because the agent receives additional acceptance criteria.
 
 Omit the flag for an exact historical fixture or to replay saved patches. The earlier benchmarks and their patches remain unchanged.
+
+See the [sixth live benchmark](sixth/README.md) for the first full run with these additional checks.

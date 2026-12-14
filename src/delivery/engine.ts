@@ -1,3 +1,9 @@
+import {
+  finalSupplement,
+  procedureHints,
+  rememberSupplement,
+  reusableSupplement,
+} from "./procedures.ts";
 import { confirmedCases } from "./regressions.ts";
 import { audit } from "./inventory.ts";
 import { linkedEvidence, partialEvidence } from "./evidence.ts";
@@ -1068,7 +1074,13 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             " fail <observations>”.";
           return;
         }
-        if (t.suite && !t.check && !t.finding && !fix)
+        const plannedExtra =
+          t.suite &&
+          t.acceptance?.procedure?.supplement &&
+          !viaTools &&
+          !manual;
+        delete t.supplement;
+        if (t.suite && (plannedExtra || (!t.check && !t.finding && !fix)))
           t.check = structuredClone(t.suite.check);
         if (prior && !viaTools && !manual && !t.check)
           t.check = structuredClone(prior.check);
@@ -1092,6 +1104,10 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 }
               : ((t.check?.runtime !== "codex" ? t.check : undefined) ??
                 (await call("verifier", {
+                  procedureHints:
+                    t.origin === "integration" || t.verificationIssue
+                      ? procedureHints(root, p, t)
+                      : undefined,
                   setupExample:
                     p.baseline?.[t.id]?.status === "observed" && !fix
                       ? p.baseline[t.id].exampleScript
@@ -1101,6 +1117,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 })));
         if (!fresh()) return;
         if (
+          !plannedExtra &&
           t.verificationIssue === "evidence" &&
           t.origin !== "integration" &&
           !viaTools &&
@@ -1234,6 +1251,55 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             waitForTools(t, describe(t.readiness));
             return;
           }
+        }
+        if (plannedExtra) {
+          const saved = reusableSupplement(p, t) ?? finalSupplement(root, p, t);
+          if (saved)
+            label("Replaying reviewed supplemental procedure on current files");
+          const extra: Check =
+            saved ??
+            (await call("verifier", {
+              task: input(),
+              sources: packet(root, scope(p, t), 120000),
+              supplementFor: checkScript,
+              procedureHints: procedureHints(root, p, t),
+            }));
+          if (!fresh()) return;
+          const declared =
+            extra?.runtime === "command" ||
+            (extra?.runtime === "node" &&
+              (t.tools.includes("node") || t.tools.includes("cmd:node"))) ||
+            (extra?.runtime === "python" &&
+              (t.tools.includes("python") || t.tools.includes("cmd:python3")));
+          if (
+            !declared ||
+            !extra.script?.trim() ||
+            extra.script.trim() === checkScript.script.trim() ||
+            extra.permissions?.some(
+              (k) =>
+                !t.permissions?.includes(k) ||
+                !t.approvedPermissions?.includes(k),
+            ) ||
+            p.evidence.some(
+              (e) =>
+                e.id === t.id &&
+                e.snapshot === start &&
+                e.revision === version &&
+                (e.coverageGap || e.diagnosis) &&
+                e.supplement?.script === extra.script,
+            )
+          ) {
+            classifyFailure(
+              t,
+              "verification",
+              "Provide a distinct supplemental procedure for " +
+                plannedExtra +
+                " using only declared tools and approved access. Keep the existing suite unchanged.",
+            );
+            return;
+          }
+          nativeCheck(extra, t.tools);
+          t.supplement = extra;
         }
         if (manual) delete opts.manual;
         label(
@@ -1392,6 +1458,33 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               output:
                 "FINAL requires a fresh exact replay of the approved sequence.\n" +
                 observed.output,
+            };
+          }
+          if (
+            t.supplement &&
+            observed.ok &&
+            observed.exit === 0 &&
+            observed.output.trim()
+          ) {
+            if (!fresh()) return;
+            label("Collecting supplemental observations before review");
+            const part = opts.verify
+              ? await opts.verify(root, t.supplement, stop)
+              : await execute(
+                  root,
+                  t.supplement,
+                  stop,
+                  t.readiness!.access,
+                  t.tools,
+                );
+            observed = {
+              ...part,
+              ok: part.ok && part.exit === 0 && !!part.output.trim(),
+              reuse: observed.reuse,
+              output:
+                observed.output +
+                "\nSupplemental observations:\n" +
+                part.output,
             };
           }
           const runExtra = async (script: Check) => {
@@ -1567,6 +1660,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           profile: t.readiness.access?.profile ?? "configured default",
           permissions: t.readiness.access?.requested,
           check: checkScript,
+          supplement: t.supplement,
           additional: [
             ...(t.extraChecks ?? []),
             ...(direct?.extra ? [direct.extra] : []),
@@ -1698,11 +1792,14 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               t.origin === "planned" &&
               (incremental || !viaTools);
             const key =
-              routine && !fix ? checkKey(t, checkScript, observed) : undefined;
+              routine && !fix && !t.supplement
+                ? checkKey(t, checkScript, observed)
+                : undefined;
             const details = {
               task,
               sources: packet(root, scope(p, t), 120000),
               script: t.check,
+              supplement: t.supplement,
               observation: observed,
               diagnosisOnly: true,
               linkedBrowser,
@@ -1997,6 +2094,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               ? t.patches
               : undefined,
           script: t.check,
+          supplement: t.supplement,
           observation: t.observation,
           originalLayouts: p.tasks
             .filter(
@@ -2025,6 +2123,18 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         // Asking for an identical rerun cannot clarify which stage owns a check.
         // If a requested prerequisite was clipped, bring its actual output
         // forward for independent review before requesting another execution.
+        const specificGap =
+          t.origin === "integration" &&
+          result.approved === false &&
+          result.failure === "evidence" &&
+          !uncertain(result) &&
+          Array.isArray(result.missingChecks) &&
+          result.missingChecks.some(
+            (g: any) =>
+              keys.includes(g?.key) &&
+              typeof g.observe === "string" &&
+              g.observe.trim(),
+          );
         const requestedEvidence =
           result.approved === false && result.failure === "evidence"
             ? linkedEvidence(root, p, {
@@ -2040,7 +2150,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             "output" in e &&
             (!old ||
               ("output" in old && e.output.length > old.output.length) ||
-              (e.setup && !old.setup))
+              (!specificGap && e.setup && !old.setup))
           );
         });
         const disputed =
@@ -2233,6 +2343,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           !t.extraChecks?.some((x) => x.script === direct.extra!.script)
         )
           t.extraChecks = [...(t.extraChecks ?? []), direct.extra];
+        rememberSupplement(p, t);
         register(p, t);
         const fact = result.lesson?.trim() || result.reason.trim();
         t.lesson = {

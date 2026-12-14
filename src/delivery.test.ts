@@ -5153,3 +5153,358 @@ test("supplemental evidence stays bounded and excludes other revisions, stale sh
   );
   assert.equal(partialEvidence(root, p, a, "other"), undefined);
 });
+
+const sampleProcedure = {
+  actors: "First reader and second reader",
+  setup: "Start with a fresh project",
+  timing:
+    "Wait for the first operation to finish before checking the second view",
+  supplement: "Observe the second view after refresh",
+};
+test("pre-edit checks use original examples and keep new assertions for post-edit verification", async (t) => {
+  const { root, prepare, assignments, ask, opts } = setup(t, 1);
+  const a = assignments[0];
+  a.tools = ["node"];
+  writeFileSync(join(root, a.writes[0]), "original");
+  const p = await prepare(async (role, c: any, signal) => {
+    const r = await ask(role, c, signal);
+    if (role === "planReview") {
+      const row = r.examples[0];
+      row.procedure = { ...sampleProcedure, supplement: "" };
+      row.preserve = [
+        {
+          action: "Read after new action",
+          expected: "still readable",
+          before: { action: "Read original", expected: "readable" },
+        },
+        { action: "After new action", expected: "saved", before: null },
+      ];
+    }
+    return r;
+  });
+  const { captureBaselines } = await import("./delivery/baseline.ts");
+  p.status = "running";
+  let calls = 0;
+  await captureBaselines(
+    root,
+    p,
+    async (_, c: any) => {
+      calls++;
+      assert.deepEqual(c.task.acceptance.preserve, [
+        { action: "Read original", expected: "readable" },
+      ]);
+      return { runtime: "node", script: "console.log('readable')" };
+    },
+    opts.signal,
+    noop,
+    noop,
+    pass,
+  );
+  assert.equal(calls, 1);
+  assert.equal(p.baseline?.[a.id].status, "observed");
+  assert.equal(p.tasks[0].acceptance?.preserve.length, 2);
+  assert.match(
+    readFileSync(join(p.dir, "VERIFICATION_PLAN.md"), "utf8"),
+    /Wait for the first operation/,
+  );
+});
+
+test("original inventory has a real pre-edit observation and refuses drift even inside permitted writes", async (t) => {
+  const { root, prepare, assignments, opts } = setup(t, 2);
+  const file = assignments[0].writes[0];
+  writeFileSync(join(root, file), "old");
+  Object.assign(assignments[1], { writes: [], tools: ["inventory"] });
+  const p = await prepare();
+  p.status = "running";
+  const { captureBaselines } = await import("./delivery/baseline.ts");
+  const capture = () =>
+    captureBaselines(
+      root,
+      p,
+      async () => {
+        throw Error("unexpected model call");
+      },
+      opts.signal,
+      noop,
+      noop,
+    );
+  await capture();
+  const b = p.baseline!["R-002"];
+  assert.equal(b.status, "observed");
+  assert.equal(JSON.parse(b.evidence!).indexedTextChanges, 0);
+  b.status = "pending";
+  writeFileSync(join(root, file), "changed");
+  await capture();
+  assert.equal(b.status, "unverified");
+  assert.match(b.evidence!, /changed/);
+});
+
+test("supplemented suites collect both checks before one review, replay fresh and keep FINAL independent", async (t) => {
+  const { s, root, prepare, assignments, opts, ask } = setup(t, 1);
+  const { invalidate } = await import("./delivery/graph.ts");
+  const { reusableSupplement } = await import("./delivery/procedures.ts");
+  writeFileSync(join(root, "runner.js"), "console.log('normal')");
+  Object.assign(assignments[0], {
+    writes: [],
+    reads: ["runner.js"],
+    tools: ["cmd:node"],
+  });
+  const p = await prepare();
+  p.status = "running";
+  for (const x of p.tasks) {
+    x.tools = ["cmd:node"];
+    x.acceptance!.procedure = { ...sampleProcedure };
+    x.suite = {
+      isolated: true,
+      check: {
+        runtime: "command",
+        script: JSON.stringify([
+          { argv: ["node", "runner.js"], stdout: "normal\n" },
+        ]),
+      },
+    };
+  }
+  delete p.baseline;
+  let generated = 0,
+    reviews = 0;
+  const scripts: string[] = [];
+  const executeRun = () =>
+    run(s, p, {
+      ...opts,
+      verify: async (_, check) => {
+        scripts.push(check.runtime);
+        return {
+          ok: true,
+          exit: 0,
+          output: check.runtime === "command" ? "normal" : "second view",
+        };
+      },
+      ask: async (role, c: any, signal) => {
+        if (role === "verifier") {
+          generated++;
+          assert.equal(c.supplementFor.runtime, "command");
+          if (c.task.id === "FINAL")
+            assert.match(c.procedureHints[0].setup, /second view/);
+          return {
+            runtime: "node",
+            script: "console.log('second view')",
+            permissions: [],
+          };
+        }
+        if (role === "reviewer") {
+          reviews++;
+          assert.equal(c.script.runtime, "command");
+          assert.equal(c.supplement.runtime, "node");
+          assert.match(c.observation.output, /normal[\s\S]*second view/);
+        }
+        return ask(role, c, signal);
+      },
+    });
+  await executeRun();
+  assert.equal(p.status, "complete");
+  assert.deepEqual([generated, reviews], [2, 2]);
+  invalidate(p, ["R-001"], noop);
+  p.status = "running";
+  await executeRun();
+  assert.equal(p.status, "complete");
+  assert.deepEqual([generated, reviews], [2, 4]);
+  assert.deepEqual(scripts, Array(4).fill(["command", "node"]).flat());
+  const a = p.tasks[0];
+  assert.ok(reusableSupplement(p, a));
+  assert.equal(
+    reusableSupplement(p, { ...a, permissions: ["workspace-write"] }),
+    undefined,
+  );
+  assert.equal(
+    reusableSupplement(p, { ...a, tools: ["cmd:python3"] }),
+    undefined,
+  );
+  assert.equal(
+    reusableSupplement(p, { ...a, expected: "different" }),
+    undefined,
+  );
+  assert.equal(
+    reusableSupplement(p, { ...a, finding: "incorrect probe" }),
+    undefined,
+  );
+});
+
+test("FINAL reruns an explicitly linked isolated supplement, never its result or verdict", async (t) => {
+  const { s, prepare, assignments, opts, ask } = setup(t, 1);
+  Object.assign(assignments[0], { writes: [], tools: ["cmd:node"] });
+  const p = await prepare();
+  p.status = "running";
+  for (const x of p.tasks) {
+    x.tools = ["cmd:node"];
+    x.suite = {
+      isolated: true,
+      check: {
+        runtime: "command",
+        script: JSON.stringify([
+          { argv: ["node", "check.js"], stdout: "common\n" },
+        ]),
+      },
+    };
+  }
+  const { attachExamples } = await import("./delivery/acceptance.ts");
+  const rows = p.tasks.map((x) => ({
+    ...x.acceptance!,
+    procedure:
+      x.origin === "planned"
+        ? sampleProcedure
+        : { ...sampleProcedure, supplement: "", repeatFrom: "R-001" },
+  }));
+  attachExamples(p.tasks, rows, []);
+  let scripts = 0,
+    executed = 0,
+    reviews = 0;
+  await run(s, p, {
+    ...opts,
+    verify: async (_, check) => ({
+      ok: true,
+      exit: 0,
+      output:
+        check.runtime === "command" ? "common" : "observation " + ++executed,
+    }),
+    ask: async (role, c: any, signal) => {
+      if (role === "verifier") {
+        scripts++;
+        return { runtime: "node", script: "console.log('fresh')" };
+      }
+      if (role === "reviewer") {
+        reviews++;
+        assert.match(
+          c.observation.output,
+          new RegExp("observation " + reviews + "$"),
+        );
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete");
+  assert.deepEqual([scripts, executed, reviews], [1, 2, 2]);
+  p.tasks[1].suite!.isolated = false;
+  assert.throws(() => attachExamples(p.tasks, rows, []), /identical isolated/);
+});
+
+test("supplement failures block approval and a second attempt cannot expand permissions", async (t) => {
+  const { s, prepare, assignments, opts, ask } = setup(t, 1);
+  Object.assign(assignments[0], { writes: [], tools: ["cmd:node"] });
+  const p = await prepare();
+  p.status = "running";
+  const a = p.tasks[0];
+  a.suite = {
+    isolated: true,
+    check: {
+      runtime: "command",
+      script: JSON.stringify([
+        { argv: ["node", "-e", "console.log('common')"], stdout: "common\n" },
+      ]),
+    },
+  };
+  a.acceptance!.procedure = sampleProcedure;
+  let requests = 0,
+    reviews = 0;
+  await run(s, p, {
+    ...opts,
+    ask: async (role, c: any, signal) => {
+      if (role === "verifier")
+        return {
+          runtime: "node",
+          script: requests
+            ? "console.log('unapproved')"
+            : "throw Error('supplement failed')",
+          permissions: requests++ ? ["external-network"] : [],
+        };
+      if (role === "reviewer") {
+        reviews++;
+        assert.ok(c.diagnosisOnly);
+        assert.match(c.observation.output, /supplement failed/);
+        return {
+          approved: false,
+          reason: "check failed",
+          failure: "verification",
+          correction: "repair test",
+        };
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "blocked");
+  assert.deepEqual([requests, reviews], [2, 1]);
+  assert.equal(p.evidence.length, 1);
+  assert.match(p.evidence[0].observation.output, /supplement failed/);
+  assert.equal(a.approvedSupplement, undefined);
+  assert.equal(a.verdict, undefined);
+});
+
+test("planning requests an original suite command before allowing an existing-behavior check", async (t) => {
+  const { root, prepare, ask, assignments } = setup(t, 1);
+  writeFileSync(join(root, "runner.js"), "console.log('old')");
+  Object.assign(assignments[0], {
+    writes: [],
+    reads: ["runner.js"],
+    tools: ["cmd:node"],
+  });
+  const old = { argv: ["node", "runner.js"], stdout: "old\n" };
+  let drafts = 0,
+    reviews = 0;
+  const p = await prepare(async (role, c: any, signal) => {
+    if (role === "planner") {
+      drafts++;
+      const browserPlan = {
+        suites: [
+          {
+            tasks: ["R-001"],
+            isolated: true,
+            before: drafts === 1 ? [] : [old],
+            checks: [old],
+          },
+        ],
+      };
+      if (c.repair) {
+        assert.deepEqual(c.repair.fields, ["browserPlan"]);
+        return { browserPlan };
+      }
+      return { tasks: assignments, journey: "run all", browserPlan };
+    }
+    const result = await ask(role, c, signal);
+    if (role === "planReview") {
+      reviews++;
+      result.examples[0].procedure = { ...sampleProcedure, supplement: "" };
+    }
+    return result;
+  });
+  assert.equal(p.reviewIssue, undefined);
+  assert.deepEqual([drafts, reviews], [2, 2]);
+  assert.match(p.tasks[0].suite!.before!.script, /runner.js/);
+});
+
+test("specific missing FINAL observation goes directly to verification and still needs independent approval", async (t) => {
+  const { s, prepare, ask, opts } = setup(t, 1);
+  const p = await prepare();
+  p.status = "running";
+  let reviews = 0,
+    checks = 0;
+  await run(s, p, {
+    ...opts,
+    verify: async () => ({ ok: true, exit: 0, output: "result " + ++checks }),
+    ask: async (role, c: any, signal) => {
+      if (role === "reviewer" && c.task.id === "FINAL") {
+        if (!reviews++)
+          return {
+            approved: false,
+            reason: "missing final observation for R-001",
+            failure: "evidence",
+            correction: "inspect after reload",
+            missingChecks: [{ key: "change", observe: "reload and inspect" }],
+          };
+        assert.equal(c.observation.output, "result 3");
+        assert.equal(c.task.partialEvidence.output, "result 2");
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete");
+  assert.deepEqual([reviews, checks], [2, 3]);
+});

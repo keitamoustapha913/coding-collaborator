@@ -80,6 +80,8 @@ export type Task = Assignment & {
   snapshot?: string;
   check?: Check;
   extraChecks?: Check[];
+  supplement?: Check;
+  approvedSupplement?: { key: string; check: Check };
   observation?: Observation;
   verdict?: string;
   changes?: string[];
@@ -127,6 +129,7 @@ export type Project = import("./corrections.ts").Corrections & {
     permissions?: Grant[];
     check: Check;
     additional?: Check[];
+    supplement?: Check;
     observation: Observation;
     review?: string;
     diagnosis?: string;

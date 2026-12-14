@@ -1,10 +1,12 @@
+import { validateProcedure, type Procedure } from "./procedures.ts";
 import type { Project, Task } from "./graph.ts";
 
 export type Example = { action: string; expected: string };
 export type Acceptance = {
   id: string;
   change: Example;
-  preserve: Example[];
+  preserve: (Example & { before?: Example | null })[];
+  procedure?: Procedure;
   blueprint?: Example;
   regressions?: Example[];
   sharedCheck?: string;
@@ -54,10 +56,27 @@ export function attachExamples(
         );
       seen.add(key);
     }
+    for (const e of row.preserve) {
+      if (
+        e.before != null &&
+        (!e.before.action?.trim() || !e.before.expected?.trim())
+      )
+        throw Error("Provide an observable original behavior for " + t.id);
+    }
+    if (
+      row.procedure &&
+      t.writes.some((path) => existing.includes(path)) &&
+      !row.preserve.some((e) => e.before !== null)
+    )
+      throw Error(
+        "Include an observable original behavior for existing edits in " + t.id,
+      );
     // Only the approved documents can add this check. Reuse an independent
     // example when both its action and its expected result match exactly.
     const outcome = outcomes.find((i) => i.id === t.requirement);
     t.acceptance = { id: row.id, change: row.change, preserve: row.preserve };
+    if (row.procedure)
+      t.acceptance.procedure = validateProcedure(row.procedure, t);
     if (
       outcome?.specCheck &&
       ![row.change, ...row.preserve].some(
@@ -75,6 +94,25 @@ export function attachExamples(
       )
         t.acceptance.blueprint = { action, expected };
     }
+  }
+  for (const t of tasks) {
+    const procedure = t.acceptance?.procedure;
+    if (!procedure?.repeatFrom) continue;
+    const source = tasks.find((x) => x.id === procedure.repeatFrom);
+    if (
+      t.origin !== "integration" ||
+      procedure.supplement ||
+      !t.suite?.isolated ||
+      source?.origin !== "planned" ||
+      !t.depends.includes(source.id) ||
+      !source.suite?.isolated ||
+      !source.acceptance?.procedure?.supplement ||
+      source.suite.check.script !== t.suite.check.script
+    )
+      throw Error(
+        "repeatFrom requires FINAL and a prerequisite with identical isolated commands and a planned supplement. Otherwise supply separate instructions.",
+      );
+    procedure.supplement = source.acceptance.procedure.supplement;
   }
 }
 export function describeExamples(a?: Acceptance) {

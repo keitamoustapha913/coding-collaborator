@@ -444,6 +444,16 @@ function reports(p: Project, s: Store) {
           ? "Manual result · " + (e.observation.ok ? "pass" : "fail")
           : "Exit " + e.observation.exit,
         "~~~~" + e.check.runtime + "\n" + e.check.script + "\n~~~~",
+        ...(e.supplement
+          ? [
+              "Supplemental check",
+              "~~~~" +
+                e.supplement.runtime +
+                "\n" +
+                e.supplement.script +
+                "\n~~~~",
+            ]
+          : []),
         ...(e.additional ?? []).map(
           (c) => "~~~~" + c.runtime + "\n" + c.script + "\n~~~~",
         ),
@@ -948,6 +958,29 @@ export async function plan(
           progress.correct(reviewKey, priorReview);
           review = await reviewWithRetry();
         }
+      }
+      const missingBefore =
+        review.approved === true && !exampleIssue
+          ? tasks.filter(
+              (t) =>
+                t.origin === "planned" &&
+                t.suite &&
+                !t.suite.before &&
+                t.acceptance?.procedure &&
+                t.acceptance.preserve.some((e) => e.before !== null),
+            )
+          : [];
+      if (missingBefore.length) {
+        review = {
+          ...review,
+          approved: false,
+          affectedTasks: [],
+          affectedSections: ["browserPlan"],
+          correction:
+            "Supply original before commands in browserPlan for " +
+            missingBefore.map((t) => t.id).join(", ") +
+            ". Use only unchanged runner behavior, never new features. Keep all post-edit procedures.",
+        };
       }
       const issue =
         exampleIssue ??

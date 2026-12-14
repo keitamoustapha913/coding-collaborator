@@ -109,6 +109,25 @@ export function verificationPlan(p: Project) {
           .filter((r) => r.tasks.includes(t.id))
           .map((r) => "Decision · " + r.decision),
         ...describeContract(t),
+        ...(a?.procedure
+          ? [
+              "Who · " + a.procedure.actors,
+              "Starting state · " + a.procedure.setup,
+              "When to check · " + a.procedure.timing,
+              ...(a.procedure.repeatFrom
+                ? [
+                    "Repeat supplemental steps afresh from " +
+                      a.procedure.repeatFrom,
+                  ]
+                : []),
+              ...(a.procedure.supplement
+                ? [
+                    "Additional observations before review · " +
+                      a.procedure.supplement,
+                  ]
+                : []),
+            ]
+          : []),
         ...(t.rebindReason
           ? [
               "Original quick procedure superseded. Full check must cover the combined example. " +

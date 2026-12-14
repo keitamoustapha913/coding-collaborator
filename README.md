@@ -500,3 +500,17 @@ A test runner may supply a temporary setting such as a local data directory. Whe
 A reviewer can request the actual setup for a named prerequisite. Deliberator sends a limited excerpt from the recorded procedure alongside the observed results when the prerequisite is still current. The procedure explains how the check ran. Only observations can establish the outcome.
 
 For incomplete evidence the reviewer identifies the acceptance example and the observation still needed. The verifier receives that request with up to three distinct, successful but incomplete results from the same revision and file snapshot. When a proposed script exactly repeats a procedure that missed a named check, Deliberator asks for a targeted replacement before running it. An unresolved repeat goes back through the recovery process. Each outcome needs its own review, and the final journey still runs afresh.
+
+### Planning what to observe
+
+During plan review, Deliberator records who performs each task, how to set up the initial state, when to inspect it and which observations the project's existing commands cannot supply. See `VERIFICATION_PLAN.md` before approval. For example, a successful checkout command might confirm an order was saved. A second check might need to hold the response, verify that the submit button is disabled while waiting, then release the response and inspect the receipt.
+
+Preservation examples can have a separate action and expected result for the original application. Assertions that only become possible after the change stay in the post-edit review. Existing edits still need an original example. For a project command suite that preserves an existing behavior, planning requests an original command if one is missing. Inventory checks compare the original indexed files with the approved inventory before editing, including files the plan allows the editor to change. This comparison provides file evidence only. Failed or unavailable runtime checks remain visible in `BASELINE.md`.
+
+### Running a procedure again
+
+When the plan calls for a supplemental check, Deliberator runs the project commands and collects the additional observations before submitting them together for review. Either part can fail. The reviewer must still account for every acceptance example.
+
+An approved supplemental script can run again for the same isolated local suite when the task, procedure, tools and access still match. The plan reviewer can explicitly link FINAL to one prerequisite with identical isolated commands and the same supplemental steps. Deliberator checks the current prerequisite, procedure and access again before replay. Otherwise the verifier prepares a separate check. Other tasks can receive short setup excerpts as references. FINAL always needs its own fresh execution and independent verdict.
+
+A specific missing FINAL observation goes back to the verifier. Previously omitted prerequisite output can still be brought into review when available. Ambiguous findings and disputed results retain their independent review paths.

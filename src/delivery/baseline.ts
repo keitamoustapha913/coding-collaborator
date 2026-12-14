@@ -1,3 +1,4 @@
+import { audit } from "./inventory.ts";
 import { suiteRunner } from "./suite-runner.ts";
 import { play, eligible } from "./walkthrough.ts";
 import { fixtureEvidence } from "./records.ts";
@@ -33,7 +34,8 @@ export type Baseline = {
   >;
   files: string[];
   snapshot: string;
-  status: "pending" | "observed" | "failed check" | "unverified";
+  status:
+    "after edits only" | "pending" | "observed" | "failed check" | "unverified";
   evidence?: string;
   invocation?: Observation["invocation"];
   exampleScript?: { runtime: string; script: string };
@@ -46,16 +48,23 @@ export function baselinePlan(root: string, tasks: Task[], existing: string[]) {
       existing.includes(f),
     );
     if (
-      !files.length ||
+      (!files.length && !t.tools?.includes("inventory")) ||
       !t.acceptance ||
-      (!t.acceptance.preserve.length && !t.suite?.before) ||
+      (!t.acceptance.preserve.length &&
+        !t.suite?.before &&
+        !t.tools?.includes("inventory")) ||
       t.origin !== "planned"
     )
       continue;
     entries[t.id] = {
       files,
       snapshot: signature(root, files),
-      status: "pending",
+      status:
+        !t.suite?.before &&
+        !t.tools?.includes("inventory") &&
+        t.acceptance.preserve.every((e) => e.before === null)
+          ? "after edits only"
+          : "pending",
     };
   }
   return entries;
@@ -95,6 +104,16 @@ export function baselineReport(p: Project) {
     );
     for (const [i, e] of (t.acceptance?.preserve ?? []).entries()) {
       lines.push(
+        ...(e.before === null
+          ? ["After edits only · no original observation claimed"]
+          : e.before
+            ? [
+                "Original check — " +
+                  e.before.action +
+                  " → " +
+                  e.before.expected,
+              ]
+            : []),
         "Keep — " + e.action + " → " + e.expected,
         "After edits · " +
           (t.stage === "done" && b.after?.revision === t.revision
@@ -163,7 +182,9 @@ export async function captureBaselines(
     )
       continue;
     signal.throwIfAborted();
-    const preserve = t.acceptance!.preserve;
+    const preserve = t.acceptance!.preserve.flatMap((e) =>
+      e.before === null ? [] : [e.before ?? e],
+    );
     notify(t.id + " · Checking existing behaviour before edits");
     try {
       if (p.tasks.some((x) => x.changes?.length))
@@ -240,7 +261,7 @@ export async function captureBaselines(
         acceptance: { preserve },
         permissions: temporary ? t.permissions : [],
         instructions: temporary
-          ? "Before edits, check only the preservation examples. Use a declared Python or Node script in a disposable copy of the listed sources. Only temporary files under TMPDIR are writable for the check. Follow the actual project fixture setup, initialize disposable data before loading the app, and use real public entry points. No installation, product edits, server or network. Print observed results for each example."
+          ? "Before edits, check only the original preservation examples. Do not exercise proposed operations, simulate an implementation, or infer success from a missing route. Use a declared Python or Node script in a disposable copy of the listed sources. Only temporary files under TMPDIR are writable for the check. Follow the actual project fixture setup, initialize disposable data before loading the app, and use real public entry points. No installation, product edits, server or network. Print observed results for each example."
           : "Before edits. For source audits inspect the unchanged source and inventory, using related recorded observations for runtime context. Never claim a runtime result based on source alone. Observe only these existing examples with local read-only checks. Report actual results for each. Use only declared runtimes. For multiple commands use a declared harness, literal argument arrays and captured stdout. Check exit status against zero. Avoid matching source formatting. No setup, edits or external services.",
       };
       const observed = await usage.run(
@@ -250,6 +271,12 @@ export async function captureBaselines(
           revision: t.revision,
         },
         async () => {
+          if (t.tools?.length === 1 && t.tools[0] === "inventory") {
+            const original = audit(root, p);
+            if (JSON.parse(original.output).indexedTextChanges !== 0)
+              throw Error("Files changed since the approved inventory.");
+            return original;
+          }
           if (approvedSuite && suite && r.access?.authorized) {
             nativeCheck(suite, t.tools);
             const run = (check: Check) =>

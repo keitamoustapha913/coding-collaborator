@@ -56,14 +56,19 @@ export function linkedEvidence(root: string, p: Project, t: Task) {
       setupBudget > 0 &&
       ["node", "python", "command"].includes(e.check.runtime)
     ) {
-      const script = redact(e.check.script, services);
+      const script = redact(e.supplement?.script ?? e.check.script, services);
       setup = script.slice(0, Math.min(1200, setupBudget));
       setupBudget -= setup.length;
       if (setup.length < script.length) setup += "…";
     }
     const source = {
       ...(tools?.length ? { tools } : {}),
-      ...(setup ? { setup } : {}),
+      ...(setup
+        ? {
+            setup,
+            ...(e.supplement ? { setupRuntime: e.supplement.runtime } : {}),
+          }
+        : {}),
       id,
       revision: e.revision,
       snapshot: e.snapshot,

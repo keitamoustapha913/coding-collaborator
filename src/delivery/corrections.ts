@@ -15,6 +15,7 @@ type Entry = {
   check: Check;
   steps?: JourneyStep[];
   extras?: Check[];
+  supplement?: Check;
 };
 type Fix = {
   id: string;
@@ -63,7 +64,15 @@ export function register(p: Project, t: Task) {
   )
     return;
   const k = key(p, t),
-    version = hash(JSON.stringify([k, t.check, steps, t.extraChecks]));
+    version = hash(
+      JSON.stringify([
+        k,
+        t.check,
+        steps,
+        t.extraChecks,
+        ...(t.supplement ? [t.supplement] : []),
+      ]),
+    );
   const registry = (p.registry ??= []);
   if (registry.findLast((x) => x.id === t.id)?.revision !== t.revision)
     registry.push(
@@ -77,6 +86,7 @@ export function register(p: Project, t: Task) {
         check: t.check,
         steps,
         extras: t.extraChecks,
+        supplement: t.supplement,
       }),
     );
   return registry.findLast(

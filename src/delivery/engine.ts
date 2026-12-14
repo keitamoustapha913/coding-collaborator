@@ -1,3 +1,4 @@
+import { suiteRunner } from "./suite-runner.ts";
 import { playWalk, eligible, compactWalk } from "./walkthrough.ts";
 import { fixtureEvidence, recordedActivity } from "./records.ts";
 import { hash as digest } from "./workspace.ts";
@@ -435,6 +436,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
   const local = new AbortController();
   const stop = AbortSignal.any([signal, local.signal]);
   const manager = environment(root, stop);
+  const runSuite = suiteRunner(root, stop);
   function waitForTools(t: Task, reason: string) {
     t.previous = t.stage;
     t.failedAt = t.stage;
@@ -477,7 +479,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
       preEdit:
         ["analyze", "verify", "review", "manager"].includes(stage) ||
         (stage === "edit" && t.finding)
-          ? priorEvidence(root, p, scope(p, t))
+          ? priorEvidence(root, p, scope(p, t), t.id)
           : undefined,
       previousFinding:
         t.finding &&
@@ -798,7 +800,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               task: {
                 id: t.id,
                 title: t.title,
-                writes: t.writes,
+                writes: [fix.path],
                 acceptance: t.acceptance,
                 expected: t.expected,
                 correction: fix.correction,
@@ -1187,34 +1189,44 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           const supplement = t.finding && local?.ok ? local.output : undefined;
           observed = manual
             ? { ok: manual.ok, exit: manual.ok ? 0 : 1, output: manual.output }
-            : opts.verify
-              ? await opts.verify(root, checkScript, stop)
-              : local && !t.finding
-                ? local
-                : viaTools
-                  ? await exercise(
-                      root,
-                      t.readiness,
-                      {
-                        ...handoff({ task: input() }).task,
-                        freshLocalObservations:
-                          supplement && compactWalk(supplement),
-                        escalations: t.escalations,
-                        includeForReplay: replayRequirements(t, p.tasks),
-                      },
-                      stop,
-                      procedure,
-                      pinned
-                        ? undefined
-                        : scenarioImpact(root, p, t, !!saved && !fix),
-                    )
-                  : await execute(
-                      root,
-                      checkScript,
-                      stop,
-                      t.readiness.access,
-                      t.tools,
-                    );
+            : !viaTools && !local && t.suite && !fix
+              ? await runSuite(
+                  t,
+                  checkScript,
+                  (c) =>
+                    opts.verify
+                      ? opts.verify(root, c, stop)
+                      : execute(root, c, stop, t.readiness!.access, t.tools),
+                  label,
+                )
+              : opts.verify
+                ? await opts.verify(root, checkScript, stop)
+                : local && !t.finding
+                  ? local
+                  : viaTools
+                    ? await exercise(
+                        root,
+                        t.readiness,
+                        {
+                          ...handoff({ task: input() }).task,
+                          freshLocalObservations:
+                            supplement && compactWalk(supplement),
+                          escalations: t.escalations,
+                          includeForReplay: replayRequirements(t, p.tasks),
+                        },
+                        stop,
+                        procedure,
+                        pinned
+                          ? undefined
+                          : scenarioImpact(root, p, t, !!saved && !fix),
+                      )
+                    : await execute(
+                        root,
+                        checkScript,
+                        stop,
+                        t.readiness.access,
+                        t.tools,
+                      );
           if (supplement)
             observed = {
               ...observed,
@@ -1432,6 +1444,23 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             "\nObserved: " +
             (observed.output || "No evidence, exit " + observed.exit);
           if (
+            checkScript.runtime === "node" &&
+            !t.failures &&
+            observed.exit === 1 &&
+            /ReferenceError: require is not defined in ES module scope|ERR_AMBIGUOUS_MODULE_SYNTAX/.test(
+              observed.output,
+            )
+          ) {
+            classifyFailure(
+              t,
+              "verification",
+              "The verifier mixes Node module formats. Rewrite the same check using only ES module imports. Preserve all assertions and expected results. " +
+                issue.slice(0, 600),
+            );
+            label(
+              "Retrying a verification script with consistent Node imports",
+            );
+          } else if (
             checkScript.runtime === "node" &&
             t.tools?.some((tool) => tool.startsWith("cmd:")) &&
             /spawn(?:Sync)? [^\n]+ EPERM/.test(observed.output)

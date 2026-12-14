@@ -422,3 +422,9 @@ If the project already has a command that runs a desktop browser journey, show D
 If a task stops for missing local settings that the runner creates itself, you can explain this with `resolve R-001: The test runner supplies TEST_DB, TEST_USER`. Use the actual task ID and only the missing setting names. Keep values private. This correction doesn't grant permissions or mark a check as passed.
 
 See the [Chapter House benchmark](benchmarks/journeys/README.md) for a replayable example with two members and a librarian.
+
+For new plans, the planner and reviewer check whether each browser command starts with disposable local state and fixed inputs. When the plan marks a suite as isolated, separate requirements can share a successful observation within one run. The report names the source task. Each requirement still gets an independent review. The original baseline has its own cache, and the final journey always runs fresh.
+
+Sharing requires matching commands, expected results, tool and permission context, and project source contents. It is disabled for external dependencies, manual checks and correction attempts. For projects over 2,000 visible files or 32 MiB of visible source, Deliberator runs the commands again to avoid repeated whole-project hashing. Leave isolation off for suites that depend on changing data, hidden files, build output or shared accounts.
+
+If a disposable server reports a busy port, Deliberator can retry the isolated command once. A generated Node check that mixes module formats goes back to the verifier for a rewrite. A reviewer can also point to a unique fragment in one previously changed file of a multi-file task. This keeps the edit focused while preserving the original acceptance checks and review.

@@ -132,7 +132,12 @@ export function browserPolicy(documents: string, feedback: string[]) {
 
 type Invocation = { argv: string[]; stdout: string };
 export type BrowserPlan = {
-  suites?: { tasks: string[]; before: Invocation[]; checks: Invocation[] }[];
+  suites?: {
+    isolated?: boolean;
+    tasks: string[];
+    before: Invocation[];
+    checks: Invocation[];
+  }[];
   staticEntry: string;
   manualTasks: string[];
   mobileTasks: string[];
@@ -197,6 +202,7 @@ export function arrangeBrowsers(
         return check;
       };
       t.suite = {
+        isolated: suite.isolated === true,
         check: commands(suite.checks),
         before:
           suite.before.length && t.origin === "planned"

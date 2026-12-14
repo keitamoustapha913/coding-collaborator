@@ -53,3 +53,16 @@ This was an assisted debugging run. Deliberator changed between attempts and dur
 The UI task alone used 448,368 tokens over 29 calls. The evidence log records 22 browser command executions across three variants including retries. The scope verifier also had to recover from incorrect newline handling and a JavaScript module mismatch. A useful next experiment is to reuse successful results for identical commands on the same revision and environment where isolation permits, while keeping independent review and a fresh final journey.
 
 The completed patch passed a separate fresh installation and replay. These are different applications and single samples. The result shows working cross-role behaviour at small scale. It cannot establish performance in a large production repository.
+
+## Isolated command replay
+
+A follow-up check used the patched Chapter House app, installed dependencies from the benchmark, the Codex workspace command runner and real Chrome. The following overlapping assignments were chosen to measure sharing. Each group used the same approved local permissions and expected exact stdout.
+
+| Group | Requested checks | Fresh commands | Shared results |
+|---|---|---:|---:|
+| A | Atlas, Atlas Cancel | 2 | 0 |
+| B | Atlas Cancel, Birch Cancel | 1 | 1 |
+| C | Atlas, Atlas Cancel, Birch Cancel | 0 | 3 |
+| FINAL | Atlas, Atlas Cancel, Birch Cancel | 3 | 0 |
+
+All checks passed with six executions for ten requests. This controlled replay measures command reuse only. It does not measure overall AI cost, speed or autonomy. The earlier live run used different task assignments.

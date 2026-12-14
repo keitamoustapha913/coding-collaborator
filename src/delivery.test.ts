@@ -3732,3 +3732,254 @@ test("explicit original browser commands run once with approved local services e
   assert.equal(p.baseline["R-001"].status, "unverified");
   assert.equal(p.baseline["R-002"].status, "unverified");
 });
+
+test("isolated suite shares overlapping observations but runs FINAL and repairs fresh", async (t) => {
+  const { root, prepare, opts } = setup(t, 2);
+  const { suiteRunner } = await import("./delivery/suite-runner.ts");
+  const [a, b, final] = (await prepare()).tasks;
+  const runner = suiteRunner(root, opts.signal);
+  const make = (...args: string[]) => ({
+    runtime: "command" as const,
+    script: JSON.stringify(
+      args.map((name) => ({ argv: ["node", name], stdout: "ok" })),
+    ),
+  });
+  for (const task of [a, b, final]) {
+    task.suite = { isolated: true, check: make("first") };
+    task.tools = ["cmd:node"];
+    task.readiness = {
+      available: [],
+      missing: [],
+      access: {
+        available: [],
+        approval: [],
+        authorized: true,
+        missing: [],
+        unconfirmed: [],
+      },
+    };
+  }
+  const logs: string[] = [];
+  let calls = 0;
+  const exec = async () => {
+    calls++;
+    return pass();
+  };
+  const go = (x: typeof a) =>
+    runner(x, x.suite!.check, exec, (m) => logs.push(m));
+  const [, shared] = await Promise.all([go(a), go(b)]);
+  assert.match(shared.output, /Shared observation from R-001/);
+  assert.equal(calls, 1);
+  b.suite!.check = make("first", "second");
+  await go(b);
+  assert.equal(calls, 2);
+  await go(final);
+  assert.equal(calls, 3);
+  writeFileSync(join(root, "unrelated.ts"), "changed");
+  await go(a);
+  assert.equal(calls, 4);
+  b.finding = "repair";
+  await go(b);
+  assert.equal(calls, 6);
+  delete b.finding;
+  b.suite!.check = make("first");
+  b.readiness!.access!.profile = "workspace";
+  await go(b);
+  assert.equal(calls, 7);
+  a.suite!.isolated = false;
+  await go(a);
+  assert.equal(calls, 8);
+  assert.equal(logs.length, 2);
+});
+
+test("isolated suite retries a busy port once and never shares failure or bypasses permission gates", async (t) => {
+  const { root, prepare, opts } = setup(t, 2);
+  const { suiteRunner } = await import("./delivery/suite-runner.ts");
+  const [a, b] = (await prepare()).tasks;
+  const runner = suiteRunner(root, opts.signal);
+  const check = {
+    runtime: "command" as const,
+    script: JSON.stringify([{ argv: ["node", "check"], stdout: "ok" }]),
+  };
+  for (const task of [a, b]) {
+    task.suite = { isolated: true, check };
+    task.tools = ["cmd:node"];
+    task.readiness = {
+      available: [],
+      missing: [],
+      access: {
+        available: [],
+        approval: [],
+        authorized: true,
+        missing: [],
+        unconfirmed: [],
+      },
+    };
+  }
+  let calls = 0;
+  const fail = async () => {
+    calls++;
+    return { ok: false, exit: 1, output: "EADDRINUSE" };
+  };
+  assert.equal((await runner(a, check, fail, noop)).ok, false);
+  assert.equal(calls, 2);
+  assert.equal(
+    (
+      await runner(
+        b,
+        check,
+        async () =>
+          ++calls === 3
+            ? {
+                ok: false,
+                exit: 1,
+                output: "[Errno 98] Address already in use",
+              }
+            : pass(),
+        noop,
+      )
+    ).ok,
+    true,
+  );
+  assert.equal(calls, 4);
+  a.permissions = ["local-server"];
+  await runner(a, check, fail, noop);
+  assert.equal(calls, 5);
+  a.permissions = [];
+  await runner(
+    a,
+    check,
+    async () => {
+      throw Error("unexpected execution");
+    },
+    noop,
+  );
+});
+
+test("one-file repair within a multi-file local suite requires a changed file and a certain diagnosis", async (t) => {
+  const { root, prepare } = setup(t, 1);
+  const { localRepair } = await import("./delivery/repairs.ts");
+  const [x] = (await prepare()).tasks;
+  x.stage = "edit";
+  x.failures = 1;
+  x.writes = ["a.ts", "b.ts"];
+  x.changes = ["a.ts"];
+  x.permissions = ["local-server"];
+  x.approvedPermissions = ["local-server"];
+  x.suite = { check: { runtime: "command", script: "[]" } };
+  for (const path of x.writes) writeFileSync(join(root, path), "old");
+  const r = {
+    approved: false,
+    failure: "product",
+    correction: "adjust",
+    repair: {
+      complexity: "local",
+      path: "a.ts",
+      anchor: "old",
+      replacement: "new",
+    },
+  };
+  assert.equal(localRepair(root, x, r)?.replacement, "new");
+  assert.equal(
+    localRepair(root, { ...x, approvedPermissions: [] }, r),
+    undefined,
+  );
+  assert.equal(
+    localRepair(root, { ...x, permissions: ["external-network"] }, r),
+    undefined,
+  );
+  assert.equal(localRepair(root, x, { ...r, uncertain: true }), undefined);
+  assert.equal(
+    localRepair(root, { ...x, title: "Change payment authorization" }, r),
+    undefined,
+  );
+  r.repair.path = "b.ts";
+  assert.equal(localRepair(root, x, r), undefined);
+});
+
+test("a Node module mismatch goes directly to the verifier once, without a new edit", async (t) => {
+  const { s, prepare, opts, ask } = setup(t, 1);
+  const p = await prepare();
+  p.status = "running";
+  let scripts = 0,
+    editors = 0,
+    reviews = 0;
+  await run(s, p, {
+    ...opts,
+    ask: async (role, input: any, signal) => {
+      if (input.task?.id === "R-001") {
+        if (role === "implementer") editors++;
+        if (role === "reviewer") reviews++;
+        if (role === "verifier" && ++scripts === 1)
+          return {
+            runtime: "node",
+            script: "import fs from 'node:fs'; require('./R-001.js')",
+          };
+      }
+      return ask(role, input, signal);
+    },
+  });
+  assert.equal(p.status, "complete");
+  assert.equal(editors, 1);
+  assert.equal(scripts, 2);
+  assert.equal(reviews, 1);
+  assert.match(p.evidence[0].observation.output, /require is not defined/);
+  assert.equal(p.evidence[1].observation.ok, true);
+});
+
+test("delivery reviews every shared observation and runs the final command independently", async (t) => {
+  const { s, prepare, opts, calls } = setup(t, 2);
+  const p = await prepare();
+  p.status = "running";
+  for (const x of p.tasks) {
+    x.stage = "verify";
+    x.tools = ["cmd:node"];
+    x.suite = {
+      isolated: true,
+      check: {
+        runtime: "command",
+        script: JSON.stringify([{ argv: ["node", "check.js"], stdout: "ok" }]),
+      },
+    };
+  }
+  let executions = 0;
+  await run(s, p, {
+    ...opts,
+    verify: async () => {
+      executions++;
+      return pass();
+    },
+  });
+  assert.equal(p.status, "complete");
+  assert.equal(executions, 2);
+  assert.equal(p.evidence.length, 3);
+  assert.match(
+    p.evidence[1].observation.output,
+    /Shared observation from R-001/,
+  );
+  assert.doesNotMatch(p.evidence[2].observation.output, /Shared observation/);
+  assert.deepEqual(
+    calls.filter((c) => c.startsWith("reviewer ")),
+    ["reviewer R-001", "reviewer R-002", "reviewer FINAL"],
+  );
+});
+
+test("the correct original observation survives the six-result handoff limit", async (t) => {
+  const { root, prepare } = setup(t, 1);
+  const p = await prepare();
+  const { priorEvidence } = await import("./delivery/baseline.ts");
+  p.baseline = Object.fromEntries(
+    Array.from({ length: 8 }, (_, i) => [
+      "task" + i,
+      {
+        files: ["common.ts"],
+        snapshot: "v",
+        status: "observed",
+        evidence: "original " + i,
+      },
+    ]),
+  );
+  const result = priorEvidence(root, p, ["common.ts"], "task7");
+  assert.equal(result?.observed.length, 6);
+  assert.equal(result?.observed[0].result, "original 7");
+});

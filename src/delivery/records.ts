@@ -114,6 +114,9 @@ export function environmentPlan(
           ? "Manual browser"
           : t.suite
             ? "Project browser commands · " +
+              (t.suite.isolated
+                ? "isolated, matching observations may be shared before FINAL · "
+                : "") +
               [t.suite.before, t.suite.check]
                 .filter(Boolean)
                 .map((c) =>

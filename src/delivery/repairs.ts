@@ -1,3 +1,5 @@
+import { specialistReview } from "../routing.ts";
+import { localSuite } from "./suite-runner.ts";
 import { estimate, type readings } from "../usage.ts";
 import type { Task } from "./graph.ts";
 import { content, signature } from "./workspace.ts";
@@ -15,10 +17,20 @@ export function localRepair(root: string, t: Task, result: any) {
     t.origin !== "planned" ||
     t.specialistReview ||
     t.manualBrowser ||
-    t.services?.length ||
-    t.permissions?.length ||
-    t.writes.length !== 1 ||
-    r.path !== t.writes[0] ||
+    ((t.services?.length || t.permissions?.length) && !localSuite(t)) ||
+    !t.writes.includes(r.path) ||
+    (t.writes.length > 1 &&
+      (result.approved !== false || !t.changes?.includes(r.path))) ||
+    // Relax structural flags only. Sensitive work still needs investigation.
+    ((t.writes.length > 1 || t.permissions?.length || t.services?.length) &&
+      specialistReview({
+        ...t,
+        writes: [r.path],
+        integration: undefined,
+        failures: 0,
+        permissions: [],
+        services: [],
+      })) ||
     !r.anchor?.trim() ||
     r.anchor.length > 1200
   )

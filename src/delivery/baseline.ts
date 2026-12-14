@@ -1,3 +1,4 @@
+import { suiteRunner } from "./suite-runner.ts";
 import { play, eligible } from "./walkthrough.ts";
 import { fixtureEvidence } from "./records.ts";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -115,6 +116,7 @@ export async function captureBaselines(
   if (p.status !== "running" || p.reviewIssue)
     throw Error("Approve the plan before baseline checks.");
   const manager = environment(root, signal);
+  const originals = suiteRunner(root, signal);
   const walks = new Map<string, Observation>();
   for (const t of p.tasks) {
     const b = p.baseline?.[t.id];
@@ -200,12 +202,26 @@ export async function captureBaselines(
         async () => {
           if (approvedSuite && suite && r.access?.authorized) {
             nativeCheck(suite, t.tools);
-            const key = JSON.stringify([suite.script, t.permissions]);
+            const run = (check: Check) =>
+              verify
+                ? verify(root, check, signal)
+                : execute(root, check, signal, r.access, t.tools);
+            if (t.suite?.isolated !== undefined)
+              return originals(
+                { ...t, readiness: r, suite: { ...t.suite, check: suite } },
+                suite,
+                run,
+                (msg) => notify(t.id + " · Original · " + msg),
+              );
+            const key = JSON.stringify([
+              suite.script,
+              t.permissions,
+              t.tools,
+              r.access,
+            ]);
             const prior = walks.get(key);
             if (prior) return prior;
-            const result = verify
-              ? await verify(root, suite, signal)
-              : await execute(root, suite, signal, r.access, t.tools);
+            const result = await run(suite);
             if (result.ok) walks.set(key, result);
             return result;
           }
@@ -300,7 +316,12 @@ export async function captureBaselines(
 
 // Restrict the handoff to requested paths and bounded evidence. The first
 // backup found need not be the original after a correction. Match by digest.
-export function priorEvidence(root: string, p: Project, paths: string[]) {
+export function priorEvidence(
+  root: string,
+  p: Project,
+  paths: string[],
+  preferred?: string,
+) {
   if (!p.baseline) return;
   const selected = new Set(paths);
   const observed = Object.entries(p.baseline)
@@ -308,6 +329,9 @@ export function priorEvidence(root: string, p: Project, paths: string[]) {
       ([, b]) =>
         b.status === "observed" && b.files.some((f) => selected.has(f)),
     )
+    // A broad shared file can otherwise push the task's own original
+    // observation beyond the handoff limit.
+    .sort(([a], [b]) => Number(b === preferred) - Number(a === preferred))
     .slice(0, 6)
     // Only observed checks have both ok=true and exit=0, including
     // older saved plans that did not print the status in the transcript.

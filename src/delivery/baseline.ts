@@ -37,7 +37,8 @@ export function baselinePlan(root: string, tasks: Task[], existing: string[]) {
     );
     if (
       !files.length ||
-      !t.acceptance?.preserve.length ||
+      !t.acceptance ||
+      (!t.acceptance.preserve.length && !t.suite?.before) ||
       t.origin !== "planned"
     )
       continue;
@@ -131,9 +132,21 @@ export async function captureBaselines(
         throw Error(
           "Implementation already started. The original workspace is no longer available.",
         );
+      const suite = t.suite?.before;
+      const approvedSuite =
+        suite &&
+        suite.runtime === "command" &&
+        !t.permissions?.includes("external-network") &&
+        (t.permissions ?? []).every((x) => t.approvedPermissions?.includes(x));
       if (
         t.manualBrowser ||
         (t.services?.length &&
+          !(
+            approvedSuite &&
+            t.services.every(
+              (s) => !s.remote && !s.credentials.length && !s.settings.length,
+            )
+          ) &&
           !(
             t.tools?.includes("browser") &&
             localPage(process.env.DELIBERATOR_PREVIEW_URL ?? "") &&
@@ -148,7 +161,7 @@ export async function captureBaselines(
           )) ||
         (!eligible(t) &&
           t.tools?.some((x) => x.startsWith("mcp:") || x.startsWith("env:"))) ||
-        t.permissions?.length
+        (t.permissions?.length && !approvedSuite)
       )
         throw Error(
           "Manual, external or elevated checks need separate observation.",
@@ -158,7 +171,7 @@ export async function captureBaselines(
       const r = await manager.inspect(t.tools ?? [], {
         approvedPermissions: t.approvedPermissions ?? [],
         previewEntry: t.previewEntry,
-        permissions: [],
+        permissions: approvedSuite ? t.permissions : [],
         writes: [],
       });
       if (
@@ -185,6 +198,17 @@ export async function captureBaselines(
           revision: t.revision,
         },
         async () => {
+          if (approvedSuite && suite && r.access?.authorized) {
+            nativeCheck(suite, t.tools);
+            const key = JSON.stringify([suite.script, t.permissions]);
+            const prior = walks.get(key);
+            if (prior) return prior;
+            const result = verify
+              ? await verify(root, suite, signal)
+              : await execute(root, suite, signal, r.access, t.tools);
+            if (result.ok) walks.set(key, result);
+            return result;
+          }
           if (t.tools?.includes("browser")) {
             if (
               !r.access?.authorized ||

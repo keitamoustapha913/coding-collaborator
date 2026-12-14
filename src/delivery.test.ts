@@ -3665,3 +3665,70 @@ test("autonomous mode reports interruptions separately from initial approval", a
     /autonomous mode\nAfter authorization · Stops for blockers 1 · Clarifications 1 · Extra permission grants 1 · Manual result entries 0/,
   );
 });
+
+test("explicit original browser commands run once with approved local services even without separate preservation examples", async (t) => {
+  const { root, prepare, assignments, opts } = setup(t, 2);
+  for (const a of assignments)
+    writeFileSync(join(root, a.writes[0]), "original");
+  const p = await prepare();
+  p.status = "running";
+  p.mode = "autonomous";
+  const { baselinePlan, captureBaselines } =
+    await import("./delivery/baseline.ts");
+  for (const x of p.tasks.slice(0, 2)) {
+    x.tools = ["cmd:node"];
+    x.permissions = ["workspace-write"];
+    x.approvedPermissions = ["workspace-write"];
+    x.services = [
+      {
+        name: "Local database",
+        credentials: [],
+        settings: [],
+        remote: false,
+        optional: false,
+      },
+    ];
+    x.acceptance!.preserve = [];
+    const check = {
+      runtime: "command" as const,
+      script: JSON.stringify([{ argv: ["node", "check.js"], stdout: "ok" }]),
+    };
+    x.suite = { before: check, check };
+  }
+  p.baseline = baselinePlan(
+    root,
+    p.tasks,
+    assignments.flatMap((a) => a.writes),
+  );
+  let runs = 0;
+  const capture = () =>
+    captureBaselines(
+      root,
+      p,
+      async () => {
+        throw Error("unexpected model call");
+      },
+      opts.signal,
+      noop,
+      noop,
+      async () => {
+        runs++;
+        return { ok: true, exit: 0, output: "original" };
+      },
+    );
+  await capture();
+  assert.equal(runs, 1);
+  assert.equal(p.baseline["R-001"].status, "observed");
+  assert.equal(p.baseline["R-002"].status, "observed");
+  p.baseline = baselinePlan(
+    root,
+    p.tasks,
+    assignments.flatMap((a) => a.writes),
+  );
+  p.tasks[0].approvedPermissions = [];
+  p.tasks[1].services![0].remote = true;
+  await capture();
+  assert.equal(runs, 1);
+  assert.equal(p.baseline["R-001"].status, "unverified");
+  assert.equal(p.baseline["R-002"].status, "unverified");
+});

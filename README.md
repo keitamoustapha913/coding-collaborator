@@ -414,3 +414,11 @@ Say **skip section** to leave unanswered questions open and continue, or **skip 
 You get one question at a time about what should change and what should keep working. You can ask what Deliberator found, request an explanation, correct a restatement or say **back to discussion**. Say **skip discovery** to review what's already recorded. **/resume** restores the pending question. No additional slash command is needed.
 
 Confirmed changes and preservation constraints become session notes linked to the original answers. Both documents must cite those commitments. Review the recap before approving the documents. Preview labels and code clues cannot establish working behaviour. The later implementation baseline and independent verification still require observations.
+
+### Existing browser test suites
+
+If the project already has a command that runs a desktop browser journey, show Deliberator the command and its expected output during planning. Review which outcomes it covers, what should run before edits and which checks belong in the final journey. A project runner can start its own server and create its own test users. A separate public preview can still help during discovery.
+
+If a task stops for missing local settings that the runner creates itself, you can explain this with `resolve R-001: The test runner supplies TEST_DB, TEST_USER`. Use the actual task ID and only the missing setting names. Keep values private. This correction doesn't grant permissions or mark a check as passed.
+
+See the [Chapter House benchmark](benchmarks/journeys/README.md) for a replayable example with two members and a librarian.

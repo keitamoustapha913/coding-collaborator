@@ -22,6 +22,7 @@ export type Assignment = {
   permissions?: Permission[];
 };
 export type Task = Assignment & {
+  suite?: { before?: Check; check: Check };
   walk?: import("./walkthrough.ts").Walk;
   previousDirections?: { revision: number; action: string; reason: string }[];
   retryAlert?: ReturnType<typeof import("./efficiency.ts").retryAlert>;

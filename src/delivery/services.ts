@@ -212,3 +212,37 @@ export function redact(text: string, services: Service[]) {
   }
   return text;
 }
+
+// A self-contained browser runner can create its own local test data. Only
+// explicit user confirmation can reclassify listed missing names. A passing
+// observation still requires a successful execution and review.
+export function confirmRunnerSettings(
+  t: import("./graph.ts").Task,
+  text: string,
+) {
+  if (!t.suite || !t.waitingForTools || t.stage !== "blocked") return false;
+  const match =
+    /^(?:the )?(?:test )?runner (?:supplies|provides|creates) (?:these settings: )?([a-zA-Z0-9_, ]+)\.?$/i.exec(
+      text.split(" Confirmed meaning — ", 1)[0].trim(),
+    );
+  if (!match) return false;
+  const supplied = names(match[1].split(/[, ]+/).filter(Boolean));
+  const missing = new Set(
+    t.readiness?.services?.filter((s) => !s.remote).flatMap((s) => s.missing),
+  );
+  if (
+    !supplied.length ||
+    supplied.some((k) => !missing.has(k) || t.tools?.includes("env:" + k))
+  )
+    throw Error("List only missing local runner settings by name.");
+  t.services = t.services?.map((s) =>
+    s.remote
+      ? s
+      : {
+          ...s,
+          settings: s.settings.filter((k) => !supplied.includes(k)),
+          credentials: s.credentials.filter((k) => !supplied.includes(k)),
+        },
+  );
+  return true;
+}

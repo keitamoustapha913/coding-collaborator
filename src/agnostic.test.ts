@@ -351,3 +351,183 @@ test("loopback previews do not request external access on their own", async () =
     ["external-network"],
   );
 });
+
+test("declared project browser commands own TSX verification and the fresh final run", async (t) => {
+  const { root } = fixture(t);
+  const { arrangeBrowsers } = await import("./delivery/browser-plan.ts");
+  const { task } = await import("./delivery/graph.ts");
+  const build = (id: string) =>
+    task(
+      {
+        id,
+        tools: ["cmd:node"],
+        depends: [],
+        reads: [],
+        writes: id === "FINAL" ? [] : ["ui.tsx"],
+        title: id,
+      },
+      id,
+      "Inspect pending entries",
+      "Only matching rows",
+      id === "FINAL" ? "integration" : "planned",
+    );
+  const plan = {
+    staticEntry: "",
+    manualTasks: [],
+    mobileTasks: [],
+    suites: [
+      {
+        tasks: ["A", "FINAL"],
+        before: [{ argv: ["node", "original.mjs"], stdout: "ok\n" }],
+        checks: [{ argv: ["node", "real.mjs"], stdout: "passed\n" }],
+      },
+    ],
+  };
+  const a = build("A"),
+    final = build("FINAL");
+  assert.deepEqual(arrangeBrowsers(root, [a, final], plan, []), []);
+  assert.equal(webTask(a.writes, a), false);
+  assert.ok(a.suite?.before);
+  assert.equal(final.suite?.before, undefined);
+  assert.deepEqual(nativeCheck(final.suite!.check, final.tools)?.[0].argv, [
+    "node",
+    "real.mjs",
+  ]);
+  const noSuite = build("A");
+  arrangeBrowsers(root, [noSuite], undefined, []);
+  assert.equal(webTask(noSuite.writes, noSuite), true);
+  assert.throws(() =>
+    arrangeBrowsers(
+      root,
+      [build("A"), build("FINAL")],
+      { ...plan, manualTasks: ["A"] },
+      [],
+    ),
+  );
+  plan.suites[0].checks[0].argv[0] = "unplanned";
+  assert.throws(
+    () => arrangeBrowsers(root, [build("A"), build("FINAL")], plan, []),
+    /declared/,
+  );
+});
+test("approved workspace checks have disposable local temp folders even after failure", async (t) => {
+  const { root } = fixture(t);
+  const { readdirSync } = await import("node:fs");
+  const before = readdirSync(root);
+  for (const exit of [0, 1]) {
+    const r = await execute(
+      root,
+      {
+        runtime: "node",
+        script:
+          "const dir=require('node:os').tmpdir();require('node:fs').writeFileSync(require('node:path').join(dir,'marker'),'x');console.log(dir);process.exit(" +
+          exit +
+          ")",
+      },
+      signal,
+      {
+        available: [],
+        authorized: true,
+        requested: ["workspace-write"],
+        pending: [],
+        approval: [],
+        missing: [],
+        unconfirmed: [],
+        profile: "workspace",
+      },
+    );
+    assert.equal(r.exit, exit, r.output);
+    assert.ok(r.output.startsWith(join(root, ".deliberator-check-")), r.output);
+    assert.deepEqual(readdirSync(root), before);
+  }
+});
+test("an excluded filename inferred from a standard module does not abort import tracking", async (t) => {
+  const { root, put } = fixture(t);
+  const { safePath, importCandidates } =
+    await import("./delivery/workspace.ts");
+  const source = "from secrets import token_bytes\nfrom .catalog import books";
+  put("api/main.py", source);
+  put("api/catalog.py", "");
+  put("api/secrets.py", "excluded");
+  assert.ok(
+    !importCandidates("api/main.py", source).flat().includes("api/secrets.py"),
+  );
+  assert.deepEqual(imports(root, ["api/main.py"]), ["api/catalog.py"]);
+  assert.throws(() => safePath(root, "api/secrets.py"), /scope/);
+});
+test("only operator-confirmed local runner settings leave the missing list", async () => {
+  const { confirmRunnerSettings } = await import("./delivery/services.ts");
+  const local = {
+    name: "Runner",
+    remote: false,
+    optional: false,
+    settings: ["DATA", "URL"],
+    credentials: [],
+  };
+  const t = {
+    stage: "blocked",
+    waitingForTools: true,
+    suite: { check: { runtime: "command", script: "[]" } },
+    services: [local, { ...local, remote: true }],
+    readiness: { services: [{ ...local, missing: ["DATA", "URL"] }] },
+  } as unknown as import("./delivery/graph.ts").Task;
+  assert.ok(
+    !confirmRunnerSettings({ ...t, suite: undefined }, "Runner supplies DATA"),
+  );
+  assert.throws(() => confirmRunnerSettings(t, "Runner supplies MISSING"));
+  assert.throws(() =>
+    confirmRunnerSettings(
+      { ...t, tools: ["env:DATA"] },
+      "Runner supplies DATA",
+    ),
+  );
+  assert.ok(
+    confirmRunnerSettings(
+      t,
+      "The test runner supplies DATA. Confirmed meaning — The test runner supplies DATA and URL.",
+    ),
+  );
+  assert.deepEqual(
+    t.services!.map((s) => s.settings),
+    [["URL"], ["DATA", "URL"]],
+  );
+  assert.equal(t.stage, "blocked");
+});
+test("an integration repair can omit completed files without extending the approved set", async () => {
+  const { validateIntegrationBrief } = await import("./delivery/engine.ts");
+  const task = {
+    writes: ["client", "page"],
+    changes: ["client"],
+    finding: "Change only the page",
+  };
+  const brief = {
+    steps: [
+      { path: "page", anchor: "name", change: "Keep the button name stable" },
+    ],
+    preserve: "other actions",
+    checks: "check the accessible name",
+    snapshot: "current",
+    interfaces: "client",
+  };
+  validateIntegrationBrief(task, brief);
+  assert.throws(
+    () => validateIntegrationBrief({ ...task, changes: [] }, brief),
+    /client/,
+  );
+  assert.throws(
+    () => validateIntegrationBrief({ ...task, finding: undefined }, brief),
+    /client/,
+  );
+  assert.throws(
+    () =>
+      validateIntegrationBrief(task, {
+        ...brief,
+        steps: [{ ...brief.steps[0], path: "backend" }],
+      }),
+    /inside/,
+  );
+  assert.throws(
+    () => validateIntegrationBrief(task, { ...brief, steps: [] }),
+    /steps/,
+  );
+});

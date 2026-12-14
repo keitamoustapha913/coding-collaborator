@@ -198,6 +198,34 @@ export function repeatProcedure(t: Task, tasks: Task[]) {
   )
     return prior.observation.journey;
 }
+export function validateIntegrationBrief(
+  t: Pick<Task, "writes" | "changes" | "finding">,
+  b: Task["integrationBrief"],
+) {
+  if (
+    !b?.steps?.length ||
+    !b.interfaces?.trim() ||
+    !b.preserve?.trim() ||
+    !b.checks?.trim()
+  )
+    throw Error(
+      "Integration brief needs interfaces, steps, preservation and checks.",
+    );
+  for (const step of b.steps) {
+    if (!t.writes.includes(step.path))
+      throw Error("Integration steps must stay inside " + t.writes.join(", "));
+    if (!step.anchor.trim() || !step.change.trim())
+      throw Error("Provide an anchor and a precise change for " + step.path);
+  }
+  const missing = t.writes.filter(
+    (path) =>
+      !b.steps.some((s) => s.path === path) &&
+      !(t.finding && t.changes?.includes(path)),
+  );
+  if (missing.length)
+    throw Error("Missing integration steps for " + missing.join(", "));
+}
+
 function correction(t: Task, issue: string) {
   t.finding = issue;
   if (++t.failures > 2 || t.origin === "integration") {
@@ -243,12 +271,16 @@ function context(p: Project, t: Task) {
       })),
     analysis: t.analysis,
     manualBrowser: t.manualBrowser,
+    projectBrowserSuite: t.suite
+      ? "Approved real browser command suite. No preview interaction needed."
+      : undefined,
     previewEntry: t.previewEntry,
     tools: t.tools,
     services: t.services,
     permissions: t.permissions,
     verification: t.readiness,
     correction: t.finding,
+    previouslyChanged: t.finding ? t.changes : undefined,
     clarification: t.clarification,
     reason: t.reason,
     ...(t.origin === "integration"
@@ -675,22 +707,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
 
         if (transfer) {
           const b: NonNullable<Task["integrationBrief"]> = info.brief;
-          if (
-            !b?.steps?.length ||
-            !b.interfaces?.trim() ||
-            !b.preserve?.trim() ||
-            !b.checks?.trim() ||
-            b.steps.some(
-              (x) =>
-                !t.writes.includes(x.path) ||
-                !x.anchor.trim() ||
-                !x.change.trim(),
-            ) ||
-            t.writes.some((path) => !b.steps.some((x) => x.path === path))
-          )
-            throw Error(
-              "Incomplete integration brief or change outside assigned files",
-            );
+          validateIntegrationBrief(t, b);
           t.integrationBrief = { ...b, snapshot: start };
         }
         t.services = mergeServices(t.services, info.services);
@@ -700,7 +717,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           info.tools,
           webTask(t.writes, t) ? ["browser"] : [],
         );
-        if (t.manualBrowser) t.tools = t.tools.filter((n) => n !== "browser");
+        if (t.manualBrowser || t.suite)
+          t.tools = t.tools.filter((n) => n !== "browser");
         t.readiness = await inspect(t.tools);
         if (!fresh()) return;
         t.stage = t.writes.length ? "edit" : "verify";
@@ -892,8 +910,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             after: e.after.slice(0, 6000),
           }),
         );
-        t.imported = imports(root, paths(t));
         t.changes = [...new Set([...(t.changes || []), ...changed])];
+        t.imported = imports(root, paths(t));
         label("Updated " + changed.join(", "));
         const direct = p.tasks.filter(
           (x) => x === t || watched(x).some((path) => changed.includes(path)),
@@ -910,7 +928,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
       if (stage === "verify") {
         const browser =
           webTask(t.writes, t) ||
-          (t.origin === "integration" &&
+          (!t.suite &&
+            t.origin === "integration" &&
             p.tasks.some((x) => x.tools?.includes("browser")));
         t.tools = needs(t.tools, browser ? ["browser"] : []);
         const viaTools =
@@ -987,6 +1006,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             " fail <observations>”.";
           return;
         }
+        if (t.suite && !t.check && !t.finding && !fix)
+          t.check = structuredClone(t.suite.check);
         if (prior && !viaTools && !manual && !t.check)
           t.check = structuredClone(prior.check);
         const checkScript: Check = manual

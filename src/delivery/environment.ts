@@ -15,7 +15,7 @@ import {
   type Access,
 } from "./permissions.ts";
 import { preview, localPage } from "./preview.ts";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -67,9 +67,16 @@ export function needs(...lists: (string[] | undefined)[]) {
 }
 export function webTask(
   paths: string[],
-  task?: { tools?: string[]; action: string; expected: string },
+  task?: {
+    tools?: string[];
+    action: string;
+    expected: string;
+    suite?: unknown;
+  },
 ) {
   if (task?.tools?.includes("browser")) return true;
+  if (task?.suite && task.tools?.some((x) => x.startsWith("cmd:")))
+    return false;
   // JSX, templates and styles can belong to non-web products as well.
   const goal = task?.action + " " + task?.expected;
   if (
@@ -315,64 +322,85 @@ export async function execute(
             check.script,
           ]
         : ["python3", "-B", "-c", check.script];
-    const result = await appServer(root, executionFlags(access), signal, (r) =>
-      r("command/exec", {
-        command,
-        cwd: root,
-        timeoutMs: 60000,
-        outputBytesCap: 8192,
-        env: {
-          PATH: [
-            dirname(process.execPath),
-            join(root, "node_modules", ".bin"),
-            process.env.PATH,
-          ].join(delimiter),
-        },
-      }),
-    );
-    const output = [result.stdout, result.stderr]
-      .filter(Boolean)
-      .join("\n")
-      .trim();
-    if (
-      result.exitCode !== 0 &&
-      (/ModuleNotFoundError: No module named|spawn(?:Sync)? .* ENOENT|Cannot find (?:package|module) ['"][@a-zA-Z]|command not found|Permission denied|operation not permitted/i.test(
-        output,
-      ) ||
-        [126, 127].includes(result.exitCode))
-    )
-      return { ok: false, exit: null, output };
-    if (native) {
-      const matches =
-        result.exitCode === native.exit &&
-        (!native.stderrIncludes ||
-          result.stderr.includes(native.stderrIncludes)) &&
-        result.stdout === native.stdout;
+    // A project browser suite may have a writable workspace but a read-only
+    // system temp directory. Keep transient profiles under the granted root.
+    const scratch =
+      access?.authorized &&
+      access.requested?.includes("workspace-write") &&
+      !access.pending?.length &&
+      !access.missing.length
+        ? mkdtempSync(join(root, ".deliberator-check-"))
+        : undefined;
+    try {
+      const result = await appServer(
+        root,
+        executionFlags(access),
+        signal,
+        (r) =>
+          r("command/exec", {
+            command,
+            cwd: root,
+            timeoutMs: 60000,
+            outputBytesCap: 8192,
+            env: {
+              ...(scratch
+                ? { TMPDIR: scratch, TEMP: scratch, TMP: scratch }
+                : {}),
+              PATH: [
+                dirname(process.execPath),
+                join(root, "node_modules", ".bin"),
+                process.env.PATH,
+              ].join(delimiter),
+            },
+          }),
+      );
+      const output = [result.stdout, result.stderr]
+        .filter(Boolean)
+        .join("\n")
+        .trim();
+      if (
+        result.exitCode !== 0 &&
+        (/ModuleNotFoundError: No module named|spawn(?:Sync)? .* ENOENT|Cannot find (?:package|module) ['"][@a-zA-Z]|command not found|Permission denied|operation not permitted/i.test(
+          output,
+        ) ||
+          [126, 127].includes(result.exitCode))
+      )
+        return { ok: false, exit: null, output };
+      if (native) {
+        const matches =
+          result.exitCode === native.exit &&
+          (!native.stderrIncludes ||
+            result.stderr.includes(native.stderrIncludes)) &&
+          result.stdout === native.stdout;
+        return {
+          ok: matches,
+          exit: result.exitCode,
+          output:
+            "Ran " +
+            JSON.stringify(native.argv) +
+            " · exit " +
+            result.exitCode +
+            "\nObserved output · " +
+            JSON.stringify(result.stdout) +
+            "\nExpected output · " +
+            JSON.stringify(native.stdout) +
+            (result.stderr ? "\n" + result.stderr : ""),
+        };
+      }
       return {
-        ok: matches,
+        ok:
+          result.exitCode === 0 &&
+          !(
+            check.runtime === "node" &&
+            /spawn(?:Sync)? [^\n]+ EPERM/.test(output)
+          ),
+        output,
         exit: result.exitCode,
-        output:
-          "Ran " +
-          JSON.stringify(native.argv) +
-          " · exit " +
-          result.exitCode +
-          "\nObserved output · " +
-          JSON.stringify(result.stdout) +
-          "\nExpected output · " +
-          JSON.stringify(native.stdout) +
-          (result.stderr ? "\n" + result.stderr : ""),
+        invocation: { cwd: "project root", argv: command.slice(0, -1) },
       };
+    } finally {
+      if (scratch) rmSync(scratch, { recursive: true, force: true });
     }
-    return {
-      ok:
-        result.exitCode === 0 &&
-        !(
-          check.runtime === "node" && /spawn(?:Sync)? [^\n]+ EPERM/.test(output)
-        ),
-      output,
-      exit: result.exitCode,
-      invocation: { cwd: "project root", argv: command.slice(0, -1) },
-    };
   }
 }
 

@@ -281,5 +281,9 @@ export function importCandidates(from: string, body: string) {
     if (mod.endsWith(".js")) candidates.push(mod.slice(0, -3) + ".ts");
     groups.push(candidates);
   }
-  return groups;
+  // Extension expansion can turn a valid module name into an excluded
+  // filename. Discard those guesses before looking up any file on disk.
+  return groups
+    .map((group) => group.filter((path) => path.split("/").every(valid)))
+    .filter((group) => group.length > 0);
 }

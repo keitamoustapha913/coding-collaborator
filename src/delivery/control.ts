@@ -1,3 +1,4 @@
+import { confirmRunnerSettings } from "./services.ts";
 import { beginCorrection } from "./corrections.ts";
 import {
   briefing,
@@ -495,12 +496,25 @@ export async function delivery(
             ))
         )
           throw Error("There is no blocked task with that ID.");
-        if (t.waitingForTools && t.previous) t.failedAt = t.previous;
-        delete t.waitingForTools;
-        t.clarification = resolve[2];
-        t.finding += "\nUser clarification: " + t.clarification;
-        t.stage = "manager";
-        t.escalations = 0;
+        if (confirmRunnerSettings(t, resolve[2])) {
+          t.clarification = resolve[2];
+          t.readiness = await environment(s.project, c.signal).inspect(
+            t.tools ?? [],
+            {
+              services: t.services,
+              permissions: t.permissions,
+              approvedPermissions: t.approvedPermissions,
+              writes: t.writes,
+            },
+          );
+        } else {
+          if (t.waitingForTools && t.previous) t.failedAt = t.previous;
+          delete t.waitingForTools;
+          t.clarification = resolve[2];
+          t.finding += "\nUser clarification: " + t.clarification;
+          t.stage = "manager";
+          t.escalations = 0;
+        }
         event(p, "Clarification on " + t.id + " — " + resolve[2]);
       }
     }

@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import type { Task, Project } from "./graph.ts";
 import type { ManualStep } from "./briefing.ts";
 import { safePath } from "./workspace.ts";
-import { webTask, needs } from "./environment.ts";
+import { webTask, needs, nativeCheck } from "./environment.ts";
 
 // Keep the report wording stable so saved plans use the same questions.
 export const browserChecks = [
@@ -130,7 +130,9 @@ export function browserPolicy(documents: string, feedback: string[]) {
   );
 }
 
+type Invocation = { argv: string[]; stdout: string };
 export type BrowserPlan = {
+  suites?: { tasks: string[]; before: Invocation[]; checks: Invocation[] }[];
   staticEntry: string;
   manualTasks: string[];
   mobileTasks: string[];
@@ -173,6 +175,36 @@ export function arrangeBrowsers(
     plan?.staticEntry?.trim() || (candidates.length === 1 ? candidates[0] : "");
   if (entry && (!/\.html?$/i.test(entry) || !known(entry)))
     throw Error("Choose an existing or planned static HTML entry.");
+  for (const suite of plan?.suites ?? []) {
+    for (const id of suite.tasks) {
+      const t = tasks.find((t) => t.id === id);
+      if (
+        !t ||
+        t.suite ||
+        t.tools?.some((n) => n === "browser" || n.startsWith("mcp:")) ||
+        t.repeatBrowserTask
+      )
+        throw Error(
+          "Assign one project browser suite without a separate browser, MCP or repeatBrowserTask for " +
+            id,
+        );
+      const commands = (steps: Invocation[]) => {
+        const check = {
+          runtime: "command" as const,
+          script: JSON.stringify(steps),
+        };
+        nativeCheck(check, t.tools);
+        return check;
+      };
+      t.suite = {
+        check: commands(suite.checks),
+        before:
+          suite.before.length && t.origin === "planned"
+            ? commands(suite.before)
+            : undefined,
+      };
+    }
+  }
   const byHand = new Set(plan?.manualTasks ?? []);
   const assigned = new Set(plan?.mobileTasks ?? []);
   const mobile = new Set<string>();
@@ -256,6 +288,14 @@ export function arrangeBrowsers(
     )
       devTools.add(t.id);
     if (t.origin === "integration" && byHand.size) byHand.add(t.id);
+    if (t.suite) {
+      if (byHand.has(t.id) || mobile.has(t.id) || responsive.has(t.id))
+        throw Error(
+          "Keep manual and device checks separate from the desktop command suite for " +
+            t.id,
+        );
+      continue;
+    }
     const browser =
       byHand.has(t.id) ||
       mobile.has(t.id) ||

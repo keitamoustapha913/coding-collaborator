@@ -1,0 +1,12 @@
+project,offset_ms,duration_ms,role,task,model,effort,total,cached,output,estimated_USD,compactions,peak
+web,31,16329,readback,,gpt-6-luna,medium,5499,0,174,0.0006195,0,5499
+web,23493,16300,Discussing,,gpt-6.3-astra,low,14226,0,409,0.126896,0,14226
+web,51360,8516,readback,,gpt-6-luna,medium,5321,0,65,0.0005581,0,5321
+web,69849,10660,readback,,gpt-6-luna,medium,5567,0,291,0.0006731,0,5567
+web,93018,57240,Writing SPEC,,gpt-6.3-astra,medium,10870,0,2611,0.170512,0,10870
+web,150276,33015,Writing BLUEPRINT,,gpt-6.3-astra,medium,11795,0,1381,0.138552,0,11795
+web,223766,20709,analyst,,gpt-6-luna,medium,10908,0,660,0.0013548,0,10908
+web,245092,67087,planner,,gpt-6.3-astra,medium,22314,0,3131,0.278704,0,22314
+web,312841,10623,planReview,,gpt-6.3-astra,medium,23031,0,242,0.191992,0,23031
+web,323466,35769,planner,,gpt-6.3-astra,medium,23024,0,1564,0.23424,0,23024
+web,359275,9336,planReview,,gpt-6.3-astra,medium,23396,0,169,0.192576,0,23396

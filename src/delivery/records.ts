@@ -112,9 +112,19 @@ export function environmentPlan(
         id: t.id,
         method: t.manualBrowser
           ? "Manual browser"
-          : t.walk
-            ? "Playwright · " + t.walk.steps.map((x) => x.op).join(" → ")
-            : t.tools?.join(", ") || "Agent verification",
+          : t.suite
+            ? "Project browser commands · " +
+              [t.suite.before, t.suite.check]
+                .filter(Boolean)
+                .map((c) =>
+                  JSON.parse(c!.script)
+                    .map((cmd: { argv: string[] }) => JSON.stringify(cmd.argv))
+                    .join(" → "),
+                )
+                .join(" | ")
+            : t.walk
+              ? "Playwright · " + t.walk.steps.map((x) => x.op).join(" → ")
+              : t.tools?.join(", ") || "Agent verification",
         requirements,
       };
     }),

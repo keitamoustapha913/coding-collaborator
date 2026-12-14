@@ -41,6 +41,58 @@ function fingerprint(root: string) {
   }
 }
 
+function suiteContext(t: Task) {
+  return JSON.stringify([t.readiness, t.tools, t.permissions, t.services]);
+}
+function stamp(
+  t: Task,
+  check: Check,
+  snapshot: string,
+  commands: NonNullable<Observation["reuse"]>["commands"],
+) {
+  return hash(
+    JSON.stringify([
+      snapshot,
+      t.id,
+      t.revision,
+      suiteContext(t),
+      t.approvedPermissions,
+      check,
+      commands,
+    ]),
+  );
+}
+
+// Bind evidence to this consumer, not just the task that launched the process.
+// The controller establishes command freshness. Only a reviewer can establish
+// whether those observations prove each required behavior.
+export function currentReuse(root: string, t: Task) {
+  const obs = t.observation;
+  if (!obs?.reuse) return true;
+  const access = t.readiness?.access;
+  if (
+    !obs.ok ||
+    obs.exit !== 0 ||
+    !obs.output.trim() ||
+    !t.check ||
+    t.check.runtime !== "command" ||
+    !t.suite?.isolated ||
+    t.suite.check.script !== t.check.script ||
+    t.origin !== "planned" ||
+    !localSuite(t) ||
+    !access?.authorized ||
+    access.pending?.length ||
+    access.missing.length ||
+    t.readiness?.missing.length
+  )
+    return false;
+  const snapshot = fingerprint(root);
+  return (
+    !!snapshot &&
+    obs.reuse.stamp === stamp(t, t.check, snapshot, obs.reuse.commands)
+  );
+}
+
 export function suiteRunner(root: string, signal: AbortSignal) {
   const cache = new Map<
     string,
@@ -66,14 +118,14 @@ export function suiteRunner(root: string, signal: AbortSignal) {
       return execute(check);
     const commands = nativeCheck(check, t.tools)!;
     const share =
-      t.origin === "planned" && !t.finding && !t.failures && !t.escalations;
+      t.origin === "planned" &&
+      !t.finding &&
+      !t.failures &&
+      !t.escalations &&
+      !t.extraChecks?.length;
     const snapshot = share ? fingerprint(root) : undefined;
-    const environment = JSON.stringify([
-      t.readiness,
-      t.tools,
-      t.permissions,
-      t.services,
-    ]);
+    const environment = suiteContext(t);
+    const reused: NonNullable<Observation["reuse"]>["commands"] = [];
     const output: string[] = [];
     // Repeating a command within a suite explicitly asks for another run.
     const seen = new Set<string>();
@@ -95,6 +147,7 @@ export function suiteRunner(root: string, signal: AbortSignal) {
           result.output.trim() &&
           fingerprint(root) === snapshot
         ) {
+          reused.push({ index: output.length, owner: prior.owner });
           log("Reused isolated browser observation from " + prior.owner);
           output.push(
             "Shared observation from " + prior.owner + "\n" + result.output,
@@ -135,6 +188,18 @@ export function suiteRunner(root: string, signal: AbortSignal) {
       output.push(observed.output);
       if (!observed.ok) return { ...observed, output: output.join("\n") };
     }
-    return { ok: true, exit: 0, output: output.join("\n") };
+    return {
+      ok: true,
+      exit: 0,
+      output: output.join("\n"),
+      ...(snapshot && reused.length
+        ? {
+            reuse: {
+              stamp: stamp(t, check, snapshot, reused),
+              commands: reused,
+            },
+          }
+        : {}),
+    };
   };
 }

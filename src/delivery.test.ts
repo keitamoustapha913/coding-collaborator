@@ -4659,3 +4659,215 @@ test("shared review preserves exact evidence and splits large requests without t
     tasks.map((t) => t.id),
   );
 });
+
+test("plan review fetches missing inventoried sources for the targeted repair and independent recheck", async (t) => {
+  const { root, prepare, ask } = setup(t, 1);
+  mkdirSync(join(root, "model"));
+  writeFileSync(join(root, "model/tables.sql"), "create table items(id int);");
+  writeFileSync(join(root, "runner.mjs"), "console.log('done')");
+  writeFileSync(join(root, "secret.json"), "never send");
+  symlinkSync(join(root, "secret.json"), join(root, "link.txt"));
+  let reviews = 0,
+    repairs = 0;
+  const result = await prepare(async (role, c: any, signal) => {
+    if (role === "planReview" && ++reviews === 1)
+      return {
+        approved: false,
+        reason: "Read model/tables.sql.",
+        missingFiles: ["runner.mjs", "../outside", "link.txt", "secret.json"],
+        correction: "Check the data model",
+        affectedTasks: ["R-001"],
+        affectedSections: [],
+      };
+    if (role === "planReview" || (role === "planner" && c.repair)) {
+      assert.deepEqual(c.sources.map((x: any) => x.path).sort(), [
+        "model/tables.sql",
+        "runner.mjs",
+      ]);
+      assert.match(JSON.stringify(c.sources), /create table/);
+      if (role === "planner") {
+        repairs++;
+        return { tasks: c.repair.tasks };
+      }
+    }
+    return ask(role, c, signal);
+  });
+  assert.equal(result.reviewIssue, undefined);
+  assert.equal(reviews, 2);
+  assert.equal(repairs, 1);
+});
+test("project checks survive fresh history, bind approval and require separate post-edit coverage", async (t) => {
+  const { root, prepare, s, opts, ask } = setup(t, 1);
+  const { verifyContract } = await import("./delivery/plan.ts");
+  const { exampleKeys } = await import("./delivery/acceptance.ts");
+  const { applyCases, relevantCases } =
+    await import("./delivery/regressions.ts");
+  mkdirSync(join(root, ".deliberator"));
+  const file = join(root, ".deliberator", "regressions.json");
+  const entry = {
+    file: "R-001.js",
+    action: "Run with a very long input",
+    expected: "Graceful rejection",
+  };
+  writeFileSync(file, JSON.stringify([entry, { ...entry, file: "other.ts" }]));
+  let seen = false;
+  const p = await prepare(async (role, c: any, signal) => {
+    if (role === "planReview") {
+      assert.equal(c.regressions.length, 1);
+      seen = true;
+    }
+    return ask(role, c, signal);
+  });
+  assert.ok(seen);
+  const a = p.tasks[0].acceptance!;
+  assert.equal(a.regressions?.[0].action, entry.action);
+  assert.equal(a.preserve.length, 1);
+  assert.deepEqual(exampleKeys(a), ["change", "preserve1", "regression1"]);
+  const cases = relevantCases(s, p.tasks);
+  assert.throws(
+    () =>
+      applyCases(p.tasks, cases, [
+        { key: cases[0].key, requirement: "R-001", reason: "skip" },
+      ]),
+    /required/,
+  );
+  p.status = "running";
+  await run(s, p, { ...opts, verify: pass });
+  assert.notEqual(p.status, "complete");
+  writeFileSync(file, "[]");
+  assert.throws(() => verifyContract(s, p), /changed/);
+  rmSync(file);
+  symlinkSync(join(root, "other"), file);
+  assert.throws(() => relevantCases(s, p.tasks), /Invalid project/);
+});
+test("a sharing dispute uses the controller proof and cannot grant approval or bypass FINAL", async (t) => {
+  const { s, prepare, opts, ask } = setup(t, 2);
+  const p = await prepare();
+  p.status = "running";
+  for (const x of p.tasks) {
+    x.stage = "verify";
+    x.tools = ["cmd:node"];
+    x.suite = {
+      isolated: true,
+      check: {
+        runtime: "command",
+        script: JSON.stringify([{ argv: ["node", "check.js"], stdout: "ok" }]),
+      },
+    };
+  }
+  let calls = 0,
+    appeals = 0,
+    final = 0;
+  await run(s, p, {
+    ...opts,
+    verify: async () => {
+      calls++;
+      return pass();
+    },
+    ask: async (role, c: any, signal) => {
+      if (role === "reviewer" && c.task.id === "FINAL") {
+        final++;
+        assert.equal(c.observation.reuse, undefined);
+      }
+      if (role === "reviewer" && c.task.id === "R-002") {
+        assert.equal(c.observation.reuse.commands[0].owner, "R-001");
+        if (!c.specialistReview)
+          return {
+            approved: false,
+            failure: "evidence",
+            reason: "Shared observation",
+            correction: "Run again",
+          };
+        appeals++;
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete");
+  assert.equal(calls, 2);
+  assert.equal(appeals, 1);
+  assert.equal(final, 1);
+  const { currentReuse } = await import("./delivery/suite-runner.ts");
+  const task = p.tasks[1];
+  assert.ok(currentReuse(s.project, task));
+  task.revision++;
+  assert.equal(currentReuse(s.project, task), false);
+  task.revision--;
+  writeFileSync(join(s.project, "different.js"), "changed");
+  assert.equal(currentReuse(s.project, task), false);
+});
+test("temporary storage is probed under approved access and removed after verifier failure", async (t) => {
+  const { root, opts } = setup(t, 1);
+  const { environment, withCheckDirectory } =
+    await import("./delivery/environment.ts");
+  const manager = environment(root, opts.signal);
+  const denied = await manager.inspect(["python"], {
+    permissions: ["workspace-write"],
+    approvedPermissions: [],
+  });
+  let started = false;
+  await assert.rejects(
+    withCheckDirectory(
+      root,
+      opts.signal,
+      denied.access,
+      ["python"],
+      async () => {
+        started = true;
+        return pass();
+      },
+    ),
+    /approved/,
+  );
+  assert.equal(started, false);
+  const ok = await manager.inspect(["python"], {
+    permissions: ["workspace-write"],
+    approvedPermissions: ["workspace-write"],
+  });
+  let folder = "";
+  await assert.rejects(
+    withCheckDirectory(
+      root,
+      opts.signal,
+      ok.access,
+      ["python"],
+      async (run) => {
+        const result = await run({
+          runtime: "python",
+          script:
+            "import tempfile,os\nwith tempfile.TemporaryDirectory() as d: print(os.path.dirname(d))",
+        });
+        folder = result.output;
+        assert.equal(result.ok, true);
+        throw Error("stop verifier");
+      },
+    ),
+    /stop verifier/,
+  );
+  assert.ok(folder.startsWith(join(root, ".deliberator-check-")));
+  assert.equal(existsSync(folder), false);
+});
+test("a missing file discovered during the second plan review gets one bounded repair", async (t) => {
+  const { root, prepare, ask } = setup(t, 1);
+  writeFileSync(join(root, "model.txt"), "exact rules");
+  let calls = 0;
+  const plan = await prepare(async (role, c: any, signal) => {
+    if (role === "planReview") {
+      calls++;
+      if (calls < 3)
+        return {
+          approved: false,
+          reason: "Insufficient evidence",
+          correction: "Recheck constraints",
+          missingFiles: calls === 2 ? ["model.txt"] : [],
+        };
+      assert.equal(
+        c.sources.find((f: any) => f.path === "model.txt").content,
+        "exact rules",
+      );
+    }
+    return ask(role, c, signal);
+  });
+  assert.equal(calls, 3);
+  assert.equal(plan.reviewIssue, undefined);
+});

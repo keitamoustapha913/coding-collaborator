@@ -3,11 +3,17 @@ import { play, eligible } from "./walkthrough.ts";
 import { fixtureEvidence } from "./records.ts";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { tmpdir } from "node:os";
+
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import type { Task, Project } from "./graph.ts";
 import type { Agent } from "./agents.ts";
-import { environment, execute, exercise, nativeCheck } from "./environment.ts";
+import {
+  withCheckDirectory,
+  environment,
+  execute,
+  exercise,
+  nativeCheck,
+} from "./environment.ts";
 import {
   packet,
   hash,
@@ -110,7 +116,7 @@ async function disposable(
   b: Baseline,
   run: (cwd: string) => Promise<Observation>,
 ) {
-  const copy = mkdtempSync(join(tmpdir(), "deliberator-original-"));
+  const copy = mkdtempSync(join(root, ".deliberator-original-"));
   try {
     for (const path of b.files) {
       const text = content(root, path);
@@ -325,31 +331,53 @@ export async function captureBaselines(
               !!t.tools?.includes(c.runtime)
             );
           };
-          let check = await request();
-          const malformed = !eligible(check);
-          if (malformed) {
-            signal.throwIfAborted();
-            check = await request(
-              temporary
-                ? "Provide a complete Python or Node script using the declared runtime, only temporary writes, and no new permissions."
-                : "Return a nonempty read-only script with permissions=[] using a runtime declared in task.tools. For command use a declared cmd: executable and valid argv/stdout JSON.",
-            );
-            if (!eligible(check))
-              throw Error("No eligible preservation script.");
-          }
-          const attempt = async () => {
-            const run = (cwd: string) =>
-              verify
-                ? verify(cwd, check, signal)
-                : execute(
-                    cwd,
-                    check,
-                    signal,
-                    r.access,
-                    t.tools,
-                    temporary ? root : undefined,
-                  );
-            return temporary ? disposable(root, b, run) : run(root);
+          let check: Check | undefined;
+          let malformed = false;
+          const attempt = async (correction?: string) => {
+            const prepare = async (
+              cwd: string,
+              run: (c: Check) => Promise<Observation>,
+            ) => {
+              const candidate = await request(correction);
+              if (
+                correction &&
+                (!eligible(candidate) || candidate.script === check?.script)
+              )
+                throw Error("No eligible replacement baseline script.");
+              check = candidate;
+              malformed = !eligible(check);
+              if (malformed) {
+                signal.throwIfAborted();
+                check = await request(
+                  temporary
+                    ? "Provide a complete Python or Node script using the declared runtime, only temporary writes, and no new permissions."
+                    : "Return a nonempty read-only script with permissions=[] using a runtime declared in task.tools. For command use a declared cmd: executable and valid argv/stdout JSON.",
+                );
+                if (!eligible(check))
+                  throw Error("No eligible preservation script.");
+              }
+              return verify ? verify(cwd, check, signal) : run(check);
+            };
+            if (!temporary)
+              return prepare(root, (c) =>
+                execute(root, c, signal, r.access, t.tools),
+              );
+            return disposable(root, b, async (cwd) => {
+              const local = await environment(cwd, signal).inspect([], {
+                permissions: ["workspace-write"],
+                approvedPermissions: t.approvedPermissions,
+              });
+              if (!local.access?.authorized || local.access.missing.length)
+                throw Error("Temporary workspace write unavailable.");
+              return withCheckDirectory(
+                cwd,
+                signal,
+                local.access,
+                t.tools ?? [],
+                (run) => prepare(cwd, run),
+                root,
+              );
+            });
           };
           let result = await attempt();
           if (
@@ -365,20 +393,17 @@ export async function captureBaselines(
             !/AssertionError/.test(result.output)
           ) {
             signal.throwIfAborted();
-            const retry = await request(
+            result = await attempt(
               "Fix only verifier setup, retaining every assertion. " +
                 redact(result.output, t.services ?? []).slice(-600),
             );
-            if (eligible(retry) && retry.script !== check.script) {
-              check = retry;
-              result = await attempt();
-            }
           }
           if (
             temporary &&
             result.ok &&
             result.exit === 0 &&
             result.output.trim() &&
+            check &&
             check.script.length <= 5000 &&
             !check.script.includes("[redacted]") &&
             redact(

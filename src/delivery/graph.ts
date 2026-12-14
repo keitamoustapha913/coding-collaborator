@@ -88,6 +88,7 @@ export type Task = Assignment & {
 };
 export type Mode = "supervised" | "milestone" | "autonomous";
 export type Project = import("./corrections.ts").Corrections & {
+  regressionDigest?: string;
   inventoryHash?: string;
   environmentPlan?: import("./records.ts").EnvironmentPlan;
   baseline?: Record<string, import("./baseline.ts").Baseline>;

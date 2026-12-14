@@ -70,3 +70,9 @@ All checks passed with six executions for ten requests. This controlled replay m
 See the [live follow-up and attempt-inclusive comparison](clean/README.md).
 
 See the [third live run, independent quality checks and three-run comparison](linked/README.md).
+
+## Carrying the fifth run's failures into a fresh application
+
+For a new Deliberator exercise, run `python3 -B "$d/prepare.py" --with-regressions`. This copies [two regression examples](regressions.json) into the generated application's `.deliberator/regressions.json` after the original Git commit. They cover cancellation while a retry is pending and both identifiers outside SQLite's integer range. Keep this untracked input in place and exclude it from the count of product edits. Record this option in new comparisons because the agent receives additional acceptance criteria.
+
+Omit the flag for an exact historical fixture or to replay saved patches. The earlier benchmarks and their patches remain unchanged.

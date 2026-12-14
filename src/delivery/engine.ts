@@ -1,7 +1,7 @@
 import { confirmedCases } from "./regressions.ts";
 import { audit } from "./inventory.ts";
 import { linkedEvidence, partialEvidence } from "./evidence.ts";
-import { suiteRunner } from "./suite-runner.ts";
+import { currentReuse, suiteRunner } from "./suite-runner.ts";
 import { playWalk, eligible, compactWalk } from "./walkthrough.ts";
 import { fixtureEvidence, recordedActivity } from "./records.ts";
 import { hash as digest } from "./workspace.ts";
@@ -1904,6 +1904,16 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           t.stage = "verify";
           return;
         }
+        const staleReuse = () => {
+          if (currentReuse(root, t)) return false;
+          delete t.observation;
+          t.stage = "verify";
+          label(
+            "Project or verification setup changed · obtaining current evidence",
+          );
+          return true;
+        };
+        if (staleReuse()) return;
         const proof =
           fix && (incremental || t.origin === "integration")
             ? replayProof(p, t, start)
@@ -1988,6 +1998,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             ["verification", "evidence"].includes(result.failure));
         if (
           expanded ||
+          (!!t.observation.reuse &&
+            !result.approved &&
+            ["evidence", "verification"].includes(result.failure)) ||
           disputed ||
           (proof &&
             (!result.approved ||
@@ -2025,6 +2038,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           );
           if (!fresh()) return;
         }
+        if (staleReuse()) return;
         // A newly disputed interpretation of an unchanged, approved result
         // needs investigation before it can authorize an unrelated edit.
         if (

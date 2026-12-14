@@ -462,3 +462,29 @@ Before editing, a local Python or Node check that needs temporary writes can use
 When a short setup script succeeds, the verifier for that task can use it as an example for creating fresh test data. A setup error can trigger one correction. An assertion failure remains a failed check. The implementation still needs fresh observations and independent review.
 
 Two eligible read-only outcomes from an isolated project suite can share one review request. They need matching inputs, permissions and dependencies. Identical source text and evidence travel once inside the request, with references back to each task. Each outcome needs its own verdict and coverage for every example. Large requests split into separate reviews. Corrections and FINAL stay separate.
+
+### Recovering missing evidence during planning
+
+When a plan reviewer identifies a missing source file, Deliberator checks the path against the repository inventory. The planner and independent reviewer receive the same additional text. Each pass can fetch up to six files totaling 24,000 bytes. After the ordinary correction, a final repair is available only if the reviewer identifies additional files that can actually be loaded. A remaining disagreement keeps implementation locked.
+
+### Project checks that survive a fresh session
+
+A project can keep required checks in `.deliberator/regressions.json`. This optional file contains plain examples. For example, a project that imports schedules could include the following check.
+
+```json
+[
+  {
+    "file": "src/import.ts",
+    "action": "Import the same schedule twice.",
+    "expected": "The second import leaves the number of shifts unchanged."
+  }
+]
+```
+
+When a task edits the named file, the plan includes the example and the reviewer must account for its result. These are post-edit checks. They don't assume the original application already behaved correctly. Each file path is relative to the project. The file accepts up to 48 examples and 32 KiB, with up to 400 characters per field. Use no personal data, credentials or scripts. Keep the file with the project when moving to a fresh checkout. Changing these examples requires a fresh plan. Deliberator still retains observed cases in the current project's local history automatically.
+
+### Temporary storage and shared results
+
+After write approval, Deliberator checks the selected temporary directory by creating, reading and removing a file under the Codex command profile. Before a temporary baseline, it also checks the disposable workspace's own access. A failed storage probe supplies no product evidence.
+
+For isolated project suites, the controller records which command results came from another task. It checks the receiving task's revision, file snapshot, command and access settings before and after review. If the evidence is stale, verification runs again. A rejection about shared evidence gets a separate review of the existing observations before another run. A real coverage gap still requires new evidence. FINAL always runs fresh.

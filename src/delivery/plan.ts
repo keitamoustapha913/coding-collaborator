@@ -17,8 +17,9 @@ import {
   repairScope,
   type PlanRepair,
 } from "./plan-repair.ts";
+import { recoverSources } from "./planning-sources.ts";
 import { bindInventory } from "./inventory.ts";
-import { relevantCases, applyCases } from "./regressions.ts";
+import { projectCases, relevantCases, applyCases } from "./regressions.ts";
 import { attachExamples, describeExamples } from "./acceptance.ts";
 import { projectBrief, inventoryBrief, reviewedSources } from "./contract.ts";
 import { register, sharedRules } from "./knowledge.ts";
@@ -81,6 +82,8 @@ export function contract(s: Store, id: number) {
 export function verifyContract(s: Store, p: Project) {
   const flow = s.flow(p.session);
   if (
+    (p.regressionDigest !== undefined &&
+      p.regressionDigest !== hash(JSON.stringify(projectCases(s.project)))) ||
     flow.pending ||
     flow.phase !== "saved" ||
     contract(s, p.session) !== p.contract
@@ -546,6 +549,7 @@ export async function plan(
       reviewIssue: "Your requested changes still need review.",
     });
   }
+  const requiredCases = projectCases(s.project);
   const inventory = files(s.project);
   const manager = environment(s.project, signal);
   notify("Verification · discovering Codex tools");
@@ -592,6 +596,7 @@ export async function plan(
   const sources = packet(s.project, map.files);
   notify("Verification · checking required permissions and project tools");
   const context = {
+    projectChecks: requiredCases.length ? requiredCases : undefined,
     repository: repo.focus(map.files),
     discoveryClues,
     verificationEnvironment: environmentInfo.guide,
@@ -629,7 +634,8 @@ export async function plan(
   let priorReview:
     { reason: string; correction: string; examples: unknown } | undefined;
   let previousProposal = correction ? prior?.rejectedProposal : undefined;
-  for (let i = 0; i < 2; i++) {
+  // One normal correction, plus one final attempt only for newly supplied evidence.
+  for (let i = 0; i < 3; i++) {
     notify("Planner · mapping outcomes and dependencies");
     let proposal: any = previousProposal;
     const patch =
@@ -777,14 +783,18 @@ export async function plan(
       ];
       checkingDraft = false;
       notify("Reviewer · checking the plan");
-      const regressions = relevantCases(s, tasks);
+      const regressions = relevantCases(s, tasks, requiredCases);
       const reviewInput = () => ({
-        regressions: regressions.length ? regressions : undefined,
         ...context,
+        projectChecks: undefined,
+        regressions: regressions.length ? regressions : undefined,
         replayIds: environmentInfo.preview
           ? tasks.filter(eligible).map((t) => t.id)
           : [],
-        repository: repo.focus([...existingWrites, ...map.files]),
+        repository: repo.focus([
+          ...existingWrites,
+          ...sources.map((x) => x.path),
+        ]),
         integrationIds: linkedEdits(tasks),
         existingWrites,
         affected: existingWrites.length
@@ -884,8 +894,20 @@ export async function plan(
           : review.correction?.trim() ||
             review.reason?.trim() ||
             "The reviewer could not confirm the plan.");
-      if (issue && !exampleIssue && i === 0) {
+      const added =
+        issue && !exampleIssue && i < 2
+          ? recoverSources(s.project, inventory, sources, review)
+          : [];
+      if (issue && !exampleIssue && (i === 0 || added.length)) {
         correction = issue;
+        if (added.length) {
+          context.repository = repo.focus(sources.map((x) => x.path));
+          correction +=
+            "\nNewly supplied sources: " +
+            added.join(", ") +
+            ". Resolve the findings using their contents before resubmitting.";
+          notify("Retrieved missing planning sources · " + added.join(", "));
+        }
         scope = repairScope(review, ids);
         priorReview = {
           reason: review.reason,
@@ -899,6 +921,7 @@ export async function plan(
       }
       signal.throwIfAborted();
       const p: Project = {
+        regressionDigest: hash(JSON.stringify(requiredCases)),
         environmentPlan: environmentPlan(environmentInfo, tasks),
         features,
         rules,
@@ -953,7 +976,7 @@ export async function plan(
         );
         if (affected.length) scope = { ids: affected, fields: [] };
       }
-      if (i === 1) {
+      if (i >= 1) {
         const held: Project = {
           session: id,
           planFeedback,

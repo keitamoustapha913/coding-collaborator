@@ -2,7 +2,9 @@ import type { Store } from "../store.ts";
 import type { Task } from "./graph.ts";
 import type { Example } from "./acceptance.ts";
 import { redact } from "./services.ts";
-import { hash } from "./workspace.ts";
+import { join } from "node:path";
+import { lstatSync, readFileSync } from "node:fs";
+import { safePath, hash } from "./workspace.ts";
 
 // Persist behavior, never a previous session's executable verifier or its grants.
 export function confirmedCases(
@@ -29,7 +31,11 @@ export function confirmedCases(
     .map(({ action, expected }) => ({ action, expected }));
 }
 
-export function relevantCases(s: Store, tasks: Task[]) {
+export function relevantCases(
+  s: Store,
+  tasks: Task[],
+  required = projectCases(s.project),
+) {
   const rows = s.db
     .prepare(
       `SELECT json_extract(t.value,'$.writes') AS paths,
@@ -42,7 +48,21 @@ export function relevantCases(s: Store, tasks: Task[]) {
         ORDER BY i.session DESC`,
     )
     .iterate(s.project);
-  const selected = new Map<string, Example & { key: string; task: string }>();
+  const selected = new Map<
+    string,
+    Example & { key: string; task: string; file?: string }
+  >();
+  for (const c of required) {
+    const owner = tasks.find((t) => t.writes.includes(c.file));
+    if (!owner) continue;
+    const key = hash(JSON.stringify([owner.id, c.action.toLowerCase()])).slice(
+      0,
+      16,
+    );
+    if (selected.has(key) && selected.get(key)!.expected !== c.expected)
+      throw Error("Conflicting project checks for " + owner.id);
+    selected.set(key, { ...c, key, task: owner.id });
+  }
   for (const row of rows) {
     const paths: string[] = JSON.parse(String(row.paths));
     const cases: Example[] = JSON.parse(String(row.cases));
@@ -65,10 +85,16 @@ export function applyCases(
   cases: ReturnType<typeof relevantCases>,
   superseded: { key: string; requirement: string; reason: string }[] = [],
 ) {
-  for (const { key, task, action, expected } of cases) {
+  for (const { key, task, action, expected, file } of cases) {
     const t = tasks.find((t) => t.id === task)!;
     const a = t.acceptance!;
     const waiver = superseded.find((r) => r.key === key);
+    if (waiver && file)
+      throw Error(
+        "Project regression " +
+          key +
+          " is required. Resolve conflicts in the project checks before approval.",
+      );
     if (waiver) {
       if (
         !waiver.reason.trim() ||
@@ -93,6 +119,53 @@ export function applyCases(
     );
     if (match && match.expected !== expected)
       throw Error("Resolve conflicting expected result for " + key);
-    if (!match) a.preserve.push({ action, expected });
+    if (!match) {
+      const examples = file ? (a.regressions ??= []) : a.preserve;
+      examples.push({ action, expected });
+    }
   }
+}
+
+export type ProjectCase = Example & { file: string };
+export function projectCases(root: string): ProjectCase[] {
+  const dir = join(root, ".deliberator"),
+    path = join(dir, "regressions.json");
+  const folder = lstatSync(dir, { throwIfNoEntry: false });
+  if (!folder) return [];
+  if (folder.isSymbolicLink())
+    throw Error("Cannot follow link to project checks.");
+  if (!folder.isDirectory()) return [];
+  const file = lstatSync(path, { throwIfNoEntry: false });
+  if (!file) return [];
+  if (!file.isFile() || file.size > 32768)
+    throw Error("Invalid project regression file");
+  const rows = JSON.parse(readFileSync(path, "utf8"));
+  if (!Array.isArray(rows) || rows.length > 48)
+    throw Error("Expected up to 48 project regression examples.");
+  const seen = new Set<string>();
+  return rows.map((row) => {
+    if (
+      !row ||
+      ![row.file, row.action, row.expected].every(
+        (v) =>
+          typeof v === "string" &&
+          v.trim() &&
+          v.length <= 400 &&
+          !/[\r\n\x00]/.test(v),
+      )
+    )
+      throw Error(
+        "Supply file, action and expected for every project regression.",
+      );
+    safePath(root, row.file);
+    const key = JSON.stringify([row.file, row.action.trim().toLowerCase()]);
+    if (seen.has(key))
+      throw Error("Duplicate project regression for " + row.file);
+    seen.add(key);
+    return {
+      file: row.file,
+      action: row.action.trim(),
+      expected: row.expected.trim(),
+    };
+  });
 }

@@ -89,6 +89,7 @@ export function verificationPlan(p: Project) {
             ...a.preserve,
             ...(a.sharedCheck ? [t] : []),
             ...(a.blueprint ? [a.blueprint] : []),
+            ...(a.regressions ?? []),
           ]
         : [t];
       const steps = t.observation?.journey;

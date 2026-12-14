@@ -6,6 +6,7 @@ export type Acceptance = {
   change: Example;
   preserve: Example[];
   blueprint?: Example;
+  regressions?: Example[];
   sharedCheck?: string;
 };
 
@@ -16,6 +17,7 @@ export function exampleKeys(a?: Acceptance) {
         ...a.preserve.map((_, i) => "preserve" + (i + 1)),
         ...(a.sharedCheck ? ["sharedCheck"] : []),
         ...(a.blueprint ? ["blueprint"] : []),
+        ...(a.regressions ?? []).map((_, i) => "regression" + (i + 1)),
       ]
     : [];
 }
@@ -82,6 +84,9 @@ export function describeExamples(a?: Acceptance) {
       ? ["Shared specification and blueprint check · " + a.sharedCheck]
       : []),
     "Required change — " + a.change.action + " → " + a.change.expected,
+    ...(a.regressions ?? []).map(
+      (x) => "Required regression — " + x.action + " → " + x.expected,
+    ),
     ...a.preserve.map((x) => "Keep working — " + x.action + " → " + x.expected),
     ...(a.blueprint
       ? [

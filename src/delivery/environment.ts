@@ -395,6 +395,64 @@ export function nativeCheck(check: Check, tools: readonly string[] = []) {
     };
   });
 }
+type RunCheck = (check: Check) => Promise<Observation>;
+
+// Run a fixed create/write/read/delete probe under the actual Codex profile.
+// A host-side access() result cannot establish that the command can write.
+export async function withCheckDirectory(
+  root: string,
+  signal: AbortSignal,
+  access: Access | undefined,
+  tools: string[],
+  work: (run: RunCheck) => Promise<Observation>,
+  originalRoot?: string,
+): Promise<Observation> {
+  const flags = executionFlags(access);
+  const needsTemp =
+    access?.authorized && access.requested?.includes("workspace-write");
+  if (!needsTemp)
+    return work((c) => runCheck(root, c, signal, access, tools, originalRoot));
+  const scratch = mkdtempSync(join(root, ".deliberator-check-"));
+  try {
+    const tested = await appServer(root, flags, signal, (r) =>
+      r("command/exec", {
+        cwd: root,
+        timeoutMs: 5000,
+        env: {
+          TMPDIR: scratch,
+          TEMP: scratch,
+          TMP: scratch,
+          NODE_OPTIONS: null,
+        },
+        command: [
+          process.execPath,
+          "-e",
+          `
+const fs=require("node:fs"),path=require("node:path");
+const dir=fs.mkdtempSync(path.join(process.env.TMPDIR,"probe-"));
+const file=path.join(dir,"sample");
+fs.writeFileSync(file,"ok",{flag:"wx"});
+if(fs.readFileSync(file,"utf8")!=="ok")throw Error("Readback mismatch");
+fs.unlinkSync(file);fs.rmdirSync(dir);console.log("ready")`,
+        ],
+      }),
+    );
+    if (tested.exitCode !== 0 || tested.stdout.trim() !== "ready")
+      return {
+        ok: false,
+        exit: null,
+        output:
+          "Temporary directory is not writable under the approved Codex profile.",
+      };
+    signal.throwIfAborted();
+    return await work((c) =>
+      runCheck(root, c, signal, access, tools, originalRoot, scratch),
+    );
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
 export async function execute(
   root: string,
   check: Check,
@@ -402,6 +460,24 @@ export async function execute(
   access?: Access,
   tools: string[] = [],
   originalRoot?: string,
+): Promise<Observation> {
+  return withCheckDirectory(
+    root,
+    signal,
+    access,
+    tools,
+    (run) => run(check),
+    originalRoot,
+  );
+}
+async function runCheck(
+  root: string,
+  check: Check,
+  signal: AbortSignal,
+  access: Access | undefined,
+  tools: string[],
+  originalRoot?: string,
+  scratch?: string,
 ): Promise<Observation> {
   if (
     check.runtime === "inventory" ||
@@ -461,86 +537,66 @@ export async function execute(
             "-c",
             pythonScript(check.script),
           ];
-    // A project browser suite may have a writable workspace but a read-only
-    // system temp directory. Keep transient profiles under the granted root.
-    const scratch =
-      access?.authorized &&
-      access.requested?.includes("workspace-write") &&
-      !access.pending?.length &&
-      !access.missing.length
-        ? mkdtempSync(join(root, ".deliberator-check-"))
-        : undefined;
-    try {
-      const result = await appServer(
-        root,
-        executionFlags(access),
-        signal,
-        (r) =>
-          r("command/exec", {
-            command,
-            cwd: root,
-            timeoutMs: 60000,
-            outputBytesCap: 8192,
-            env: {
-              ...(roots.length ? { PYTHONPATH: roots.join(delimiter) } : {}),
-              ...(scratch
-                ? { TMPDIR: scratch, TEMP: scratch, TMP: scratch }
-                : {}),
-              PATH: [
-                dirname(process.execPath),
-                join(root, "node_modules", ".bin"),
-                process.env.PATH,
-              ].join(delimiter),
-            },
-          }),
-      );
-      const output = [result.stdout, result.stderr]
-        .filter(Boolean)
-        .join("\n")
-        .trim();
-      if (
-        result.exitCode !== 0 &&
-        (/ModuleNotFoundError: No module named|spawn(?:Sync)? .* ENOENT|Cannot find (?:package|module) ['"][@a-zA-Z]|command not found|Permission denied|operation not permitted/i.test(
-          output,
-        ) ||
-          [126, 127].includes(result.exitCode))
-      )
-        return { ok: false, exit: null, output };
-      if (native) {
-        const matches =
-          result.exitCode === native.exit &&
-          (!native.stderrIncludes ||
-            result.stderr.includes(native.stderrIncludes)) &&
-          result.stdout === native.stdout;
-        return {
-          ok: matches,
-          exit: result.exitCode,
-          output:
-            "Ran " +
-            JSON.stringify(native.argv) +
-            " · exit " +
-            result.exitCode +
-            "\nObserved output · " +
-            JSON.stringify(result.stdout) +
-            "\nExpected output · " +
-            JSON.stringify(native.stdout) +
-            (result.stderr ? "\n" + result.stderr : ""),
-        };
-      }
-      return {
-        ok:
-          result.exitCode === 0 &&
-          !(
-            check.runtime === "node" &&
-            /spawn(?:Sync)? [^\n]+ EPERM/.test(output)
-          ),
+    const result = await appServer(root, executionFlags(access), signal, (r) =>
+      r("command/exec", {
+        command,
+        cwd: root,
+        timeoutMs: 60000,
+        outputBytesCap: 8192,
+        env: {
+          ...(roots.length ? { PYTHONPATH: roots.join(delimiter) } : {}),
+          ...(scratch ? { TMPDIR: scratch, TEMP: scratch, TMP: scratch } : {}),
+          PATH: [
+            dirname(process.execPath),
+            join(root, "node_modules", ".bin"),
+            process.env.PATH,
+          ].join(delimiter),
+        },
+      }),
+    );
+    const output = [result.stdout, result.stderr]
+      .filter(Boolean)
+      .join("\n")
+      .trim();
+    if (
+      result.exitCode !== 0 &&
+      (/ModuleNotFoundError: No module named|spawn(?:Sync)? .* ENOENT|Cannot find (?:package|module) ['"][@a-zA-Z]|command not found|Permission denied|operation not permitted/i.test(
         output,
+      ) ||
+        [126, 127].includes(result.exitCode))
+    )
+      return { ok: false, exit: null, output };
+    if (native) {
+      const matches =
+        result.exitCode === native.exit &&
+        (!native.stderrIncludes ||
+          result.stderr.includes(native.stderrIncludes)) &&
+        result.stdout === native.stdout;
+      return {
+        ok: matches,
         exit: result.exitCode,
-        invocation: { cwd: "project root", argv: command.slice(0, -1) },
+        output:
+          "Ran " +
+          JSON.stringify(native.argv) +
+          " · exit " +
+          result.exitCode +
+          "\nObserved output · " +
+          JSON.stringify(result.stdout) +
+          "\nExpected output · " +
+          JSON.stringify(native.stdout) +
+          (result.stderr ? "\n" + result.stderr : ""),
       };
-    } finally {
-      if (scratch) rmSync(scratch, { recursive: true, force: true });
     }
+    return {
+      ok:
+        result.exitCode === 0 &&
+        !(
+          check.runtime === "node" && /spawn(?:Sync)? [^\n]+ EPERM/.test(output)
+        ),
+      output,
+      exit: result.exitCode,
+      invocation: { cwd: "project root", argv: command.slice(0, -1) },
+    };
   }
 }
 

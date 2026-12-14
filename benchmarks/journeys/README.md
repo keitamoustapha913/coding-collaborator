@@ -68,3 +68,5 @@ A follow-up check used the patched Chapter House app, installed dependencies fro
 All checks passed with six executions for ten requests. This controlled replay measures command reuse only. It does not measure overall AI cost, speed or autonomy. The earlier live run used different task assignments.
 
 See the [live follow-up and attempt-inclusive comparison](clean/README.md).
+
+See the [third live run, independent quality checks and three-run comparison](linked/README.md).

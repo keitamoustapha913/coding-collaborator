@@ -255,7 +255,7 @@ export function promptFor(p: Project) {
     return (
       prefix +
       next.why +
-      (next.key === "permission browser" && p.tasks.some((t) => t.walk)
+      (next.title === grantText("browser") && p.tasks.some((t) => t.walk)
         ? " I’ll replay planned interactions in a fresh, local Playwright browser and record visible results and GET responses."
         : "") +
       "\nMay I use this access for the planned checks?"

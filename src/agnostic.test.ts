@@ -284,6 +284,25 @@ test("direct command sequences validate every declared tool, exact newlines and 
     ).ok,
     false,
   );
+  for (const [source, esm] of [
+    [
+      "import crypto from 'node:crypto'; console.log(typeof crypto.createHash)",
+      true,
+    ],
+    [
+      "const crypto = require('node:crypto'); console.log(typeof crypto.createHash)",
+      false,
+    ],
+  ] as const) {
+    const result = await execute(
+      root,
+      { runtime: "node", script: source },
+      signal,
+    );
+    assert.equal(result.ok, true, result.output);
+    assert.equal(result.output, "function");
+    assert.equal(result.invocation?.argv.includes("--input-type=module"), esm);
+  }
   const py = await execute(
     root,
     {

@@ -1,5 +1,5 @@
-import { play, eligible } from "./walkthrough.ts";
-import { fixtureEvidence } from "./records.ts";
+import { playWalk, eligible } from "./walkthrough.ts";
+import { fixtureEvidence, recordedActivity } from "./records.ts";
 import { hash as digest } from "./workspace.ts";
 import { captureBaselines, priorEvidence } from "./baseline.ts";
 import {
@@ -441,6 +441,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
       (e) => e.id === t.id && e.diagnosis && e.revision >= version - 1,
     );
     const input = () => ({
+      recordedActivity: recordedActivity(p, t),
       preEdit:
         ["analyze", "verify", "review", "manager"].includes(stage) ||
         (stage === "edit" && t.finding)
@@ -1150,28 +1151,32 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           viaTools &&
           t.walk &&
           eligible(t) &&
-          !t.finding &&
           t.approvedPermissions?.includes("browser")
-            ? t.walk.steps
+            ? t.walk
             : undefined;
-        if (replay) {
+        if (replay && !t.finding) {
           label("Replaying planned checks in a fresh local browser");
           checkScript.script = "Local Playwright · " + JSON.stringify(replay);
         }
         let observed: Observation;
         try {
+          const local = replay
+            ? await playWalk(replay, t.readiness, stop)
+            : undefined;
+          const supplement = t.finding && local?.ok ? local.output : undefined;
           observed = manual
             ? { ok: manual.ok, exit: manual.ok ? 0 : 1, output: manual.output }
             : opts.verify
               ? await opts.verify(root, checkScript, stop)
-              : replay
-                ? await play(replay, t.readiness, stop)
+              : local && !t.finding
+                ? local
                 : viaTools
                   ? await exercise(
                       root,
                       t.readiness,
                       {
                         ...handoff({ task: input() }).task,
+                        freshLocalObservations: supplement,
                         includeForReplay: replayRequirements(t, p.tasks),
                       },
                       stop,
@@ -1187,6 +1192,14 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                       t.readiness.access,
                       t.tools,
                     );
+          if (supplement)
+            observed = {
+              ...observed,
+              output:
+                observed.output +
+                "\nIndependent fresh Playwright observations:\n" +
+                supplement,
+            };
           if (
             pinned &&
             observed.ok &&

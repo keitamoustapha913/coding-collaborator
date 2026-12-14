@@ -208,6 +208,14 @@ The main journey always runs. For a reviewed procedure, a named independent scen
 
 The editor receives a larger or smaller source window based on successful handoff sizes in this project. Deliberator uses numeric measurements from up to eight earlier project sessions. It does not import their text. When the reviewer supplies a certain, exact, single replacement within the approved write set, the controller checks the file snapshot and unique anchor before applying it. Ambiguous changes require investigation. Every edit still requires fresh evidence and review.
 
+### Repeating checks on a running local app
+
+Before planning, set `DELIBERATOR_PREVIEW_URL` to a running loopback test page. With the built-in desktop browser and Chrome or Chromium available, Deliberator can plan repeatable checks for links, buttons, checkboxes and same-origin GET requests. It can interrupt a request or hold a real response until a later action completes. Review the proposed method and setup questions before approving browser access. Use disposable test data because visible text and JSON responses can enter review evidence.
+
+For files that must stay unchanged, optionally set `DELIBERATOR_EVIDENCE_FILES` to a JSON array of absolute paths, for example `'["/tmp/test-data/catalogue.sqlite"]'`. Use up to 16 regular files of at most 32 MiB each. Keep the same list in the same order when resuming. Deliberator compares content fingerprints against planning and pauses on a mismatch. Matching fingerprints only establish equality at the times checked.
+
+See the [four live project runs](benchmarks/four-repos/clean/README.md) for measured costs, remaining manual work and local replay instructions.
+
 ### Manual browser checks
 
 When the approved documents require manual browser verification, the plan identifies the affected outcomes and final journey. For responsive web layouts, desktop browser emulation can cover phone-sized screens and taps. Reports label these results as emulated. Explicit physical-device requirements still need a device or a change to the reviewed documents. Say “use desktop responsive mode” to revise mobile checks, or “return before planning” to discuss the documents. Retries keep revisions for the same document pair. Confirming access does not count as a verification result.

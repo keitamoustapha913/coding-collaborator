@@ -1,4 +1,4 @@
-import { play } from "./walkthrough.ts";
+import { play, eligible } from "./walkthrough.ts";
 import { fixtureEvidence } from "./records.ts";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -146,7 +146,8 @@ export async function captureBaselines(
                 ),
             )
           )) ||
-        t.tools?.some((x) => x.startsWith("mcp:") || x.startsWith("env:")) ||
+        (!eligible(t) &&
+          t.tools?.some((x) => x.startsWith("mcp:") || x.startsWith("env:"))) ||
         t.permissions?.length
       )
         throw Error(
@@ -175,7 +176,7 @@ export async function captureBaselines(
         expected: preserve.map((e) => e.expected).join("\n"),
         acceptance: { preserve },
         instructions:
-          "Before edits. Observe only these existing examples with local read-only checks. Report actual results for each. Use only declared runtimes. For multiple commands use a declared harness, literal argument arrays and captured stdout. Check exit status against zero. Avoid matching source formatting. No setup, edits or external services.",
+          "Before edits. For source audits inspect the unchanged source and inventory, using related recorded observations for runtime context. Never claim a runtime result based on source alone. Observe only these existing examples with local read-only checks. Report actual results for each. Use only declared runtimes. For multiple commands use a declared harness, literal argument arrays and captured stdout. Check exit status against zero. Avoid matching source formatting. No setup, edits or external services.",
       };
       const observed = await usage.run(
         {
@@ -210,7 +211,15 @@ export async function captureBaselines(
             throw Error("No suitable local runtime.");
           const sources = packet(root, b.files);
           const request = (correction?: string): Promise<Check> =>
-            ask("verifier", { task, sources, correction }, signal);
+            ask(
+              "verifier",
+              {
+                task: { ...task, preEdit: priorEvidence(root, p, b.files) },
+                sources,
+                correction,
+              },
+              signal,
+            );
           const eligible = (c: Check) => {
             if (c.permissions?.length || !c.script?.trim()) return false;
             if (c.runtime === "command") {

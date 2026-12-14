@@ -1,0 +1,12 @@
+diff --git a/src/labels.py b/src/labels.py
+index 5d6256f..2270040 100644
+--- a/src/labels.py
++++ b/src/labels.py
+@@ -1,5 +1,5 @@
+ """Public library for inventory labels."""
+ __all__ = ["label"]
+-def label(name: str) -> str:
++def label(name: str, *, prefix: str = '') -> str:
+     """Return a trimmed, uppercase label."""
+-    return name.strip().upper()
++    return prefix + name.strip().upper()

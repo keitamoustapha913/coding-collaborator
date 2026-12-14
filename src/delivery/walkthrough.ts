@@ -80,7 +80,9 @@ export function eligible(t: Task) {
     !t.manualBrowser &&
     t.readiness?.browser === "deliberator_browser" &&
     !t.permissions?.length &&
-    !t.tools.some((n) => /^(mcp|env):/.test(n)) &&
+    !t.tools.some(
+      (n) => /^(mcp|env):/.test(n) && n !== "env:DELIBERATOR_PREVIEW_URL",
+    ) &&
     !t.services?.some((s) => s.remote || s.credentials.length)
   );
 }
@@ -103,7 +105,30 @@ export function attachWalks(
   }
 }
 export const walkGuide =
-  "For replayIds supply one walks row per id. Use only a read-only local desktop journey. steps exercises all approved examples for this task, before covers only original behavior on the untouched app (empty for FINAL). Each begins with open target empty for configured URL. Up to 16 steps. click uses exact accessible button or link name. check and uncheck use exact checkbox label. get observes a same-origin GET JSON endpoint. abort or hold sets up interception of the next matching real fetch/XHR triggered by the following action. release delivers the held real response after another action. For get/hold/abort use exact origin-relative path including query. Use empty target for release. Every action records visible text, control geometry, check states and real GET request and JSON result. Use [] for unsupported actions so the agent can verify them. Never invent destructive interactions or credentials.";
+  "For replayIds supply one walks row per id. Use only a read-only local desktop journey. steps exercises all approved examples for this task, before covers preservation checks replayed on BOTH the untouched and edited app (empty for FINAL). Only use steps meaningful on both versions. Cover the full shared action as well as the change example. Each begins with open target empty for configured URL. Up to 16 steps. click uses exact accessible button or link name. check and uncheck use exact checkbox label. get observes a same-origin GET JSON endpoint. abort or hold sets up interception of the next matching real fetch/XHR triggered by the following action. release delivers the held real response after another action. For get/hold/abort use exact origin-relative path including query. Use empty target for release. Every action records visible text, control geometry, check states and real GET request and JSON result. Use [] for unsupported actions so the agent can verify them. Never invent destructive interactions or credentials.";
+// A preservation example can be absent from the change journey (for
+// example a failure on first load, as opposed to a failed later click).
+export async function playWalk(
+  walk: Walk,
+  r: Readiness,
+  signal: AbortSignal,
+): Promise<Observation> {
+  const { steps, before } = walk;
+  const main = await play(steps, r, signal);
+  if (
+    !main.ok ||
+    before.every(
+      (step, i) => steps[i]?.op === step.op && steps[i].target === step.target,
+    )
+  )
+    return main;
+  const kept = await play(before, r, signal);
+  return {
+    ...kept,
+    output:
+      main.output + "\nPreservation on a separate fresh page:\n" + kept.output,
+  };
+}
 // Execute data only. No generated JavaScript or arbitrary URLs enter the driver.
 export async function play(
   steps: Step[],

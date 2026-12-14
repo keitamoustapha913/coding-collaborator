@@ -43,6 +43,7 @@ try:
         for command in [
             ["node", here / "checks.mjs"],
             ["node", here / "edge.mjs"],
+            *([["node", here / "clean" / "additional.mjs"]] if "--additional" in sys.argv else []),
             [sys.executable, "-B", here / "failure.py"],
         ]:
             subprocess.run(command, check=True)

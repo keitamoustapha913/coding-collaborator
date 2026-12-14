@@ -1,0 +1,7 @@
+diff --git a/apps/brief/main.mjs b/apps/brief/main.mjs
+index 445a624..d6fc5b9 100644
+--- a/apps/brief/main.mjs
++++ b/apps/brief/main.mjs
+@@ -1 +1 @@
+-import { title } from '../../shared/title.mjs'; console.log('brief: '+title(process.argv[2]))
++import { title } from '../../shared/title.mjs'; const args = process.argv.slice(2); const quiet = args[0] === '--quiet'; if (quiet) args.shift(); console.log((quiet ? '' : 'brief: ') + title(args[0]));

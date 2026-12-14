@@ -1,8 +1,45 @@
 import { lstatSync, readFileSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { hash } from "./workspace.ts";
-import type { Task } from "./graph.ts";
+import type { Task, Project } from "./graph.ts";
 import { driver } from "./walkthrough.ts";
+
+// Do not forward raw commands, tool output or fixture paths for an audit.
+export function recordedActivity(
+  p: Pick<Project, "tasks" | "evidence">,
+  task: Task,
+) {
+  if (
+    !/\b(?:install\w*|audit|action history|recorded actions|inventory)\b/i.test(
+      [task.action, task.expected, task.instructions].join(" "),
+    )
+  )
+    return;
+  const edits = p.tasks.filter((t) => t.changes?.length);
+  const checks = new Map<string, number>();
+  for (const e of p.evidence) {
+    const method =
+      e.check.runtime === "codex" &&
+      e.check.script.startsWith("Local Playwright · ")
+        ? "Playwright"
+        : e.check.runtime;
+    const key = [e.id, method, ...(e.permissions ?? [])].join(" ");
+    checks.set(key, (checks.get(key) ?? 0) + 1);
+  }
+  return {
+    scope:
+      "Implementation actions recorded so far. Checks grouped by task, runtime and requested grants. Not a complete command history. Do not infer absence of installation from silence.",
+    edits: edits
+      .slice(0, 20)
+      .map((t) => ({ id: t.id, paths: t.changes!.slice(0, 12) })),
+    checks: [...checks].slice(0, 30),
+    totalChecks: p.evidence.length,
+    truncated:
+      edits.length > 20 ||
+      edits.some((t) => t.changes!.length > 12) ||
+      checks.size > 30,
+  };
+}
 
 export type EnvironmentPlan = {
   preview?: string;

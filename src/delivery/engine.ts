@@ -1,4 +1,4 @@
-import { playWalk, eligible } from "./walkthrough.ts";
+import { playWalk, eligible, compactWalk } from "./walkthrough.ts";
 import { fixtureEvidence, recordedActivity } from "./records.ts";
 import { hash as digest } from "./workspace.ts";
 import { captureBaselines, priorEvidence } from "./baseline.ts";
@@ -1176,7 +1176,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                       t.readiness,
                       {
                         ...handoff({ task: input() }).task,
-                        freshLocalObservations: supplement,
+                        freshLocalObservations:
+                          supplement && compactWalk(supplement),
+                        escalations: t.escalations,
                         includeForReplay: replayRequirements(t, p.tasks),
                       },
                       stop,

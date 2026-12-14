@@ -21,6 +21,8 @@ import {
   environmentPlan,
   fixtureEvidence,
 } from "./delivery/records.ts";
+import { handoff } from "./delivery/agents.ts";
+import { profile } from "./routing.ts";
 import { promptFor } from "./delivery/briefing.ts";
 import type { Task, Project } from "./delivery/graph.ts";
 test("audit handoffs include actions without exposing command content or claiming completeness", () => {
@@ -173,6 +175,17 @@ test("Playwright repeats actual GETs on fresh pages, holds and aborts responses 
     { op: "open", target: "/test" },
     open,
   ];
+  const fault = await play(
+    [
+      { op: "abort", target: "/v0" },
+      { op: "open", target: "/test" },
+      { op: "open", target: "/test" },
+    ],
+    r,
+    signal,
+  );
+  assert.ok(fault.ok, fault.output);
+  assert.match(fault.output, /aborted GET .*empty.*GET \/v0 200/s);
   const kept = await playWalk({ steps, before }, r, signal);
   assert.ok(kept.ok, kept.output);
   assert.match(
@@ -187,4 +200,52 @@ test("Playwright repeats actual GETs on fresh pages, holds and aborts responses 
       /start.*aborted GET \/v1.*holding GET \/v1.*GET \/v0 200.*release.*GET \/v1 200.*"text":"Filter.*\/v0/s,
     );
   }
+});
+
+test("local handoffs preserve event order, original logs and distinct states", () => {
+  const view = JSON.stringify({ text: "a".repeat(165) });
+  const raw = {
+    task: {
+      preEdit: {
+        observed: [
+          { id: "A", result: view },
+          { id: "B", result: view },
+        ],
+      },
+    },
+    script: { script: "Local Playwright · []" },
+    observation: {
+      ok: true,
+      output: [view, "GET /v", view, view.replace("aa", "bb")].join("\n"),
+    },
+  };
+  const packet = handoff(raw);
+  assert.match(
+    packet.observation.output,
+    /View 1 .*GET \/v.*Same visible state and geometry as view 1.*View 4 .*bb/s,
+  );
+  assert.match(packet.task.preEdit.observed[1].result, /as A/);
+  assert.equal(raw.task.preEdit.observed[1].result, view);
+  assert.ok(!raw.observation.output.includes("View 1"));
+  const rerun = (extra: object) =>
+    profile(
+      "browserVerifier",
+      JSON.stringify({
+        task: {
+          id: "A",
+          failures: 1,
+          correction: "inspect",
+          freshLocalObservations: view,
+          ...extra,
+        },
+      }),
+    ).model;
+  assert.equal(rerun({}), "gpt-6-luna");
+  for (const args of [
+    { escalations: 1 },
+    { failures: 2 },
+    { id: "FINAL" },
+    { freshLocalObservations: "" },
+  ])
+    assert.equal(rerun(args), "gpt-6.3-astra");
 });

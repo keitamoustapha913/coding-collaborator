@@ -41,8 +41,15 @@ export function localRoute(base: string, path: string) {
   return url.href;
 }
 export function validateSteps(steps: Step[], base: string) {
-  if (!steps.length || steps.length > 16 || steps[0].op !== "open")
-    throw Error("Start with open. Limit the walk to 16 steps.");
+  if (
+    !steps.length ||
+    steps.length > 24 ||
+    (steps[0].op !== "open" &&
+      !(["abort", "hold"].includes(steps[0].op) && steps[1]?.op === "open"))
+  )
+    throw Error(
+      "Start with open, optionally preceded by abort or hold. Limit the walk to 24 steps.",
+    );
   let pending = false,
     held = false;
   for (const { op, target } of steps) {
@@ -105,7 +112,23 @@ export function attachWalks(
   }
 }
 export const walkGuide =
-  "For replayIds supply one walks row per id. Use only a read-only local desktop journey. steps exercises all approved examples for this task, before covers preservation checks replayed on BOTH the untouched and edited app (empty for FINAL). Only use steps meaningful on both versions. Cover the full shared action as well as the change example. Each begins with open target empty for configured URL. Up to 16 steps. click uses exact accessible button or link name. check and uncheck use exact checkbox label. get observes a same-origin GET JSON endpoint. abort or hold sets up interception of the next matching real fetch/XHR triggered by the following action. release delivers the held real response after another action. For get/hold/abort use exact origin-relative path including query. Use empty target for release. Every action records visible text, control geometry, check states and real GET request and JSON result. Use [] for unsupported actions so the agent can verify them. Never invent destructive interactions or credentials.";
+  "For replayIds supply one walks row per id. Use only a read-only local desktop journey. steps exercises all approved examples for this task, before covers preservation checks replayed on BOTH the untouched and edited app (empty for FINAL). Only use steps meaningful on both versions. Cover the full shared action as well as the change example. Each begins with open target empty for configured URL. Up to 24 steps per sequence. For initial-load faults put abort or hold immediately BEFORE the first open. After a fault include recovery. For delayed responses exercise both directions when required. For shared interactions use the actual control to capture the resulting request, not just direct GETs. click uses exact accessible button or link name. check and uncheck use exact checkbox label. get observes a same-origin GET JSON endpoint. abort or hold sets up interception of the next matching real fetch/XHR triggered by the following action. release delivers the held real response after another action. For get/hold/abort use exact origin-relative path including query. Use empty target for release. Every action records visible text, control geometry, check states and real GET request and JSON result. Use [] for unsupported actions so the agent can verify them. Never invent destructive interactions or credentials.";
+// Only shorten exact duplicate observations in the outgoing packet. Every
+// event stays in order and the full transcript stays in the evidence store.
+export function compactWalk(log: string) {
+  const views = new Map<string, number>();
+  return log
+    .split("\n")
+    .map((line, i) => {
+      if (!line.startsWith('{"text":') || line.length < 80) return line;
+      const first = views.get(line);
+      if (first !== undefined)
+        return "Same visible state and geometry as view " + first;
+      views.set(line, i + 1);
+      return "View " + (i + 1) + " " + line;
+    })
+    .join("\n");
+}
 // A preservation example can be absent from the change journey (for
 // example a failure on first load, as opposed to a failed later click).
 export async function playWalk(

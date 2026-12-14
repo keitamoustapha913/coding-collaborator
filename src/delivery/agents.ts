@@ -1,4 +1,4 @@
-import { operations, walkGuide } from "./walkthrough.ts";
+import { operations, walkGuide, compactWalk } from "./walkthrough.ts";
 import { compactReadings, compactDesign } from "./compact.ts";
 import { exampleKeys } from "./acceptance.ts";
 import { canonicalLog } from "./corrections.ts";
@@ -447,6 +447,13 @@ export function handoff(context: object) {
     }
     delete data.observation.journey;
   }
+  if (
+    data.observation?.ok &&
+    data.script?.script?.startsWith("Local Playwright · ") &&
+    typeof data.observation.output === "string"
+  ) {
+    data.observation.output = compactWalk(data.observation.output);
+  }
   if (data.observation && data.task) {
     const t = data.task;
     delete t.analysis;
@@ -507,6 +514,22 @@ export function handoff(context: object) {
     if (decisions.size) data.sharedDecisions = [...decisions.values()];
   }
   const task = data.task;
+  // Some tasks share the same original walk. Keep each provenance entry.
+  if (Array.isArray(task?.preEdit?.observed)) {
+    const originals = new Map<string, string>();
+    for (const entry of task.preEdit.observed) {
+      if (
+        !entry.id ||
+        typeof entry.result !== "string" ||
+        entry.result.length < 160 ||
+        entry.result.endsWith("[truncated]")
+      )
+        continue;
+      const first = originals.get(entry.result);
+      if (first) entry.result = "Same original observation as " + first;
+      else originals.set(entry.result, entry.id);
+    }
+  }
   if (data.integrationBrief && task) {
     // Retain original requirements, decisions, design and source files.
     // The brief supplies the component contracts and replaces general analysis.

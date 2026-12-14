@@ -175,6 +175,17 @@ export function profile(role: string, input: string): Profile {
         effort: "medium",
         reason: "Design reusable final walkthrough",
       };
+    if (
+      task?.freshLocalObservations &&
+      task.failures === 1 &&
+      !task.escalations &&
+      task.id !== "FINAL"
+    )
+      return {
+        model: luna,
+        effort: "high",
+        reason: "Follow up on fresh controller observations",
+      };
     const retry = task?.task?.correction || task?.correction;
     return retry
       ? { model: astra, effort: "medium", reason: "Repair failed walkthrough" }

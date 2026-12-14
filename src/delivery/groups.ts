@@ -1,10 +1,24 @@
 import type { Task } from "./graph.ts";
+import { suiteReview, suitePeers } from "./review-sharing.ts";
+import { handoff } from "./agents.ts";
 import type { Agent, Role } from "./agents.ts";
 import { usage } from "../usage.ts";
 
 // Reserve one model call for compatible jobs. Each member still passes the
 // normal workspace, permission, freshness and review gates independently.
 export function groupFor(first: Task, ready: Task[], max = 4) {
+  if (suiteReview(first) && suitePeers(first, first)) {
+    return [
+      first,
+      ...ready.filter(
+        (t) =>
+          t !== first &&
+          suiteReview(t) &&
+          suitePeers(first, t) &&
+          t.snapshot === first.snapshot,
+      ),
+    ].slice(0, Math.min(max, 2));
+  }
   const eligible = (t: Task) =>
     t.origin === "planned" &&
     t.standalone &&
@@ -65,6 +79,33 @@ export function rendezvous(group: Task[], ask: Agent, signal: AbortSignal) {
     try {
       signal.throwIfAborted();
       const scope = usage.getStore();
+      // Source and linked evidence sizes are only known at the rendezvous.
+      // Split oversized requests rather than clipping any task's proof.
+      if (ids.length > 1 && first.role === "reviewer" && group[0].suite) {
+        const jobs = [...entries.values()].map((x) => x.data);
+        const bytes = Buffer.byteLength(JSON.stringify(handoff({ jobs })));
+        if (
+          bytes > 56000 ||
+          bytes >= Buffer.byteLength(JSON.stringify(jobs)) * 0.9 ||
+          jobs.some((j: any) => j.incremental || j.proof || j.specialistReview)
+        ) {
+          await Promise.all(
+            [...entries].map(async ([key, x]) => {
+              try {
+                x.reply.resolve(
+                  await usage.run(
+                    { ...scope!, task: key, revision: group[0].revision },
+                    () => ask(x.role, x.data, signal),
+                  ),
+                );
+              } catch (error) {
+                x.reply.reject(error);
+              }
+            }),
+          );
+          return;
+        }
+      }
       const results = await usage.run(
         { ...scope!, task: ids.join(", "), revision: group[0].revision },
         () =>

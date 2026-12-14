@@ -119,3 +119,41 @@ export function compactDesign(task: {
   task.design = body.trim();
   if (!task.design) delete task.design;
 }
+
+// Keep every file, in order, and leave the approved brief and user exchanges
+// intact. A plan repair may repeat the same reads in the graph and task.
+export function shareReadSets(data: any) {
+  const sets = new Map<
+    string,
+    Set<{ reads: string[] | { readSet: string } }>
+  >();
+  for (const tasks of [
+    data.proposal?.tasks,
+    data.previousProposal?.tasks,
+    data.repair?.graph,
+    data.repair?.tasks,
+    data.prior,
+  ]) {
+    if (!Array.isArray(tasks)) continue;
+    for (const t of tasks) {
+      if (
+        !Array.isArray(t?.reads) ||
+        !t.reads.every((p: unknown) => typeof p === "string")
+      )
+        continue;
+      const key = JSON.stringify(t.reads);
+      if (key.length < 180) continue;
+      if (!sets.has(key)) sets.set(key, new Set());
+      sets.get(key)!.add(t);
+    }
+  }
+  const shared: Record<string, string[]> = {};
+  let index = 0;
+  for (const [key, tasks] of sets) {
+    if (tasks.size < 2) continue;
+    const id = "F" + ++index;
+    shared[id] = JSON.parse(key);
+    for (const t of tasks) t.reads = { readSet: id };
+  }
+  if (index) data.sharedReadSets = shared;
+}

@@ -401,6 +401,7 @@ export async function execute(
   signal: AbortSignal,
   access?: Access,
   tools: string[] = [],
+  originalRoot?: string,
 ): Promise<Observation> {
   if (
     check.runtime === "inventory" ||
@@ -408,7 +409,16 @@ export async function execute(
     check.runtime === "manual"
   )
     throw Error("Tool checks need a verification task");
-  const roots = packageRoots(root, tools);
+  // Disposable baselines resolve only approved sibling dependencies
+  // against the real project. Local sources must come from the copy.
+  const roots = tools
+    .filter((tool) => tool.startsWith("pyroot:"))
+    .flatMap((tool) =>
+      packageRoots(
+        originalRoot && tool.startsWith("pyroot:../") ? originalRoot : root,
+        [tool],
+      ),
+    );
   if (
     roots.some(
       (dir) => !statSync(dir, { throwIfNoEntry: false })?.isDirectory(),

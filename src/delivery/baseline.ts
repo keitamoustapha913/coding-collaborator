@@ -2,7 +2,9 @@ import { suiteRunner } from "./suite-runner.ts";
 import { play, eligible } from "./walkthrough.ts";
 import { fixtureEvidence } from "./records.ts";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { tmpdir } from "node:os";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import type { Task, Project } from "./graph.ts";
 import type { Agent } from "./agents.ts";
 import { environment, execute, exercise, nativeCheck } from "./environment.ts";
@@ -28,6 +30,7 @@ export type Baseline = {
   status: "pending" | "observed" | "failed check" | "unverified";
   evidence?: string;
   invocation?: Observation["invocation"];
+  exampleScript?: { runtime: string; script: string };
   after?: { revision: number; observations: string[] };
 };
 export function baselinePlan(root: string, tasks: Task[], existing: string[]) {
@@ -100,6 +103,33 @@ export function baselineReport(p: Project) {
     );
   return lines;
 }
+// Only the approved text sources enter this disposable Codex workspace.
+// Recheck both the copy and the original before recording an observation.
+async function disposable(
+  root: string,
+  b: Baseline,
+  run: (cwd: string) => Promise<Observation>,
+) {
+  const copy = mkdtempSync(join(tmpdir(), "deliberator-original-"));
+  try {
+    for (const path of b.files) {
+      const text = content(root, path);
+      if (text === null) throw Error("Missing original source");
+      const target = join(copy, path);
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, text, { mode: 0o600 });
+    }
+    if (signature(copy, b.files) !== b.snapshot)
+      throw Error("Snapshot mismatch before baseline");
+    const observed = await run(copy);
+    if (signature(copy, b.files) !== b.snapshot)
+      throw Error("Baseline modified its original sources");
+    return observed;
+  } finally {
+    rmSync(copy, { recursive: true, force: true });
+  }
+}
+
 export async function captureBaselines(
   root: string,
   p: Project,
@@ -135,6 +165,16 @@ export async function captureBaselines(
           "Implementation already started. The original workspace is no longer available.",
         );
       const suite = t.suite?.before;
+      const temporary =
+        !t.suite &&
+        t.permissions?.length === 1 &&
+        t.permissions[0] === "workspace-write" &&
+        t.approvedPermissions?.includes("workspace-write") &&
+        t.tools?.some((n) => n === "python" || n === "node") &&
+        !t.tools?.some((n) => n === "browser" || /^(mcp|env):/.test(n)) &&
+        !t.services?.some(
+          (s) => s.remote || s.credentials.length || s.settings.length,
+        );
       const approvedSuite =
         suite &&
         suite.runtime === "command" &&
@@ -144,7 +184,7 @@ export async function captureBaselines(
         t.manualBrowser ||
         (t.services?.length &&
           !(
-            approvedSuite &&
+            (approvedSuite || temporary) &&
             t.services.every(
               (s) => !s.remote && !s.credentials.length && !s.settings.length,
             )
@@ -163,7 +203,7 @@ export async function captureBaselines(
           )) ||
         (!eligible(t) &&
           t.tools?.some((x) => x.startsWith("mcp:") || x.startsWith("env:"))) ||
-        (t.permissions?.length && !approvedSuite)
+        (t.permissions?.length && !approvedSuite && !temporary)
       )
         throw Error(
           "Manual, external or elevated checks need separate observation.",
@@ -174,10 +214,11 @@ export async function captureBaselines(
         pythonPath: t.readiness?.pythonPath,
         approvedPermissions: t.approvedPermissions ?? [],
         previewEntry: t.previewEntry,
-        permissions: approvedSuite ? t.permissions : [],
+        permissions: approvedSuite || temporary ? t.permissions : [],
         writes: [],
       });
       if (
+        (temporary && !r.access?.authorized) ||
         r.missing.length ||
         r.access?.missing.length ||
         r.access?.pending?.length
@@ -191,8 +232,10 @@ export async function captureBaselines(
         action: preserve.map((e) => e.action).join("\n"),
         expected: preserve.map((e) => e.expected).join("\n"),
         acceptance: { preserve },
-        instructions:
-          "Before edits. For source audits inspect the unchanged source and inventory, using related recorded observations for runtime context. Never claim a runtime result based on source alone. Observe only these existing examples with local read-only checks. Report actual results for each. Use only declared runtimes. For multiple commands use a declared harness, literal argument arrays and captured stdout. Check exit status against zero. Avoid matching source formatting. No setup, edits or external services.",
+        permissions: temporary ? t.permissions : [],
+        instructions: temporary
+          ? "Before edits, check only the preservation examples. Use a declared Python or Node script in a disposable copy of the listed sources. Only temporary files under TMPDIR are writable for the check. Follow the actual project fixture setup, initialize disposable data before loading the app, and use real public entry points. No installation, product edits, server or network. Print observed results for each example."
+          : "Before edits. For source audits inspect the unchanged source and inventory, using related recorded observations for runtime context. Never claim a runtime result based on source alone. Observe only these existing examples with local read-only checks. Report actual results for each. Use only declared runtimes. For multiple commands use a declared harness, literal argument arrays and captured stdout. Check exit status against zero. Avoid matching source formatting. No setup, edits or external services.",
       };
       const observed = await usage.run(
         {
@@ -262,7 +305,14 @@ export async function captureBaselines(
               signal,
             );
           const eligible = (c: Check) => {
-            if (c.permissions?.length || !c.script?.trim()) return false;
+            if (
+              !c.script?.trim() ||
+              c.permissions?.some(
+                (n) => !temporary || n !== "workspace-write",
+              ) ||
+              (temporary && c.runtime === "command")
+            )
+              return false;
             if (c.runtime === "command") {
               try {
                 return !!nativeCheck(c, t.tools);
@@ -276,17 +326,68 @@ export async function captureBaselines(
             );
           };
           let check = await request();
-          if (!eligible(check)) {
+          const malformed = !eligible(check);
+          if (malformed) {
             signal.throwIfAborted();
             check = await request(
-              "Return a nonempty read-only script with permissions=[] using a runtime declared in task.tools. For command use a declared cmd: executable and valid argv/stdout JSON.",
+              temporary
+                ? "Provide a complete Python or Node script using the declared runtime, only temporary writes, and no new permissions."
+                : "Return a nonempty read-only script with permissions=[] using a runtime declared in task.tools. For command use a declared cmd: executable and valid argv/stdout JSON.",
             );
             if (!eligible(check))
               throw Error("No eligible preservation script.");
           }
-          return verify
-            ? verify(root, check, signal)
-            : execute(root, check, signal, r.access, t.tools);
+          const attempt = async () => {
+            const run = (cwd: string) =>
+              verify
+                ? verify(cwd, check, signal)
+                : execute(
+                    cwd,
+                    check,
+                    signal,
+                    r.access,
+                    t.tools,
+                    temporary ? root : undefined,
+                  );
+            return temporary ? disposable(root, b, run) : run(root);
+          };
+          let result = await attempt();
+          if (
+            temporary &&
+            !result.ok &&
+            !malformed &&
+            (result.exit === 1 ||
+              (result.exit === null &&
+                /ModuleNotFoundError: No module named/.test(result.output))) &&
+            /SyntaxError|IndentationError|ModuleNotFoundError|ImportError/.test(
+              result.output,
+            ) &&
+            !/AssertionError/.test(result.output)
+          ) {
+            signal.throwIfAborted();
+            const retry = await request(
+              "Fix only verifier setup, retaining every assertion. " +
+                redact(result.output, t.services ?? []).slice(-600),
+            );
+            if (eligible(retry) && retry.script !== check.script) {
+              check = retry;
+              result = await attempt();
+            }
+          }
+          if (
+            temporary &&
+            result.ok &&
+            result.exit === 0 &&
+            result.output.trim() &&
+            check.script.length <= 5000 &&
+            !check.script.includes("[redacted]") &&
+            redact(
+              check.script,
+              p.tasks.flatMap((x) => x.services ?? []),
+            ) === check.script
+          )
+            b.exampleScript = { runtime: check.runtime, script: check.script };
+          return result;
         },
       );
       signal.throwIfAborted();

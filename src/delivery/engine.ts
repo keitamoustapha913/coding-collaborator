@@ -42,6 +42,7 @@ import {
   specialistReview,
   quickCandidate,
 } from "../routing.ts";
+import { suiteReview, suitePeers } from "./review-sharing.ts";
 import { groupFor, rendezvous } from "./groups.ts";
 import { capacity, readings, usage } from "../usage.ts";
 import { mergeServices, redact } from "./services.ts";
@@ -1090,6 +1091,10 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 }
               : ((t.check?.runtime !== "codex" ? t.check : undefined) ??
                 (await call("verifier", {
+                  setupExample:
+                    p.baseline?.[t.id]?.status === "observed" && !fix
+                      ? p.baseline[t.id].exampleScript
+                      : undefined,
                   task: input(),
                   sources: packet(root, scope(p, t), 120000),
                 })));
@@ -2219,8 +2224,21 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             }
           }
         while (new Set(active.values()).size < limit && candidates.length) {
-          const t = candidates.find(
-            (t) => p.mode === "autonomous" || p.approved.includes(t.id),
+          const t = candidates.find((t) =>
+            p.mode === "autonomous"
+              ? // Allow an in-flight sibling to finish the same isolated check
+                // before review. No worker waits inside a batch for a future job.
+                !(
+                  limit > 1 &&
+                  suiteReview(t) &&
+                  p.tasks.some(
+                    (x) =>
+                      active.has(x.id) &&
+                      x.stage === "verify" &&
+                      suitePeers(t, x),
+                  )
+                )
+              : p.approved.includes(t.id),
           );
           if (!t) break;
 

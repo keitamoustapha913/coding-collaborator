@@ -4384,3 +4384,278 @@ test("a timed out generated check gets one replacement without editing the produ
   assert.equal(calls.filter((x) => x === "implementer R-001").length, 1);
   assert.equal(count, 3);
 });
+
+test("approved temporary baseline uses copied sources and supplies setup but never a verdict", async (t) => {
+  const { s, root, prepare, assignments, opts, ask } = setup(t, 1);
+  const name = assignments[0].writes[0];
+  writeFileSync(join(root, name), "console.log('old')");
+  assignments[0].permissions = ["workspace-write"];
+  assignments[0].tools = ["python", "pyroot:../deps", "py:demo_dep"];
+  mkdirSync(join(root, "../deps"));
+  writeFileSync(join(root, "../deps/demo_dep.py"), "value=42");
+  const p = await prepare();
+  p.status = "running";
+  p.mode = "autonomous";
+  const task = p.tasks[0];
+  task.approvedPermissions = ["workspace-write"];
+  const { captureBaselines } = await import("./delivery/baseline.ts");
+  const script =
+    "import tempfile,demo_dep,pathlib\nassert demo_dep.value==42\nassert 'old' in pathlib.Path('R-001.js').read_text()\nwith tempfile.NamedTemporaryFile() as f: print('original value',demo_dep.value)";
+  let attempts = 0;
+  await captureBaselines(
+    root,
+    p,
+    async (_role, data: any) => {
+      attempts++;
+      assert.deepEqual(data.task.permissions, ["workspace-write"]);
+      return {
+        runtime: "python",
+        permissions: ["workspace-write"],
+        script: data.correction ? script : "import missing_demo_helper",
+      };
+    },
+    opts.signal,
+    noop,
+    noop,
+  );
+  const b = p.baseline!["R-001"];
+  assert.equal(b.status, "observed", b.evidence);
+  assert.equal(attempts, 2);
+  assert.equal(b.evidence, "original value 42");
+  assert.equal(b.exampleScript?.script, script);
+  let fresh = 0,
+    reviewed = false;
+  await run(s, p, {
+    ...opts,
+    verify: async () => {
+      fresh++;
+      return pass();
+    },
+    ask: async (role, data: any, signal) => {
+      if (role === "verifier" && data.task.id === "R-001")
+        assert.equal(data.setupExample.script, script);
+      if (role === "reviewer" && data.task.id === "R-001") {
+        reviewed = true;
+        assert.equal(data.observation.output, "observed");
+      }
+      return ask(role, data, signal);
+    },
+  });
+  assert.equal(p.status, "complete", JSON.stringify(p.events.slice(-6)));
+  assert.equal(fresh, 2);
+  assert.ok(reviewed);
+});
+test("unapproved baseline writes are refused and changed copies cannot supply setup", async (t) => {
+  const { root, prepare, assignments, opts } = setup(t, 2);
+  for (const a of assignments) {
+    a.tools = ["node"];
+    a.permissions = ["workspace-write"];
+    writeFileSync(join(root, a.writes[0]), "original");
+  }
+  const p = await prepare();
+  p.status = "running";
+  p.mode = "autonomous";
+  p.tasks[1].approvedPermissions = ["workspace-write"];
+  const { captureBaselines } = await import("./delivery/baseline.ts");
+  let calls = 0,
+    copy = "";
+  await captureBaselines(
+    root,
+    p,
+    async () => {
+      calls++;
+      return { runtime: "node", script: "console.log('test')" };
+    },
+    opts.signal,
+    noop,
+    noop,
+    async (cwd) => {
+      copy = cwd;
+      writeFileSync(join(cwd, assignments[1].writes[0]), "changed");
+      return pass();
+    },
+  );
+  assert.equal(calls, 1);
+  assert.ok(copy && copy !== root && !existsSync(copy));
+  assert.equal(
+    readFileSync(join(root, assignments[1].writes[0]), "utf8"),
+    "original",
+  );
+  for (const b of Object.values(p.baseline!)) {
+    assert.equal(b.status, "unverified");
+    assert.equal(b.exampleScript, undefined);
+  }
+});
+
+test("matching project suites share review input and require separate approvals and fresh FINAL", async (t) => {
+  const { s, root, prepare, assignments, opts, ask } = setup(t, 2);
+  writeFileSync(join(root, "common.js"), "//" + "x".repeat(9000));
+  for (const a of assignments)
+    Object.assign(a, {
+      depends: [],
+      writes: [],
+      reads: ["common.js"],
+      tools: ["cmd:node"],
+    });
+  const p = await prepare();
+  p.mode = "autonomous";
+  p.status = "running";
+  for (const x of p.tasks) {
+    x.tools = ["cmd:node"];
+    x.suite = {
+      isolated: true,
+      check: {
+        runtime: "command",
+        script: JSON.stringify([
+          { argv: ["node", "common.js"], stdout: "suite passed\n" },
+        ]),
+      },
+    };
+  }
+  const { handoff } = await import("./delivery/agents.ts");
+  let shared = 0,
+    final = 0,
+    individual = 0;
+  await run(s, p, {
+    ...opts,
+    concurrency: 3,
+    verify: async () => ({ ok: true, exit: 0, output: "suite passed" }),
+    ask: async (role, data: any, signal) => {
+      if (data.jobs) {
+        assert.equal(role, "reviewer");
+        shared++;
+        const compact = handoff(data);
+        assert.ok(JSON.stringify(compact).length < JSON.stringify(data).length);
+        const results: any = {};
+        for (const j of compact.jobs) {
+          assert.equal(
+            compact.sharedReviewData[j.sources[0].content.reviewRef],
+            readFileSync(join(root, "common.js"), "utf8"),
+          );
+          results[j.task.id] = await ask(role, j, signal);
+          if (j.task.id === "R-002") results[j.task.id].coverage = [];
+        }
+        return results;
+      }
+      if (role === "reviewer") {
+        if (data.task.id === "FINAL") final++;
+        else individual++;
+      }
+      return ask(role, data, signal);
+    },
+  });
+  assert.equal(p.status, "complete", JSON.stringify(p.events.slice(-8)));
+  assert.equal(shared, 1);
+  assert.equal(individual, 1);
+  assert.equal(final, 1);
+  assert.equal(p.evidence.length, 3);
+});
+
+test("plan handoffs deduplicate exact file lists without touching the agreement or partial matches", async () => {
+  const { handoff } = await import("./delivery/agents.ts");
+  const paths = Array.from({ length: 20 }, (_, i) => "module/file" + i + ".ts");
+  const input = {
+    project: {
+      outcomes: [{ action: "edit one row", expected: "one updated" }],
+    },
+    reviewedSources: [{ original: "Keep the other rows unchanged" }],
+    proposal: {
+      tasks: [
+        { reads: paths },
+        { reads: [...paths] },
+        { reads: paths.toReversed() },
+      ],
+    },
+  };
+  const result = handoff(input);
+  assert.deepEqual(result.project, input.project);
+  assert.deepEqual(result.reviewedSources, input.reviewedSources);
+  assert.deepEqual(result.proposal.tasks[2].reads, paths.toReversed());
+  for (const t of result.proposal.tasks.slice(0, 2))
+    assert.deepEqual(result.sharedReadSets[t.reads.readSet], paths);
+  assert.deepEqual(input.proposal.tasks[0].reads, paths);
+});
+test("shared review preserves exact evidence and splits large requests without truncation", async (t) => {
+  const { prepare, opts } = setup(t, 2);
+  const { handoff } = await import("./delivery/agents.ts");
+  const { rendezvous, groupFor } = await import("./delivery/groups.ts");
+  const tasks = (await prepare()).tasks.slice(0, 2);
+  const common = "x".repeat(900);
+  const jobs = tasks.map((task) => ({
+    task: {
+      id: task.id,
+      linkedEvidence: [
+        { id: "a", output: common },
+        { id: "b", output: common + task.id },
+      ],
+    },
+    observation: { ok: true, output: common },
+    sources: [{ path: "a", content: common }],
+  }));
+  const input = handoff({ jobs });
+  for (const j of input.jobs) {
+    assert.equal(
+      input.sharedReviewData[j.observation.output.reviewRef],
+      common,
+    );
+    assert.equal(
+      input.sharedReviewData[j.task.linkedEvidence[0].output.reviewRef],
+      common,
+    );
+    assert.equal(j.task.linkedEvidence[1].output, common + j.task.id);
+  }
+  assert.equal(jobs[0].observation.output, common);
+  for (const task of tasks)
+    Object.assign(task, {
+      stage: "review",
+      depends: [],
+      writes: [],
+      tools: ["cmd:node"],
+      snapshot: "x",
+      readiness: { missing: [], access: { authorized: true, missing: [] } },
+      suite: { isolated: true, check: { runtime: "command", script: "abc" } },
+      check: { runtime: "command", script: "abc" },
+      observation: { ok: true, exit: 0, output: common },
+    });
+  assert.equal(groupFor(tasks[0], tasks).length, 2);
+  for (const patch of [
+    { stage: "verify" },
+    { snapshot: "new" },
+    { origin: "integration" },
+    { finding: "retry" },
+    { permissions: ["external-network"] },
+    { observation: { ok: false } },
+    { specialistReview: true },
+  ]) {
+    assert.equal(
+      groupFor(tasks[0], [
+        tasks[0],
+        { ...tasks[1], ...patch } as (typeof tasks)[0],
+      ]).length,
+      1,
+    );
+  }
+  let calls = 0;
+  const batch = rendezvous(
+    tasks,
+    async (_role, data: any) => {
+      calls++;
+      assert.equal(data.sources[0].content.length, 65000);
+      return data.task.id;
+    },
+    opts.signal,
+  );
+  const answers = await Promise.all(
+    jobs.map((j) =>
+      batch.call(j.task.id, "reviewer", {
+        ...j,
+        sources: [{ path: "a", content: "x".repeat(65000) }],
+      }),
+    ),
+  );
+  assert.equal(calls, 2);
+  assert.deepEqual(
+    answers,
+    tasks.map((t) => t.id),
+  );
+});

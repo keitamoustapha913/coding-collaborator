@@ -452,3 +452,13 @@ For Python projects, the plan can record a runner’s module directories. For ex
 A project browser suite declares its permissions once for the tasks that use it, including FINAL when assigned. A separate `inventory` task compares indexed text files with the original snapshot, checks for changes outside approved writes and repeats that check before completion. It does not cover ignored directories, runtime behavior or actions outside the workspace.
 
 Python verification scripts can use `from deliberator_asgi import request` for an in-process HTTP request. The helper returns status, header pairs and response bytes. It has a ten-second request timeout and leaves startup and shutdown to the test. Use the actual browser or project runner for journeys that require them. A timed-out generated script gets one chance to be rewritten with the same assertions. A timeout never counts as a pass.
+
+### How verification stays independent when agents share context
+
+During planning, repeated long lists of source files can travel once with a reference from each task. Different lists, including lists in a different order, stay separate. The original conversation, application decisions, requirements and designs stay available to the planner and plan reviewer.
+
+Before editing, a local Python or Node check that needs temporary writes can use a disposable Codex workspace when the task has approved workspace writes as its only extra permission. Deliberator copies the selected text sources, checks their hashes and removes the copy afterwards. Approved sibling Python package directories remain available. The copy may lack unselected files or locally installed dependencies. A check that cannot establish an observation remains visible in BASELINE.md. External services, extra grants and manual checks stay on their existing paths.
+
+When a short setup script succeeds, the verifier for that task can use it as an example for creating fresh test data. A setup error can trigger one correction. An assertion failure remains a failed check. The implementation still needs fresh observations and independent review.
+
+Two eligible read-only outcomes from an isolated project suite can share one review request. They need matching inputs, permissions and dependencies. Identical source text and evidence travel once inside the request, with references back to each task. Each outcome needs its own verdict and coverage for every example. Large requests split into separate reviews. Corrections and FINAL stay separate.

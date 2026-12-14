@@ -1,3 +1,4 @@
+import { investigate } from "./investigation.ts";
 import {
   exploration,
   inspectSection,
@@ -471,6 +472,10 @@ export async function turn(
     }
     if (skipDiscovery.test(prompt))
       return finish(base(store, id), { phase: "review", target: f.target });
+    if (d.step === "investigate" && discoveryHelp.test(prompt))
+      return respond(
+        "A small sample might help identify how to check the project. You can describe it yourself instead.",
+      );
     if (discoveryHelp.test(prompt) && !confirmedUnderstanding) {
       const area = d.areas?.[d.cursor ?? 0];
       const topic =
@@ -488,7 +493,15 @@ export async function turn(
             : "I couldn’t match this section to a file.",
         );
       if (/found|find|see|discover/i.test(prompt))
-        return respond([d.summary, d.observation].filter(Boolean).join("\n"));
+        return respond(
+          [
+            d.summary,
+            d.map ? "Possible connections and tools\n" + d.map : "",
+            d.observation,
+          ]
+            .filter(Boolean)
+            .join("\n"),
+        );
       if (!/^(?:why|help|explain|i don.t understand)[.!? ]*$/i.test(prompt)) {
         const answer = await ask(
           {
@@ -497,6 +510,7 @@ export async function turn(
             discovery: {
               ...d,
               areas: undefined,
+              samples: undefined,
               section: area,
               observation: area ? area.example : d.observation,
               question: discoveryQuestion(d),
@@ -519,6 +533,26 @@ export async function turn(
               ? "A field setting or a code check suggests this. Tell me the expected result, including where the limit should apply."
               : "For example, if search moves, the same search should still return the same results.";
       return respond(why);
+    }
+    if (d.step === "investigate") {
+      if (!yes && !/^(no|no thanks|skip|not now|nope)[.!]?$/i.test(prompt))
+        return respond("");
+      const finding =
+        yes && d.samples
+          ? await investigate(store, id, d.samples, ask, signal)
+          : undefined;
+      const explanation =
+        finding?.summary ??
+        (yes
+          ? "I couldn’t establish the behaviour from the files."
+          : "I’ll use your description.");
+      return respond(explanation, {
+        ...d,
+        samples: undefined,
+        step: "change",
+        observation: explanation,
+        preserve: finding?.question ?? d.preserve,
+      });
     }
     const mode = journeyRequest.exec(prompt)?.[1].toLowerCase();
     if (mode && (d.entry || d.origin)) {

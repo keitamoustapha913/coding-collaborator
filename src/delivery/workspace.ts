@@ -11,13 +11,13 @@ import {
   rmSync,
   chmodSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, extname } from "node:path";
 
 export const hash = (s: string | Buffer) =>
   createHash("sha256").update(s).digest("hex");
 export type Edit = { path: string; before: string; after: string };
 export type Check = {
-  runtime: "node" | "python" | "codex" | "manual";
+  runtime: "command" | "node" | "python" | "codex" | "manual";
   script: string;
   permissions?: Permission[];
 };
@@ -193,10 +193,16 @@ export function imports(root: string, entries: string[]) {
     todo = [...seen];
   while (todo.length) {
     const from = todo.pop()!;
-    if (!/\.(?:[cm]?[jt]sx?|py|css|html?)$/i.test(from)) continue;
+
     const filename = safePath(root, from);
     if (!existsSync(filename) || lstatSync(filename).size > 512000) continue;
-    const body = readFileSync(filename, "utf8");
+    let body;
+    try {
+      body = content(root, from);
+    } catch {
+      continue;
+    }
+    if (!body) continue;
     for (const candidates of importCandidates(from, body)) {
       const next = candidates.find((c) =>
         lstatSync(safePath(root, c), { throwIfNoEntry: false })?.isFile(),
@@ -213,6 +219,7 @@ export function imports(root: string, entries: string[]) {
 export function importCandidates(from: string, body: string) {
   const groups: string[][] = [];
   const extensions = [
+    extname(from),
     ".ts",
     ".tsx",
     ".js",
@@ -246,11 +253,27 @@ export function importCandidates(from: string, body: string) {
       modules.push(join(dirname(from), path), path);
     }
   }
+  // Local literal file references work even when the language is unknown.
+  for (const [, ref] of body.matchAll(
+    /(?:^|[;\s])(?:#?include|require|load|source|import|use|from)\s*\(?\s*["']([.\w/-]{1,220})["']/gm,
+  )) {
+    if (ref.startsWith("/") || (!ref.startsWith(".") && !extname(ref)))
+      continue;
+    const local = join(dirname(from), ref);
+    if (local !== from && local.split("/").every(valid)) groups.push([local]);
+  }
+  for (const [, name] of body.matchAll(/^\s*(?:pub\s+)?mod\s+(\w+)\s*;/gm)) {
+    if (!extname(from)) continue;
+    groups.push([
+      join(dirname(from), name + extname(from)),
+      join(dirname(from), name, "mod" + extname(from)),
+    ]);
+  }
   for (const mod of modules) {
     if (!mod.split("/").every(valid)) continue;
     const candidates = [
       mod,
-      ...extensions.map((e) => mod + e),
+      ...new Set(extensions.filter(Boolean).map((e) => mod + e)),
       ...extensions.map((e) => join(mod, "index" + e)),
       join(mod, "__init__.py"),
     ];

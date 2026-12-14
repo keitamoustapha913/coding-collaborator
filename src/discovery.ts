@@ -1,3 +1,4 @@
+import type { Sample } from "./investigation.ts";
 import {
   sketch,
   layoutLines,
@@ -23,7 +24,10 @@ import type { Store } from "./store.ts";
 
 export const journeyRequest = /^(explore|sign in|demonstrate)[.!]?$/i;
 export type Discovery = {
-  step: "preview" | "change" | "keep" | "rule";
+  samples?: Sample[];
+  preserve?: string;
+  map?: string;
+  step: "investigate" | "preview" | "change" | "keep" | "rule";
   ruleIndex?: number;
   summary: string;
   areas?: Area[];
@@ -64,10 +68,17 @@ export function discover(
     repo.overview();
   if (!areas.length) return;
   const url = process.env.DELIBERATOR_PREVIEW_URL;
-  const entry = inventory.includes("index.html")
-    ? "index.html"
-    : inventory.find((f) => /\.html?$/i.test(f));
-  const canPreview = url ? localPage(url) : !!entry;
+  const entry =
+    repo.profile.primary !== "browser"
+      ? undefined
+      : inventory.includes("index.html")
+        ? "index.html"
+        : inventory.find((f) => /\.html?$/i.test(f));
+  const canPreview = url
+    ? localPage(url) && ["text", "browser"].includes(repo.profile.primary)
+    : !!entry;
+  const unfamiliar = repo.profile.primary === "text" && repo.samples.length > 0;
+  const top = repo.landmarks[0];
   // Test names are candidate examples, never evidence that a check passed.
   let example: string | undefined;
   for (const test of tests) {
@@ -85,6 +96,17 @@ export function discover(
     }
   }
   const summary = [
+    top
+      ? "Possible " +
+        top.surface +
+        " interface · " +
+        top.reason +
+        " in " +
+        top.file.slice(0, 100) +
+        (top.examples.length
+          ? " (" + top.examples.join(", ").slice(0, 80) + ")"
+          : "")
+      : "",
     "I found " +
       [
         counts.ui &&
@@ -111,7 +133,23 @@ export function discover(
     .filter((x) => x && x !== "I found ")
     .join("\n");
   return {
-    step: canPreview ? "preview" : "change",
+    step: canPreview ? "preview" : unfamiliar ? "investigate" : "change",
+    samples: unfamiliar ? repo.samples : undefined,
+    preserve: repo.profile.question,
+    map: [
+      ...repo.landmarks.map(
+        (item) =>
+          item.surface +
+          " · " +
+          item.file.slice(0, 90) +
+          (item.next.length ? " → " + item.next.join(", ").slice(0, 140) : ""),
+      ),
+      ...repo.profile.commands
+        .slice(0, 5)
+        .map(
+          (c) => c.tool.slice(4) + (c.available ? " · found" : " · missing"),
+        ),
+    ].join("\n"),
     entry,
     urlKey: canPreview && url ? hash(url) : undefined,
     origin: canPreview && url ? new URL(url).origin : undefined,
@@ -120,6 +158,8 @@ export function discover(
   };
 }
 export function question(d: Discovery) {
+  if (d.step === "investigate")
+    return "I’m unsure how this project is used. May I ask the model to interpret file names and a few filtered lines from up to three files? Say yes or no. Nothing will run.";
   if (d.step === "preview")
     return (
       "How should I inspect " +
@@ -163,12 +203,13 @@ export function question(d: Discovery) {
       .filter(Boolean)
       .join("\n");
   if (d.step === "change")
-    return "What should change in this app? Give one example, or say “skip discovery” to use our discussion.";
+    return "What should change in this project? Give one example, or say “skip discovery” to use our discussion.";
   return (
     (d.example
       ? "One existing test mentions “" + d.example + "”. I haven’t run it.\n"
       : "") +
-    "What must keep working after that change? Describe an action and the result you expect."
+    "What must keep working after that change? " +
+    (d.preserve ?? "Describe an action and the result you expect.")
   );
 }
 export const skipArea = /^(?:skip (?:this )?section|next section)[.!]?$/i;

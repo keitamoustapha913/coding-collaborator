@@ -1,6 +1,6 @@
 import type { Task, Project } from "./graph.ts";
 import type { Agent } from "./agents.ts";
-import { environment, execute, exercise } from "./environment.ts";
+import { environment, execute, exercise, nativeCheck } from "./environment.ts";
 import {
   packet,
   signature,
@@ -170,7 +170,11 @@ export async function captureBaselines(
               throw Error("Browser not approved.");
             return exercise(root, r, task, signal);
           }
-          if (!t.tools?.some((x) => ["node", "python"].includes(x)))
+          if (
+            !t.tools?.some(
+              (x) => ["node", "python"].includes(x) || x.startsWith("cmd:"),
+            )
+          )
             throw Error("No suitable local runtime.");
           const check: Check = await ask(
             "verifier",
@@ -178,15 +182,17 @@ export async function captureBaselines(
             signal,
           );
           if (
-            !["node", "python"].includes(check.runtime) ||
-            !t.tools?.includes(check.runtime) ||
+            !["node", "python", "command"].includes(check.runtime) ||
+            !(
+              nativeCheck(check, t.tools) || t.tools?.includes(check.runtime)
+            ) ||
             check.permissions?.length ||
             !check.script?.trim()
           )
             throw Error("No eligible preservation script.");
           return verify
             ? verify(root, check, signal)
-            : execute(root, check, signal, r.access);
+            : execute(root, check, signal, r.access, t.tools);
         },
       );
       signal.throwIfAborted();

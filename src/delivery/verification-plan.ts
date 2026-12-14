@@ -141,7 +141,7 @@ export function verificationPlan(p: Project) {
               ),
             ]
           : []),
-        ...(t.check && ["node", "python"].includes(t.check.runtime)
+        ...(t.check && ["node", "python", "command"].includes(t.check.runtime)
           ? ["~~~~" + t.check.runtime + "\n" + t.check.script + "\n~~~~"]
           : []),
       ];

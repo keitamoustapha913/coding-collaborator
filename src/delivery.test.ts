@@ -3487,3 +3487,70 @@ test("repository map links literal API clients and downstream tests and drops re
   rmSync(join(root, "cart.ts"));
   assert.equal(scan().impact(["server.js"]).possibleDependents, 0);
 });
+
+test("native terminal outcome passes through planning, Codex execution and independent review", async (t) => {
+  const { s, id, root, prepare, opts, ask, assignments } = setup(
+    t,
+    1,
+    "Run the terminal command",
+  );
+  const before = 'BEGIN { print "original" }\n';
+  mkdirSync(join(root, "odd/place"), { recursive: true });
+  writeFileSync(join(root, "odd/place/greet.awk"), before);
+  assignments[0].writes = ["odd/place/greet.awk"];
+  assignments[0].tools = ["cmd:awk"];
+  const native: Agent = async (role, ctx: any, signal) => {
+    if (role === "planner")
+      return {
+        tasks: assignments,
+        journey: "Run the terminal command",
+        journeyTools: ["cmd:awk"],
+      };
+    if (role === "implementer")
+      return {
+        status: "edited",
+        edits: [
+          {
+            path: "odd/place/greet.awk",
+            before,
+            after: before + 'BEGIN { print "result 1" }\n',
+          },
+        ],
+      };
+    if (role === "verifier")
+      return {
+        runtime: "command",
+        script: JSON.stringify({
+          argv: ["awk", "-f", "odd/place/greet.awk"],
+          stdout: ctx.task.instructions?.startsWith("Before edits")
+            ? "original"
+            : "original\nresult 1",
+        }),
+      };
+    return ask(role, ctx, signal);
+  };
+  const proposal = await prepare(native);
+  assert.equal(readFileSync(join(root, "odd/place/greet.awk"), "utf8"), before);
+  const graph = JSON.parse(
+    readFileSync(join(proposal.dir, "APPLICATION.json"), "utf8"),
+  );
+  assert.ok(
+    graph.edges.some(
+      (edge: { from: string; to: string }) =>
+        edge.from === "outcome:R-001" && edge.to === "message:1",
+    ),
+  );
+  await delivery(s, id, "approve plan", { ...opts, ask: native });
+  const p = load(s, id)!;
+  assert.equal(p.baseline?.["R-001"].status, "observed");
+  assert.equal(p.status, "complete", p.events.slice(-3).join("\n"));
+  assert.deepEqual(
+    p.evidence.map((e) => e.check.runtime),
+    ["command", "command"],
+  );
+  assert.ok(
+    p.evidence.every(
+      (e) => e.review && e.observation.output.includes("result 1"),
+    ),
+  );
+});

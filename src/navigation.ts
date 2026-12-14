@@ -123,6 +123,7 @@ function currentStep(store: Store, id: number): Guide {
       1,
       "Application discovery · " +
         {
+          investigate: "Interpret unfamiliar files? → Yes or no",
           preview: "Preview → Yes, no, explore or sign in",
           change: "What changes?",
           keep: "What stays the same?",

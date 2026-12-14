@@ -1,3 +1,4 @@
+import { executable } from "./capabilities.ts";
 import { buttonJourney, originalLayout } from "./browser-batch.ts";
 import { content } from "./workspace.ts";
 import {
@@ -14,7 +15,7 @@ import {
   type Access,
 } from "./permissions.ts";
 import { preview, localPage } from "./preview.ts";
-import { accessSync, constants, existsSync, statSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,17 +34,6 @@ const cli = fileURLToPath(
   new URL("../../node_modules/@playwright/mcp/cli.js", import.meta.url),
 );
 const local = "deliberator_browser";
-function executable(name: string, root?: string) {
-  const paths = (process.env.PATH ?? "").split(delimiter).filter(Boolean);
-  if (root) paths.unshift(join(root, "node_modules", ".bin"));
-  for (const path of paths) {
-    const file = join(path, name);
-    try {
-      accessSync(file, constants.X_OK);
-      if (statSync(file).isFile()) return file;
-    } catch {}
-  }
-}
 function browserFlags(batch = false) {
   const chrome = ["google-chrome", "chromium", "chromium-browser"]
     .map((n) => executable(n))
@@ -75,7 +65,22 @@ export function needs(...lists: (string[] | undefined)[]) {
       throw Error("Invalid verification tool " + t);
   return tools;
 }
-export function webTask(paths: string[]) {
+export function webTask(
+  paths: string[],
+  task?: { tools?: string[]; action: string; expected: string },
+) {
+  if (task?.tools?.includes("browser")) return true;
+  // JSX, templates and styles can belong to non-web products as well.
+  const goal = task?.action + " " + task?.expected;
+  if (
+    task?.tools?.some((name) => /^(?:cmd|mcp):/.test(name)) &&
+    /\b(?:terminal|cli|stdout|command.line|desktop|native window|library|pipeline)\b/i.test(
+      goal,
+    ) &&
+    !/\b(?:browser|website|webpage|web app|playwright)\b/i.test(goal)
+  )
+    return false;
+
   return paths.some((p) =>
     /\.(?:html?|jsx|tsx|vue|svelte|astro|css)$/i.test(p),
   );
@@ -230,16 +235,48 @@ export function describe(r?: Readiness) {
   ].join(" · ");
 }
 
+// Native checks are argv vectors, never shell strings. Both primary and
+// regression checks are bound to an explicit command on this task.
+export function nativeCheck(check: Check, tools: readonly string[] = []) {
+  if (check.runtime !== "command") return;
+  let spec;
+  try {
+    spec = JSON.parse(check.script);
+  } catch {}
+  const argv: unknown = spec?.argv,
+    stdout: unknown = spec?.stdout;
+  if (
+    !Array.isArray(argv) ||
+    !argv.length ||
+    argv.length > 128 ||
+    !argv.every(
+      (arg: unknown) =>
+        typeof arg === "string" && arg.length <= 4096 && !arg.includes("\0"),
+    ) ||
+    !/^[\w][\w.+-]*$/.test(argv[0]) ||
+    !tools.includes("cmd:" + argv[0]) ||
+    typeof stdout !== "string" ||
+    !stdout.trim() ||
+    Buffer.byteLength(stdout) > 7000
+  )
+    throw Error(
+      "Native checks require a declared cmd: tool, an argument list and expected output.",
+    );
+  return { argv: argv as string[], stdout };
+}
 export async function execute(
   root: string,
   check: Check,
   signal: AbortSignal,
   access?: Access,
+  tools: string[] = [],
 ): Promise<Observation> {
   if (check.runtime === "codex" || check.runtime === "manual")
     throw Error("Tool checks need a verification task");
-  const command =
-    check.runtime === "node"
+  const native = nativeCheck(check, tools);
+  const command = native
+    ? native.argv
+    : check.runtime === "node"
       ? [process.execPath, "-e", check.script]
       : ["python3", "-c", check.script];
   const result = await appServer(root, executionFlags(access), signal, (r) =>
@@ -269,6 +306,23 @@ export async function execute(
       [126, 127].includes(result.exitCode))
   )
     return { ok: false, exit: null, output };
+  if (native) {
+    const matches =
+      result.exitCode === 0 &&
+      result.stdout.trimEnd() === native.stdout.trimEnd();
+    return {
+      ok: matches,
+      exit: result.exitCode,
+      output:
+        "Ran " +
+        JSON.stringify(native.argv) +
+        "\nObserved output · " +
+        JSON.stringify(result.stdout) +
+        "\nExpected output · " +
+        JSON.stringify(native.stdout) +
+        (result.stderr ? "\n" + result.stderr : ""),
+    };
+  }
   return { ok: result.exitCode === 0, output, exit: result.exitCode };
 }
 

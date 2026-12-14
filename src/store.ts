@@ -27,6 +27,7 @@ export class Store {
       CREATE TABLE IF NOT EXISTS discovery_modules(session INTEGER,run INTEGER,key TEXT,data TEXT,PRIMARY KEY(session,run,key));
       CREATE TABLE IF NOT EXISTS discovery_active(session INTEGER PRIMARY KEY,run INTEGER);
       CREATE TABLE IF NOT EXISTS discovery_rules(source INTEGER PRIMARY KEY,key TEXT);
+      CREATE TABLE IF NOT EXISTS discovery_inference(session INTEGER,fingerprint TEXT,data TEXT,PRIMARY KEY(session,fingerprint));
       CREATE TABLE IF NOT EXISTS discovery_answers(source INTEGER PRIMARY KEY,key TEXT);
       CREATE TABLE IF NOT EXISTS workflows(session INTEGER PRIMARY KEY,state TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS docs(id INTEGER PRIMARY KEY,source INTEGER,name TEXT,path TEXT);

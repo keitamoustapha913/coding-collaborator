@@ -837,7 +837,7 @@ export async function plan(
           : "Plan reviewed. No source changes authorized yet.",
       );
       mkdirSync(p.dir, { recursive: true, mode: 0o700 });
-      repo.save(p.dir);
+      repo.save(p.dir, tasks, p.items);
       persist(s, p);
       progress.clear();
       return p;

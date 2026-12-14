@@ -40,6 +40,7 @@ import { capacity, readings, usage } from "../usage.ts";
 import { mergeServices, redact } from "./services.ts";
 import { required } from "./permissions.ts";
 import {
+  nativeCheck,
   execute,
   environment,
   exercise,
@@ -367,7 +368,7 @@ export function isolatedCreation(root: string, t: Task) {
     !t.reason &&
     !t.failedAt &&
     t.writes.length === 1 &&
-    !webTask(t.writes) &&
+    !webTask(t.writes, t) &&
     !t.depends.length &&
     t.reads.every((path) => path === t.writes[0]) &&
     !t.manualBrowser &&
@@ -688,7 +689,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         t.tools = needs(
           t.tools,
           info.tools,
-          webTask(t.writes) ? ["browser"] : [],
+          webTask(t.writes, t) ? ["browser"] : [],
         );
         if (t.manualBrowser) t.tools = t.tools.filter((n) => n !== "browser");
         t.readiness = await inspect(t.tools);
@@ -899,7 +900,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
       }
       if (stage === "verify") {
         const browser =
-          webTask(t.writes) ||
+          webTask(t.writes, t) ||
           (t.origin === "integration" &&
             p.tasks.some((x) => x.tools?.includes("browser")));
         t.tools = needs(t.tools, browser ? ["browser"] : []);
@@ -1019,7 +1020,11 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         }
         if (
           !(
-            manual ? ["manual"] : viaTools ? ["codex"] : ["node", "python"]
+            manual
+              ? ["manual"]
+              : viaTools
+                ? ["codex"]
+                : ["node", "python", "command"]
           ).includes(checkScript.runtime) ||
           !checkScript.script?.trim()
         )
@@ -1047,7 +1052,10 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         t.check = checkScript;
         if (!manual && !viaTools) {
           t.permissions = required(t.permissions, checkScript.permissions);
-          t.readiness = await inspect(needs(t.tools, [checkScript.runtime]));
+          const command = nativeCheck(checkScript, t.tools);
+          t.readiness = await inspect(
+            needs(t.tools, command ? [] : [checkScript.runtime]),
+          );
           if (!fresh()) return;
           if (
             t.readiness.missing.length ||
@@ -1147,7 +1155,13 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                       ? undefined
                       : scenarioImpact(root, p, t, !!saved && !fix),
                   )
-                : await execute(root, checkScript, stop, t.readiness.access);
+                : await execute(
+                    root,
+                    checkScript,
+                    stop,
+                    t.readiness.access,
+                    t.tools,
+                  );
           if (
             pinned &&
             observed.ok &&
@@ -1172,9 +1186,10 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               throw Error(
                 "Regression requires a different runtime or access. Review verification setup.",
               );
+            nativeCheck(script, t.tools);
             const next = opts.verify
               ? await opts.verify(root, script, stop)
-              : await execute(root, script, stop, t.readiness!.access);
+              : await execute(root, script, stop, t.readiness!.access, t.tools);
             observed = {
               ...next,
               ok: next.ok && !!next.output.trim(),

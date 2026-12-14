@@ -1,90 +1,38 @@
-import { guardClues } from "../rule-clues.ts";
+import { analyze, adapters, type Adapter, type Facts } from "./adapters.ts";
+import { capabilities, applicationGraph } from "./capabilities.ts";
 import type { JourneyMap } from "../journeys.ts";
 import { join, dirname } from "node:path";
 import { writeFileSync } from "node:fs";
 import type { Store } from "../store.ts";
-import { content, hash, importCandidates } from "./workspace.ts";
+import { content, hash } from "./workspace.ts";
 
-type Facts = {
-  guards: ReturnType<typeof guardClues>;
-  bindings: { key: string; handler: string }[];
-  requests: string[];
-  groups: string[][];
-  symbols: string[];
-  routes: string[];
-  kind: string;
-};
 const words = (s: string) =>
   s
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .toLowerCase()
     .match(/[\p{L}\d]{3,}/gu) ?? [];
-function parse(path: string, body: string): Facts {
-  const kind = /(^|[/.])(tests?|spec|__tests__)([/.]|$)/i.test(path)
-    ? "test"
-    : /\.(sql|prisma)$|\b(models|migrations|schema)\b/i.test(path)
-      ? "data"
-      : /\.(tsx|jsx|html?|vue|svelte|css)$|\b(pages|components|views)\b/i.test(
-            path,
-          )
-        ? "ui"
-        : /\b(routes?|api|controllers?|server)\b/i.test(path)
-          ? "server"
-          : "source";
-  const symbols = [
-    ...body.matchAll(
-      /^\s*(?:export\s+(?:default\s+)?)?(?:async\s+)?(?:class|function|def|interface|type|const|model|CREATE TABLE)\s+(\w+)/gim,
-    ),
-  ]
-    .slice(0, 40)
-    .map((m) => m[1]);
-  const routes = [
-    ...body.matchAll(
-      /(?:\b(?:app|router)\.(?:get|post|put|delete|patch)\(|\bpath\s*[:=])\s*["'](\/[\w/.:{}-]{0,120})["']/gi,
-    ),
-  ].map((m) => m[1]);
-  const requests = [
-    ...new Set(
-      Array.from(
-        body.matchAll(
-          /\b(?:fetch|axios\.(?:get|post|put|delete|patch))\(\s*["'](\/[\w/.:{}-]{0,120})["'?]/gi,
-        ),
-        (m) => m[1],
-      ),
-    ),
-  ];
-  const bindings = Array.from(
-    body.matchAll(
-      /<(?:button|a|summary)\b[^>]{0,500}?\bonclick\s*=\s*["'{]\s*([\w$.]+)[^>]{0,300}>([^<>]{1,80})</gi,
-    ),
-    (m) => ({ key: hash(m[2].trim().replace(/\s+/g, " ")), handler: m[1] }),
-  );
-  return {
-    guards: kind === "test" ? [] : guardClues(path, body),
-    bindings,
-    kind,
-    symbols,
-    routes,
-    requests,
-    groups: importCandidates(path, body),
-  };
-}
-export function repository(s: Store, inventory: string[], goal: string) {
+export function repository(
+  s: Store,
+  inventory: string[],
+  goal: string,
+  extensions: readonly Adapter[] = adapters,
+) {
+  const version = hash(JSON.stringify(extensions.map((a) => a.id)));
   const db = s.db;
   db.exec(
-    "CREATE TABLE IF NOT EXISTS repo_facts_v4(project TEXT,path TEXT,digest TEXT,facts TEXT,PRIMARY KEY(project,path))",
+    "CREATE TABLE IF NOT EXISTS repo_facts_v5(project TEXT,path TEXT,digest TEXT,facts TEXT,PRIMARY KEY(project,path))",
   );
   const old = new Map(
     db
-      .prepare("SELECT path,digest,facts FROM repo_facts_v4 WHERE project=?")
+      .prepare("SELECT path,digest,facts FROM repo_facts_v5 WHERE project=?")
       .all(s.project)
       .map((r) => [String(r.path), r]),
   );
   const put = db.prepare(
-    "INSERT OR REPLACE INTO repo_facts_v4 VALUES(?,?,?,?)",
+    "INSERT OR REPLACE INTO repo_facts_v5 VALUES(?,?,?,?)",
   );
   const remove = db.prepare(
-    "DELETE FROM repo_facts_v4 WHERE project=? AND path=?",
+    "DELETE FROM repo_facts_v5 WHERE project=? AND path=?",
   );
   const paths = new Set(inventory),
     consumers = new Map<string, string[]>(),
@@ -93,20 +41,19 @@ export function repository(s: Store, inventory: string[], goal: string) {
   let parsed = 0;
   const nodes = inventory.map((path) => {
     let body: string | null = null;
-    if (
-      /\.(?:[cm]?[jt]sx?|py|css|html?|vue|svelte|sql|prisma|go|rs|java|rb|php)$|(^|\/)package\.json$/i.test(
-        path,
-      )
-    )
-      try {
-        body = content(s.project, path);
-      } catch {
-        /* list unsupported files without their contents */
-      }
+    try {
+      body = content(s.project, path);
+    } catch {
+      /* list unsupported files without their contents */
+    }
     const digest = body === null ? null : hash(body);
     const cached = old.get(path);
     let facts: Facts = {
       kind: "unindexed",
+      signals: [],
+      commands: [],
+      examples: [],
+      adapters: [],
       guards: [],
       bindings: [],
       groups: [],
@@ -115,11 +62,12 @@ export function repository(s: Store, inventory: string[], goal: string) {
       symbols: [],
     };
     if (body !== null && digest) {
-      if (cached?.digest === digest) facts = JSON.parse(String(cached.facts));
+      if (cached?.digest === version + digest)
+        facts = JSON.parse(String(cached.facts));
       else {
-        facts = parse(path, body);
+        facts = analyze(path, body, extensions);
         parsed++;
-        updates.push([path, digest, JSON.stringify(facts)]);
+        updates.push([path, version + digest, JSON.stringify(facts)]);
       }
       old.delete(path);
     }
@@ -166,7 +114,7 @@ export function repository(s: Store, inventory: string[], goal: string) {
     possibleClients: clients.get(path)?.slice(0, limit),
   });
   const fingerprint = hash(
-    JSON.stringify(nodes.map((n) => [n.path, n.digest])),
+    JSON.stringify([version, nodes.map((n) => [n.path, n.digest])]),
   );
   const indexed = nodes.filter((n) => n.digest);
   const byPath = new Map(nodes.map((n) => [n.path, n]));
@@ -185,6 +133,15 @@ export function repository(s: Store, inventory: string[], goal: string) {
     })
     .sort((a, b) => b.score - a.score)
     .map((n) => n.path);
+  const profile = capabilities(
+    s.project,
+    ranking.map((f) => byPath.get(f)!),
+    goal,
+  );
+  const graph = (
+    tasks: Parameters<typeof applicationGraph>[1] = [],
+    outcomes: Parameters<typeof applicationGraph>[3] = [],
+  ) => applicationGraph(nodes, tasks, handlers, outcomes);
   function impact(selected: string[]) {
     const seen = new Set(selected),
       queue = [...seen];
@@ -209,8 +166,26 @@ export function repository(s: Store, inventory: string[], goal: string) {
   }
   function focus(selected: string[] = []) {
     const links = [];
-    let budget = 5000;
-    for (const path of new Set([...selected, ...ranking])) {
+    const capabilities = {
+      primary: profile.primary,
+      interfaces: profile.interfaces.map((i) => i.surface),
+      tools: profile.commands.slice(0, 8),
+    };
+    let budget = 4920 - JSON.stringify(capabilities).length;
+    const related = selected.flatMap((path) =>
+      [
+        ...(byPath.get(path)?.imports ?? []),
+        ...(apiLinks.get(path) ?? []),
+        ...(clients.get(path) ?? []),
+        ...(consumers.get(path) ?? []),
+      ].slice(0, 6),
+    );
+    for (const path of new Set([
+      ...selected,
+      ...related,
+      ...profile.interfaces.map((i) => i.file),
+      ...ranking,
+    ])) {
       const node = byPath.get(path);
       if (!node?.digest) continue;
       const used = consumers.get(path) ?? [];
@@ -218,6 +193,9 @@ export function repository(s: Store, inventory: string[], goal: string) {
         path,
         ...api(path, 4),
         kind: node.kind,
+        interfaces: node.signals.length
+          ? node.signals.map((s) => s.surface)
+          : undefined,
         imports: node.imports.slice(0, 5),
         usedBy: used.slice(0, 5),
         totalConsumers: used.length,
@@ -232,6 +210,7 @@ export function repository(s: Store, inventory: string[], goal: string) {
     }
     return {
       fingerprint,
+      capabilities,
       files: nodes.length,
       indexed: indexed.length,
       links,
@@ -297,7 +276,7 @@ export function repository(s: Store, inventory: string[], goal: string) {
           }
         }
       }
-      const rules = new Map<string, ReturnType<typeof guardClues>[number]>();
+      const rules = new Map<string, Facts["guards"][number]>();
       for (const screen of map.screens)
         for (const text of screen.fieldRules ?? [])
           rules.set(text, { text, source: screen.title + " (field settings)" });
@@ -344,7 +323,28 @@ export function repository(s: Store, inventory: string[], goal: string) {
     };
   }
   return {
+    profile,
+    graph,
     featureIndex,
+    samples: ranking
+      .filter(
+        (path) =>
+          path.length < 160 &&
+          !/secret|credential|password|token|private|\.lock$|(?:^|\/)env\b/i.test(
+            path,
+          ),
+      )
+      .slice(0, 3)
+      .map((path) => ({ path, digest: byPath.get(path)!.digest! })),
+    landmarks: profile.interfaces.map((i) => {
+      const f = byPath.get(i.file)!;
+      return {
+        ...i,
+        next: [...f.imports, ...(apiLinks.get(i.file) ?? [])].slice(0, 2),
+        examples: [...f.examples, ...f.routes, ...f.symbols].slice(0, 3),
+      };
+    }),
+
     parsed,
     fingerprint,
     shortlist,
@@ -364,22 +364,29 @@ export function repository(s: Store, inventory: string[], goal: string) {
       const connection = client
         ? [client, apiLinks.get(client)![0]]
         : undefined;
+      const sources = ranking.filter(
+        (path) =>
+          byPath.get(path)?.kind !== "test" && !path.endsWith("package.json"),
+      );
       return {
         counts,
         tests,
         connection,
         routes: [...routes].slice(0, 4),
         totalRoutes: routes.size,
-        areas: ranking
-          .filter(
-            (path) =>
-              byPath.get(path)?.kind !== "test" &&
-              !path.endsWith("package.json"),
-          )
-          .slice(0, 3),
+        areas: (sources.length ? sources : ranking).slice(0, 3),
       };
     },
-    save(dir: string) {
+    save(
+      dir: string,
+      tasks: Parameters<typeof applicationGraph>[1] = [],
+      outcomes: Parameters<typeof applicationGraph>[3] = [],
+    ) {
+      writeFileSync(
+        join(dir, "APPLICATION.json"),
+        JSON.stringify({ fingerprint, profile, ...graph(tasks, outcomes) }),
+        { mode: 0o600 },
+      );
       const modules = new Map<string, number>();
       for (const n of indexed) {
         const key = dirname(n.path);

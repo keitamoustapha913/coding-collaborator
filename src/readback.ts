@@ -205,6 +205,7 @@ export async function readback(
         skipDiscovery.test(text) ||
         skipArea.test(text) ||
         discoveryHelp.test(text) ||
+        flow.discovery.step === "investigate" ||
         flow.discovery.step === "preview")
     )
       return pass;

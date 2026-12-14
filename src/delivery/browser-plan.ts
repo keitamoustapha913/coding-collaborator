@@ -260,7 +260,7 @@ export function arrangeBrowsers(
       byHand.has(t.id) ||
       mobile.has(t.id) ||
       responsive.has(t.id) ||
-      webTask(t.writes) ||
+      webTask(t.writes, t) ||
       t.tools?.includes("browser") ||
       (t.origin === "integration" &&
         tasks.some((x) => x.tools?.includes("browser")));

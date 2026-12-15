@@ -1,3 +1,5 @@
+import { preflight } from "./check-preflight.ts";
+import { declaredScript } from "./original-checks.ts";
 import {
   finalSupplement,
   directVerificationFix,
@@ -1457,12 +1459,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             }
           }
           const declared =
-            extra?.runtime === "command" ||
-            (extra?.runtime === "node" &&
-              (t.tools.includes("node") || t.tools.includes("cmd:node"))) ||
-            (extra?.runtime === "python" &&
-              (t.tools.includes("python") || t.tools.includes("cmd:python3")));
-          if (
+            extra?.runtime === "command" || declaredScript(t, extra);
+          const invalid = () =>
             !declared ||
             !extra.script?.trim() ||
             extra.script.trim() === checkScript.script.trim() ||
@@ -1479,8 +1477,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 !e.primaryKey &&
                 (e.coverageGap || e.diagnosis) &&
                 e.supplement?.script === extra.script,
-            )
-          ) {
+            );
+          if (invalid()) {
             classifyFailure(
               t,
               "verification",
@@ -1491,6 +1489,22 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             return;
           }
           nativeCheck(extra, t.tools);
+          if (!saved && !deferred) {
+            try {
+              extra = await preflight(root, t, extra, stop, ask, p);
+              if (!fresh()) return;
+              if (invalid())
+                throw Error("A repaired check must address the previous gap.");
+            } catch (error) {
+              if (!fresh()) return;
+              classifyFailure(
+                t,
+                "verification",
+                "Check preparation failed: " + String(error).slice(0, 480),
+              );
+              return;
+            }
+          }
           t.supplement = extra;
         }
         if (manual) delete opts.manual;
@@ -2302,7 +2316,13 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         const reviewInput = {
           originalBehaviour:
             before && !incremental
-              ? { status: before.status, evidence: before.evidence }
+              ? {
+                  status: before.status,
+                  evidence: before.evidence,
+                  ...(before.originalIssue
+                    ? { unverified: before.originalIssue }
+                    : {}),
+                }
               : undefined,
           proof,
           task: input(),

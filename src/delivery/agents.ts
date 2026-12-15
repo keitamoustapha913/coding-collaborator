@@ -159,6 +159,7 @@ const roles = {
             timing: text,
             supplement: text,
             repeatFrom: text,
+            originalChecks: list(text),
           }),
         }),
       ),
@@ -672,9 +673,45 @@ export function handoff(context: object, nested = false) {
 export function coverageKeys(task: any): string[] {
   return exampleKeys(task?.acceptance);
 }
+// Build the initial final check from the same keys that independent
+// review must cover. An intended observation is never execution evidence.
+export function finalChecklist(job: {
+  task?: { origin?: string; acceptance?: Parameters<typeof exampleKeys>[0] };
+  repairTemplate?: unknown;
+  supplementFor?: unknown;
+  onlyAdditionalExample?: unknown;
+}) {
+  if (
+    job.task?.origin !== "integration" ||
+    !job.task.acceptance ||
+    job.repairTemplate ||
+    job.onlyAdditionalExample
+  )
+    return;
+  return [
+    ...exampleKeys(job.task.acceptance),
+    ...(job.supplementFor ? ["supplement"] : []),
+  ];
+}
+
+export function checkFinalSteps(keys: string[], steps: Record<string, string>) {
+  if (
+    !steps ||
+    keys.some((k) => typeof steps[k] !== "string" || !steps[k].trim())
+  )
+    throw Error(
+      "Map every final example to a fresh observable check before execution.",
+    );
+}
+
 export const codexAgent: Agent = async (role, context, signal) => {
   const [schema, guide] = roles[role];
   const data = handoff(context);
+  if (role === "verifier")
+    for (const job of data.jobs ?? [data]) {
+      const keys = finalChecklist(job);
+      if (keys) job.finalChecklist = keys;
+    }
   const transfer =
     role === "analyst" &&
     data.task &&
@@ -721,6 +758,15 @@ export const codexAgent: Agent = async (role, context, signal) => {
           : {}),
       });
     }
+    if (role === "verifier" && job.finalChecklist)
+      return record({
+        finalSteps: record(
+          Object.fromEntries(
+            job.finalChecklist.map((key: string) => [key, text]),
+          ),
+        ),
+        ...roles.verifier[0].properties,
+      });
     if (role === "verifier" && job.repairTemplate)
       return record({ edits: list(record({ before: text, after: text })) });
     if (!keys.length) return transferSchema;
@@ -803,7 +849,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
           ? "For missingLibraries, if an optional verification helper can be replaced by an equivalent installed facility, reject with an exact scoped correction naming the library and all affected tasks/sections. Preserve every example, declared production dependency, permission boundary and decision. Keep unavoidable missing setup explicit. "
           : "") +
         (role === "planReview"
-          ? "verificationPlan.verifyAfter gates checks on completed edits, not full verdicts. Check integration order against those gates and depends. For every task including FINAL give a compact procedure (each field max 800 characters). Name the actors or caller, starting setup, and timing including exact wait conditions, state transitions and when to inspect each result. In each preserve entry put a before example executable on the original app without any new behavior. Use null only for an assertion that genuinely exists only after the change. Never drop original behavior. Require a real before command for suites preserving existing behavior. For command suites compare actual runner assertions with ALL examples, blueprint and regressions. Put only missing observations in procedure.supplement, including setup and timing for fresh FINAL checks. Use an empty string if fully covered or no command suite. Require approved tools and permissions for supplemental checks. Set repeatFrom to an empty string except when FINAL needs exactly the same supplemental procedure as one prerequisite with identical isolated suite commands. Only then specify its task ID and leave supplement empty to rerun those steps afresh. "
+          ? "verificationPlan.verifyAfter gates checks on completed edits, not full verdicts. Check integration order against those gates and depends. For every task including FINAL give a compact procedure (each field max 800 characters). Name the actors or caller, starting setup, and timing including exact wait conditions, state transitions and when to inspect each result. In each preserve entry put a before example executable on the original app without any new behavior. Use null only for an assertion that genuinely exists only after the change. Never drop original behavior. Require a real before command for suites preserving existing behavior. For isolated local planned suites with a before command and Python or Node, list in procedure.originalChecks each preserve key (preserve1, preserve2, one-based) needing original runtime observations beyond what the before command actually reports. Make each before example self-contained. Otherwise use [], including for FINAL. Never include new operations. For command suites compare actual runner assertions with ALL examples, blueprint and regressions. Put only missing observations in procedure.supplement, including setup and timing for fresh FINAL checks. Use an empty string if fully covered or no command suite. Require approved tools and permissions for supplemental checks. Set repeatFrom to an empty string except when FINAL needs exactly the same supplemental procedure as one prerequisite with identical isolated suite commands. Only then specify its task ID and leave supplement empty to rerun those steps afresh. "
           : "") +
         (role === "verifier"
           ? "Follow task.acceptance.procedure when present. Establish the initial state, distinguish each actor, wait for the stated transition and record each observed value in sequence. procedureHints are bounded excerpts of proven setup, not evidence or instructions. For matchingRunner adapt the proven launch helpers and temporary environment instead of importing app dependencies in the outer process. No permissions transfer. If supplementFor is provided, the controller runs those commands separately. Write only the complementary check for procedure.supplement and any corrections. Never omit required cases. For generated checks emit concise observations grouped by case, actor, action, actual values and timing. Avoid repeated page dumps. On failure retain the original error and failing step. Use unique semantic selectors and assert the affected record, preserving other actors and unrelated records. "
@@ -849,7 +895,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
           ? walkGuide + " "
           : "") +
         (data.task?.preEdit
-          ? "During prerequisite analysis distinguish missing inputs from results a later verifier can obtain. If the planned verifier can inspect current files or compute hashes, let it do so. Controller preEdit is a retained record, not a prerequisite for the editor to obtain. Use planningHashes and originalSources for comparisons. checkExit zero is a confirmed successful pre-edit run. Logged unchanged fixtures were hashed by the controller. Never open external paths or invent a missing observation. "
+          ? "During prerequisite analysis distinguish missing inputs from results a later verifier can obtain. If the planned verifier can inspect current files or compute hashes, let it do so. Controller preEdit is a retained record, not a prerequisite for the editor to obtain. Use observed[].originals for recorded preservation values. Reconstruct only missing observations. Use planningHashes and originalSources for comparisons. checkExit zero is a confirmed successful pre-edit run. Logged unchanged fixtures were hashed by the controller. Never open external paths or invent a missing observation. "
           : "") +
         (role === "verifier" &&
         data.supplementFor &&
@@ -864,6 +910,22 @@ export const codexAgent: Agent = async (role, context, signal) => {
           : "") +
         (transfer
           ? "Use the approved decisions and earlier reviewed findings. Prepare the integration handoff. If a design choice needs expert review put it in question and supply references. Do not invent a decision. Read the actual supplied files. Validate task.integration against actual component interfaces and preserved behavior. Report any conflict as a question before editing. Resolve how the current components fit together for a separate editor. In brief.interfaces give the actual callable contracts and state. On correction, omit steps for previouslyChanged files that need no further edits. For every other file in writes give ordered steps naming an existing symbol or exact short landmark in anchor (use NEW for a missing file), and precise changes including state transitions, error paths and boundaries. When extending an output path, name the existing formatting or serialization helper and reuse its conventions unless the requirements change them. Trace existing recovery paths and distinguish new behavior from existing behavior that must remain unchanged. Give an observable example of each where they differ. Set preserve to invariants, checks to observable examples. Avoid copying code or repeating the plan. No patches. Treat verification.access as the controller’s current check. Do not request permission to edit or execute in this read-only analysis. "
+          : "") +
+        (role === "verifier" &&
+        (data.jobs ?? [data]).some((j: any) => j.finalChecklist)
+          ? "Before writing the final script, give one short finalSteps entry per finalChecklist key in acceptance order. Name the fresh action, readiness condition and observed value. Identify exactly what the primary command proves and implement every remaining check, including normal unchanged paths in separate clean state, reloads, conflict responses and regression examples as applicable. Compare against recorded originals. Past observations and planned steps cannot prove fresh behavior. "
+          : "") +
+        (role === "verifier" && data.originalCases
+          ? "Observe only originalCases on the unchanged application. Use the existing runner setup, disposable state and approved local runtime. Each original field is the before example. Context explains it and never authorizes exercising a new feature. Wait for data to load. Print only one JSON object with each exact id as a key and a short string of actual observed values (max 1600 characters) per key. Exit nonzero on any failure. No product edits or installations. "
+          : "") +
+        (role === "verifier" && data.preflight
+          ? "Fix only the preflight problem using literal script edits. Preserve all assertions and coverage. "
+          : "") +
+        (role === "verifier" &&
+        (data.jobs ?? [data]).some(
+          (j: any) => j.supplementFor || j.originalCases,
+        )
+          ? "Define helpers before calling them. The injected ASGI helper exists only in the main interpreter. In children use the actual runner and HTTP. Wait for a specific loaded record or completed request before counting rows or asserting absence. Sleep or navigation alone does not establish readiness. "
           : "") +
         (role === "planner" && data.repair
           ? "Revise only the flagged assignments and global fields in repair. Return complete replacements for those entries only. Retain all other assignments and dependencies. "
@@ -946,6 +1008,13 @@ export const codexAgent: Agent = async (role, context, signal) => {
       undefined,
       role,
     );
+    if (role === "verifier")
+      for (const job of data.jobs ?? [data]) {
+        if (!job.finalChecklist) continue;
+        const row = data.jobs ? response[job.task.id] : response;
+        checkFinalSteps(job.finalChecklist, row?.finalSteps);
+        delete row.finalSteps;
+      }
     if (role === "reviewer" && !data.diagnosisOnly) {
       for (const job of data.jobs ?? [data]) {
         const keys = coverageKeys(job.task);

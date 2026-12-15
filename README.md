@@ -553,3 +553,19 @@ For example, the interface and a service can be built independently. A browser c
 The controller runs approved primary commands first. The verifier can edit the supplemental script only. If a sequence needs its own starting state, the verifier must perform and observe that entire sequence in order. A failure before the supplemental script starts goes to diagnosis. For an eligible isolated suite, an unchanged retry can retain the unexecuted script while the controller runs the command again. Two primary failures on the same inputs prevent another identical manager retry. A genuine unresolved problem can still require a decision. A separate import recovery attempt is available once per task revision, even after an unrelated escalation.
 
 Planning identifies missing Python and Node libraries by task. Reviewers can propose an equivalent check using installed tools when an optional helper is unavailable. A named library correction can update the affected assignments and final journey while keeping the rest of the proposal. A new, scoped finding can receive one additional repair within the three-draft limit. The complete plan still goes through readiness checks and independent review. Required dependencies, permission decisions and the final handoff remain explicit.
+
+### Recording the original behavior once
+
+A passing project command can leave an important detail unobserved. For example, a test may show that a request was approved without showing whether the member's history was empty before borrowing.
+
+During plan review, `procedure.originalChecks` lists the preservation examples that need extra observations on the unchanged application. The first preservation example is `preserve1`. Only examples with an explicit original action and expected result are eligible. The approved before command still runs.
+
+For isolated local suites with a declared Python or Node interpreter, Deliberator can collect the extra observations before editing. Up to six tasks can share a check when the command, tools, services, runner settings and access match. Each result is recorded under its own requirement and example in `BASELINE.md`. The controller checks the source snapshots and rejects incomplete, malformed or failed results. Missing evidence stays visible as unverified. It cannot certify an outcome.
+
+Each task gets its own recorded values. FINAL can receive original results from up to six relevant requirements, with a combined limit of 6,400 characters for the extra values. A verifier may still need to reconstruct an original observation if it was unavailable or omitted.
+
+### Preparing verification
+
+Before running a new supplemental Python or Node script, Deliberator checks for several common errors. These include Python syntax errors, calls to helpers defined later, references to the in-process ASGI helper in child scripts, and a specific browser pattern that checks a positive row count before waiting for that row. Node syntax checks cover scripts using CommonJS. Python parsing uses the approved Codex workspace. Deliberator can request one targeted script repair and check it again before starting the main commands.
+
+When Codex writes a new FINAL check it first maps the approved change, preservation examples, linked specification and blueprint checks, regressions and any supplemental procedure to planned observations. The controller checks for missing entries. A plan for a check is never evidence. Fresh execution and an independent coverage verdict are still required.

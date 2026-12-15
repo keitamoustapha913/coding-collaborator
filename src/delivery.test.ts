@@ -6393,3 +6393,292 @@ test("a named tool revision preserves other work and can resolve a new scoped fi
   assert.deepEqual([repairs, reviews], [3, 3]);
   assert.ok(updated.tasks.slice(0, 3).every((x) => x.acceptance));
 });
+
+test("compatible original examples share one check with separate retained observations before editing", async (t) => {
+  const { s, root, prepare, ask, assignments, opts } = setup(t, 2);
+  writeFileSync(join(root, "before.js"), "console.log('old')");
+  for (const a of assignments)
+    Object.assign(a, { reads: ["before.js"], tools: ["cmd:node"] });
+  const p = await prepare(async (role, c: any, signal) => {
+    const result = await ask(role, c, signal);
+    if (role === "planner") {
+      const commands = [{ argv: ["node", "before.js"], stdout: "old\n" }];
+      result.browserPlan = {
+        suites: [
+          {
+            tasks: assignments.map((a) => a.id),
+            isolated: true,
+            before: commands,
+            checks: commands,
+            permissions: [],
+          },
+        ],
+      };
+    }
+    if (role === "planReview")
+      for (const e of result.examples) {
+        if (e.id === "FINAL") continue;
+        e.preserve[0].before = {
+          action: "Inspect original " + e.id,
+          expected: "Before",
+        };
+        e.procedure = {
+          ...sampleProcedure,
+          supplement: "",
+          originalChecks: ["preserve1"],
+        };
+      }
+    return result;
+  });
+  assert.equal(p.reviewIssue, undefined);
+  p.status = "running";
+  const { captureBaselines, priorEvidence, baselineReport } =
+    await import("./delivery/baseline.ts");
+  let proposals = 0;
+  const agent: Agent = async (role, c: any, signal) => {
+    if (role === "verifier" && c.originalCases) {
+      proposals++;
+      assert.deepEqual(
+        c.originalCases.map((x: any) => x.id),
+        ["R-001.preserve1", "R-002.preserve1"],
+      );
+      assert.equal(c.sources.length, 1);
+      assert.ok(!existsSync(join(root, "R-001.js")));
+      return {
+        runtime: "node",
+        permissions: [],
+        script: `const source=require("fs").readFileSync("before.js","utf8");console.log(JSON.stringify({"R-001.preserve1":source,"R-002.preserve1":String(source.length)}))`,
+      };
+    }
+    return ask(role, c, signal);
+  };
+  const capture = () =>
+    captureBaselines(root, p, agent, opts.signal, noop, noop);
+  await capture();
+  await capture();
+  assert.equal(proposals, 1);
+  assert.deepEqual(p.baseline!["R-001"].originals, {
+    "R-001.preserve1": "console.log('old')",
+  });
+  assert.match(baselineReport(p).join("\n"), /R-002.preserve1 · 18/);
+  const own = priorEvidence(root, p, ["before.js"], "R-002")!;
+  assert.deepEqual(own.observed[0].originals, { "R-002.preserve1": "18" });
+  assert.equal(own.observed[1].originals, undefined);
+  assert.ok(
+    priorEvidence(root, p, ["before.js"], "FINAL")!.observed.every(
+      (x) => x.originals,
+    ),
+  );
+  assert.equal(p.tasks[0].verdict, undefined);
+  assert.equal(p.evidence.length, 0);
+});
+
+test("original checks reject incomplete, unauthorized, stale and post-edit-only observations", async (t) => {
+  const { root, opts, prepare, assignments } = setup(t, 1);
+  writeFileSync(join(root, "a.js"), "original");
+  assignments[0].reads = ["a.js"];
+  const p = await prepare();
+  p.status = "running";
+  const x = p.tasks[0],
+    b = p.baseline![x.id];
+  const { validateProcedure } = await import("./delivery/procedures.ts");
+  const { captureBaselines } = await import("./delivery/baseline.ts");
+  const check = {
+    runtime: "command" as const,
+    script: JSON.stringify([{ argv: ["node", "a.js"], stdout: "observed" }]),
+  };
+  x.tools = ["cmd:node"];
+  x.suite = { isolated: true, before: check, check };
+  const procedure = { ...sampleProcedure, originalChecks: ["preserve1"] };
+  x.acceptance!.preserve[0].before = null;
+  assert.throws(() => validateProcedure(procedure, x), /originalChecks/);
+  x.acceptance!.preserve[0].before = { action: "original", expected: "before" };
+  x.acceptance!.procedure = validateProcedure(procedure, x);
+  let proposals = 0;
+  const attempt = async (grant: boolean, stale: boolean) => {
+    b.status = "pending";
+    await captureBaselines(
+      root,
+      p,
+      async () => {
+        proposals++;
+        return {
+          runtime: "node",
+          script: "console.log('result')",
+          permissions: grant ? ["workspace-write"] : [],
+        };
+      },
+      opts.signal,
+      noop,
+      noop,
+      async (_, step) => {
+        if (step.runtime === "node") {
+          assert.equal(grant, false);
+          if (stale) writeFileSync(join(root, "a.js"), "changed");
+          return {
+            ok: true,
+            exit: 0,
+            output: stale ? '{"R-001.preserve1":"wrong"}' : "{}",
+          };
+        }
+        return pass();
+      },
+    );
+    assert.equal(b.originals, undefined);
+  };
+  await attempt(true, false);
+  assert.match(b.originalIssue!, /approved/);
+  await attempt(false, false);
+  assert.match(b.originalIssue!, /Incomplete/);
+  await attempt(false, true);
+  assert.match(b.originalIssue!, /changed/);
+  assert.equal(proposals, 3);
+});
+
+test("preflight catches setup and readiness mistakes without running the proposed application code", async (t) => {
+  const { root, opts, prepare } = setup(t, 1);
+  const p = await prepare(),
+    x = p.tasks[0];
+  x.tools = ["cmd:python3", "cmd:node"];
+  const { scriptProblem, preflight } =
+    await import("./delivery/check-preflight.ts");
+  const problem = (script: string) =>
+    scriptProblem(root, { runtime: "python", script }, x, opts.signal);
+  assert.match(
+    (await problem("if True:\n    render()\n    def render(): pass"))!,
+    /before its definition/,
+  );
+  assert.match(
+    (await problem('child="from deliberator_asgi import request"'))!,
+    /child scripts/,
+  );
+  assert.equal(
+    await problem(
+      "from deliberator_asgi import request\nraise Exception('must not run')",
+    ),
+    undefined,
+  );
+  assert.match((await problem("if True"))!, /Line 1/);
+  const early =
+    "assert.equal(await row(p,t).count(),1);\n await row(p,t).getByText(text).waitFor();";
+  assert.match((await problem('browser="""' + early + '"""'))!, /readiness/);
+  assert.equal(
+    await problem(
+      'browser="""await row(p,t).waitFor();\nassert.equal(await row(p,t).count(),1);"""',
+    ),
+    undefined,
+  );
+  const script = {
+    runtime: "node" as const,
+    script: "console.log(",
+    permissions: [],
+  };
+  const fixed = await preflight(
+    root,
+    x,
+    script,
+    opts.signal,
+    async (role, c: any) => {
+      assert.equal(role, "verifier");
+      assert.ok(c.preflight);
+      assert.equal(c.sources, undefined);
+      return { edits: [{ before: "log(", after: "log('ok')" }] };
+    },
+    p,
+  );
+  assert.deepEqual(fixed, { ...script, script: "console.log('ok')" });
+  await assert.rejects(
+    preflight(
+      root,
+      x,
+      script,
+      opts.signal,
+      async () => ({ edits: [{ before: "log(", after: "log((" }] }),
+      p,
+    ),
+    /SyntaxError/,
+  );
+});
+
+test("FINAL preparation requires the complete acceptance checklist and cannot grant a verdict", async () => {
+  const { finalChecklist, checkFinalSteps } =
+    await import("./delivery/agents.ts");
+  const sample = { action: "run", expected: "ok" };
+  const task = {
+    origin: "integration",
+    acceptance: {
+      id: "FINAL",
+      change: sample,
+      preserve: [sample, { ...sample, before: null }],
+      blueprint: sample,
+      sharedCheck: "literal",
+      regressions: [sample],
+    },
+  };
+  const keys = finalChecklist({ task, supplementFor: {} })!;
+  assert.deepEqual(keys, [
+    "change",
+    "preserve1",
+    "preserve2",
+    "sharedCheck",
+    "blueprint",
+    "regression1",
+    "supplement",
+  ]);
+  const answers = Object.fromEntries(keys.map((k) => [k, "observe " + k]));
+  checkFinalSteps(keys, answers);
+  delete answers.preserve1;
+  assert.throws(() => checkFinalSteps(keys, answers), /every final example/);
+  assert.equal(finalChecklist({ task, repairTemplate: {} }), undefined);
+  assert.equal(
+    finalChecklist({ task: { ...task, origin: "planned" } }),
+    undefined,
+  );
+});
+
+test("preflight repairs a generated supplement before the first primary execution and still requires independent review", async (t) => {
+  const { s, prepare, opts, ask } = setup(t, 1);
+  const p = await prepare();
+  delete p.baseline;
+  p.status = "running";
+  const x = p.tasks[0];
+  x.stage = "verify";
+  x.tools = ["cmd:node"];
+  x.suite = {
+    isolated: true,
+    check: {
+      runtime: "command",
+      script: JSON.stringify([{ argv: ["node", "run.js"], stdout: "ready" }]),
+    },
+  };
+  x.acceptance!.procedure = sampleProcedure;
+  const order: string[] = [];
+  await run(s, p, {
+    ...opts,
+    verify: async (_, check) => {
+      order.push(check.runtime);
+      if (check.runtime === "node" && order.length === 3)
+        assert.equal(check.script, "console.log('fixed')");
+      return pass();
+    },
+    ask: async (role, c: any, signal) => {
+      if (role === "verifier" && c.task.id === x.id) {
+        if (c.preflight) {
+          order.push("repair");
+          return { edits: [{ before: "log(", after: "log('fixed')" }] };
+        }
+        return { runtime: "node", permissions: [], script: "console.log(" };
+      }
+      if (role === "reviewer") order.push("review " + c.task.id);
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete", x.finding);
+  assert.deepEqual(order.slice(0, 4), [
+    "repair",
+    "command",
+    "node",
+    "review R-001",
+  ]);
+  assert.equal(order.at(-1), "review FINAL");
+});

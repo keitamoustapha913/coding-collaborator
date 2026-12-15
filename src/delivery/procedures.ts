@@ -11,6 +11,7 @@ export type Procedure = {
   timing: string;
   supplement: string;
   repeatFrom?: string;
+  originalChecks?: string[];
 };
 
 export function validateProcedure(p: Procedure, t: Task) {
@@ -34,6 +35,30 @@ export function validateProcedure(p: Procedure, t: Task) {
       "Only project command suites need a separate supplement. Put the full check in timing for " +
         t.id,
     );
+  if (p.originalChecks !== undefined) {
+    const keys = p.originalChecks;
+    if (
+      !Array.isArray(keys) ||
+      keys.length !== new Set(keys).size ||
+      keys.some(
+        (key) =>
+          typeof key !== "string" ||
+          !/^preserve[1-9]\d*$/.test(key) ||
+          !t.acceptance?.preserve[Number(key.slice(8)) - 1]?.before,
+      ) ||
+      (keys.length &&
+        (t.origin !== "planned" ||
+          !t.suite?.isolated ||
+          !t.suite.before ||
+          !t.tools?.some((x) =>
+            ["python", "cmd:python3", "node", "cmd:node"].includes(x),
+          )))
+    )
+      throw Error(
+        "Use unique originalChecks keys such as preserve1 only for executable before examples on isolated planned suites with a before command and approved interpreter: " +
+          t.id,
+      );
+  }
   return { ...p, supplement: p.supplement.trim() };
 }
 

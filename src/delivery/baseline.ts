@@ -1,3 +1,4 @@
+import { collectOriginals, originalCases } from "./original-checks.ts";
 import { unchangedScript } from "./procedures.ts";
 import { audit } from "./inventory.ts";
 import { suiteRunner } from "./suite-runner.ts";
@@ -38,6 +39,8 @@ export type Baseline = {
   status:
     "after edits only" | "pending" | "observed" | "failed check" | "unverified";
   evidence?: string;
+  originals?: Record<string, string>;
+  originalIssue?: string;
   invocation?: Observation["invocation"];
   exampleScript?: { runtime: string; script: string };
   after?: { revision: number; observations: string[] };
@@ -94,6 +97,14 @@ export function baselineReport(p: Project) {
         : []),
       "Approved change — " + t.action + " → " + t.expected,
       "Before edits · " + b.status,
+      ...originalCases(t).map(
+        (c) =>
+          c.id +
+          " · " +
+          (b.originals?.[c.id] ??
+            "No additional observation · " +
+              (b.originalIssue ?? "pending or unavailable")),
+      ),
       ...(b.evidence
         ? [
             b.evidence
@@ -173,12 +184,22 @@ export async function captureBaselines(
     throw Error("Approve the plan before baseline checks.");
   const manager = environment(root, signal);
   const originals = suiteRunner(root, signal);
+  const extra = new Map<Task, import("./environment.ts").Readiness>();
   const walks = new Map<string, Observation>();
   for (const t of p.tasks) {
     const b = p.baseline?.[t.id];
+    // An interruption may leave the primary result persisted but the
+    // grouped observations pending. Recheck permissions before resuming.
+    const resumeOriginal =
+      b?.status === "observed" &&
+      !b.originals &&
+      !b.originalIssue &&
+      t.suite?.before &&
+      t.acceptance?.procedure?.originalChecks?.length &&
+      !p.tasks.some((x) => x.changes?.length);
     if (
       !b ||
-      b.status !== "pending" ||
+      (b.status !== "pending" && !resumeOriginal) ||
       (p.mode !== "autonomous" && !p.approved.includes(t.id))
     )
       continue;
@@ -252,6 +273,10 @@ export async function captureBaselines(
         r.access?.pending?.length
       )
         throw Error("Required tools or approval unavailable.");
+      if (resumeOriginal) {
+        if (approvedSuite && r.access?.authorized) extra.set(t, r);
+        continue;
+      }
       const task = {
         id: t.id,
         reads: t.reads,
@@ -280,6 +305,7 @@ export async function captureBaselines(
           }
           if (approvedSuite && suite && r.access?.authorized) {
             nativeCheck(suite, t.tools);
+            extra.set(t, r);
             const run = (check: Check) =>
               verify
                 ? verify(root, check, signal)
@@ -458,13 +484,18 @@ export async function captureBaselines(
           : text;
     } catch (error) {
       signal.throwIfAborted();
-      b.status = "unverified";
-      b.evidence = redact(String(error), t.services ?? []).slice(0, 400);
+      const message = redact(String(error), t.services ?? []).slice(0, 400);
+      if (resumeOriginal) b.originalIssue = message;
+      else {
+        b.status = "unverified";
+        b.evidence = message;
+      }
     }
     if (b.status !== "observed")
       notify(t.id + " · Baseline " + b.status + " · see BASELINE.md");
     save();
   }
+  await collectOriginals(root, p, extra, ask, signal, save, notify, verify);
 }
 
 // Restrict the handoff to requested paths and bounded evidence. The first
@@ -477,6 +508,16 @@ export function priorEvidence(
 ) {
   if (!p.baseline) return;
   const selected = new Set(paths);
+  let originalBudget = 6400;
+  function boundedOriginals(values: Record<string, string>) {
+    const retained: Record<string, string> = {};
+    for (const [key, value] of Object.entries(values)) {
+      if (value.length > originalBudget) continue;
+      retained[key] = value;
+      originalBudget -= value.length;
+    }
+    return retained;
+  }
   const observed = Object.entries(p.baseline)
     .filter(
       ([, b]) =>
@@ -484,13 +525,20 @@ export function priorEvidence(
     )
     // A broad shared file can otherwise push the task's own original
     // observation beyond the handoff limit.
-    .sort(([a], [b]) => Number(b === preferred) - Number(a === preferred))
+    .sort(
+      ([a, x], [b, y]) =>
+        Number(b === preferred) - Number(a === preferred) ||
+        Number(!!y.originals) - Number(!!x.originals),
+    )
     .slice(0, 6)
     // Only observed checks have both ok=true and exit=0, including
     // older saved plans that did not print the status in the transcript.
     .map(([id, b]) => ({
       id,
       checkExit: 0,
+      ...(b.originals && (id === preferred || preferred === "FINAL")
+        ? { originals: boundedOriginals(b.originals) }
+        : {}),
       ...(b.invocation ? { invocation: b.invocation } : {}),
       result:
         b.evidence && b.evidence.length > 800

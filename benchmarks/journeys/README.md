@@ -84,3 +84,5 @@ See the [seventh live benchmark](seventh/README.md) for the comparison after pla
 See the [eighth live benchmark](eighth/README.md) for the full cost of final verification and the operator intervention.
 
 See the [ninth live benchmark](ninth/README.md) for the autonomous result and independent comparison after verification changes.
+
+See the [tenth live benchmark](tenth/README.md) for the first measured focused corrections, a verification setup stop and the independent replay.

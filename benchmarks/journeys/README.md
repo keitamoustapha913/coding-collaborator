@@ -80,3 +80,5 @@ Omit the flag for an exact historical fixture or to replay saved patches. The ea
 See the [sixth live benchmark](sixth/README.md) for the first full run with these additional checks.
 
 See the [seventh live benchmark](seventh/README.md) for the comparison after planning and verification changes.
+
+See the [eighth live benchmark](eighth/README.md) for the full cost of final verification and the operator intervention.

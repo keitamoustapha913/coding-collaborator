@@ -351,12 +351,15 @@ export function patchProcedure(
 
 // Called only for a failing supplemental script after all approved commands
 // passed. An import in that extra process need not be a project dependency.
-export function runnerRetry(t: Task, failure: string) {
+export function runnerRetry(
+  t: Task,
+  failure: string,
+  alreadyTried = !!(t.failures || t.escalations),
+) {
   if (
     !t.suite?.isolated ||
     !localSuite(t) ||
-    t.failures ||
-    t.escalations ||
+    alreadyTried ||
     !t.readiness?.access?.authorized ||
     t.readiness.missing.length ||
     t.readiness.access.missing.length ||

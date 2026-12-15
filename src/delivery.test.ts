@@ -5912,6 +5912,8 @@ test("an isolated supplemental import failure retries once with approved setup a
   }
   const first = p.tasks[0];
   first.acceptance!.procedure = sampleProcedure;
+  // A previous unrelated manager intervention must not consume this recovery.
+  first.escalations = 1;
   let calls = 0,
     reviews = 0;
   const bad = "require('missing_local_fixture_module')";
@@ -6098,4 +6100,296 @@ test("supplemental hash references resolve only to recorded planning fingerprint
       ]),
     /oversized/,
   );
+});
+
+test("integrated suite waits for backend edits while independent checks continue", async (t) => {
+  const { s, root, prepare, assignments, ask, opts } = setup(t, 3);
+  assignments[1].depends = [];
+  assignments[0].reads = [assignments[1].writes[0]];
+  assignments[0].tools = ["cmd:node"];
+  const p = await prepare(async (role, c: any, signal) => {
+    const response = await ask(role, c, signal);
+    if (role === "planner")
+      response.browserPlan = {
+        suites: [
+          {
+            tasks: ["R-001"],
+            isolated: true,
+            permissions: [],
+            before: [],
+            checks: [{ argv: ["node", "R-002.js"], stdout: "result 2\n" }],
+          },
+        ],
+      };
+    if (role === "planReview")
+      assert.deepEqual(c.verificationPlan[0].verifyAfter, ["R-002"]);
+    return response;
+  });
+  assert.equal(p.reviewIssue, undefined);
+  const { ready } = await import("./delivery/graph.ts");
+  const [ui, backend, other] = p.tasks;
+  assert.deepEqual(ui.depends, []);
+  assert.deepEqual(ui.verifyAfter, [backend.id]);
+  ui.stage = "verify";
+  backend.stage = "edit";
+  assert.deepEqual(
+    new Set(ready(p.tasks, new Set()).map((x) => x.id)),
+    new Set([backend.id, other.id]),
+  );
+  backend.stage = "blocked";
+  assert.deepEqual(
+    ready(p.tasks, new Set()).map((x) => x.id),
+    [other.id],
+  );
+  ui.stage = backend.stage = "analyze";
+  delete p.baseline;
+  p.status = "running";
+  let checked = 0;
+  await run(s, p, {
+    ...opts,
+    concurrency: 1,
+    ask: async (role, c: any, signal) => {
+      if (role === "reviewer" && c.task.id === ui.id) {
+        checked++;
+        assert.ok(existsSync(join(root, backend.writes[0])));
+        assert.match(c.observation.output, /result 2/);
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete", p.tasks.map((x) => x.finding).join(" "));
+  assert.equal(checked, 1);
+  assert.ok(p.evidence.every((e) => e.observation.ok));
+});
+
+test("verification edges allow parallel construction and reject indirect deadlocks", async (t) => {
+  const { root, assignments: a } = setup(t, 3);
+  const { ready, task } = await import("./delivery/graph.ts");
+  const ids = a.map((x) => x.id);
+  a[1].depends = [];
+  a[0].verifyAfter = [a[1].id];
+  a[1].verifyAfter = [a[0].id];
+  validate(root, a, ids);
+  const tasks = a.map((x) => task(x, x.id, "do", "done"));
+  assert.equal(ready(tasks, new Set()).length, 3);
+  tasks[0].stage = tasks[1].stage = "verify";
+  assert.equal(ready(tasks, new Set()).length, 3);
+  a[1].depends = [a[2].id];
+  a[2].depends = [a[0].id];
+  assert.throws(() => validate(root, a, ids), /Circular verification/);
+  a[0].verifyAfter = ["unknown"];
+  assert.throws(() => validate(root, a, ids), /Invalid verification/);
+});
+
+test("fixed primary failure redirects to an unfinished writer before retry, never edits the command", async (t) => {
+  const { s, prepare, assignments, opts, ask } = setup(t, 2);
+  assignments[1].depends = [];
+  const p = await prepare();
+  delete p.baseline;
+  p.status = "running";
+  const [ui, backend] = p.tasks;
+  ui.stage = "verify";
+  ui.tools = ["cmd:node"];
+  ui.suite = {
+    isolated: true,
+    check: {
+      runtime: "command",
+      script: JSON.stringify([
+        { argv: ["node", "run.js"], stdout: "ready", exit: 0 },
+      ]),
+    },
+  };
+  ui.acceptance!.procedure = sampleProcedure;
+  let checks = 0,
+    managers = 0,
+    extras = 0;
+  await run(s, p, {
+    ...opts,
+    concurrency: 1,
+    verify: async (_, check) => {
+      if (check.runtime === "command") {
+        checks++;
+        assert.equal(check.script, ui.suite?.check.script);
+        if (!backend.changes?.length)
+          return { ok: false, exit: 1, output: "needs backend" };
+      }
+      if (check.script.includes("extra")) extras++;
+      return pass();
+    },
+    ask: async (role, c: any, signal) => {
+      if (c.task?.id === ui.id) {
+        if (role === "verifier")
+          return {
+            runtime: "node",
+            script: "console.log('extra')",
+            permissions: [],
+          };
+        if (role === "reviewer" && c.diagnosisOnly)
+          return {
+            approved: false,
+            reason: "Backend not ready",
+            failure: "verification",
+            correction: "Wait for the backend",
+          };
+        if (role === "manager") {
+          managers++;
+          assert.ok(c.primaryFailed && c.task.fixedPrimary);
+          return {
+            action: "reuse",
+            target: backend.id,
+            reason: "Wait for the approved writer",
+          };
+        }
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete", p.tasks.map((x) => x.finding).join(" "));
+  assert.deepEqual([checks, managers, extras], [2, 1, 1]);
+  assert.deepEqual(ui.verifyAfter, [backend.id]);
+  assert.deepEqual(ui.depends, []);
+});
+
+test("a missing verification library targets just its assignment and the full plan is rechecked", async (t) => {
+  const { prepare, assignments, ask } = setup(t, 2);
+  const missing = "py:absent_optional_fixture";
+  assignments[0].tools = ["python", missing];
+  let reviews = 0,
+    repairs = 0;
+  const p = await prepare(async (role, c: any, signal) => {
+    if (role === "planner" && c.repair) {
+      repairs++;
+      assert.deepEqual(c.repair.ids, ["R-001"]);
+      return {
+        tasks: [
+          {
+            ...c.repair.tasks[0],
+            tools: ["python"],
+            instructions: "Exercise all cases with standard library",
+          },
+        ],
+      };
+    }
+    if (role === "planReview") {
+      assert.deepEqual(c.proposal.tasks[1], assignments[1]);
+      if (!reviews++) {
+        assert.deepEqual(c.missingLibraries, [{ tool: missing, id: "R-001" }]);
+        return {
+          approved: false,
+          correction: "Use the standard library instead of " + missing,
+          reason: "Optional helper unavailable",
+        };
+      }
+      assert.deepEqual(c.missingLibraries, []);
+    }
+    return ask(role, c, signal);
+  });
+  assert.deepEqual([reviews, repairs], [2, 1]);
+  assert.equal(p.reviewIssue, undefined);
+  assert.equal(p.status, "proposed");
+  assert.deepEqual(p.tasks[0].tools, ["python"]);
+  assert.deepEqual(p.approved, []);
+});
+
+test("unchanged failing primary gets a bounded retry without regenerating the unused supplement", async (t) => {
+  const { s, prepare, opts, ask } = setup(t, 1);
+  const p = await prepare();
+  delete p.baseline;
+  p.status = "running";
+  const ui = p.tasks[0];
+  ui.stage = "verify";
+  ui.tools = ["cmd:node"];
+  ui.suite = {
+    isolated: true,
+    check: {
+      runtime: "command",
+      script: JSON.stringify([
+        { argv: ["node", "runner.js"], stdout: "ready" },
+      ]),
+    },
+  };
+  ui.acceptance!.procedure = sampleProcedure;
+  let checks = 0,
+    proposals = 0;
+  await run(s, p, {
+    ...opts,
+    verify: async (_, check) => {
+      checks++;
+      assert.equal(check.runtime, "command");
+      return { ok: false, exit: 1, output: "Runner is not ready" };
+    },
+    ask: async (role, c: any, signal) => {
+      if (role === "verifier") {
+        proposals++;
+        return {
+          runtime: "node",
+          script: "console.log('later')",
+          permissions: [],
+        };
+      }
+      if (role === "reviewer")
+        return {
+          approved: false,
+          reason: "Runner unavailable",
+          failure: "verification",
+          correction: "Retry",
+        };
+      if (role === "manager")
+        return { action: "retry", reason: "Retry the primary" };
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "blocked");
+  assert.match(ui.finding!, /fixed command failed twice/);
+  assert.deepEqual([checks, proposals], [2, 1]);
+  assert.equal(ui.verdict, undefined);
+});
+
+test("a named tool revision preserves other work and can resolve a new scoped finding", async (t) => {
+  const { s, id, prepare, assignments, ask, opts } = setup(t, 3);
+  assignments[0].tools = ["python", "py:unavailable_test_helper"];
+  const original = await prepare();
+  assert.ok(original.tasks[0].readiness?.missing.length);
+  let reviews = 0,
+    repairs = 0;
+  const agent: Agent = async (role, c: any, signal) => {
+    if (role === "planner") {
+      repairs++;
+      assert.deepEqual(c.repair.ids, ["R-00" + repairs]);
+      return {
+        tasks: [
+          {
+            ...c.repair.tasks[0],
+            instructions: "Preserve all examples " + repairs,
+            tools: repairs === 1 ? ["python"] : ["node"],
+          },
+        ],
+      };
+    }
+    if (role === "planReview") {
+      reviews++;
+      assert.equal(c.proposal.tasks.length, 3);
+      assert.deepEqual(c.proposal.tasks[0].tools, ["python"]);
+      if (reviews < 3)
+        return {
+          approved: false,
+          affectedTasks: ["R-00" + (reviews + 1)],
+          correction: "Confirm the original example " + reviews,
+          reason: "More detail required",
+        };
+    }
+    return ask(role, c, signal);
+  };
+  const updated = await plan(
+    s,
+    id,
+    agent,
+    opts.signal,
+    noop,
+    "Remove py:unavailable_test_helper and use the standard library instead",
+  );
+  assert.equal(updated.reviewIssue, undefined);
+  assert.equal(updated.status, "proposed");
+  assert.deepEqual([repairs, reviews], [3, 3]);
+  assert.ok(updated.tasks.slice(0, 3).every((x) => x.acceptance));
 });

@@ -15,6 +15,7 @@ export type Assignment = {
   id: string;
   title: string;
   depends: string[];
+  verifyAfter?: string[];
   reads: string[];
   writes: string[];
   services?: Service[];
@@ -103,6 +104,7 @@ export type Project = import("./corrections.ts").Corrections & {
   responsiveCheck?: string;
   reviewIssue?: string;
   rejectedProposal?: object;
+  reviewedProposal?: object;
   repairScope?: import("./plan-repair.ts").PlanRepair;
   session: number;
   dir: string;
@@ -134,6 +136,9 @@ export type Project = import("./corrections.ts").Corrections & {
     review?: string;
     diagnosis?: string;
     repairKey?: string;
+    runnerRetry?: boolean;
+    primaryKey?: string;
+    deferredKey?: string;
     directFix?: string;
     coverageGap?: boolean;
     missingChecks?: { key: string; observe: string }[];
@@ -196,6 +201,87 @@ export function validate(root: string, tasks: Assignment[], ids: string[]) {
     seen.add(id);
   }
   ids.forEach(visit);
+  validateVerification(tasks);
+}
+
+// A check waits for its own edit and the edits it exercises. Each edit
+// waits for the full verdicts in depends. Two checks can need both edits.
+export function validateVerification(tasks: Assignment[]) {
+  const map = new Map(tasks.map((t) => [t.id, t]));
+  const active = new Set<string>(),
+    done = new Set<string>();
+  function visit(t: Assignment) {
+    if (done.has(t.id)) return;
+    if (active.has(t.id))
+      throw Error("Circular verification dependency at " + t.id);
+    active.add(t.id);
+    if (t.verifyAfter !== undefined && !Array.isArray(t.verifyAfter))
+      throw Error("Invalid verifyAfter on " + t.id);
+    const before = new Set(t.depends);
+    for (const id of t.verifyAfter ?? []) {
+      const writer = map.get(id);
+      if (!writer || writer === t || !writer.writes.length)
+        throw Error("Invalid verification producer " + id + " for " + t.id);
+      for (const parent of writer.depends) before.add(parent);
+    }
+    for (const id of before) {
+      const parent = map.get(id);
+      if (!parent) throw Error("Missing dependency " + id + " for " + t.id);
+      visit(parent);
+    }
+    active.delete(t.id);
+    done.add(t.id);
+  }
+  tasks.forEach(visit);
+}
+
+export function linkVerification(tasks: Task[], t: Task, writer: Task) {
+  const verifyAfter = [...new Set([...(t.verifyAfter ?? []), writer.id])];
+  validateVerification(tasks.map((x) => (x === t ? { ...t, verifyAfter } : x)));
+  t.verifyAfter = verifyAfter;
+  t.reads = [...new Set([...t.reads, ...writer.writes])];
+}
+
+export function bindVerification(tasks: Task[]) {
+  for (const t of tasks) {
+    if (
+      t.origin !== "planned" ||
+      (!t.suite && !t.tools?.includes("browser") && !t.verifyAfter?.length)
+    )
+      continue;
+    const after = new Set(t.verifyAfter);
+    if (t.suite || t.tools?.includes("browser")) {
+      const downstream = dependents(tasks, [t.id]);
+      const inputs = new Set(watched(t));
+      for (const writer of tasks)
+        if (
+          !downstream.has(writer.id) &&
+          !t.depends.includes(writer.id) &&
+          writer.writes.some((path) => inputs.has(path))
+        )
+          after.add(writer.id);
+    }
+    if (after.size) {
+      t.verifyAfter = [...after];
+      t.reads = [
+        ...new Set([
+          ...t.reads,
+          ...tasks.filter((x) => after.has(x.id)).flatMap((x) => x.writes),
+        ]),
+      ];
+    }
+  }
+  validateVerification(tasks);
+}
+
+export function awaitingEdit(t: Task) {
+  return (
+    !!t.writes.length &&
+    (["analyze", "edit"].includes(t.stage) ||
+      (["manager", "blocked"].includes(t.stage) &&
+        (!t.changes?.length ||
+          ["analyze", "edit"].includes(t.failedAt ?? t.previous ?? ""))))
+  );
 }
 export function dependents(tasks: Task[], initial: string[]) {
   const result = new Set(initial);
@@ -244,10 +330,15 @@ export function ready(tasks: Task[], active: Set<string>, lookAhead = false) {
     ) &&
     t.depends.some((id) => active.has(id)) &&
     t.depends.every((id) => done.has(id) || active.has(id));
+  const pending = new Set(tasks.filter(awaitingEdit).map((t) => t.id));
   const order = tasks.filter(
     (t) =>
       !active.has(t.id) &&
       !["blocked", "done"].includes(t.stage) &&
+      !(
+        ["verify", "review"].includes(t.stage) &&
+        t.verifyAfter?.some((id) => pending.has(id))
+      ) &&
       (t.depends.every((id) => done.has(id)) || upcoming(t)),
   );
   const weight = new Map(

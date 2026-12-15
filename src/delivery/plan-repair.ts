@@ -32,10 +32,11 @@ export function repairInput(plan: any, scope: PlanRepair) {
   return {
     ...scope,
     tasks: tasks.filter((t) => scope.ids.includes(t.id)),
-    graph: tasks.map(({ id, title, depends, reads, writes }) => ({
+    graph: tasks.map(({ id, title, depends, verifyAfter, reads, writes }) => ({
       id,
       title,
       depends,
+      verifyAfter,
       reads,
       writes,
     })),
@@ -72,5 +73,31 @@ export function mergeRepair(plan: any, scope: PlanRepair, patch: any) {
     tasks: plan.tasks.map(
       (t: Assignment) => changed.find((x) => x.id === t.id) ?? t,
     ),
+  };
+}
+
+// A missing test library is a reason to consider an equivalent check, never
+// permission to drop a product dependency, a service or an acceptance case.
+export function missingLibraries(tasks: import("./graph.ts").Task[]) {
+  return tasks.flatMap((t) =>
+    (t.readiness?.missing ?? [])
+      .filter((tool) => /^(py:|package:)/.test(tool) && t.tools?.includes(tool))
+      .map((tool) => ({ id: t.id, tool })),
+  );
+}
+
+export function libraryScope(
+  missing: ReturnType<typeof missingLibraries>,
+  text: string,
+): PlanRepair | undefined {
+  const names: string[] =
+    text.match(/(?:py:[A-Za-z_]\w*|package:(?:@[\w-]+\/)?[\w-][\w.-]*)/g) ?? [];
+  const targets = missing.filter((x) => names.includes(x.tool));
+  if (!targets.length) return;
+  return {
+    ids: [...new Set(targets.map((x) => x.id).filter((x) => x !== "FINAL"))],
+    fields: targets.some((x) => x.id === "FINAL")
+      ? ["journeyTools", "journey"]
+      : [],
   };
 }

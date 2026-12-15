@@ -89,6 +89,8 @@ import {
 import { event, persist, verifyContract } from "./plan.ts";
 import {
   watched,
+  linkVerification,
+  awaitingEdit,
   insert,
   invalidate,
   paths,
@@ -293,6 +295,9 @@ function context(p: Project, t: Task) {
       })),
     analysis: t.analysis,
     manualBrowser: t.manualBrowser,
+    verifyAfter: t.verifyAfter,
+    fixedPrimary:
+      t.suite && t.acceptance?.procedure?.supplement ? true : undefined,
     projectBrowserSuite: t.suite
       ? "Approved real browser command suite. No preview interaction needed."
       : undefined,
@@ -503,6 +508,16 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
       repair: NonNullable<ReturnType<typeof localRepair>>;
     }
   >();
+  const primaryKey = (t: Task) =>
+    digest(
+      JSON.stringify([
+        t.suite?.check,
+        t.clarification,
+        t.tools,
+        t.runnerSettings,
+        t.approvedPermissions,
+      ]),
+    );
   async function step(t: Task, batch?: ReturnType<typeof rendezvous>) {
     const stage = t.stage,
       version = t.revision;
@@ -648,19 +663,46 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             : undefined,
           retryAlert: t.retryAlert,
           task: input(),
+          primaryFailed: !!lastReview?.primaryKey,
           costsByRole: managerCosts(rows),
           failedAt: t.failedAt,
           issue: t.finding,
           files: files(root).slice(0, 1500),
-          graph: p.tasks.map(({ id, title, depends, stage, writes }) => ({
-            id,
-            title,
-            depends,
-            stage,
-            writes,
-          })),
+          graph: p.tasks.map(
+            ({ id, title, depends, verifyAfter, stage, writes }) => ({
+              verifyAfter,
+              id,
+              title,
+              depends,
+              stage,
+              writes,
+            }),
+          ),
         });
         if (!fresh()) return;
+        // Reuse a pending approved writer as an edit barrier. This never
+        // changes its assignment, approval, or requirement verdict.
+        const writer = p.tasks.find((x) => x.id === decision.target);
+        if (
+          t.verificationIssue &&
+          decision.action === "reuse" &&
+          writer &&
+          writer !== t &&
+          awaitingEdit(writer)
+        ) {
+          if (!decision.reason?.trim())
+            throw Error("Manager supplied no rationale");
+          linkVerification(p.tasks, t, writer);
+          delete t.retryAlert;
+          t.stage = "verify";
+          delete t.check;
+          label(
+            "Waiting for the approved edit to " +
+              writer.id +
+              " before verification",
+          );
+          return;
+        }
         // A request to supply observations cannot authorize changing the
         // product or invalidating an already reviewed dependency.
         if (
@@ -674,6 +716,28 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               t.finding,
           };
           t.failedAt = "verify";
+        }
+        if (
+          decision.action === "retry" &&
+          t.verificationIssue &&
+          lastReview?.primaryKey === primaryKey(t) &&
+          lastReview.snapshot === start &&
+          lastReview.revision === version &&
+          p.evidence.filter(
+            (e) =>
+              e.id === t.id &&
+              e.primaryKey === lastReview.primaryKey &&
+              e.revision === version &&
+              e.snapshot === start &&
+              e.check.script === lastReview.check.script,
+          ).length >= 2
+        ) {
+          block(
+            t,
+            "The fixed command failed twice before the supplement could run. Check the command or its prerequisite. " +
+              lastReview.diagnosis,
+          );
+          return;
         }
         manage(s, p, t, decision);
         t.previousDirections = [
@@ -1274,8 +1338,22 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           }
         }
         if (plannedExtra) {
+          // A failed primary never launched the supplement. Reuse its
+          // proposed bytes once on the same inputs, never a result.
+          const previous = p.evidence.findLast((e) => e.id === t.id);
+          const deferred =
+            previous?.primaryKey &&
+            previous.deferredKey &&
+            previous.supplement &&
+            previous.revision === version &&
+            previous.snapshot === start &&
+            previous.deferredKey === repairStamp(p, t, previous.supplement)
+              ? structuredClone(previous.supplement)
+              : undefined;
           const saved = reusableSupplement(p, t) ?? finalSupplement(root, p, t);
-          if (saved)
+          if (deferred)
+            label("Keeping the unexecuted supplement for the primary retry");
+          else if (saved)
             label("Replaying reviewed supplemental procedure on current files");
           const template = saved ? undefined : repairTemplate(p, t, start);
           let planningHashes: Parameters<typeof bindPlanningHashes>[1];
@@ -1296,7 +1374,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             });
           };
           let extra: Check;
-          if (saved) extra = saved;
+          if (deferred) extra = deferred;
+          else if (saved) extra = saved;
           else if (template) {
             const last = p.evidence.findLast((e) => e.id === t.id)!;
             let patched: Check | undefined;
@@ -1397,6 +1476,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 e.id === t.id &&
                 e.snapshot === start &&
                 e.revision === version &&
+                !e.primaryKey &&
                 (e.coverageGap || e.diagnosis) &&
                 e.supplement?.script === extra.script,
             )
@@ -1500,6 +1580,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         let observed: Observation;
         let repairKey: string | undefined;
         let setupRetry: string | undefined;
+        let primaryFailed = false;
         try {
           const local = replay
             ? await playWalk(replay, t.readiness, stop)
@@ -1574,6 +1655,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 observed.output,
             };
           }
+          primaryFailed =
+            !!t.supplement &&
+            (!observed.ok || observed.exit !== 0 || !observed.output.trim());
           if (
             t.supplement &&
             observed.ok &&
@@ -1593,7 +1677,14 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                   t.tools,
                 );
             if (repairKey && !part.ok && part.exit === null)
-              setupRetry = runnerRetry(t, part.output);
+              setupRetry = runnerRetry(
+                t,
+                part.output,
+                p.evidence.some(
+                  (e) =>
+                    e.id === t.id && e.revision === version && e.runnerRetry,
+                ),
+              );
             observed = {
               ...part,
               ok: part.ok && part.exit === 0 && !!part.output.trim(),
@@ -1779,6 +1870,13 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           check: checkScript,
           supplement: t.supplement,
           repairKey,
+          ...(primaryFailed && t.supplement
+            ? {
+                primaryKey: primaryKey(t),
+                deferredKey: repairStamp(p, t, t.supplement),
+              }
+            : {}),
+          ...(setupRetry ? { runnerRetry: true } : {}),
           additional: [
             ...(t.extraChecks ?? []),
             ...(direct?.extra ? [direct.extra] : []),
@@ -1803,7 +1901,11 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           if (setupRetry) {
             const diagnosis = redact(setupRetry, t.services ?? []);
             p.evidence.at(-1)!.diagnosis = diagnosis;
-            classifyFailure(t, "verification", diagnosis);
+            t.verificationIssue = "verification";
+            t.finding = diagnosis;
+            delete t.check;
+            delete t.approvedSteps;
+            t.stage = "verify";
             label(
               "Retrying the supplemental check with the approved runner setup",
             );
@@ -1873,7 +1975,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               "Retrying verification without the unavailable optional client",
             );
           } else if (observed.exit === null) waitForTools(t, issue);
-          else if (manual || opts.verify) correction(t, issue);
+          else if (manual || (opts.verify && !primaryFailed))
+            correction(t, issue);
           else if (!observed.output.trim())
             classifyFailure(t, "evidence", issue);
           else {
@@ -1927,6 +2030,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               supplement: t.supplement,
               observation: observed,
               diagnosisOnly: true,
+              primaryFailed,
               linkedBrowser,
               incremental,
               report: direct?.report,
@@ -2159,7 +2263,10 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             }
             if (key && diagnosis.failure === "verification" && t.failures === 1)
               t.retryKey = key;
-            prepareRepair(diagnosis);
+            if (primaryFailed && t.verificationIssue) {
+              // No edit to a later script can change the primary outcome.
+              route(t, "verify", failed?.diagnosis || issue);
+            } else prepareRepair(diagnosis);
           }
           label(
             "Failed verification — " +
@@ -2581,7 +2688,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           const directed =
             t.stage === "verify" &&
             t.verificationIssue &&
-            p.evidence.findLast((e) => e.id === t.id)?.directFix &&
+            (p.evidence.findLast((e) => e.id === t.id)?.directFix ||
+              p.evidence.findLast((e) => e.id === t.id)?.runnerRetry) &&
             repairTemplate(p, t, signature(root, scope(p, t)));
           const pressure =
             p.mode === "autonomous" &&

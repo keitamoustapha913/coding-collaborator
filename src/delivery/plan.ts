@@ -13,6 +13,8 @@ import {
 } from "./verification-plan.ts";
 import {
   mergeRepair,
+  missingLibraries,
+  libraryScope,
   repairInput,
   repairScope,
   type PlanRepair,
@@ -54,6 +56,7 @@ import { hash, files, packet, content } from "./workspace.ts";
 import {
   task,
   dependents,
+  bindVerification,
   validate,
   type Project,
   type Task,
@@ -230,6 +233,13 @@ function reports(p: Project, s: Store) {
     .map((d) => "[" + d.name + ".md](" + relative(p.dir, String(d.path)) + ")")
     .join(" · ");
   const g = p.tasks.flatMap((t) => [
+    ...(t.verifyAfter ?? []).map(
+      (d) =>
+        "  " +
+        d.replace("-", "_") +
+        " -. edits ready .-> " +
+        t.id.replace("-", "_"),
+    ),
     ...t.depends.map(
       (d) => "  " + d.replace("-", "_") + " --> " + t.id.replace("-", "_"),
     ),
@@ -337,6 +347,9 @@ function reports(p: Project, s: Store) {
             ]
           : []),
         "Depends on " + (t.depends.join(", ") || "no earlier task"),
+        ...(t.verifyAfter?.length
+          ? ["Verify after edits to " + t.verifyAfter.join(", ")]
+          : []),
         "Read " + ([...t.reads, ...(t.imported || [])].join(", ") || "none"),
         "Edit " + (t.writes.join(", ") || "none"),
         ...(it
@@ -664,14 +677,28 @@ export async function plan(
   };
   // A new instruction may change the premise of the last review. The new
   // proposal will be independently checked against the same approved files.
-  let correction = feedback ? "" : (prior?.reviewIssue ?? "");
-  let scope: PlanRepair | undefined = correction
-    ? prior?.repairScope
-    : undefined;
+  const libraryRepair =
+    feedback &&
+    prior?.reviewedProposal &&
+    /\b(?:remove|replace|without|avoid|exclude|instead of)\b/i.test(feedback)
+      ? libraryScope(missingLibraries(prior.tasks), feedback)
+      : undefined;
+  let correction = feedback
+    ? libraryRepair
+      ? feedback
+      : ""
+    : (prior?.reviewIssue ?? "");
+  let scope: PlanRepair | undefined =
+    libraryRepair ?? (correction ? prior?.repairScope : undefined);
   let priorReview:
     { reason: string; correction: string; examples: unknown } | undefined;
-  let previousProposal = correction ? prior?.rejectedProposal : undefined;
-  // One normal correction, plus one final attempt only for newly supplied evidence.
+  let previousProposal = libraryRepair
+    ? prior?.reviewedProposal
+    : correction
+      ? prior?.rejectedProposal
+      : undefined;
+  // One normal correction plus one bounded attempt for new facts or a
+  // changed finding with named owners. Never loop on an unchanged rejection.
   for (let i = 0; i < 3; i++) {
     notify("Planner · mapping outcomes and dependencies");
     let proposal: any = previousProposal;
@@ -733,6 +760,7 @@ export async function plan(
         responsiveCheck,
         spec.items,
       );
+      bindVerification(tasks);
       const inspectTask = async (t: Task) => {
         t.readiness = await manager.inspect(t.tools!, {
           previewEntry: t.previewEntry,
@@ -825,6 +853,7 @@ export async function plan(
       notify("Reviewer · checking the plan");
       const regressions = relevantCases(s, tasks, requiredCases);
       const reviewInput = () => ({
+        missingLibraries: missingLibraries(tasks),
         ...context,
         projectChecks: undefined,
         regressions: regressions.length ? regressions : undefined,
@@ -872,7 +901,8 @@ export async function plan(
         },
         browserCoverage,
         verificationPlan: tasks.map(
-          ({ id, tools, readiness, permissions }) => ({
+          ({ id, tools, readiness, permissions, verifyAfter }) => ({
+            verifyAfter,
             permissions,
             id,
             tools,
@@ -994,7 +1024,20 @@ export async function plan(
           ? recoverSources(s.project, inventory, sources, review)
           : [];
       if (added.length) progress.remember(planningFiles());
-      if (issue && !exampleIssue && (i === 0 || added.length)) {
+      const nextScope =
+        repairScope(review, ids) ??
+        (issue ? libraryScope(missingLibraries(tasks), issue) : undefined);
+      const changedFinding =
+        i === 1 &&
+        nextScope &&
+        priorReview &&
+        issue !== priorReview.correction &&
+        (nextScope.ids.length < ids.length || nextScope.fields.length > 0);
+      if (
+        issue &&
+        !exampleIssue &&
+        (i === 0 || added.length || changedFinding)
+      ) {
         correction = issue;
         if (added.length) {
           context.repository = repo.focus(sources.map((x) => x.path));
@@ -1004,7 +1047,7 @@ export async function plan(
             ". Resolve the findings using their contents before resubmitting.";
           notify("Retrieved missing planning sources · " + added.join(", "));
         }
-        scope = repairScope(review, ids);
+        scope = nextScope;
         priorReview = {
           reason: review.reason,
           correction: issue,
@@ -1032,7 +1075,9 @@ export async function plan(
         review: review.reason || issue,
         reviewIssue: issue,
         rejectedProposal: issue ? proposal : undefined,
-        repairScope: issue ? repairScope(review, ids) : undefined,
+        reviewedProposal:
+          !issue && missingLibraries(tasks).length ? proposal : undefined,
+        repairScope: issue ? nextScope : undefined,
         mode: "autonomous",
         status: "proposed",
         tasks,
@@ -1068,7 +1113,7 @@ export async function plan(
     } catch (e) {
       if (signal.aborted || !checkingDraft) throw e;
       correction = e instanceof Error ? e.message : String(e);
-      if (i === 0) {
+      if (i === 0 && !scope) {
         const affected = ids.filter((id) =>
           correction.split(/[^A-Za-z0-9-]+/).includes(id),
         );

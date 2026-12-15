@@ -538,3 +538,18 @@ Reviewers see excerpts from up to 16 current prerequisites within a 12,000-chara
 For a comparison with the original project, an extra Node or Python check can use `__PLAN_SHA256(exact/path)__` inside a string. Deliberator fills in the fingerprint recorded for that path during planning. Unknown paths fail before execution.
 
 Corrections involving original files, recorded evidence or several interacting browser views can go straight to the verifier with sources. A precise gap confined to an extra check can skip a duplicate opinion on the unchanged shared command. Disputes about the shared result still receive specialist review. The corrected check must pass independent review, and FINAL still runs separately.
+
+### Coordinating implementation and verification
+
+An implementation plan can express two kinds of dependencies.
+
+| Plan field | What the scheduler waits for |
+|---|---|
+| `depends` | Each listed requirement must pass review before dependent edits can begin. |
+| `verifyAfter` | The listed tasks must finish their edits before the current check can run. Their own checks may still be in progress. |
+
+For example, the interface and a service can be built independently. A browser check that uses both needs both edits. During planning Deliberator also looks for planned writers of files used by browser checks and project browser commands. The plan diagram shows these links as dotted arrows. A circular wait is rejected during planning. The manager can link an unfinished writer already in the plan if a missing prerequisite surfaces during verification.
+
+The controller runs approved primary commands first. The verifier can edit the supplemental script only. If a sequence needs its own starting state, the verifier must perform and observe that entire sequence in order. A failure before the supplemental script starts goes to diagnosis. For an eligible isolated suite, an unchanged retry can retain the unexecuted script while the controller runs the command again. Two primary failures on the same inputs prevent another identical manager retry. A genuine unresolved problem can still require a decision. A separate import recovery attempt is available once per task revision, even after an unrelated escalation.
+
+Planning identifies missing Python and Node libraries by task. Reviewers can propose an equivalent check using installed tools when an optional helper is unavailable. A named library correction can update the affected assignments and final journey while keeping the rest of the proposal. A new, scoped finding can receive one additional repair within the three-draft limit. The complete plan still goes through readiness checks and independent review. Required dependencies, permission decisions and the final handoff remain explicit.

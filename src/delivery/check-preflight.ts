@@ -112,6 +112,8 @@ export async function preflight(
   ask: Agent,
   project: Project,
   requireSetup = false,
+  runtimeProblem?: string,
+  specialist = false,
 ) {
   const procedure = requireSetup ? t.acceptance?.procedure : undefined;
   const calls = procedure?.setupCalls ?? [];
@@ -123,28 +125,41 @@ export async function preflight(
       if (issue) return "Case " + part.id + ": " + issue;
     }
   }
-  const problem = await inspect(check);
+  const problem = runtimeProblem ?? (await inspect(check));
   if (!problem) return check;
   if (!unchangedScript(project, check.script))
     throw Error("Generated check requires redaction before repair.");
   signal.throwIfAborted();
-  const result = await ask(
-    "verifier",
-    {
-      task: { id: t.id, tools: t.tools, permissions: t.permissions },
-      repairTemplate: check,
-      preflight: problem,
-      ...(calls.length
-        ? { requiredSetup: { setup: procedure!.setup, calls } }
-        : {}),
-    },
-    signal,
-  );
-  signal.throwIfAborted();
-  if (!result || Object.keys(result).some((key) => key !== "edits"))
-    throw Error("Only exact script edits are permitted.");
-  const fixed = patchProcedure(check, result.edits);
-  const remaining = await inspect(fixed);
-  if (remaining) throw Error(remaining);
-  return fixed;
+  let previousFailure: string | undefined;
+  for (;;) {
+    signal.throwIfAborted();
+    const result = await ask(
+      "verifier",
+      {
+        task: { id: t.id, tools: t.tools, permissions: t.permissions },
+        repairTemplate: check,
+        preflight: problem,
+        ...(specialist || previousFailure
+          ? { specialistRepair: true, previousFailure }
+          : {}),
+        ...(calls.length
+          ? { requiredSetup: { setup: procedure!.setup, calls } }
+          : {}),
+      },
+      signal,
+    );
+    signal.throwIfAborted();
+    try {
+      if (!result || Object.keys(result).some((k) => k !== "edits"))
+        throw Error("Only exact script edits are permitted.");
+      const fixed = patchProcedure(check, result.edits);
+      const remaining = await inspect(fixed);
+      if (remaining) throw Error(remaining);
+      return fixed;
+    } catch (error) {
+      signal.throwIfAborted();
+      if (specialist || previousFailure) throw error;
+      previousFailure = String(error).slice(0, 400);
+    }
+  }
 }

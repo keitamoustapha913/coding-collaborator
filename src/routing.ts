@@ -150,6 +150,25 @@ export function profile(role: string, input: string): Profile {
       effort: "medium",
       reason: "Resolve ambiguous regression example",
     };
+  if (
+    role === "verifier" &&
+    data?.specialistRepair &&
+    (data.caseFormatRepair || data.repairTemplate)
+  )
+    return {
+      model: astra,
+      effort: "medium",
+      reason: "Resolve failed local verification repair",
+    };
+  if (
+    role === "verifier" &&
+    (data?.caseFormatRepair || (data?.preflight && data?.repairTemplate))
+  )
+    return {
+      model: luna,
+      effort: "medium",
+      reason: "Repair verification structure before execution",
+    };
   if (role === "verifier" && data?.focusedRepair && data?.repairTemplate)
     return {
       model: luna,

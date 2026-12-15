@@ -59,7 +59,16 @@ export function withLibrary(check: Check, script: string) {
 
 // The runner compares values itself. A printed "passed" or zero exit cannot
 // overwrite a mismatch. Review must still verify the source and expectation.
-export function compareReadings(o: Observation): Observation {
+// Python serializes arbitrary-size integers exactly. Node 24 exposes the
+// source literal to the reviver, before a Number can round adjacent IDs.
+const display = (value: unknown) =>
+  JSON.stringify(value, (_, v) =>
+    typeof v === "bigint" ? v.toString() + " (integer)" : v,
+  );
+export function compareReadings(
+  o: Observation,
+  runtime?: Check["runtime"],
+): Observation {
   if (!o.ok || o.exit !== 0) return o;
   let count = 0,
     failed = false;
@@ -69,16 +78,25 @@ export function compareReadings(o: Observation): Observation {
       if (!line.includes(prefix)) return line;
       try {
         if (!line.startsWith(prefix)) throw Error();
-        const row = JSON.parse(line.slice(prefix.length), (_, v) => {
-          if (
-            typeof v === "number" &&
-            (!Number.isFinite(v) ||
-              (Number.isInteger(v) && !Number.isSafeInteger(v)))
-          )
-            throw Error();
-          if(v&&typeof v==="object"&&!Array.isArray(v)&&![Object.prototype,null].includes(Object.getPrototypeOf(v)))throw Error("Compare plain JSON values, awaiting async readings first");
-      return v;
-        });
+        const row = JSON.parse(
+          line.slice(prefix.length),
+          (_, v, context?: { source?: string }) => {
+            if (
+              typeof v === "number" &&
+              (!Number.isFinite(v) ||
+                (Number.isInteger(v) && !Number.isSafeInteger(v)))
+            ) {
+              if (
+                runtime === "python" &&
+                context?.source &&
+                /^-?\d+$/.test(context.source)
+              )
+                return BigInt(context.source);
+              throw Error();
+            }
+            return v;
+          },
+        );
         if (
           !Array.isArray(row) ||
           row.length !== 3 ||
@@ -94,8 +112,8 @@ export function compareReadings(o: Observation): Observation {
         return (
           JSON.stringify(label) +
           " actual " +
-          JSON.stringify(actual) +
-          (match ? " = expected" : " != expected " + JSON.stringify(expected))
+          display(actual) +
+          (match ? " = expected" : " != expected " + display(expected))
         );
       } catch {
         failed = true;

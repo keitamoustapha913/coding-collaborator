@@ -1,3 +1,4 @@
+import { setupProblem } from "./runner-environment.ts";
 import { localFirst, sourceKey, focusedSources } from "./review-scope.ts";
 import { customAsgi } from "./asgi.ts";
 import { preflight } from "./check-preflight.ts";
@@ -20,7 +21,12 @@ import {
 } from "./procedures.ts";
 import { confirmedCases } from "./regressions.ts";
 import { audit } from "./inventory.ts";
-import { linkedEvidence, partialEvidence } from "./evidence.ts";
+import {
+  linkedEvidence,
+  partialEvidence,
+  supportingRows,
+  type Support,
+} from "./evidence.ts";
 import { isolatedRunner } from "./isolated.ts";
 import {
   fingerprint,
@@ -539,6 +545,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
     const lastReview = p.evidence.findLast(
       (e) => e.id === t.id && e.diagnosis && e.revision >= version - 1,
     );
+    const supporting: Support = [];
     const input = () => ({
       linkedEvidence:
         stage === "review" ||
@@ -557,7 +564,13 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             )
           : undefined,
       verificationIssue: t.verificationIssue,
-      partialEvidence: partialEvidence(root, p, t, start),
+      partialEvidence: partialEvidence(
+        root,
+        p,
+        t,
+        start,
+        stage === "review" ? supporting : undefined,
+      ),
       recordedActivity: recordedActivity(p, t),
       preEdit:
         ["analyze", "verify", "review", "manager"].includes(stage) ||
@@ -1441,7 +1454,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               t,
               components.map((x) => x.id),
             );
-          const fullRequest = () => {
+          const fullRequest = (specialistRepair = false) => {
             const task = input();
             if (
               task.preEdit &&
@@ -1452,6 +1465,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             return call("verifier", {
               task,
               sources: packet(root, scope(p, t), 120000),
+              ...(specialistRepair ? { specialistRepair: true } : {}),
               supplementFor: checkScript,
               isolateScenarios:
                 !template &&
@@ -1475,15 +1489,33 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               repairTemplate: template,
             });
           };
+          let setupChecked: string | undefined;
           let extra: Check;
           if (deferred) extra = deferred;
           else if (saved) extra = saved;
           else if (template) {
             const last = p.evidence.findLast((e) => e.id === t.id)!;
             let patched: Check | undefined;
+            let declined = false;
+            if (last.setupRepair && last.diagnosis) {
+              patched = await preflight(
+                root,
+                t,
+                template,
+                stop,
+                ask,
+                p,
+                true,
+                last.diagnosis,
+                last.setupRepair === "specialist",
+              );
+              setupChecked = patched.script;
+              if (!fresh()) return;
+            }
             // A direct reviewer instruction can often be applied to the
             // existing check alone. Never infer missing app interfaces.
             if (
+              !patched &&
               last.directFix &&
               !needsRepairContext(
                 last.diagnosis ?? t.finding ?? "",
@@ -1534,12 +1566,16 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                   // Invalid anchors never execute. Try once with full context.
                 }
               }
-              if (!patched)
-                label("Restoring full sources for verification repair");
+              if (!patched) {
+                declined = true;
+                label(
+                  "Restoring full sources for specialist verification repair",
+                );
+              }
             }
             if (patched) extra = patched;
             else {
-              const proposal = await fullRequest();
+              const proposal = await fullRequest(declined);
               if (!fresh()) return;
               try {
                 extra = patchProcedure(template, proposal?.edits);
@@ -1591,7 +1627,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             return;
           }
           nativeCheck(extra, t.tools);
-          if (!saved && !deferred) {
+          if (!saved && !deferred && setupChecked !== extra.script) {
             try {
               extra = await preflight(root, t, extra, stop, ask, p, true);
               if (!fresh()) return;
@@ -1696,6 +1732,19 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         let observed: Observation;
         let repairKey: string | undefined;
         let setupRetry: string | undefined;
+        let problem: string | undefined;
+        const priorSetup = p.evidence.filter(
+          (e) =>
+            e.id === t.id &&
+            e.revision === version &&
+            e.snapshot === start &&
+            e.setupRepair,
+        );
+        const allowSetup =
+          !fix &&
+          !t.extraChecks?.length &&
+          !priorSetup.some((e) => e.setupRepair === "specialist") &&
+          priorSetup.length < 2;
         let primaryFailed = false;
         try {
           const local = replay
@@ -1860,7 +1909,10 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               stop,
               key,
             );
-            if (repairKey && !part.ok && part.exit === null)
+            if (allowSetup && repairKey && !part.ok)
+              problem = setupProblem(t.supplement, part.output);
+            if (problem) setupRetry = problem;
+            else if (repairKey && !part.ok && part.exit === null)
               setupRetry = runnerRetry(
                 t,
                 part.output,
@@ -2041,6 +2093,20 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             "Check service access and configuration before retrying. " +
             observed.output;
         }
+        if (
+          allowSetup &&
+          !t.supplement &&
+          !observed.ok &&
+          !viaTools &&
+          !manual &&
+          !inventory &&
+          !t.services?.length &&
+          !t.permissions?.includes("external-network") &&
+          declaredScript(t, checkScript) &&
+          t.readiness.access?.authorized
+        ) {
+          problem = setupProblem(checkScript, observed.output);
+        }
         t.observation = observed;
         t.snapshot = start;
         p.evidence.push({
@@ -2071,6 +2137,13 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               }
             : {}),
           ...(setupRetry ? { runnerRetry: true } : {}),
+          ...(problem
+            ? {
+                setupRepair: priorSetup.length
+                  ? ("specialist" as const)
+                  : ("local" as const),
+              }
+            : {}),
           additional: [
             ...(t.extraChecks ?? []),
             ...(direct?.extra ? [direct.extra] : []),
@@ -2092,10 +2165,32 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             t.expected +
             "\nObserved: " +
             (observed.output || "No evidence, exit " + observed.exit);
+          if (problem && !setupRetry) {
+            const entry = p.evidence.at(-1)!;
+            entry.diagnosis = problem;
+            label("Repairing generated check setup before another run");
+            const patched = await preflight(
+              root,
+              t,
+              checkScript,
+              stop,
+              ask,
+              p,
+              true,
+              problem,
+              entry.setupRepair === "specialist",
+            );
+            if (!fresh()) return;
+            t.check = patched;
+            t.finding = problem;
+            t.verificationIssue ??= "verification";
+            t.stage = "verify";
+            return;
+          }
           if (setupRetry) {
             const diagnosis = redact(setupRetry, t.services ?? []);
             p.evidence.at(-1)!.diagnosis = diagnosis;
-            t.verificationIssue = "verification";
+            t.verificationIssue ??= "verification";
             t.finding = diagnosis;
             delete t.check;
             delete t.approvedSteps;
@@ -2812,6 +2907,15 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             "Review requires changes — " + result.correction?.slice(0, 400),
           );
           return;
+        }
+        if (supporting.length) {
+          if (!supportingRows(root, p, t, evidence, supporting)) {
+            t.stage = "verify";
+            delete t.observation;
+            label("Earlier evidence changed · checking again");
+            return;
+          }
+          evidence.supporting = supporting;
         }
         delete t.retryKey;
         delete t.previousDirections;

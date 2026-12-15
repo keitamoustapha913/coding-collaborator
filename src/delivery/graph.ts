@@ -149,10 +149,12 @@ export type Project = import("./corrections.ts").Corrections & {
     diagnosis?: string;
     repairKey?: string;
     runnerRetry?: boolean;
+    setupRepair?: "local" | "specialist";
     primaryKey?: string;
     deferredKey?: string;
     directFix?: string;
     coverageGap?: boolean;
+    supporting?: { index: number; stamp: string }[];
     sourceReviewKey?: string;
     missingChecks?: { key: string; observe: string }[];
     tools?: string[];

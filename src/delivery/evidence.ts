@@ -1,7 +1,57 @@
 import { watched, type Project, type Task } from "./graph.ts";
 import { currentReuse } from "./suite-runner.ts";
-import { signature } from "./workspace.ts";
+import { hash, signature } from "./workspace.ts";
 import { redact } from "./services.ts";
+
+type Entry = Project["evidence"][number];
+export type Support = NonNullable<Entry["supporting"]>;
+const stamp = (e: Entry) =>
+  hash(
+    JSON.stringify([
+      e.id,
+      e.revision,
+      e.snapshot,
+      e.time,
+      e.profile,
+      e.permissions,
+      e.tools,
+      e.check,
+      e.additional,
+      e.supplement,
+      e.observation,
+    ]),
+  );
+
+// Bind a combined verdict to the exact earlier checks offered to its
+// reviewer. Never infer support from proximity in the log.
+export function supportingRows(
+  root: string,
+  p: Project,
+  t: Task,
+  current: Entry,
+  refs = current.supporting ?? [],
+) {
+  const rows: Entry[] = [];
+  for (const ref of refs) {
+    const e = p.evidence[ref.index];
+    if (
+      !e ||
+      e === current ||
+      e.id !== current.id ||
+      e.revision !== current.revision ||
+      e.snapshot !== current.snapshot ||
+      !e.coverageGap ||
+      !e.observation.ok ||
+      e.observation.exit !== 0 ||
+      !e.observation.output.trim() ||
+      stamp(e) !== ref.stamp ||
+      !currentReuse(root, { ...t, check: e.check, observation: e.observation })
+    )
+      return;
+    rows.push(e);
+  }
+  return rows.reverse();
+}
 
 // Build a read-only view over the existing audit log. Neither the manager
 // nor a reviewer can promote one task's observation to another's verdict.
@@ -51,11 +101,13 @@ export function linkedEvidence(
   const order = (id: string) =>
     named.has(id)
       ? -1
-      : requested.has(id)
-        ? 0
-        : latest.get(id)?.check.runtime === "command"
-          ? 2
-          : 1;
+      : latest.get(id)?.supporting?.length
+        ? -0.5
+        : requested.has(id)
+          ? 0
+          : latest.get(id)?.check.runtime === "command"
+            ? 2
+            : 1;
   const candidates = [];
   for (const id of [...ids].sort((a, b) => order(a) - order(b))) {
     const x = byId.get(id),
@@ -78,7 +130,29 @@ export function linkedEvidence(
       e.snapshot !== signature(root, watched(x))
     )
       continue;
-    candidates.push(e);
+    const support = supportingRows(root, p, x, e);
+    if (!support) continue;
+    const history = support.map(
+      (row) =>
+        "Earlier successful check (" +
+        row.check.runtime +
+        ", " +
+        row.time +
+        ", coverage incomplete)\n" +
+        row.observation.output,
+    );
+    const output = history.length
+      ? [
+          ...history,
+          "Follow-up check (" +
+            e.check.runtime +
+            ", " +
+            e.time +
+            ")\n" +
+            e.observation.output,
+        ].join("\n")
+      : e.observation.output;
+    candidates.push({ ...e, observation: { ...e.observation, output } });
     if (candidates.length === 16) break;
   }
   // Reserve space for every valid prerequisite, including late steps.
@@ -135,9 +209,18 @@ export function linkedEvidence(
     if (other) entries.push({ ...source, sameOutputAs: other });
     else {
       const count = (index < targets ? targets : candidates.length) - index;
+      // A short follow-up can otherwise crowd the original matrix out of
+      // the initial packet. Reserve a share for every other prerequisite.
+      const share = Math.floor(remaining / count);
       const limit = Math.min(
-        Math.floor(remaining / count),
-        named.has(id) ? 16000 : requested.has(id) ? 8000 : 4000,
+        !targets && e.supporting?.length
+          ? remaining - (count - 1) * Math.min(share, 1000)
+          : share,
+        named.has(id)
+          ? 16000
+          : requested.has(id) || e.supporting?.length
+            ? 8000
+            : 4000,
       );
       if (limit < 1) break;
       const truncated = output.length > limit;
@@ -164,6 +247,7 @@ export function partialEvidence(
   p: Project,
   t: Task,
   snapshot: string,
+  refs?: Support,
 ) {
   if (t.verificationIssue !== "evidence") return;
   const services = p.tasks.flatMap(
@@ -197,6 +281,8 @@ export function partialEvidence(
     )
       continue;
     seen.add(e.observation.output);
+    if (refs && !refs.some((ref) => ref.index === i))
+      refs.push({ index: i, stamp: stamp(e) });
     if (!previous) {
       previous = e;
       continue;
@@ -211,6 +297,7 @@ export function partialEvidence(
   }
   if (!previous) return;
   const output = redact(previous.observation.output, services);
+  const limit = t.stage === "review" ? 8000 : 3200;
   return {
     ...(earlier.length ? { earlier } : {}),
     missingChecks: previous.missingChecks,
@@ -219,7 +306,7 @@ export function partialEvidence(
     time: previous.time,
     runtime: previous.check.runtime,
     approved: false,
-    output: output.slice(0, 3200),
-    truncated: output.length > 3200,
+    output: output.slice(0, limit),
+    truncated: output.length > limit,
   };
 }

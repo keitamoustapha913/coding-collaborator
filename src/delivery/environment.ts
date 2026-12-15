@@ -1,3 +1,4 @@
+import { runnerEnvironment } from "./runner-environment.ts";
 import { withLibrary, usesLibrary, compareReadings } from "./check-library.ts";
 import { pythonScript } from "./asgi.ts";
 import { executable } from "./capabilities.ts";
@@ -510,7 +511,7 @@ async function runCheck(
   const commands = nativeCheck(check, tools);
   if (!commands) {
     const result = await run();
-    return usesLibrary(check) ? compareReadings(result) : result;
+    return usesLibrary(check) ? compareReadings(result, check.runtime) : result;
   }
   const observations: string[] = [];
   for (const native of commands) {
@@ -540,7 +541,12 @@ async function runCheck(
             executable("python3") ?? "python3",
             "-B",
             "-c",
-            withLibrary(check, pythonScript(check.script)),
+            runnerEnvironment(
+              check,
+              withLibrary(check, pythonScript(check.script)),
+              roots,
+              scratch,
+            ),
           ];
     const result = await appServer(root, executionFlags(access), signal, (r) =>
       r("command/exec", {

@@ -624,3 +624,19 @@ A compatible isolated suite can reference a short, complete setup from a reviewe
 Eligible independent local checks can receive a first review from Luna even when temporary writes or a local server were approved. This requires a successful isolated command suite. Supplements also need controller-checked comparisons. Sensitive, linked and final work retain specialist review. If the local review raises doubts, rejects the work or omits evidence, Astra receives the full review request before any correction.
 
 When a reviewer explicitly finishes checking the product code and identifies a specific missing observation, Astra can review a corrected supplement without receiving large unchanged reference files again. The request keeps edited files, named files, the previous finding, the agreement, the full updated check and fresh evidence. Changed inputs invalidate this shortcut. Any disagreement or uncertainty restores full sources. FINAL always needs its own review.
+
+### Repairing generated checks
+
+When a check covers most of a requirement and a reviewer asks for one more observation, the next reviewer can use both results. Deliberator records which earlier results supported approval. It checks their contents, project revision, workspace snapshot and reuse conditions again before sharing them with dependent tasks. A short follow-up alone cannot become the reusable test for the full requirement.
+
+For independent scenarios, the verifier supplies shared setup and a separate body for each case. Deliberator assembles the script and checks the case identifiers. When a generated check has a formatting error, a syntax error or a recognized setup problem, the default routing gives Luna the first repair attempt. Astra handles an invalid repair or a recurring setup problem. For example, Luna can correct the temporary directory used by a browser. Deliberator runs the corrected check and still requires independent review. An assertion failure stays on the normal investigation path.
+
+Python checks can apply the approved project's environment before importing the application. The in-memory helper activates workspace and declared Python package directories and keeps the runner's short temporary path for child processes.
+
+```python
+from deliberator_runner import configure
+
+env = configure(env)  # env comes from the approved project setup
+```
+
+This helper installs nothing and grants no additional access. Python comparisons preserve large integer identifiers exactly. JavaScript checks should use decimal strings for identifiers outside the safe integer range.

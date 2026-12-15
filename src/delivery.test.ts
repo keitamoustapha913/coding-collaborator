@@ -7745,3 +7745,285 @@ test("focused source review invalidates on changed evidence, approvals, acceptan
     undefined,
   );
 });
+
+test("linked review carries the successful earlier matrix and its follow-up, invalidating stale records", async (t) => {
+  const { s, root, prepare, opts, ask } = setup(t, 1);
+  const p = await prepare();
+  p.status = "running";
+  const matrix = "before\n" + "x".repeat(6800) + "\nlast conflict checked";
+  let checks = 0,
+    reviews = 0;
+  await run(s, p, {
+    ...opts,
+    verify: async () => ({
+      ok: true,
+      exit: 0,
+      output: [matrix, "login snapshots", "fresh FINAL"][checks++],
+    }),
+    ask: async (role, input: any, signal) => {
+      if (role === "verifier" && input.task.id === "R-001" && reviews)
+        return { runtime: "node", script: "console.log(123)" };
+      if (role === "reviewer" && input.task.id === "R-001") {
+        if (!reviews++)
+          return {
+            approved: false,
+            reason: "missing snapshots",
+            failure: "evidence",
+            correction: "add login snapshots",
+            missingChecks: [{ key: "change", observe: "login snapshots" }],
+          };
+        assert.equal(input.task.partialEvidence.output, matrix);
+        assert.equal(input.observation.output, "login snapshots");
+      }
+      if (role === "reviewer" && input.task.id === "FINAL") {
+        assert.equal(input.observation.output, "fresh FINAL");
+        assert.match(
+          input.task.linkedEvidence[0].output,
+          /last conflict checked[\s\S]*login snapshots/,
+        );
+      }
+      return ask(role, input, signal);
+    },
+  });
+  assert.equal(
+    p.status,
+    "complete",
+    JSON.stringify(p.events.slice(-7)).slice(-1300),
+  );
+  const { linkedEvidence } = await import("./delivery/evidence.ts");
+  const copy = JSON.parse(JSON.stringify(p));
+  const final = copy.tasks.at(-1);
+  assert.equal(copy.evidence[1].supporting.length, 1);
+  const linked = linkedEvidence(root, copy, final, "R-001")?.[0];
+  assert.ok(linked && "output" in linked && linked.output.includes(matrix));
+  copy.evidence[0].observation.output = "edited";
+  assert.equal(linkedEvidence(root, copy, final), undefined);
+  assert.equal(checks, 3);
+});
+
+test("case shape requires a first case or all named originals, and escalates only a failed Luna repair", async () => {
+  const { assembleCases, caseFields } = await import("./delivery/agents.ts");
+  const { profile } = await import("./routing.ts");
+  assert.deepEqual((caseFields(["a", "b"]) as any).originalBodies.required, [
+    "a",
+    "b",
+  ]);
+  assert.ok(caseFields().firstCase);
+  const draft = {
+    runtime: "python" as const,
+    permissions: [],
+    sharedSetup: "x=1",
+    firstCase: { id: "a", body: "" },
+    otherCases: [],
+  };
+  const roles: string[] = [];
+  const check = await assembleCases(
+    draft,
+    undefined,
+    async (original, problem, specialistRepair) => {
+      assert.equal(original, draft);
+      roles.push(
+        profile(
+          "verifier",
+          JSON.stringify({
+            caseFormatRepair: true,
+            specialistRepair,
+            task: { failures: 3 },
+          }),
+        ).model,
+      );
+      return {
+        ...draft,
+        runtime: "node",
+        permissions: ["external-network"],
+        firstCase: { id: "a", body: specialistRepair ? "print(x)" : "" },
+      };
+    },
+  );
+  assert.deepEqual(roles, ["gpt-6-luna", "gpt-6.3-astra"]);
+  assert.equal(check.runtime, "python");
+  assert.deepEqual(check.permissions, []);
+  assert.deepEqual(check.caseIds, ["a"]);
+  let tries = 0;
+  await assert.rejects(
+    assembleCases(draft, undefined, async () => {
+      tries++;
+      return draft;
+    }),
+  );
+  assert.equal(tries, 2);
+  const named = await assembleCases(
+    { ...draft, originalBodies: { b: "print(2)", a: "print(1)" } },
+    ["a", "b"],
+    async () => assert.fail(),
+  );
+  assert.deepEqual(named.caseIds, ["a", "b"]);
+});
+
+test("Python runner activates project configuration with a fresh temp directory and exact large IDs", async (t) => {
+  const { root, opts } = setup(t, 1);
+  const { environment } = await import("./delivery/environment.ts");
+  mkdirSync(join(root, "modules"));
+  writeFileSync(join(root, "modules", "fixture_mod.py"), "value=42");
+  const tools = ["python"];
+  const { access } = await environment(root, opts.signal).inspect(tools, {
+    permissions: ["workspace-write"],
+    approvedPermissions: ["workspace-write"],
+  });
+  const script = `import os
+from deliberator_runner import configure
+from deliberator_checks import compare
+from deliberator_asgi import invoke
+initial=os.environ["TMPDIR"]
+settings=configure(dict(os.environ,PYTHONPATH=os.path.abspath("modules"),TMPDIR=initial+"/nested",TEST_CONFIG="ready"))
+import fixture_mod
+assert os.environ["TEST_CONFIG"]=="ready" and initial==settings["TMPDIR"]==os.environ["TMPDIR"]
+compare("data",fixture_mod.value,42)
+compare("ID",[9223372036854775808,-9223372036854775809],[9223372036854775808,-9223372036854775809])`;
+  const check = (script: string) =>
+    execute(root, { runtime: "python", script }, opts.signal, access, tools);
+  const result = await check(script);
+  assert.equal(result.ok, true, result.output);
+  assert.equal(result.comparisonsChecked, 2);
+  assert.match(result.output, /-9223372036854775809/);
+  const mismatch = await check(
+    script.replace("9223372036854775808", "9223372036854775809"),
+  );
+  assert.equal(mismatch.ok, false);
+  assert.match(mismatch.output, / != expected/);
+});
+
+test("known browser setup errors go to Luna once, then Astra if repeated, with fresh review", async (t) => {
+  const { s, p, x, opts, ask } = await localReviewFixture(t);
+  const { profile } = await import("./routing.ts");
+  const { setupProblem } = await import("./delivery/runner-environment.ts");
+  const script = "console.log('TMPDIR=long')";
+  const fail = "Socket path too long: /temporary/SingletonSocket";
+  assert.equal(setupProblem({ runtime: "command", script }, fail), undefined);
+  assert.equal(
+    setupProblem({ runtime: "node", script }, "AssertionError " + fail),
+    undefined,
+  );
+  const routes: string[] = [];
+  let runs = 0,
+    reviewed = 0;
+  await run(s, p, {
+    ...opts,
+    verify: async (_, c) => {
+      if (c.runtime === "node" && c.script.includes("TMPDIR")) {
+        runs++;
+        if (runs < 3) return { ok: false, exit: 1, output: fail };
+      }
+      return pass();
+    },
+    ask: async (role, c: any, signal) => {
+      if (role === "verifier" && c.task.id === x.id) {
+        if (!c.repairTemplate) return { runtime: "node", script };
+        routes.push(profile(role, JSON.stringify(c)).model);
+        return {
+          edits: [
+            {
+              before: runs === 1 ? "long" : "short",
+              after: runs === 1 ? "short" : "inherited",
+            },
+          ],
+        };
+      }
+      if (role === "reviewer" && c.task.id === x.id) reviewed++;
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete", x.finding);
+  assert.deepEqual(routes, ["gpt-6-luna", "gpt-6.3-astra"]);
+  assert.equal(runs, 3);
+  assert.equal(reviewed, 1);
+});
+
+test("preflight escalates invalid Luna edits to Astra using the original check and keeps permissions", async (t) => {
+  const { root, opts, prepare } = setup(t, 1),
+    p = await prepare();
+  const { profile } = await import("./routing.ts");
+  const { preflight } = await import("./delivery/check-preflight.ts");
+  const routes: string[] = [];
+  const check = {
+    runtime: "node" as const,
+    permissions: [],
+    script: "console.log(",
+  };
+  const fixed = await preflight(
+    root,
+    p.tasks[0],
+    check,
+    opts.signal,
+    async (role, c: any) => {
+      routes.push(profile(role, JSON.stringify(c)).model);
+      assert.deepEqual(c.repairTemplate, check);
+      if (!c.specialistRepair)
+        return { edits: [{ before: "log(", after: "log((" }] };
+      assert.match(c.previousFailure, /SyntaxError/);
+      return { edits: [{ before: "log(", after: "log('ready')" }] };
+    },
+    p,
+  );
+  assert.deepEqual(routes, ["gpt-6-luna", "gpt-6.3-astra"]);
+  assert.deepEqual(fixed, { ...check, script: "console.log('ready')" });
+});
+
+test("in-process Python import failure repairs only the generated check and reruns it before review", async (t) => {
+  const { s, root, prepare, opts, ask, assignments } = setup(t, 1);
+  mkdirSync(join(root, "modules"));
+  writeFileSync(join(root, "modules", "local_d17.py"), "value=42");
+  Object.assign(assignments[0], {
+    writes: [],
+    reads: ["modules/local_d17.py"],
+    tools: ["python"],
+  });
+  const p = await prepare();
+  delete p.baseline;
+  p.status = "running";
+  const x = p.tasks[0];
+  x.stage = "verify";
+  let fixes = 0,
+    reviews = 0;
+  const script =
+    "import os\nenv=dict(os.environ,PYTHONPATH=os.path.abspath('missing'))\nos.environ.update(env)\nimport local_d17\nprint(local_d17.value)";
+  await run(s, p, {
+    ...opts,
+    ask: async (role, c: any, signal) => {
+      if (role === "verifier" && c.task.id === x.id) {
+        if (!c.repairTemplate)
+          return { runtime: "python", permissions: [], script };
+        fixes++;
+        assert.match(c.preflight, /sys.path/);
+        if (fixes === 2) {
+          assert.equal(c.specialistRepair, true);
+          return {
+            edits: [
+              { before: "abspath('missing')", after: "abspath('modules')" },
+            ],
+          };
+        }
+        assert.ok(!c.specialistRepair);
+        return {
+          edits: [
+            {
+              before: "os.environ.update(env)",
+              after: "from deliberator_runner import configure\nconfigure(env)",
+            },
+          ],
+        };
+      }
+      if (role === "reviewer" && c.task.id === x.id) {
+        reviews++;
+        assert.match(c.observation.output, /42/);
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete", x.finding);
+  assert.equal(fixes, 2);
+  assert.equal(reviews, 1);
+  assert.equal(p.evidence[0].observation.ok, false);
+  assert.equal(p.evidence[1].observation.ok, false);
+  assert.equal(p.evidence[2].observation.ok, true);
+});

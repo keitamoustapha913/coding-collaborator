@@ -170,7 +170,8 @@ function procedureStamp(p: Project, t: Task, check: Check) {
 }
 export function rememberSupplement(p: Project, t: Task) {
   delete t.approvedSupplement;
-  if (p.evidence.findLast((e) => e.id === t.id)?.components?.length) return;
+  const last = p.evidence.findLast((e) => e.id === t.id);
+  if (last?.components?.length || last?.supporting?.length) return;
   const check = t.supplement;
   if (
     !check ||
@@ -607,6 +608,7 @@ export function bindPlanningHashes(
 // separate from replaying a complete browser journey or reusing its output.
 export function sealComponent(p: Project, x: Task) {
   delete x.componentStamp;
+  if (p.evidence.findLast((e) => e.id === x.id)?.supporting?.length) return;
   if (
     x.origin !== "planned" ||
     !p.tasks.some(
@@ -721,6 +723,7 @@ export function finalComponents(root: string, p: Project, t: Task) {
       !c ||
       !e ||
       e.diagnosis ||
+      e.supporting?.length ||
       e.snapshot !== x.snapshot ||
       e.revision !== x.revision ||
       e.review !== x.verdict ||

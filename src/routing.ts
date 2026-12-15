@@ -210,6 +210,22 @@ export function profile(role: string, input: string): Profile {
       reason: "Scoped correction with approved checks",
     };
   if (role === "reviewer") {
+    if (
+      !data?.specialistReview &&
+      !data?.diagnosisOnly &&
+      (data?.jobs ?? [data]).every(
+        (j: any) =>
+          j?.localFirst === true &&
+          !j.specialistReview &&
+          j.task?.origin === "planned" &&
+          !specialistReview({ ...j.task, permissions: [] }),
+      )
+    )
+      return {
+        model: luna,
+        effort: "medium",
+        reason: "Independent review of checked local observations",
+      };
     const senior =
       data?.specialistReview ||
       (data?.diagnosisOnly && !data?.routineDiagnosis) ||

@@ -163,3 +163,53 @@ export function shareReportLines(data: any) {
   data.reportDictionary = lines;
   for (const { obj, key, encoded } of updates) obj[key] = encoded;
 }
+
+// Replace only complete controller-formatted command transcripts. The full
+// expected stdout and argv remain in script and the audit log stays intact.
+export function compactCommandProof(job: any) {
+  const o = job.observation;
+  if (
+    job.script?.runtime !== "command" ||
+    !o?.ok ||
+    o.exit !== 0 ||
+    typeof o.output !== "string" ||
+    job.diagnosisOnly ||
+    job.proof ||
+    job.script.script?.includes("[redacted]")
+  )
+    return;
+  let commands;
+  try {
+    commands = JSON.parse(job.script.script);
+  } catch {
+    return;
+  }
+  if (!Array.isArray(commands)) commands = [commands];
+  if (!commands.length) return;
+  let offset = 0;
+  for (const [index, c] of commands.entries()) {
+    if (!Array.isArray(c?.argv) || typeof c.stdout !== "string") return;
+    const owner = o.reuse?.commands?.find((x: any) => x.index === index)?.owner;
+    const stdout = JSON.stringify(c.stdout);
+    const exact =
+      (index ? "\n" : "") +
+      (owner ? "Shared observation from " + owner + "\n" : "") +
+      "Ran " +
+      JSON.stringify(c.argv) +
+      " · exit " +
+      (c.exit ?? 0) +
+      "\nObserved output · " +
+      stdout +
+      "\nExpected output · " +
+      stdout;
+    if (!o.output.startsWith(exact, offset)) return;
+    offset += exact.length;
+  }
+  const suffix = o.output.slice(offset);
+  if (suffix && !suffix.startsWith("\n")) return;
+  const summary =
+    "Runner matched all " +
+    commands.length +
+    " commands in script in order, including exact stdout and exit (default 0). See reuse for shared observations.";
+  if (summary.length + 80 < offset) o.output = summary + suffix;
+}

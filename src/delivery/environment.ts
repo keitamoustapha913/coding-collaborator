@@ -1,3 +1,4 @@
+import { withLibrary, usesLibrary, compareReadings } from "./check-library.ts";
 import { pythonScript } from "./asgi.ts";
 import { executable } from "./capabilities.ts";
 import { buttonJourney, originalLayout } from "./browser-batch.ts";
@@ -507,7 +508,10 @@ async function runCheck(
       output: "Approved module directory unavailable",
     };
   const commands = nativeCheck(check, tools);
-  if (!commands) return run();
+  if (!commands) {
+    const result = await run();
+    return usesLibrary(check) ? compareReadings(result) : result;
+  }
   const observations: string[] = [];
   for (const native of commands) {
     signal.throwIfAborted();
@@ -530,13 +534,13 @@ async function runCheck(
               ? ["--input-type=module"]
               : []),
             "-e",
-            check.script,
+            withLibrary(check, check.script),
           ]
         : [
             executable("python3") ?? "python3",
             "-B",
             "-c",
-            pythonScript(check.script),
+            withLibrary(check, pythonScript(check.script)),
           ];
     const result = await appServer(root, executionFlags(access), signal, (r) =>
       r("command/exec", {

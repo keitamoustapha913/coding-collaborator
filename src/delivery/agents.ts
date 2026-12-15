@@ -1,5 +1,9 @@
 import { packCases } from "./isolated.ts";
-import { shareReviewData, shareReportLines } from "./review-sharing.ts";
+import {
+  compactCommandProof,
+  shareReviewData,
+  shareReportLines,
+} from "./review-sharing.ts";
 import { operations, walkGuide, compactWalk } from "./walkthrough.ts";
 import { compactReadings, compactDesign, shareReadSets } from "./compact.ts";
 import { exampleKeys } from "./acceptance.ts";
@@ -518,6 +522,7 @@ export function handoff(context: object, nested = false) {
   ) {
     data.observation.output = compactWalk(data.observation.output);
   }
+  compactCommandProof(data);
   if (data.observation && data.task) {
     const t = data.task;
     delete t.analysis;
@@ -828,6 +833,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
     if (!keys.length) return transferSchema;
     return record({
       ...roles.reviewer[0].properties,
+      ...(job.checkSourceScope ? { sourceComplete: { type: "boolean" } } : {}),
       ...(job.task?.writes?.length
         ? {
             regressions: list(
@@ -947,6 +953,15 @@ export const codexAgent: Agent = async (role, context, signal) => {
         (role === "verifier" && /pyroot:|py:|python|\.py\b|ASGI/i.test(input)
           ? "Approved pyroot directories are already on PYTHONPATH. Prefer the project runner. Bound all waits, clean up subprocesses, avoid optional dependencies. For in-process ASGI HTTP, including original checks, reuse the provided client. Do not write a custom request loop with raw asyncio.wait_for. If custom callbacks are necessary use from deliberator_asgi import invoke and await invoke(app,scope,receive,send,timeout=10) for bounded worker polling. Otherwise use from deliberator_asgi import request then status,headers,body=await request(app,method,url,body=b\x27\x27,headers=[]) with byte pairs, 10s timeout, no lifespan. "
           : "") +
+        ((data.jobs ?? [data]).some((j: any) => j.localFirst)
+          ? "Independently verify all approved outcomes and regression risks. Mark uncertain for complex business rules, sensitive behavior, unclear scope or conflicting results to get specialist review. "
+          : "") +
+        ((data.jobs ?? [data]).some((j: any) => j.checkSourceScope)
+          ? "Set sourceComplete true only on an evidence-only rejection after fully reviewing product sources and finding no unresolved product questions. Identify exact missing checks. "
+          : "") +
+        (data.priorSourceReview
+          ? "Prior review confirmed unchanged sources only, never acceptance. Judge the full corrected script and all fresh outcomes against the contract. Mark uncertain for full sources if needed. "
+          : "") +
         (role === "reviewer" && !data.diagnosisOnly
           ? "Where requested return regressions=[] unless a boundary or repaired case actually passed. Record at most two short reusable actions and expected results with a distinctive exact observed excerpt (6–240 chars each). No scripts or private data. "
           : "") +
@@ -1000,6 +1015,30 @@ export const codexAgent: Agent = async (role, context, signal) => {
           (j: any) => j.originalCases || j.isolateScenarios,
         )
           ? "For jobs with caseScripts put shared definitions and disposable fixture initialization in script. Each body runs appended to that setup in its own new process with a fresh temporary directory when writable. Use a unique short alphanumeric ID per independent starting state (max 12), exactly the supplied IDs for originalCases. Use a new database, server and browser session per process under the runner temporary directory. Never share state across cases. Keep dependent transitions and actors in ONE case, refresh stale views explicitly. Include required setup calls in each run. Each case must print concise observations and fail on unmet checks. Do not mix CommonJS require and top-level await. "
+          : "") +
+        (role === "verifier" &&
+        (data.jobs ?? [data]).some(
+          (j: any) =>
+            !j.originalCases &&
+            !j.repairTemplate &&
+            !j.onlyAdditionalExample &&
+            j.task?.tools?.some((k: string) =>
+              ["node", "python", "cmd:node", "cmd:python3"].includes(k),
+            ),
+        )
+          ? "For generated local scripts prefer built-ins: Node const {compare,until}=globalThis.deliberatorChecks or Python from deliberator_checks import compare, until. compare(shortLabel,actual,expected) reports JSON values for independent exact comparison after exit. Use observed readings against approved expectations. Do not rely on compare to stop execution. Each opting-in process must compare at least once. until(read,ready,ms=5000) polls a callable until its predicate holds (await in JS, synchronous in Python). Use bounded reads. Helpers exist only in the main runner, never in children, native commands or originalCases. "
+          : "") +
+        (role === "reviewer" &&
+        (data.jobs ?? [data]).some(
+          (j: any) => j.observation?.comparisonsChecked,
+        )
+          ? "The runner compared compare(label,actual,expected) JSON values independently. Confirm each actual comes from the real app and expectations match the approved examples. Count alone proves no coverage. "
+          : "") +
+        (role === "verifier" &&
+        (data.jobs ?? [data]).some((j: any) =>
+          j.procedureHints?.some((h: any) => h.setupRef),
+        )
+          ? "When a complete setupRef exactly suits the new caseScripts, put its literal token alone on the first line of script. The controller expands it with the shown setup before checking. Never include old case bodies or results. Otherwise write your own setup. "
           : "") +
         (role === "verifier" && data.originalCases
           ? "Observe only originalCases on the unchanged application. Use the existing runner setup, disposable state and approved local runtime. Each original field is the before example. Context explains it and never authorizes exercising a new feature. Wait for data to load. Return one caseScripts body per original case. Each body prints only a JSON object with its single exact id as a key and a short string of actual observed values (max 1600 characters) per key. Exit nonzero on any failure. No product edits or installations. "

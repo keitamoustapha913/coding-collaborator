@@ -70,7 +70,7 @@ export function splitCases(check: Check) {
 // this run. A change to common setup invalidates every case. FINAL always
 // receives a fresh executor without a cache key.
 export function isolatedRunner() {
-  const pending = new Map<string, Map<string, string>>();
+  const pending = new Map<string, Map<string, Observation>>();
   return async (
     script: Check,
     run: (part: Check) => Promise<Observation>,
@@ -81,18 +81,21 @@ export function isolatedRunner() {
     if (!cases) return run(script);
     const previous = key ? pending.get(key) : undefined;
     if (key) pending.delete(key);
-    const successes = new Map<string, string>(),
+    const successes = new Map<string, Observation>(),
       logs: string[] = [];
+    let comparisonsChecked = 0;
     let failed: Observation | undefined;
     for (const { id, check } of cases) {
       signal.throwIfAborted();
       const stamp = hash(JSON.stringify([id, check]));
       const saved = previous?.get(stamp);
-      const o = saved ? { ok: true, exit: 0, output: saved } : await run(check);
+      const o = saved ?? (await run(check));
       signal.throwIfAborted();
       const ok = o.ok && o.exit === 0 && !!o.output.trim();
-      if (ok) successes.set(stamp, o.output);
-      else failed ??= o;
+      if (ok) {
+        successes.set(stamp, o);
+        comparisonsChecked += o.comparisonsChecked ?? 0;
+      } else failed ??= o;
       logs.push(
         "Case " +
           id +
@@ -114,6 +117,11 @@ export function isolatedRunner() {
           "Combined observations exceed the capture limit. Report compact per-case observations and preserve errors. Rerun all checks.",
       };
     if (key && failed && successes.size) pending.set(key, successes);
-    return { ok: !failed, exit: failed ? failed.exit : 0, output };
+    return {
+      ok: !failed,
+      exit: failed ? failed.exit : 0,
+      output,
+      ...(!failed && comparisonsChecked ? { comparisonsChecked } : {}),
+    };
   };
 }

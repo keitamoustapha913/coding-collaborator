@@ -28,6 +28,7 @@ export type JourneyStep = {
   output: string;
 };
 export type Observation = {
+  comparisonsChecked?: number;
   reuse?: { stamp: string; commands: { index: number; owner: string }[] };
   invocation?: { cwd: "project root"; argv: string[] };
   scenarios?: import("./scenarios.ts").ScenarioResult[];

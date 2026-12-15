@@ -153,6 +153,7 @@ export type Project = import("./corrections.ts").Corrections & {
     deferredKey?: string;
     directFix?: string;
     coverageGap?: boolean;
+    sourceReviewKey?: string;
     missingChecks?: { key: string; observe: string }[];
     tools?: string[];
   }[];

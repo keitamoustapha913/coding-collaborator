@@ -7401,3 +7401,347 @@ test("repair within delivery retains a passing case and still requires independe
   assert.equal(p.status, "complete", first.finding);
   assert.deepEqual([proposals, reviews], [2, 1]);
 });
+
+test("runner compares Python and Node readings independently and fails closed on empty, unsafe or mismatching data", async (t) => {
+  const { root, opts } = setup(t, 1);
+  const { compareReadings } = await import("./delivery/check-library.ts");
+  const invalid = await execute(
+    root,
+    {
+      runtime: "node",
+      script:
+        "globalThis.deliberatorChecks.compare('missing await',Promise.resolve(2),{})",
+    },
+    opts.signal,
+    undefined,
+    ["node"],
+  );
+  assert.equal(invalid.ok, false);
+  for (const runtime of ["python", "node"] as const) {
+    const start =
+      runtime === "python"
+        ? "from deliberator_checks import compare, until\nx=until(lambda: 2,lambda n:n>1)\n"
+        : "const {compare,until}=globalThis.deliberatorChecks; (async()=>{const x=await until(()=>2,n=>n>1);";
+    const end = runtime === "python" ? "" : "})()";
+    const check = async (expr: string) =>
+      execute(
+        root,
+        { runtime, script: start + expr + end },
+        opts.signal,
+        undefined,
+        [runtime],
+      );
+    const ok = await check('compare("books", {"n":x}, {"n":2})');
+    assert.equal(ok.ok, true, ok.output);
+    assert.equal(ok.comparisonsChecked, 1);
+    assert.match(ok.output, /actual .* = expected/);
+    const mismatch = await check('compare("books",x,3)');
+    assert.equal(mismatch.ok, false);
+    assert.match(mismatch.output, /actual 2 != expected 3/);
+    assert.equal(
+      (
+        await check(
+          runtime === "python" ? "print('passed')" : "console.log('passed')",
+        )
+      ).ok,
+      false,
+    );
+  }
+  for (const output of [
+    "@@deliberator.compare bad",
+    '@@deliberator.compare ["x",9007199254740993,9007199254740992]',
+    '@@deliberator.compare ["x",1,2]\n@@deliberator.compare ["y",1,1]',
+  ])
+    assert.equal(compareReadings({ output, exit: 0, ok: true }).ok, false);
+});
+
+async function localReviewFixture(t: TestContext) {
+  const ctx = setup(t, 1);
+  writeFileSync(
+    join(ctx.root, "fixture.js"),
+    "//" + "x".repeat(4000) + "\nconsole.log('ok')",
+  );
+  Object.assign(ctx.assignments[0], {
+    writes: [],
+    reads: ["fixture.js"],
+    tools: ["cmd:node"],
+  });
+  const p = await ctx.prepare();
+  delete p.baseline;
+  p.status = "running";
+  const x = p.tasks[0];
+  x.stage = "verify";
+  x.permissions = ["workspace-write"];
+  x.approvedPermissions = ["workspace-write"];
+  x.suite = {
+    isolated: true,
+    check: {
+      runtime: "command",
+      script: JSON.stringify([
+        { argv: ["node", "fixture.js"], stdout: "ok\n" },
+      ]),
+    },
+  };
+  x.acceptance!.procedure = sampleProcedure;
+  return { ...ctx, p, x };
+}
+test("a local checked review goes to Luna and uncertainty restores full Astra review before acceptance", async (t) => {
+  const { s, p, x, opts, ask } = await localReviewFixture(t);
+  const { profile } = await import("./routing.ts");
+  const { handoff } = await import("./delivery/agents.ts");
+  const { localFirst } = await import("./delivery/review-scope.ts");
+  const models: string[] = [];
+  await run(s, p, {
+    ...opts,
+    ask: async (role, c: any, signal) => {
+      if (role === "verifier" && c.task.id === x.id)
+        return {
+          runtime: "node",
+          script:
+            "globalThis.deliberatorChecks.compare('size',require('fs').statSync('fixture.js').size>4000,true)",
+        };
+      if (role === "reviewer") {
+        models.push(profile(role, JSON.stringify(handoff(c))).model);
+        if (c.task.id === x.id) {
+          assert.ok(c.sources[0].content.length > 4000);
+          assert.equal(c.observation.comparisonsChecked, 1);
+          if (models.length === 1) {
+            assert.equal(c.localFirst, true);
+            for (const extra of [
+              { specialistReview: true },
+              { title: "Update payments" },
+              { notes: ["Check credentials"] },
+              { services: [{}] },
+            ])
+              assert.equal(localFirst(x, { ...c.task, ...extra }), false);
+            return {
+              approved: true,
+              uncertain: true,
+              reason: "Unsure",
+              coverage: ["a", "b"],
+            };
+          }
+          assert.equal(c.specialistReview, true);
+        }
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete", x.finding);
+  assert.deepEqual(models, ["gpt-6-luna", "gpt-6.3-astra", "gpt-6.3-astra"]);
+});
+
+test("specialist sees corrected supplemental evidence without resending reviewed files and can restore all sources", async (t) => {
+  const { s, p, x, opts, ask } = await localReviewFixture(t);
+  x.specialistReview = true;
+  const sizes: number[] = [];
+  let writes = 0;
+  await run(s, p, {
+    ...opts,
+    ask: async (role, c: any, signal) => {
+      if (role === "verifier" && c.task.id === x.id) {
+        if (!writes++)
+          return { runtime: "node", script: "console.log('first')" };
+        return { edits: [{ before: "'first'", after: "'second'" }] };
+      }
+      if (role === "reviewer" && c.task.id === x.id) {
+        sizes.push(c.sources.length);
+        if (sizes.length === 1)
+          return {
+            approved: false,
+            sourceComplete: true,
+            reason: "Missing additional reading",
+            failure: "evidence",
+            correction: "Add another observation",
+            missingChecks: [
+              { key: "change", observe: "Show the second value" },
+            ],
+          };
+        if (sizes.length === 2) {
+          assert.deepEqual(c.priorSourceReview.unchanged, ["fixture.js"]);
+          assert.match(c.observation.output, /second/);
+          return {
+            approved: false,
+            uncertain: true,
+            reason: "Show the full file",
+            failure: "unclear",
+          };
+        }
+        assert.equal(c.priorSourceReview, undefined);
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete", x.finding);
+  assert.deepEqual(sizes, [1, 0, 1]);
+  assert.equal(writes, 2);
+});
+
+test("approved setup can be referenced without copying a previous case or result, and stale references fail", async (t) => {
+  const { s, p, x, opts, ask, root } = await localReviewFixture(t);
+  const { packCases } = await import("./delivery/isolated.ts");
+  const { procedureHints, expandSetup } =
+    await import("./delivery/procedures.ts");
+  const f = p.tasks.at(-1)!;
+  f.tools = x.tools;
+  f.permissions = x.permissions;
+  f.approvedPermissions = x.approvedPermissions;
+  f.suite = structuredClone(x.suite);
+  f.acceptance!.procedure = { ...sampleProcedure };
+  const prelude =
+    "const read=()=>require('fs').statSync('fixture.js').size;\n//" +
+    "a".repeat(340);
+  let token = "";
+  await run(s, p, {
+    ...opts,
+    ask: async (role, c: any, signal) => {
+      if (role === "verifier") {
+        if (c.task.id === x.id)
+          return packCases({ runtime: "node", script: prelude }, [
+            { id: "first", body: "console.log('earlier',read())" },
+          ]);
+        const hint = c.procedureHints[0];
+        assert.equal(hint.setup, prelude);
+        token = hint.setupRef;
+        return packCases({ runtime: "node", script: token }, [
+          { id: "final", body: "console.log('fresh',read())" },
+        ]);
+      }
+      if (role === "reviewer" && c.task.id === "FINAL") {
+        assert.ok(c.supplement.script.includes(prelude));
+        assert.doesNotMatch(c.supplement.script, /earlier|DELIBERATOR_SETUP/);
+        assert.match(c.observation.output, /fresh 40/);
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete", f.finding);
+  assert.ok(token);
+  const reference = packCases({ runtime: "node", script: token }, [
+    { id: "next", body: "console.log(read())" },
+  ]);
+  assert.ok(
+    expandSetup(reference, procedureHints(root, p, f)).script.includes(prelude),
+  );
+  writeFileSync(join(root, "fixture.js"), "changed");
+  assert.throws(
+    () => expandSetup(reference, procedureHints(root, p, f)),
+    /current offered/,
+  );
+});
+
+test("command proof shrinks exact matches only, preserving provenance and late supplemental failures", async () => {
+  const { handoff } = await import("./delivery/agents.ts");
+  const argv = ["node", "app.js"],
+    stdout = "example ".repeat(120) + "\n";
+  const input = {
+    task: { id: "R-002" },
+    script: { runtime: "command", script: JSON.stringify([{ argv, stdout }]) },
+    observation: {
+      ok: true,
+      exit: 0,
+      reuse: { commands: [{ index: 0, owner: "R-001" }] },
+      output:
+        "Shared observation from R-001\nRan " +
+        JSON.stringify(argv) +
+        " · exit 0\nObserved output · " +
+        JSON.stringify(stdout) +
+        "\nExpected output · " +
+        JSON.stringify(stdout) +
+        "\nSupplemental observations:\nlate observation",
+    },
+  };
+  const result = handoff(input);
+  assert.match(
+    result.observation.output,
+    /matched all 1 commands[\s\S]*late observation/,
+  );
+  assert.deepEqual(result.observation.reuse, input.observation.reuse);
+  assert.deepEqual(result.script, input.script);
+  assert.match(input.observation.output, /Observed output/);
+  for (const output of [
+    input.observation.output.replace("example", "bad"),
+    input.observation.output.replace("R-001", "R-003"),
+    input.observation.output.replace("exit 0", "exit 1"),
+  ])
+    assert.equal(
+      handoff({ ...input, observation: { ...input.observation, output } })
+        .observation.output,
+      output,
+    );
+});
+
+test("focused source review invalidates on changed evidence, approvals, acceptance, notes and sensitive work", async (t) => {
+  const { p, x, root, opts } = await localReviewFixture(t);
+  const { sourceKey, focusedSources } =
+    await import("./delivery/review-scope.ts");
+  const { environment } = await import("./delivery/environment.ts");
+  x.readiness = await environment(root, opts.signal).inspect(x.tools!, {
+    permissions: x.permissions,
+    approvedPermissions: x.approvedPermissions,
+  });
+  x.check = x.suite!.check;
+  x.supplement = { runtime: "node", script: "console.log('new')" };
+  x.snapshot = "same";
+  x.observation = await pass();
+  x.verificationIssue = "evidence";
+  const key = sourceKey(p, x, "same", {});
+  assert.ok(key);
+  const previous = {
+    id: x.id,
+    revision: x.revision,
+    snapshot: x.snapshot,
+    time: "before",
+    observation: await pass(),
+    check: x.check,
+    supplement: { ...x.supplement, script: "console.log('old')" },
+    review: "Source checked",
+    diagnosis: "missing row",
+    missingChecks: [{ key: "change", observe: "show row" }],
+    sourceReviewKey: key,
+    coverageGap: true,
+  };
+  const files = [
+    { path: "helper.js", content: "x".repeat(3000) },
+    { path: "product.js", content: "changed" },
+  ];
+  assert.deepEqual(
+    focusedSources(previous, key, { ...x, writes: ["product.js"] }, files)
+      ?.sources,
+    [files[1]],
+  );
+  assert.equal(
+    focusedSources({ ...previous, snapshot: "prior" }, key, x, files),
+    undefined,
+  );
+  assert.equal(
+    focusedSources({ ...previous, missingChecks: [] }, key, x, files),
+    undefined,
+  );
+  assert.notEqual(sourceKey(p, x, "changed", {}), key);
+  assert.notEqual(
+    sourceKey(p, x, "same", { linkedEvidence: ["different"] }),
+    key,
+  );
+  assert.notEqual(
+    sourceKey(p, { ...x, approvedPermissions: [] }, "same", {}),
+    key,
+  );
+  assert.notEqual(
+    sourceKey(
+      p,
+      { ...x, acceptance: { ...x.acceptance!, preserve: [] } },
+      "same",
+      {},
+    ),
+    key,
+  );
+  assert.equal(
+    sourceKey(p, x, "same", { notes: ["authentication"] }),
+    undefined,
+  );
+  assert.equal(
+    sourceKey(p, { ...x, origin: "integration" }, "same", {}),
+    undefined,
+  );
+});

@@ -598,3 +598,29 @@ Planning separates task-specific original checks from FINAL checkpoints and repe
 For isolated local suites with approved temporary writes and a Python or Node interpreter, the verifier can describe a shared setup once and supply separate scenarios. Each starts in a new process with a fresh temporary directory. The script must initialize its database and browser session there. External services and shared databases are not reset by the controller. Steps that depend on each other stay together in one scenario.
 
 If one scenario fails, Deliberator can retain successful siblings during a repair in the same run. This requires matching project files, revision, access, setup and case code. If a reliable project fingerprint is unavailable, every case runs again. The reviewer sees which readings were retained. No partial result grants approval, and FINAL always collects fresh evidence.
+
+### Verification and independent review
+
+The approved specification, examples and blueprint remain the standard for acceptance. The runner compares values. An independent reviewer checks what the script actually exercised, whether the expectations match the agreement and whether every example has evidence. A passing command or a count of comparisons cannot approve a task.
+
+Generated Node and Python checks can use two built-in helpers. For example, a check that waits for a screen to finish loading can then compare the displayed book count with the agreed value.
+
+```js
+const { compare, until } = globalThis.deliberatorChecks;
+await until(() => page.getByText("Loaded").isVisible(), visible => visible);
+compare("Available books", await page.getByRole("listitem").count(), 3);
+```
+
+```python
+from deliberator_checks import compare, until
+until(lambda: page.get_by_text("Loaded").is_visible(), lambda visible: visible)
+compare("Available books", page.get_by_role("listitem").count(), 3)
+```
+
+The example assumes an existing browser page. The helpers run in the generated script process only. Use bounded reads with the polling helper. It checks every 50 ms with a default deadline of five seconds. The runner compares JSON values after execution, so scripts must handle any required early stop themselves. Missing or malformed comparison records, mismatches and failing exits prevent a pass. Reviewers still check the origin of the readings and the chosen expectations.
+
+A compatible isolated suite can reference a short, complete setup from a reviewed prerequisite. Deliberator checks the source, approved runner, setup instructions and access again before inserting it. Only the shared setup is copied. The new cases run separately and reviewers see the expanded script. For exact command matches the review request can point back to the full expectations already in the command list. The original transcript remains in the audit log.
+
+Eligible independent local checks can receive a first review from Luna even when temporary writes or a local server were approved. This requires a successful isolated command suite. Supplements also need controller-checked comparisons. Sensitive, linked and final work retain specialist review. If the local review raises doubts, rejects the work or omits evidence, Astra receives the full review request before any correction.
+
+When a reviewer explicitly finishes checking the product code and identifies a specific missing observation, Astra can review a corrected supplement without receiving large unchanged reference files again. The request keeps edited files, named files, the previous finding, the agreement, the full updated check and fresh evidence. Changed inputs invalidate this shortcut. Any disagreement or uncertainty restores full sources. FINAL always needs its own review.

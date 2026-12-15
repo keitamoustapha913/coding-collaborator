@@ -235,7 +235,27 @@ const runnerKey = (a: Task) =>
     a.readiness?.pythonPath,
   ]);
 
-// Short, non-executable references for other tasks. These never authorize execution or transfer an approval.
+// A reference is available only for a complete controller-delimited prefix.
+// Re-resolve the offer from current evidence before expansion.
+export function expandSetup(
+  check: Check,
+  offers: ReturnType<typeof procedureHints>,
+) {
+  if (!check.script?.includes("__DELIBERATOR_SETUP_")) return check;
+  const [token, ...rest] = check.script.split("\n");
+  const offer = offers?.find(
+    (h) => h.setupRef === token && h.runtime === check.runtime,
+  );
+  if (!offer || !check.caseIds?.length)
+    throw Error(
+      "Setup reference must match a current offered runner and independent cases.",
+    );
+  const script = [offer.setup, ...rest].join("\n");
+  if (script.includes("__DELIBERATOR_SETUP_") || script.length > 32000)
+    throw Error("Invalid or oversized expanded setup");
+  return { ...check, script };
+}
+
 export function procedureHints(
   root: string,
   p: Project,
@@ -281,8 +301,29 @@ export function procedureHints(
       JSON.stringify(reusableSupplement(p, x)) === JSON.stringify(c) &&
       !!e.supplement;
     const limit = Math.min(compatible ? 2300 : 1100, budget);
-    const sample =
-      compatible && script.length > limit && limit >= 600
+    const prelude =
+      compatible &&
+      c.caseIds?.length &&
+      script.indexOf("__DELIBERATOR_CASE__") >= 0 &&
+      t.approvedPermissions?.includes("workspace-write") &&
+      !t.finding &&
+      !t.failures &&
+      !t.escalations &&
+      x.acceptance?.procedure?.setup === t.acceptance?.procedure?.setup &&
+      JSON.stringify(x.acceptance?.procedure?.setupCalls) ===
+        JSON.stringify(t.acceptance?.procedure?.setupCalls) &&
+      !script.includes("[redacted]") &&
+      !script.includes("__PLAN_SHA256(")
+        ? script.split(/\n(?:#|\/\/) __DELIBERATOR_CASE__ /)[0]
+        : undefined;
+    const reusable =
+      prelude &&
+      prelude.length >= 300 &&
+      prelude.length <= limit &&
+      prelude.length < script.length;
+    const sample = reusable
+      ? prelude
+      : compatible && script.length > limit && limit >= 600
         ? script.slice(0, limit - 500) + "\n…\n" + script.slice(-497)
         : script.slice(0, limit);
     hints.push({
@@ -290,7 +331,15 @@ export function procedureHints(
       runtime: c.runtime,
       setup: sample,
       ...(compatible ? { matchingRunner: true } : {}),
-      truncated: sample.length < script.length,
+      ...(reusable
+        ? {
+            setupRef:
+              "__DELIBERATOR_SETUP_" +
+              hash(JSON.stringify([x.id, c.runtime, sample])).slice(0, 20) +
+              "__",
+          }
+        : {}),
+      truncated: !reusable && sample.length < script.length,
     });
     budget -= sample.length;
     if (budget < 100 || hints.length === 4) break;

@@ -1,3 +1,4 @@
+import { localFirst, sourceKey, focusedSources } from "./review-scope.ts";
 import { customAsgi } from "./asgi.ts";
 import { preflight } from "./check-preflight.ts";
 import { declaredScript } from "./original-checks.ts";
@@ -10,6 +11,7 @@ import {
   repairTemplate,
   patchProcedure,
   procedureHints,
+  expandSetup,
   runnerRetry,
   bindPlanningHashes,
   needsRepairContext,
@@ -1432,6 +1434,13 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             }
           }
           let planningHashes: Parameters<typeof bindPlanningHashes>[1];
+          const hints = () =>
+            procedureHints(
+              root,
+              p,
+              t,
+              components.map((x) => x.id),
+            );
           const fullRequest = () => {
             const task = input();
             if (
@@ -1462,12 +1471,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                     ),
                   }))
                 : undefined,
-              procedureHints: procedureHints(
-                root,
-                p,
-                t,
-                components.map((x) => x.id),
-              ),
+              procedureHints: hints(),
               repairTemplate: template,
             });
           };
@@ -1548,6 +1552,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           if (!fresh()) return;
           if (!saved) {
             try {
+              if (extra?.script?.includes("__DELIBERATOR_SETUP_"))
+                extra = expandSetup(extra, hints());
               extra = bindPlanningHashes(extra, planningHashes);
             } catch (error) {
               classifyFailure(t, "verification", String(error));
@@ -2488,7 +2494,14 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         if (proof)
           label("Compared fresh browser evidence with the approved version");
         const before = p.baseline?.[t.id];
+        const reviewTask = input();
+        const first = !fix && !opts.verify && localFirst(t, reviewTask);
+        const binding =
+          !fix && !first && !opts.verify
+            ? sourceKey(p, t, start, reviewTask)
+            : undefined;
         const reviewInput = {
+          ...(binding ? { checkSourceScope: true } : {}),
           originalBehaviour:
             before && !incremental
               ? {
@@ -2500,7 +2513,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 }
               : undefined,
           proof,
-          task: input(),
+          task: reviewTask,
           incremental,
           comparison: comparison(p, t, start),
           nextStage:
@@ -2531,7 +2544,19 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             )
             .map((x) => ({ id: x.id, priorComputedStyles: x.originalLayout })),
         };
-        let result = await call("reviewer", reviewInput);
+        const prior = p.evidence.filter((e) => e.id === t.id).at(-2);
+        const narrow = focusedSources(prior, binding, t, reviewInput.sources);
+        if (narrow)
+          label(
+            "Checking corrected evidence against unchanged reviewed sources",
+          );
+        if (first)
+          label("Independent local review · specialist on uncertainty");
+        let result = await call("reviewer", {
+          ...reviewInput,
+          ...narrow,
+          ...(first ? { localFirst: true } : {}),
+        });
         if (!fresh()) return;
         const keys = exampleKeys(t.acceptance);
         const missingCoverage = (r: any) =>
@@ -2548,6 +2573,27 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           r.failure === "unclear" ||
           !r.reason?.trim() ||
           (r.approved === true && r.failure && r.failure !== "none");
+        // A narrowed packet never authorizes a correction. Give the
+        // specialist all original inputs before acting on doubts or gaps.
+        if (
+          (narrow || first) &&
+          (result.approved !== true ||
+            uncertain(result) ||
+            missingCoverage(result) ||
+            result.correction?.trim())
+        ) {
+          label("Escalating disputed or incomplete evidence with full sources");
+          result = await ask(
+            "reviewer",
+            {
+              ...reviewInput,
+              specialistReview: true,
+              openIssue: result.reason,
+            },
+            stop,
+          );
+          if (!fresh()) return;
+        }
         // Resolve a dispute over coverage using the same fresh record first.
         // Asking for an identical rerun cannot clarify which stage owns a check.
         // If a requested prerequisite was clipped, bring its actual output
@@ -2708,6 +2754,15 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           }
           if (result.failure === "evidence") {
             evidence.coverageGap = true;
+            if (
+              binding &&
+              !narrow &&
+              result.sourceComplete === true &&
+              result.approved === false &&
+              !uncertain(result) &&
+              result.missingChecks?.length
+            )
+              evidence.sourceReviewKey = binding;
             if (Array.isArray(result.missingChecks)) {
               evidence.missingChecks = keys.flatMap((key) => {
                 const row = result.missingChecks.find(

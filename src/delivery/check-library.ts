@@ -1,0 +1,114 @@
+import { isDeepStrictEqual } from "node:util";
+import type { Check, Observation } from "./workspace.ts";
+
+// Loaded only by generated scripts opting into the local runner API.
+// No new dependencies, files, browser contexts or permissions.
+const prefix = "@@deliberator.compare ";
+const javascript = `
+globalThis.deliberatorChecks=Object.freeze({
+  compare(label,actual,expected){
+    console.log("${prefix}"+JSON.stringify([label,actual,expected],(_,v)=>{
+      if(typeof v==="undefined"||typeof v==="function"||typeof v==="symbol"||
+        (typeof v==="number"&&!Number.isFinite(v)))throw Error("Use JSON readings");
+      if(v&&typeof v==="object"&&!Array.isArray(v)&&![Object.prototype,null].includes(Object.getPrototypeOf(v)))throw Error("Compare plain JSON values, awaiting async readings first");
+      return v;
+    }));
+  },
+  async until(read,ready,ms=5000){
+    const end=Date.now()+Math.min(ms,30000);
+    do{
+      const value=await read();
+      if(await ready(value))return value;
+      await new Promise(resolve=>setTimeout(resolve,50));
+    }while(Date.now()<end);
+    throw Error("Readiness condition timed out");
+  }
+});
+`;
+const python = `
+import json,time
+def compare(label,actual,expected):
+    print("${prefix}"+json.dumps([label,actual,expected],allow_nan=False,separators=(',',':')),flush=True)
+def until(read,ready,ms=5000):
+    end=time.monotonic()+min(ms,30000)/1000
+    while True:
+        value=read()
+        if ready(value): return value
+        if time.monotonic()>=end: raise TimeoutError("Readiness condition timed out")
+        time.sleep(.05)
+`;
+export function usesLibrary(c: Check) {
+  return c.runtime === "node"
+    ? /\bglobalThis\.deliberatorChecks\b/.test(c.script)
+    : c.runtime === "python" &&
+        /^\s*(?:from\s+deliberator_checks\s+import|import\s+deliberator_checks\b)/m.test(
+          c.script,
+        );
+}
+export function withLibrary(check: Check, script: string) {
+  if (!usesLibrary(check)) return script;
+  if (check.runtime === "node") return javascript + script;
+  return (
+    "import types,sys\nm=types.ModuleType('deliberator_checks')\nexec(" +
+    JSON.stringify(python) +
+    ",m.__dict__)\nsys.modules[m.__name__]=m\nexec(compile(" +
+    JSON.stringify(script) +
+    ",'<verification>','exec'),{'__name__':'__main__'})"
+  );
+}
+
+// The runner compares values itself. A printed "passed" or zero exit cannot
+// overwrite a mismatch. Review must still verify the source and expectation.
+export function compareReadings(o: Observation): Observation {
+  if (!o.ok || o.exit !== 0) return o;
+  let count = 0,
+    failed = false;
+  const output = o.output
+    .split("\n")
+    .map((line) => {
+      if (!line.includes(prefix)) return line;
+      try {
+        if (!line.startsWith(prefix)) throw Error();
+        const row = JSON.parse(line.slice(prefix.length), (_, v) => {
+          if (
+            typeof v === "number" &&
+            (!Number.isFinite(v) ||
+              (Number.isInteger(v) && !Number.isSafeInteger(v)))
+          )
+            throw Error();
+          if(v&&typeof v==="object"&&!Array.isArray(v)&&![Object.prototype,null].includes(Object.getPrototypeOf(v)))throw Error("Compare plain JSON values, awaiting async readings first");
+      return v;
+        });
+        if (
+          !Array.isArray(row) ||
+          row.length !== 3 ||
+          typeof row[0] !== "string" ||
+          !row[0].trim() ||
+          row[0].length > 160
+        )
+          throw Error();
+        const [label, actual, expected] = row;
+        const match = isDeepStrictEqual(actual, expected);
+        count++;
+        if (!match) failed = true;
+        return (
+          JSON.stringify(label) +
+          " actual " +
+          JSON.stringify(actual) +
+          (match ? " = expected" : " != expected " + JSON.stringify(expected))
+        );
+      } catch {
+        failed = true;
+        return "Invalid comparison record";
+      }
+    })
+    .join("\n");
+  if (!count || failed)
+    return {
+      ...o,
+      ok: false,
+      exit: 1,
+      output: !count ? "No valid comparison records. " + output : output,
+    };
+  return { ...o, output, comparisonsChecked: count };
+}

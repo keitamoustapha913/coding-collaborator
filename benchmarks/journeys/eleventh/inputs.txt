@@ -1,0 +1,25 @@
+Improve the existing Chapter House lending app. Let members cancel their own pending book request from My requests using a Cancel button. Keep it in their history as cancelled after reload with no further action. Free the book for another member, and remove the cancelled request from the librarian queue on refresh. Preserve normal requests, approvals, sign-in and sign-out. No Cancel on approved requests. Use POST /api/requests/{item}/cancel with the existing member identity, update only an owned pending row, return 409 for a request that cannot be cancelled. Keep changes in api/requests.py, ui/api.ts and ui/pages/Mine.tsx. No schema or dependency changes. Verify via the existing desktop Chrome CLI in tests/run.py per README using Atlas and another book. It handles private test logins and a disposable SQLite server automatically. The shared loopback preview is for public discovery only.
+yes
+next
+Existing: Ada requests Atlas, Liv approves it, Ada signs out. Proposed change: Ada cancels her pending request from My requests first. Show cancelled even after reload. Liv refreshes and Atlas leaves the pending queue. Ben can request Atlas and Liv can approve his new request. For verification use python3 -B tests/run.py Atlas Cancel and repeat with Birch. The real tool name for every browser suite is cmd:python3. Use only actual installed names in every assignment and analysis. The runner supplies all temporary settings, accounts and SQLite internally. No external credentials or settings.
+yes
+Keep normal borrowing and approval unchanged. Run python3 -B tests/run.py Atlas without the Cancel argument for this baseline. An approved book stays reserved with no Cancel action. Preserve sign-in and sign-out, and leave the test runner unchanged. For verification use only cmd:python3 on browser tasks, workspace-write and local-server. The separate backend check should use python and the parent packages directory for FastAPI, with disposable SQLite independent of the UI. All temporary settings are runner supplied.
+yes
+yes
+yes
+retry planning
+yes
+yes
+yes
+revise implementation plan: Remove py:httpx from all verification. Use Python standard library urllib.request against the disposable loopback FastAPI server started with the existing parent packages and temporary SQLite, or call the ASGI app directly without TestClient. Keep every acceptance check, both regressions, file limits, browser commands and the approved access. No installs.
+yes
+yes
+yes
+approve plan
+yes
+resolve R-001: R-005 and R-006 have now been verified and the UI has been implemented. Resume verification only. Run the approved commands and supplemental checks on the current files with all acceptance observations and regressions intact. Do not edit the application or tests or expand permissions.
+yes
+resolve R-001: Fix verification only. The extra child Python process cannot import deliberator_asgi. Use the already working tests/run.py server helpers and standard library or browser HTTP calls for any supplemental API checks instead. Keep every browser assertion, both regressions, and the approved commands. No installs, product edits, test edits or additional access.
+yes
+resolve R-001: The fixed primary Atlas Cancel command is an additional standalone smoke test. It cannot be edited or moved. Ignore it for sequence evidence. Apply the required ordering within a complete separate supplemental run. In that run first verify UI and live backend readiness, then actually execute and await ordinary Atlas, then Atlas Cancel, then the isolated Chrome scenarios and HTTP checks. Review the ordered fresh supplemental evidence for this requirement. Keep all existing assertions, commands, regressions and permissions. Verification only.
+yes

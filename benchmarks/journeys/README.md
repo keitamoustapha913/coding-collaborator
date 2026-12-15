@@ -86,3 +86,5 @@ See the [eighth live benchmark](eighth/README.md) for the full cost of final ver
 See the [ninth live benchmark](ninth/README.md) for the autonomous result and independent comparison after verification changes.
 
 See the [tenth live benchmark](tenth/README.md) for the first measured focused corrections, a verification setup stop and the independent replay.
+
+See the [eleventh live benchmark](eleventh/README.md) for the execution ordering failure, recovery and independent replay.

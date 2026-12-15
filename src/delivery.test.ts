@@ -6871,3 +6871,287 @@ test("setup preflight distinguishes a Python call from a string or comment", asy
   );
   assert.equal(await check("runner.fixture()"), undefined);
 });
+
+test("ASGI dispatch catches raw deadlines and bounds reusable custom callbacks", async (t) => {
+  const { root, opts, prepare } = setup(t, 1);
+  const x = (await prepare()).tasks[0];
+  x.tools = ["python"];
+  const { scriptProblem } = await import("./delivery/check-preflight.ts");
+  const { customAsgi } = await import("./delivery/asgi.ts");
+  const raw =
+    'async def demo():\n event="http.request"\n await asyncio.wait_for(app(scope, receive, send),timeout=10)';
+  assert.ok(customAsgi(raw));
+  assert.match(
+    (await scriptProblem(
+      root,
+      { runtime: "python", script: raw },
+      x,
+      opts.signal,
+    ))!,
+    /invoke/,
+  );
+  assert.equal(
+    await scriptProblem(
+      root,
+      { runtime: "python", script: raw.replace("http.request", "other") },
+      x,
+      opts.signal,
+    ),
+    undefined,
+  );
+  const script = `import asyncio
+from deliberator_asgi import invoke
+async def worker(scope,receive,send):
+    return await asyncio.to_thread(lambda: 42)
+async def stuck(scope,receive,send):
+    await asyncio.Event().wait()
+async def main():
+    for _ in range(5):
+        assert await invoke(worker,{},None,None)==42
+    try: await invoke(stuck,{},None,None,timeout=.05)
+    except asyncio.TimeoutError: pass
+    else: raise AssertionError('missing deadline')
+    assert len(asyncio.all_tasks())==1
+    print('bounded')
+asyncio.run(main())`;
+  const r = await execute(
+    root,
+    { runtime: "python", script },
+    opts.signal,
+    undefined,
+    x.tools,
+  );
+  assert.equal(r.output, "bounded");
+});
+
+test("shared preservation is planned before review and reused only on matching post-edit suites", async (t) => {
+  const { root, prepare, ask, assignments, opts } = setup(t, 2);
+  writeFileSync(join(root, "runner.js"), "console.log('old')");
+  for (const a of assignments)
+    Object.assign(a, {
+      writes: [],
+      reads: ["runner.js"],
+      tools: ["cmd:node"],
+      depends: [],
+    });
+  const old = { argv: ["node", "runner.js"], stdout: "old\n" };
+  const added = { argv: ["node", "runner.js", "more"], stdout: "old\n" };
+  let shared = false;
+  const p = await prepare(async (role, c: any, signal) => {
+    const result = await ask(role, c, signal);
+    if (role === "planner") {
+      result.journeyTools = ["cmd:node"];
+      result.browserPlan = {
+        staticEntry: "",
+        manualTasks: [],
+        mobileTasks: [],
+        suites: [
+          { tasks: ["R-001"], before: [old], checks: [added], isolated: true },
+          {
+            tasks: ["R-002", "FINAL"],
+            before: [old],
+            checks: [old],
+            isolated: true,
+          },
+        ],
+      };
+    }
+    if (role === "planReview")
+      shared = c.verificationPlan[0].sharedAfter?.[0].peer === "R-002";
+    return result;
+  });
+  assert.equal(p.reviewIssue, undefined);
+  assert.ok(shared);
+  assert.match(
+    readFileSync(join(p.dir, "VERIFICATION_PLAN.md"), "utf8"),
+    /Post-edit preservation/,
+  );
+  const { suiteRunner } = await import("./delivery/suite-runner.ts");
+  const runSuite = suiteRunner(root, opts.signal);
+  const { environment } = await import("./delivery/environment.ts");
+  const manager = environment(root, opts.signal);
+  for (const x of p.tasks) {
+    x.approvedPermissions = [];
+    x.readiness = await manager.inspect(x.tools!, {
+      permissions: x.permissions,
+      approvedPermissions: [],
+    });
+  }
+  let calls = 0;
+  const exercise = async (x: (typeof p.tasks)[number]) =>
+    runSuite(
+      x,
+      x.suite!.check,
+      async () => {
+        calls++;
+        return pass();
+      },
+      noop,
+    );
+  await exercise(p.tasks[1]);
+  assert.equal((await exercise(p.tasks[0])).reuse?.commands[0].owner, "R-002");
+  assert.equal(calls, 2);
+  assert.equal((await exercise(p.tasks[2])).reuse, undefined);
+  assert.equal(calls, 3);
+});
+
+test("post-edit sharing rejects conflicts, missing FINAL confirmation and dissimilar environments", async (t) => {
+  const { prepare } = setup(t, 2);
+  const { sharePreservation } = await import("./delivery/browser-plan.ts");
+  const { tasks } = await prepare();
+  const command = (name: string, stdout = "ok") => ({
+    runtime: "command" as const,
+    script: JSON.stringify([{ argv: ["node", name], stdout }]),
+  });
+  for (const x of tasks) {
+    x.tools = ["cmd:node"];
+    x.suite = { isolated: true, before: command("old"), check: command("old") };
+  }
+  const first = tasks[0].suite!;
+  first.check = command("new");
+  tasks[2].suite!.check = command("old", "changed");
+  sharePreservation(tasks);
+  assert.equal(first.sharedAfter, undefined);
+  tasks[2].suite!.check = command("old");
+  tasks[1].runnerSettings = [{ setting: "a", path: "runner.js", line: 1 }];
+  sharePreservation(tasks);
+  assert.equal(first.sharedAfter, undefined);
+  delete tasks[1].runnerSettings;
+  sharePreservation(tasks);
+  sharePreservation(tasks);
+  assert.equal(JSON.parse(first.check.script).length, 2);
+});
+
+test("FINAL reruns an approved local component independently without regenerating or copying its evidence", async (t) => {
+  const { s, root, prepare, ask, opts, assignments } = setup(t, 1);
+  assignments[0].tools = ["node"];
+  const p = await prepare();
+  p.status = "running";
+  const [x, last] = p.tasks;
+  last.tools = ["cmd:node", "node"];
+  last.suite = {
+    isolated: true,
+    check: {
+      runtime: "command",
+      script: JSON.stringify([
+        { argv: ["node", "R-001.js"], stdout: "result 1\n" },
+      ]),
+    },
+  };
+  last.acceptance!.procedure = {
+    ...sampleProcedure,
+    repeatCases: [x.id],
+    replayScripts: [x.id],
+  };
+  const { linkFinalCases } = await import("./delivery/acceptance.ts");
+  linkFinalCases(p.tasks);
+  let backend = 0,
+    reviewed = false,
+    offered = false;
+  await run(s, p, {
+    ...opts,
+    verify: async (_, c) => {
+      if (c.runtime === "command") return pass();
+      if (c.script.includes("component"))
+        return { ok: true, exit: 0, output: "fresh-" + ++backend };
+      return { ok: true, exit: 0, output: "extra" };
+    },
+    ask: async (role, c: any, signal) => {
+      const r = await ask(role, c, signal);
+      if (role === "verifier") {
+        if (c.task.id === x.id) r.script = "console.log('component')";
+        else {
+          offered = c.freshComponents?.[0]?.id === x.id;
+          r.script = "console.log('extra')";
+        }
+      }
+      if (role === "reviewer" && c.task.id === "FINAL") {
+        reviewed =
+          c.observation.output.includes("fresh-2") &&
+          !c.observation.output.includes("fresh-1");
+        r.coverage.push("fresh-2", "fresh-2");
+      }
+      return r;
+    },
+  });
+  assert.equal(p.status, "complete", JSON.stringify(p.events.slice(-6)));
+  assert.ok(offered);
+  assert.ok(reviewed);
+  assert.equal(backend, 2);
+  assert.equal(p.evidence.at(-1)?.components?.[0].id, x.id);
+  assert.equal(last.approvedSupplement, undefined);
+  const { finalComponents } = await import("./delivery/procedures.ts");
+  assert.equal(finalComponents(root, p, last).length, 1);
+  const original = x.check!.script;
+  x.check!.script += " ";
+  assert.equal(finalComponents(root, p, last).length, 0);
+  x.check!.script = original;
+  last.tools = ["cmd:node"];
+  assert.equal(finalComponents(root, p, last).length, 0);
+  last.tools.push("node");
+  writeFileSync(join(root, x.writes[0]), "changed");
+  assert.equal(finalComponents(root, p, last).length, 0);
+});
+
+test("failed fresh FINAL component cannot pass using earlier evidence or run a dependent supplement", async (t) => {
+  const { s, prepare, ask, opts, assignments } = setup(t, 1);
+  assignments[0].tools = ["node"];
+  const p = await prepare();
+  p.status = "running";
+  const [x, last] = p.tasks;
+  last.tools = ["cmd:node", "node"];
+  last.suite = {
+    isolated: true,
+    check: {
+      runtime: "command",
+      script: JSON.stringify([
+        { argv: ["node", "R-001.js"], stdout: "result 1\n" },
+      ]),
+    },
+  };
+  const { validateProcedure } = await import("./delivery/procedures.ts");
+  assert.throws(
+    () =>
+      validateProcedure({ ...sampleProcedure, replayScripts: [x.id] }, last),
+    /subset/,
+  );
+  last.acceptance!.procedure = validateProcedure(
+    { ...sampleProcedure, repeatCases: [x.id], replayScripts: [x.id] },
+    last,
+  );
+  const { linkFinalCases } = await import("./delivery/acceptance.ts");
+  linkFinalCases(p.tasks);
+  let times = 0,
+    extra = false;
+  await run(s, p, {
+    ...opts,
+    pause: () => times >= 2,
+    verify: async (_, c) => {
+      if (c.runtime === "command") return pass();
+      if (c.script.includes("component")) {
+        if (++times === 1) return pass();
+        return { ok: false, exit: 1, output: "component assertion failed" };
+      }
+      extra = true;
+      return pass();
+    },
+    ask: async (role, c: any, signal) => {
+      const r = await ask(role, c, signal);
+      if (role === "verifier")
+        r.script =
+          c.task.id === x.id
+            ? "console.log('component')"
+            : "console.log('extra')";
+      return r;
+    },
+  });
+  assert.equal(times, 2);
+  assert.equal(extra, false);
+  assert.notEqual(p.status, "complete");
+  assert.equal(p.evidence.at(-1)?.components?.[0].executed, true);
+  assert.match(
+    p.evidence.at(-1)!.observation.output,
+    /component assertion failed/,
+  );
+  assert.equal(p.evidence.at(-1)?.observation.ok, false);
+});

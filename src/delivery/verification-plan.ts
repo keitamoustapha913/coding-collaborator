@@ -96,6 +96,13 @@ export function verificationPlan(p: Project) {
       return [
         "## " + t.id + " · " + t.title,
         "Prerequisites · " + (t.depends.join(", ") || "none"),
+        ...(t.suite?.sharedAfter ?? []).map(
+          (x) =>
+            "Post-edit preservation · " +
+            JSON.stringify(x.argv) +
+            " · share when current with " +
+            x.peer,
+        ),
         "Files · " +
           [...new Set([...t.reads, ...t.writes, ...(t.imported ?? [])])].join(
             ", ",
@@ -112,6 +119,12 @@ export function verificationPlan(p: Project) {
         ...(a?.procedure
           ? [
               "Who · " + a.procedure.actors,
+              ...(a.procedure.replayScripts ?? []).map(
+                (id) =>
+                  "Run independently in FINAL · " +
+                  id +
+                  " · replay reviewed local script with original access if current, otherwise regenerate",
+              ),
               "Starting state · " + a.procedure.setup,
               "When to check · " + a.procedure.timing,
               ...(a.procedure.setupCalls ?? []).map(

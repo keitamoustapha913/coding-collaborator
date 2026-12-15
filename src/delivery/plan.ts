@@ -35,6 +35,7 @@ import { readings, usageReport } from "../usage.ts";
 import { confirmedMobile } from "../clarifications.ts";
 import {
   arrangeBrowsers,
+  sharePreservation,
   browserPolicy,
   missedRevision,
   browserChecks,
@@ -764,6 +765,7 @@ export async function plan(
         responsiveCheck,
         spec.items,
       );
+      sharePreservation(tasks);
       bindVerification(tasks);
       const inspectTask = async (t: Task) => {
         t.readiness = await manager.inspect(t.tools!, {
@@ -905,7 +907,8 @@ export async function plan(
         },
         browserCoverage,
         verificationPlan: tasks.map(
-          ({ id, tools, readiness, permissions, verifyAfter }) => ({
+          ({ id, tools, readiness, permissions, verifyAfter, suite }) => ({
+            sharedAfter: suite?.sharedAfter,
             verifyAfter,
             permissions,
             id,

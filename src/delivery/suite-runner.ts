@@ -42,7 +42,13 @@ function fingerprint(root: string) {
 }
 
 function suiteContext(t: Task) {
-  return JSON.stringify([t.readiness, t.tools, t.permissions, t.services]);
+  return JSON.stringify([
+    t.readiness,
+    t.tools,
+    t.permissions,
+    t.services,
+    t.runnerSettings,
+  ]);
 }
 function stamp(
   t: Task,

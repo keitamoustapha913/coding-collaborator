@@ -2,6 +2,7 @@ import type { Check } from "./workspace.ts";
 import type { Task, Project } from "./graph.ts";
 import { hash, signature } from "./workspace.ts";
 import { watched } from "./graph.ts";
+import { nativeCheck } from "./environment.ts";
 import { currentReuse, localSuite } from "./suite-runner.ts";
 import { redact } from "./services.ts";
 
@@ -15,6 +16,7 @@ export type Procedure = {
   setupCalls?: string[];
   checkpoints?: string[];
   repeatCases?: string[];
+  replayScripts?: string[];
 };
 
 export function validateProcedure(p: Procedure, t: Task) {
@@ -38,7 +40,12 @@ export function validateProcedure(p: Procedure, t: Task) {
       "Only project command suites need a separate supplement. Put the full check in timing for " +
         t.id,
     );
-  for (const field of ["setupCalls", "checkpoints", "repeatCases"] as const) {
+  for (const field of [
+    "setupCalls",
+    "checkpoints",
+    "repeatCases",
+    "replayScripts",
+  ] as const) {
     const values = p[field];
     if (values === undefined) continue;
     if (
@@ -77,6 +84,16 @@ export function validateProcedure(p: Procedure, t: Task) {
           t.id,
       );
   }
+  if (
+    p.replayScripts?.length &&
+    (!t.suite?.isolated ||
+      !p.supplement.trim() ||
+      p.repeatFrom ||
+      p.replayScripts.some((id) => !p.repeatCases?.includes(id)))
+  )
+    throw Error(
+      "FINAL replayScripts requires a separate isolated supplement and a subset of repeatCases.",
+    );
   if (p.originalChecks !== undefined) {
     const keys = p.originalChecks;
     if (
@@ -104,7 +121,12 @@ export function validateProcedure(p: Procedure, t: Task) {
   const procedure = { ...p, supplement: p.supplement.trim() };
   // The structured planning response includes empty arrays on most tasks.
   // Avoid carrying those fields through every downstream handoff.
-  for (const field of ["setupCalls", "repeatCases", "checkpoints"] as const)
+  for (const field of [
+    "setupCalls",
+    "repeatCases",
+    "checkpoints",
+    "replayScripts",
+  ] as const)
     if (!procedure[field]?.length) delete procedure[field];
   return procedure;
 }
@@ -148,6 +170,7 @@ function procedureStamp(p: Project, t: Task, check: Check) {
 }
 export function rememberSupplement(p: Project, t: Task) {
   delete t.approvedSupplement;
+  if (p.evidence.findLast((e) => e.id === t.id)?.components?.length) return;
   const check = t.supplement;
   if (
     !check ||
@@ -213,13 +236,19 @@ const runnerKey = (a: Task) =>
   ]);
 
 // Short, non-executable references for other tasks. These never authorize execution or transfer an approval.
-export function procedureHints(root: string, p: Project, t: Task) {
+export function procedureHints(
+  root: string,
+  p: Project,
+  t: Task,
+  omit: string[] = [],
+) {
   const hints = [];
   let budget = 3200;
   const services = p.tasks.flatMap((x) => x.services ?? []);
   const seen = new Set<string>();
   for (const x of p.tasks) {
     if (
+      omit.includes(x.id) ||
       !t.depends.includes(x.id) ||
       x.stage !== "done" ||
       !x.verdict ||
@@ -523,4 +552,151 @@ export function bindPlanningHashes(
   if (script.includes("__PLAN_SHA256(") || script.length > 32000)
     throw Error("Invalid or oversized planning hash substitution.");
   return { ...check, script };
+}
+
+// Seal an independent script only after a successful review. This is
+// separate from replaying a complete browser journey or reusing its output.
+export function sealComponent(p: Project, x: Task) {
+  delete x.componentStamp;
+  if (
+    x.origin !== "planned" ||
+    !p.tasks.some(
+      (t) =>
+        t.origin === "integration" &&
+        t.acceptance?.procedure?.replayScripts?.includes(x.id),
+    )
+  )
+    return;
+  const c = x.suite ? x.supplement : x.check;
+  if (
+    c &&
+    (c.runtime === "python" || c.runtime === "node") &&
+    x.stage === "done" &&
+    x.verdict
+  )
+    x.componentStamp = componentKey(p, x, c);
+}
+
+function componentKey(p: Project, x: Task, c: Check) {
+  return hash(
+    JSON.stringify([
+      procedureStamp(p, x, c),
+      x.revision,
+      x.snapshot,
+      x.verdict,
+      x.readiness,
+    ]),
+  );
+}
+
+// A supplement alone does not cover its suite. Require the original
+// primary command sequence (including repetitions) in the final suite.
+function includesPrimary(t: Task, x: Task) {
+  if (!x.suite) return true;
+  const runs = nativeCheck(t.suite!.check, t.tools)!;
+  const required = nativeCheck(x.suite.check, x.tools)!;
+  let i = 0;
+  for (const run of runs) {
+    if (JSON.stringify(run) === JSON.stringify(required[i])) i++;
+    if (i === required.length) return true;
+  }
+  return false;
+}
+
+export function finalComponents(root: string, p: Project, t: Task) {
+  const procedure = t.acceptance?.procedure;
+  const result: {
+    id: string;
+    revision: number;
+    digest: string;
+    check: Check;
+    source: Task;
+  }[] = [];
+  if (
+    t.origin !== "integration" ||
+    !t.suite?.isolated ||
+    !localSuite(t) ||
+    !procedure?.supplement ||
+    t.readiness?.missing.length ||
+    t.finding ||
+    t.failures ||
+    t.escalations ||
+    !t.readiness?.access?.authorized ||
+    t.readiness.access.missing.length ||
+    t.readiness.access.pending?.length
+  )
+    return result;
+  let budget = 32000;
+  for (const id of procedure.replayScripts ?? []) {
+    const x = p.tasks.find((x) => x.id === id);
+    if (
+      !x ||
+      x.origin !== "planned" ||
+      !t.depends.includes(id) ||
+      !procedure.repeatCases?.includes(id) ||
+      !x.componentStamp ||
+      x.stage !== "done" ||
+      !x.verdict ||
+      x.finding ||
+      x.extraChecks?.length ||
+      !x.snapshot ||
+      x.snapshot !== signature(root, watched(x)) ||
+      !x.readiness?.access?.authorized ||
+      x.readiness.missing.length ||
+      x.readiness.access.missing.length ||
+      x.readiness.access.pending?.length ||
+      x.services?.length ||
+      x.runnerSettings?.length ||
+      x.manualBrowser ||
+      x.tools?.some(
+        (k) =>
+          !t.tools?.includes(k) ||
+          k.startsWith("env:") ||
+          k.startsWith("mcp:") ||
+          k === "browser",
+      ) ||
+      x.permissions?.some(
+        (k) =>
+          !["workspace-write", "local-server"].includes(k) ||
+          !x.approvedPermissions?.includes(k) ||
+          !t.permissions?.includes(k) ||
+          !t.approvedPermissions?.includes(k),
+      ) ||
+      (x.readiness.pythonPath &&
+        x.readiness.pythonPath !== t.readiness.pythonPath)
+    )
+      continue;
+    const e = p.evidence.findLast((e) => e.id === id);
+    const c = x.suite ? reusableSupplement(p, x) : x.check;
+    if (
+      !c ||
+      !e ||
+      e.diagnosis ||
+      e.snapshot !== x.snapshot ||
+      e.revision !== x.revision ||
+      e.review !== x.verdict ||
+      !e.observation.ok ||
+      e.observation.exit !== 0 ||
+      !e.observation.output.trim() ||
+      !currentReuse(root, { ...x, observation: e.observation }) ||
+      JSON.stringify(x.suite ? e.supplement : e.check) !== JSON.stringify(c) ||
+      !["python", "node"].includes(c.runtime) ||
+      c.script.length > budget ||
+      c.script.includes("[redacted]") ||
+      !unchangedScript(p, c.script) ||
+      c.permissions?.some((k) => !x.permissions?.includes(k)) ||
+      !includesPrimary(t, x) ||
+      x.componentStamp !== componentKey(p, x, c)
+    )
+      continue;
+    budget -= c.script.length;
+    result.push({
+      id,
+      revision: x.revision,
+      digest: hash(c.script),
+      check: structuredClone(c),
+      source: x,
+    });
+  }
+  return result;
 }

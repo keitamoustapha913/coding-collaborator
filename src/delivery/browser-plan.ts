@@ -359,3 +359,69 @@ export function previewDescription(entry?: string) {
     "."
   );
 }
+
+// A before-only check is not generally valid after the change. Require
+// exactly the same invocation AND result in both a peer and fresh FINAL.
+// Plan the extra observation before review, never at execution time.
+export function sharePreservation(tasks: Task[]) {
+  const final = tasks.find((t) => t.origin === "integration");
+  if (!final?.suite?.isolated) return;
+  const commands = (c: NonNullable<Task["suite"]>["check"], t: Task) =>
+    nativeCheck(c, t.tools)!;
+  const finalChecks = commands(final.suite.check, final);
+  const peers = tasks
+    .filter(
+      (t) =>
+        t.origin === "planned" &&
+        t.suite?.isolated &&
+        !t.services?.length &&
+        !t.manualBrowser &&
+        !t.permissions?.includes("external-network") &&
+        !t.tools?.some(
+          (x) =>
+            x.startsWith("env:") || x.startsWith("mcp:") || x === "browser",
+        ),
+    )
+    .map((t) => ({
+      t,
+      env: JSON.stringify([t.tools, t.permissions, t.runnerSettings]),
+      checks: commands(t.suite!.check, t),
+    }));
+  for (const { t, env, checks } of peers) {
+    const suite = t.suite!;
+    if (!suite.before || suite.sharedAfter) continue;
+    const after = [...checks];
+    const sameArgs = (a: (typeof checks)[number], b: (typeof checks)[number]) =>
+      JSON.stringify(a.argv) === JSON.stringify(b.argv);
+    for (const cmd of commands(suite.before, t)) {
+      if (after.length >= 16 || after.some((x) => sameArgs(x, cmd))) continue;
+      const identical = (x: typeof cmd) =>
+        JSON.stringify(x) === JSON.stringify(cmd);
+      if (
+        !finalChecks.some(identical) ||
+        finalChecks.some((x) => sameArgs(x, cmd) && !identical(x))
+      )
+        continue;
+      const compatible = peers.filter((x) => x.t !== t && x.env === env);
+      if (
+        compatible.some((x) =>
+          x.checks.some((c) => sameArgs(c, cmd) && !identical(c)),
+        )
+      )
+        continue;
+      const peer = compatible.find((x) => x.checks.some(identical));
+      if (!peer) continue;
+      (suite.sharedAfter ??= []).push({ argv: cmd.argv, peer: peer.t.id });
+      after.push(cmd);
+    }
+    if (after.length !== checks.length) {
+      suite.check = {
+        ...suite.check,
+        script: JSON.stringify([
+          ...JSON.parse(suite.check.script),
+          ...after.slice(checks.length),
+        ]),
+      };
+    }
+  }
+}

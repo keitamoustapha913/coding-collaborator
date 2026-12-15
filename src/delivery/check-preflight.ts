@@ -55,6 +55,16 @@ else:
     missing=[name for name in ${JSON.stringify(calls)} if name not in calls]
     if missing:
         print("Missing required setup calls: "+", ".join(missing))
+    for n in ast.walk(tree):
+        if not (isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute)
+                and isinstance(n.func.value,ast.Name) and n.func.value.id=="asyncio"
+                and n.func.attr=="wait_for" and n.args and isinstance(n.args[0],ast.Call)):
+            continue
+        target=n.args[0]
+        if ([getattr(x,"id",None) for x in target.args]==["scope","receive","send"]
+                and not target.keywords and ("http.request" in source or "http.response" in source)
+                and not any(isinstance(x,ast.Call) and getattr(x.func,"attr",None)=="sleep" and x.args and isinstance(x.args[0],ast.Constant) and x.args[0].value!=0 for x in ast.walk(tree))):
+            print("Line %d: raw ASGI wait can stall worker completion. Import invoke from deliberator_asgi and await invoke(app,scope,receive,send,timeout=10) in the main interpreter. Keep the actual app, callbacks and bounded deadline."%n.lineno)
     def definitions(n):
         if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)):
             yield n.name,n.lineno

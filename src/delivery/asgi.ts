@@ -1,3 +1,11 @@
+// Inspect only likely hand-written HTTP dispatchers. Confirm the call
+// shape with the Python parser before offering a repair.
+export function customAsgi(script: string) {
+  return (
+    /http\.(request|response)/.test(script) && /\bwait_for\s*\(/.test(script)
+  );
+}
+
 // Expose a small in-process HTTP client only to scripts that opt in. Keep its
 // namespace separate from application imports and preserve the original script.
 export function pythonScript(script: string) {
@@ -8,7 +16,7 @@ export function pythonScript(script: string) {
   )
     return script;
   const helper = String.raw`
-import asyncio
+import asyncio,weakref
 from urllib.parse import urlsplit,unquote
 async def request(app, method, url, body=b"", headers=()):
     target=urlsplit(url)
@@ -38,18 +46,28 @@ async def request(app, method, url, body=b"", headers=()):
             chunks.append(message.get("body",b""))
             if not message.get("more_body",False): done.set()
         else: raise RuntimeError("Unexpected ASGI event")
-    # Some local event loops only notice worker completions on a timer.
-    # Bound polling while a request is live, including sync endpoints.
-    async def tick():
-        while True: await asyncio.sleep(.025)
-    timer=asyncio.create_task(tick())
-    try:
-        await asyncio.wait_for(app(scope,receive,send),timeout=10)
-    finally:
-        timer.cancel()
-        await asyncio.gather(timer,return_exceptions=True)
+    await invoke(app,scope,receive,send)
     if not done.is_set(): raise RuntimeError("Incomplete HTTP response")
     return status,response,b"".join(chunks)
+
+_polling=weakref.WeakSet()
+def _poll():
+    # A Task would be cancelled before asyncio.run joins executor workers.
+    # A single loop-owned timer survives that join and dies on loop.close.
+    loop=asyncio.get_running_loop()
+    if loop in _polling: return
+    _polling.add(loop)
+    end=loop.time()+60
+    def tick():
+        if loop.time()<end: loop.call_later(.025,tick)
+        else: _polling.discard(loop)
+    tick()
+
+async def invoke(app,scope,receive,send,timeout=10):
+    if not 0 < timeout <= 30:
+        raise ValueError("ASGI deadline must be between zero and 30 seconds")
+    _poll()
+    return await asyncio.wait_for(app(scope,receive,send),timeout=timeout)
 `;
   return (
     "import types,sys\nm=types.ModuleType('deliberator_asgi')\nexec(" +

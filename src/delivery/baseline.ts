@@ -1,3 +1,5 @@
+import { customAsgi } from "./asgi.ts";
+import { preflight } from "./check-preflight.ts";
 import { collectOriginals, originalCases } from "./original-checks.ts";
 import { unchangedScript } from "./procedures.ts";
 import { audit } from "./inventory.ts";
@@ -419,6 +421,18 @@ export async function captureBaselines(
                 );
                 if (!eligible(check))
                   throw Error("No eligible preservation script.");
+              }
+              if (check.runtime === "python" && customAsgi(check.script)) {
+                check = await preflight(
+                  root,
+                  { ...t, readiness: r },
+                  check,
+                  signal,
+                  ask,
+                  p,
+                );
+                if (!eligible(check))
+                  throw Error("Invalid original check repair.");
               }
               return verify ? verify(cwd, check, signal) : run(check);
             };

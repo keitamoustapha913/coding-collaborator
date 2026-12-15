@@ -1,7 +1,10 @@
+import { customAsgi } from "./asgi.ts";
 import { preflight } from "./check-preflight.ts";
 import { declaredScript } from "./original-checks.ts";
 import {
   finalSupplement,
+  finalComponents,
+  sealComponent,
   directVerificationFix,
   repairStamp,
   repairTemplate,
@@ -1349,7 +1352,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           !inventory &&
           !manual &&
           !viaTools &&
-          t.acceptance?.procedure?.setupCalls?.length
+          (t.acceptance?.procedure?.setupCalls?.length ||
+            (checkScript.runtime === "python" &&
+              customAsgi(checkScript.script)))
         ) {
           try {
             if (!declaredScript(t, checkScript))
@@ -1377,11 +1382,15 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             return;
           }
         }
+        const components: ReturnType<typeof finalComponents> = [];
+        const executedComponents = new Set<string>();
+
         if (plannedExtra) {
           // A failed primary never launched the supplement. Reuse its
           // proposed bytes once on the same inputs, never a result.
           const previous = p.evidence.findLast((e) => e.id === t.id);
           const deferred =
+            !previous?.components?.length &&
             previous?.primaryKey &&
             previous.deferredKey &&
             previous.supplement &&
@@ -1395,7 +1404,26 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             label("Keeping the unexecuted supplement for the primary retry");
           else if (saved)
             label("Replaying reviewed supplemental procedure on current files");
-          const template = saved ? undefined : repairTemplate(p, t, start);
+          const template =
+            saved || previous?.components?.length
+              ? undefined
+              : repairTemplate(p, t, start);
+          if (!saved && !template && !deferred && !fix) {
+            for (const component of finalComponents(root, p, t)) {
+              const x = component.source;
+              const ready = await manager.inspect(x.tools ?? [], {
+                pythonPath: x.readiness?.pythonPath,
+                permissions: x.permissions,
+                approvedPermissions: x.approvedPermissions ?? [],
+                writes: [],
+                services: x.services,
+                plannedFiles: p.tasks.flatMap((x) => x.writes),
+              });
+              if (!fresh()) return;
+              if (JSON.stringify(ready) === JSON.stringify(x.readiness))
+                components.push(component);
+            }
+          }
           let planningHashes: Parameters<typeof bindPlanningHashes>[1];
           const fullRequest = () => {
             const task = input();
@@ -1409,7 +1437,20 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               task,
               sources: packet(root, scope(p, t), 120000),
               supplementFor: checkScript,
-              procedureHints: procedureHints(root, p, t),
+              freshComponents: components.length
+                ? components.map(({ id }) => ({
+                    id,
+                    linked: t.acceptance?.linkedCases?.flatMap((c, i) =>
+                      c.source.startsWith(id + ".") ? ["linked" + (i + 1)] : [],
+                    ),
+                  }))
+                : undefined,
+              procedureHints: procedureHints(
+                root,
+                p,
+                t,
+                components.map((x) => x.id),
+              ),
               repairTemplate: template,
             });
           };
@@ -1707,6 +1748,45 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 observed.output,
             };
           }
+          // A separate fresh run under the source grant. Never copy a
+          // prerequisite verdict or let a failed component pass as evidence.
+          for (const { id, check, source, revision, digest } of components) {
+            if (!observed.ok || observed.exit !== 0 || !observed.output.trim())
+              break;
+            if (!fresh()) return;
+            if (
+              !finalComponents(root, p, t).some(
+                (x) =>
+                  x.id === id && x.revision === revision && x.digest === digest,
+              )
+            )
+              throw Error(
+                "Verification component changed before execution: " + id,
+              );
+            label("Running reviewed component afresh · " + id);
+            executedComponents.add(id);
+
+            const part = opts.verify
+              ? await opts.verify(root, check, stop)
+              : await execute(
+                  root,
+                  check,
+                  stop,
+                  source.readiness!.access,
+                  source.tools,
+                );
+            if (!fresh()) return;
+            observed = {
+              ...part,
+              ok: part.ok && part.exit === 0 && !!part.output.trim(),
+              output:
+                observed.output +
+                "\nFresh component " +
+                id +
+                ":\n" +
+                part.output,
+            };
+          }
           primaryFailed =
             !!t.supplement &&
             (!observed.ok || observed.exit !== 0 || !observed.output.trim());
@@ -1922,7 +2002,17 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           check: checkScript,
           supplement: t.supplement,
           repairKey,
-          ...(primaryFailed && t.supplement
+          ...(components.length
+            ? {
+                components: components.map(({ id, revision, digest }) => ({
+                  id,
+                  revision,
+                  digest,
+                  executed: executedComponents.has(id),
+                })),
+              }
+            : {}),
+          ...(primaryFailed && t.supplement && !components.length
             ? {
                 primaryKey: primaryKey(t),
                 deferredKey: repairStamp(p, t, t.supplement),
@@ -2083,6 +2173,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               observation: observed,
               diagnosisOnly: true,
               primaryFailed,
+              freshComponents: p.evidence.at(-1)?.components,
               linkedBrowser,
               incremental,
               report: direct?.report,
@@ -2384,6 +2475,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               ? t.patches
               : undefined,
           script: t.check,
+          freshComponents: p.evidence.findLast((e) => e.id === t.id)
+            ?.components,
           supplement: t.supplement,
           observation: t.observation,
           originalLayouts: p.tasks
@@ -2645,6 +2738,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         )
           t.extraChecks = [...(t.extraChecks ?? []), direct.extra];
         rememberSupplement(p, t);
+        sealComponent(p, t);
         register(p, t);
         const fact = result.lesson?.trim() || result.reason.trim();
         t.lesson = {

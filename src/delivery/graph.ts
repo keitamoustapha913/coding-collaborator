@@ -24,7 +24,12 @@ export type Assignment = {
 };
 export type Task = Assignment & {
   runnerSettings?: { setting: string; path: string; line: number }[];
-  suite?: { isolated?: boolean; before?: Check; check: Check };
+  suite?: {
+    isolated?: boolean;
+    before?: Check;
+    check: Check;
+    sharedAfter?: { argv: string[]; peer: string }[];
+  };
   walk?: import("./walkthrough.ts").Walk;
   previousDirections?: { revision: number; action: string; reason: string }[];
   retryAlert?: ReturnType<typeof import("./efficiency.ts").retryAlert>;
@@ -83,6 +88,7 @@ export type Task = Assignment & {
   extraChecks?: Check[];
   supplement?: Check;
   approvedSupplement?: { key: string; check: Check };
+  componentStamp?: string;
   observation?: Observation;
   verdict?: string;
   changes?: string[];
@@ -132,6 +138,12 @@ export type Project = import("./corrections.ts").Corrections & {
     check: Check;
     additional?: Check[];
     supplement?: Check;
+    components?: {
+      id: string;
+      revision: number;
+      digest: string;
+      executed: boolean;
+    }[];
     observation: Observation;
     review?: string;
     diagnosis?: string;

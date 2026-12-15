@@ -23,7 +23,11 @@ import { reconcileSettings } from "./runner-settings.ts";
 import { recoverSources } from "./planning-sources.ts";
 import { bindInventory } from "./inventory.ts";
 import { projectCases, relevantCases, applyCases } from "./regressions.ts";
-import { attachExamples, describeExamples } from "./acceptance.ts";
+import {
+  attachExamples,
+  describeExamples,
+  linkFinalCases,
+} from "./acceptance.ts";
 import { projectBrief, inventoryBrief, reviewedSources } from "./contract.ts";
 import { register, sharedRules } from "./knowledge.ts";
 import { componentMap, integrationKey, performance } from "./performance.ts";
@@ -962,6 +966,7 @@ export async function plan(
           attachExamples(tasks, review.examples, existingWrites, items);
           for (const t of tasks) delete t.replacements;
           applyCases(tasks, regressions, review.superseded);
+          linkFinalCases(tasks);
           for (const task of tasks) delete task.walk;
           if (environmentInfo.preview && review.walks)
             attachWalks(

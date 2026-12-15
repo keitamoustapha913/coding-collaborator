@@ -6682,3 +6682,192 @@ test("preflight repairs a generated supplement before the first primary executio
   ]);
   assert.equal(order.at(-1), "review FINAL");
 });
+
+test("first editor receives only its own bounded successful original readings", async (t) => {
+  const { root, prepare, assignments } = setup(t, 2);
+  const a = assignments[0];
+  writeFileSync(join(root, a.writes[0]), "original");
+  const p = await prepare();
+  const { editorOriginal } = await import("./delivery/baseline.ts");
+  const task = p.tasks[0],
+    b = p.baseline![task.id];
+  b.originals = {
+    "R-001.preserve1": "empty while waiting",
+    "R-002.preserve1": "unrelated",
+  };
+  assert.equal(editorOriginal(p, task), undefined);
+  b.status = "observed";
+  assert.deepEqual(editorOriginal(p, task), {
+    preserve1: "empty while waiting",
+  });
+  b.originals["R-001.preserve1"] = "X".repeat(1601);
+  assert.equal(editorOriginal(p, task), undefined);
+  b.evidence = "first output";
+  assert.deepEqual(editorOriginal(p, task), { observed: "first output" });
+  b.status = "unverified";
+  assert.equal(editorOriginal(p, task), undefined);
+});
+
+test("approved setup and final checkpoints survive delivery and require fresh case coverage", async (t) => {
+  const { root, s, prepare, assignments, ask, opts } = setup(t, 1);
+  writeFileSync(join(root, "runner.js"), "exports.fixture=()=>42");
+  Object.assign(assignments[0], { reads: ["runner.js"], tools: ["node"] });
+  let repairs = 0,
+    reviewed = false;
+  const agent: Agent = async (role, c: any, signal) => {
+    if (role === "verifier" && c.preflight) {
+      repairs++;
+      assert.deepEqual(c.requiredSetup.calls, ["fixture"]);
+      assert.match(c.preflight, /Missing required setup/);
+      return {
+        edits: [
+          {
+            before: "const value=0",
+            after: "const value=require('./runner').fixture()",
+          },
+        ],
+      };
+    }
+    const result = await ask(role, c, signal);
+    if (role === "planReview") {
+      result.examples[0].procedure = {
+        ...sampleProcedure,
+        supplement: "",
+        setup: "Use runner.js fixture()",
+        setupCalls: ["fixture"],
+      };
+      result.examples[1].procedure = {
+        ...sampleProcedure,
+        supplement: "",
+        repeatCases: ["R-001"],
+        checkpoints: [
+          "Wait for commit, inspect state before releasing the response",
+        ],
+      };
+    }
+    if (
+      role === "verifier" &&
+      c.task.id === "R-001" &&
+      !c.task.instructions?.startsWith("Before edits")
+    ) {
+      result.script =
+        "const value=0; if(value!==42) throw Error('missing setup');console.log(value);require('./R-001.js')";
+    }
+    if (role === "reviewer" && c.task.id === "FINAL") {
+      reviewed = true;
+      assert.equal(c.task.acceptance.linkedCases[1].source, "R-001.preserve1");
+      result.coverage.push("held", "new", "original");
+    }
+    return result;
+  };
+  const p = await prepare(agent);
+  assert.equal(p.reviewIssue, undefined);
+  const doc = readFileSync(join(p.dir, "VERIFICATION_PLAN.md"), "utf8");
+  assert.match(doc, /Required setup call · fixture/);
+  assert.match(doc, /linked2 · R-001.preserve1/);
+  assert.match(doc, /checkpoint1 · Wait for commit/);
+  p.status = "running";
+  await run(s, p, { ...opts, ask: agent });
+  assert.equal(repairs, 1);
+  assert.ok(reviewed);
+  assert.equal(p.status, "complete");
+  assert.match(
+    p.evidence.find((e) => e.id === "R-001")!.observation.output,
+    /42/,
+  );
+});
+
+test("linked FINAL checks include regressions and blueprint without copying earlier verdicts", async (t) => {
+  const { prepare } = setup(t, 1);
+  const p = await prepare();
+  const [x, last] = p.tasks;
+  const { linkFinalCases, exampleKeys } =
+    await import("./delivery/acceptance.ts");
+  const { validateProcedure } = await import("./delivery/procedures.ts");
+  const { finalChecklist, checkFinalSteps } =
+    await import("./delivery/agents.ts");
+  const a = x.acceptance!;
+  a.blueprint = { action: "after reload", expected: "stable" };
+  a.regressions = [{ action: "invalid value", expected: "unchanged" }];
+  x.verdict = "never copy";
+  last.acceptance!.procedure = {
+    ...sampleProcedure,
+    supplement: "",
+    repeatCases: [x.id],
+    checkpoints: ["observe during hold", "observe after release"],
+  };
+  linkFinalCases(p.tasks);
+  linkFinalCases(p.tasks);
+  assert.equal(last.acceptance!.linkedCases?.length, 4);
+  assert.doesNotMatch(JSON.stringify(last.acceptance), /never copy/);
+  const keys = finalChecklist({ task: last })!;
+  assert.deepEqual(keys, exampleKeys(last.acceptance));
+  assert.deepEqual(keys.slice(-6), [
+    "checkpoint1",
+    "checkpoint2",
+    "linked1",
+    "linked2",
+    "linked3",
+    "linked4",
+  ]);
+  assert.throws(
+    () =>
+      checkFinalSteps(
+        keys,
+        Object.fromEntries(keys.slice(0, -1).map((k) => [k, k])),
+      ),
+    /every final example/,
+  );
+  const steps = Object.fromEntries(
+    keys.map((k) => [
+      k,
+      k.startsWith("checkpoint")
+        ? { trigger: "submit", when: "after commit", observe: "pending" }
+        : "inspect",
+    ]),
+  );
+  checkFinalSteps(keys, steps);
+  assert.throws(
+    () =>
+      checkFinalSteps(keys, {
+        ...steps,
+        checkpoint1: { trigger: "submit", when: "", observe: "pending" },
+      }),
+    /every final example/,
+  );
+  assert.throws(
+    () =>
+      validateProcedure(
+        { ...sampleProcedure, supplement: "", checkpoints: ["x"] },
+        x,
+      ),
+    /FINAL/,
+  );
+  assert.throws(
+    () =>
+      validateProcedure(
+        { ...sampleProcedure, supplement: "", setupCalls: ["unknown"] },
+        x,
+      ),
+    /helper/,
+  );
+  last.acceptance!.procedure.repeatCases = ["R-999"];
+  assert.throws(() => linkFinalCases(p.tasks), /planned prerequisites/);
+});
+
+test("setup preflight distinguishes a Python call from a string or comment", async (t) => {
+  const { prepare, root, opts } = setup(t, 1);
+  const p = await prepare(),
+    x = p.tasks[0];
+  x.tools = ["python"];
+  const { scriptProblem } = await import("./delivery/check-preflight.ts");
+  const check = (script: string) =>
+    scriptProblem(root, { runtime: "python", script }, x, opts.signal, [
+      "fixture",
+    ]);
+  assert.match(
+    (await check('# fixture()\nprint("fixture()")'))!,
+    /Missing required setup calls: fixture/,
+  );
+  assert.equal(await check("runner.fixture()"), undefined);
+});

@@ -12,6 +12,9 @@ export type Procedure = {
   supplement: string;
   repeatFrom?: string;
   originalChecks?: string[];
+  setupCalls?: string[];
+  checkpoints?: string[];
+  repeatCases?: string[];
 };
 
 export function validateProcedure(p: Procedure, t: Task) {
@@ -35,6 +38,45 @@ export function validateProcedure(p: Procedure, t: Task) {
       "Only project command suites need a separate supplement. Put the full check in timing for " +
         t.id,
     );
+  for (const field of ["setupCalls", "checkpoints", "repeatCases"] as const) {
+    const values = p[field];
+    if (values === undefined) continue;
+    if (
+      !Array.isArray(values) ||
+      values.length > (field === "checkpoints" ? 12 : 4) ||
+      values.some(
+        (v) =>
+          typeof v !== "string" ||
+          !v.trim() ||
+          v !== v.trim() ||
+          v.length > 300,
+      ) ||
+      new Set(values).size !== values.length
+    )
+      throw Error("Provide distinct, short " + field + " for " + t.id);
+    if (!values.length) continue;
+    if (field !== "setupCalls" && t.origin !== "integration")
+      throw Error(field + " applies only to FINAL.");
+    if (
+      field === "setupCalls" &&
+      ((t.suite && !p.supplement.trim()) ||
+        t.manualBrowser ||
+        t.tools?.some(
+          (k) => k === "inventory" || k === "browser" || k.startsWith("mcp:"),
+        ) ||
+        !t.tools?.some((k) =>
+          ["python", "node", "cmd:node", "cmd:python3"].includes(k),
+        ) ||
+        values.some(
+          (v) =>
+            !/^[a-zA-Z_]\w{0,79}$/.test(v) || !p.setup.split(/\W+/).includes(v),
+        ))
+    )
+      throw Error(
+        "List only required helper names from setup for generated Python or Node scripts on " +
+          t.id,
+      );
+  }
   if (p.originalChecks !== undefined) {
     const keys = p.originalChecks;
     if (
@@ -59,7 +101,12 @@ export function validateProcedure(p: Procedure, t: Task) {
           t.id,
       );
   }
-  return { ...p, supplement: p.supplement.trim() };
+  const procedure = { ...p, supplement: p.supplement.trim() };
+  // The structured planning response includes empty arrays on most tasks.
+  // Avoid carrying those fields through every downstream handoff.
+  for (const field of ["setupCalls", "repeatCases", "checkpoints"] as const)
+    if (!procedure[field]?.length) delete procedure[field];
+  return procedure;
 }
 
 // Compare the raw runtime input with the redactor's result. A script may

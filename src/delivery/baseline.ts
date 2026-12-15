@@ -284,7 +284,17 @@ export async function captureBaselines(
         tools: t.tools,
         action: preserve.map((e) => e.action).join("\n"),
         expected: preserve.map((e) => e.expected).join("\n"),
-        acceptance: { preserve },
+        acceptance: {
+          preserve,
+          ...(temporary && t.acceptance?.procedure?.setupCalls?.length
+            ? {
+                procedure: {
+                  setup: t.acceptance.procedure.setup,
+                  setupCalls: t.acceptance.procedure.setupCalls,
+                },
+              }
+            : {}),
+        },
         permissions: temporary ? t.permissions : [],
         instructions: temporary
           ? "Before edits, check only the original preservation examples. Do not exercise proposed operations, simulate an implementation, or infer success from a missing route. Use a declared Python or Node script in a disposable copy of the listed sources. Only temporary files under TMPDIR are writable for the check. Follow the actual project fixture setup, initialize disposable data before loading the app, and use real public entry points. No installation, product edits, server or network. Print observed results for each example."
@@ -500,6 +510,29 @@ export async function captureBaselines(
 
 // Restrict the handoff to requested paths and bounded evidence. The first
 // backup found need not be the original after a correction. Match by digest.
+// Only the editor's own successful readings. Avoid sending the repository
+// snapshot, runner script or other tasks' evidence on the first edit.
+export function editorOriginal(p: Project, t: Task) {
+  const b = p.baseline?.[t.id];
+  if (
+    !b ||
+    b.status !== "observed" ||
+    !b.files.some((path) => t.writes.includes(path))
+  )
+    return;
+  const values: Record<string, string> = {};
+  let left = 1600;
+  for (const [i] of (t.acceptance?.preserve ?? []).entries()) {
+    const key = "preserve" + (i + 1);
+    const value = b.originals?.[t.id + "." + key];
+    if (!value || value.length > left) continue;
+    values[key] = value;
+    left -= value.length;
+  }
+  if (Object.keys(values).length) return values;
+  if (b.evidence && b.evidence.length <= 600) return { observed: b.evidence };
+}
+
 export function priorEvidence(
   root: string,
   p: Project,

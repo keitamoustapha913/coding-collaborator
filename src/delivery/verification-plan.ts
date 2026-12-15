@@ -114,6 +114,23 @@ export function verificationPlan(p: Project) {
               "Who · " + a.procedure.actors,
               "Starting state · " + a.procedure.setup,
               "When to check · " + a.procedure.timing,
+              ...(a.procedure.setupCalls ?? []).map(
+                (v) => "Required setup call · " + v,
+              ),
+              ...(a.procedure.checkpoints ?? []).map(
+                (v, i) => "checkpoint" + (i + 1) + " · " + v,
+              ),
+              ...(a.linkedCases ?? []).map(
+                (v, i) =>
+                  "linked" +
+                  (i + 1) +
+                  " · " +
+                  v.source +
+                  " · " +
+                  v.action +
+                  " → " +
+                  v.expected,
+              ),
               ...(a.procedure.repeatFrom
                 ? [
                     "Repeat supplemental steps afresh from " +

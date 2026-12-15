@@ -10,6 +10,7 @@ export type Acceptance = {
   blueprint?: Example;
   regressions?: Example[];
   sharedCheck?: string;
+  linkedCases?: { source: string; action: string; expected: string }[];
 };
 
 export function exampleKeys(a?: Acceptance) {
@@ -20,6 +21,10 @@ export function exampleKeys(a?: Acceptance) {
         ...(a.sharedCheck ? ["sharedCheck"] : []),
         ...(a.blueprint ? ["blueprint"] : []),
         ...(a.regressions ?? []).map((_, i) => "regression" + (i + 1)),
+        ...(a.procedure?.checkpoints ?? []).map(
+          (_, i) => "checkpoint" + (i + 1),
+        ),
+        ...(a.linkedCases ?? []).map((_, i) => "linked" + (i + 1)),
       ]
     : [];
 }
@@ -135,4 +140,37 @@ export function describeExamples(a?: Acceptance) {
         ]
       : []),
   ];
+}
+
+export function linkFinalCases(tasks: Task[]) {
+  for (const t of tasks) {
+    if (t.origin !== "integration" || !t.acceptance) continue;
+    delete t.acceptance.linkedCases;
+    const acceptance = t.acceptance;
+    const procedure = acceptance.procedure;
+    // Expand only explicitly approved repeat requests. Copy actions and
+    // expectations, never previous results, grants, or executable scripts.
+    for (const id of procedure?.repeatCases ?? []) {
+      const source = tasks.find((x) => x.id === id);
+      const a = source?.acceptance;
+      if (!a || source?.origin !== "planned" || !t.depends.includes(id))
+        throw Error(
+          "FINAL repeatCases must reference planned prerequisites: " + id,
+        );
+      const linked = (acceptance.linkedCases ??= []);
+      const add = (key: string, { action, expected }: Example) => {
+        if (!linked.some((x) => x.action === action && x.expected === expected))
+          linked.push({ source: id + "." + key, action, expected });
+      };
+      add("change", a.change);
+      a.preserve.forEach((v, i) => add("preserve" + (i + 1), v));
+      if (a.blueprint) add("blueprint", a.blueprint);
+      if (a.sharedCheck) add("sharedCheck", source);
+      a.regressions?.forEach((v, i) => add("regression" + (i + 1), v));
+      if (linked.length > 24 || JSON.stringify(linked).length > 12000)
+        throw Error(
+          "Narrow repeatCases to the required full matrices. Use checkpoints for individual examples.",
+        );
+    }
+  }
 }

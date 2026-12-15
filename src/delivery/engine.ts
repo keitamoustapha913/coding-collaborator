@@ -20,7 +20,7 @@ import { currentReuse, suiteRunner } from "./suite-runner.ts";
 import { playWalk, eligible, compactWalk } from "./walkthrough.ts";
 import { fixtureEvidence, recordedActivity } from "./records.ts";
 import { hash as digest } from "./workspace.ts";
-import { captureBaselines, priorEvidence } from "./baseline.ts";
+import { captureBaselines, priorEvidence, editorOriginal } from "./baseline.ts";
 import {
   reportedSteps,
   replayProof,
@@ -963,6 +963,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             }
           : {
               task: input(),
+              preserveOriginal: !t.finding ? editorOriginal(p, t) : undefined,
               integrationBrief: transfer ? t.integrationBrief : undefined,
               priorComputedStyles: t.originalLayout,
               sources:
@@ -1196,7 +1197,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                       ? procedureHints(root, p, t)
                       : undefined,
                   setupExample:
-                    p.baseline?.[t.id]?.status === "observed" && !fix
+                    p.baseline?.[t.id]?.status === "observed" &&
+                    !fix &&
+                    !t.acceptance?.procedure?.setupCalls?.length
                       ? p.baseline[t.id].exampleScript
                       : undefined,
                   task: input(),
@@ -1336,6 +1339,41 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             t.readiness.access?.missing.length
           ) {
             waitForTools(t, describe(t.readiness));
+            return;
+          }
+        }
+        // A setup constraint belongs to generated code only. Never patch
+        // the approved command, a browser walk or an inventory operation.
+        if (
+          !t.suite &&
+          !inventory &&
+          !manual &&
+          !viaTools &&
+          t.acceptance?.procedure?.setupCalls?.length
+        ) {
+          try {
+            if (!declaredScript(t, checkScript))
+              throw Error(
+                "Use a declared Python or Node script for the required setup calls.",
+              );
+            checkScript = await preflight(
+              root,
+              t,
+              checkScript,
+              stop,
+              ask,
+              p,
+              true,
+            );
+            if (!fresh()) return;
+            t.check = checkScript;
+          } catch (error) {
+            if (!fresh()) return;
+            classifyFailure(
+              t,
+              "verification",
+              "Setup preparation failed: " + String(error).slice(0, 480),
+            );
             return;
           }
         }
@@ -1491,7 +1529,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           nativeCheck(extra, t.tools);
           if (!saved && !deferred) {
             try {
-              extra = await preflight(root, t, extra, stop, ask, p);
+              extra = await preflight(root, t, extra, stop, ask, p, true);
               if (!fresh()) return;
               if (invalid())
                 throw Error("A repaired check must address the previous gap.");

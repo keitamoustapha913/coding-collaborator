@@ -12,8 +12,12 @@ export async function scriptProblem(
   check: Check,
   t: Task,
   signal: AbortSignal,
+  calls: string[] = [],
 ) {
-  if (check.runtime !== "python" && check.runtime !== "node") return;
+  if (check.runtime !== "python" && check.runtime !== "node")
+    return calls.length
+      ? "Use the approved script runtime for mandatory setup calls."
+      : undefined;
   // Generated browser helpers may be embedded in a Python runner. A
   // count() snapshot does not wait for the locator to appear.
   const earlyCount =
@@ -23,6 +27,13 @@ export async function scriptProblem(
   if (earlyCount)
     return "A positive locator count is asserted before its readiness wait. Wait for the loaded target first, then keep the exact count assertion.";
   if (check.runtime === "node") {
+    // A conservative spelling check only. Review still checks the origin
+    // and use of the helper, including for module scripts.
+    const missing = calls.filter(
+      (name) => !new RegExp("\\b" + name + "\\s*\\(").test(check.script),
+    );
+    if (missing.length)
+      return "Missing required setup calls: " + missing.join(", ");
     if (/^\s*import\s*(?:["'{*]|[\w$]+\s*(?:,|from\b))/m.test(check.script))
       return;
     try {
@@ -40,6 +51,10 @@ try:
 except SyntaxError as e:
     print("Line %s: %s" % (e.lineno,e.msg))
 else:
+    calls={getattr(n.func,"id",getattr(n.func,"attr","")) for n in ast.walk(tree) if isinstance(n,ast.Call)}
+    missing=[name for name in ${JSON.stringify(calls)} if name not in calls]
+    if missing:
+        print("Missing required setup calls: "+", ".join(missing))
     def definitions(n):
         if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)):
             yield n.name,n.lineno
@@ -85,8 +100,11 @@ export async function preflight(
   signal: AbortSignal,
   ask: Agent,
   project: Project,
+  requireSetup = false,
 ) {
-  const problem = await scriptProblem(root, check, t, signal);
+  const procedure = requireSetup ? t.acceptance?.procedure : undefined;
+  const calls = procedure?.setupCalls ?? [];
+  const problem = await scriptProblem(root, check, t, signal, calls);
   if (!problem) return check;
   if (!unchangedScript(project, check.script))
     throw Error("Generated check requires redaction before repair.");
@@ -97,6 +115,9 @@ export async function preflight(
       task: { id: t.id, tools: t.tools, permissions: t.permissions },
       repairTemplate: check,
       preflight: problem,
+      ...(calls.length
+        ? { requiredSetup: { setup: procedure!.setup, calls } }
+        : {}),
     },
     signal,
   );
@@ -104,7 +125,7 @@ export async function preflight(
   if (!result || Object.keys(result).some((key) => key !== "edits"))
     throw Error("Only exact script edits are permitted.");
   const fixed = patchProcedure(check, result.edits);
-  const remaining = await scriptProblem(root, fixed, t, signal);
+  const remaining = await scriptProblem(root, fixed, t, signal, calls);
   if (remaining) throw Error(remaining);
   return fixed;
 }

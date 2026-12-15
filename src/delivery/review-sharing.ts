@@ -1,3 +1,4 @@
+import { specialistReview } from "../routing.ts";
 import type { Task } from "./graph.ts";
 import { localSuite } from "./suite-runner.ts";
 
@@ -103,6 +104,9 @@ export function shareReviewData(data: any) {
     for (const field of ["prerequisites", "verification", "knowledge"])
       note(job.task, field);
   }
+  // Routing runs after compaction. References can hide the prerequisite
+  // count or sensitive instructions that required a specialist.
+  const senior = jobs.filter((job: any) => specialistReview(job.task));
   const shared: Record<string, unknown> = {};
   let index = 0;
   for (const refs of pool.values()) {
@@ -111,7 +115,11 @@ export function shareReviewData(data: any) {
     shared[id] = refs[0].obj[refs[0].key];
     for (const { obj, key } of refs) obj[key] = { reviewRef: id };
   }
-  if (index) data.sharedReviewData = shared;
+  if (index) {
+    data.sharedReviewData = shared;
+    for (const job of senior)
+      if (!specialistReview(job.task)) job.task.specialistReview = true;
+  }
 }
 
 // Keep every line, its position and its evidence owner. A table saves space

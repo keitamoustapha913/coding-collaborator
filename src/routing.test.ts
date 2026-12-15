@@ -188,3 +188,33 @@ test("review routing protects sensitive, uncertain, linked and final checks", ()
     "gpt-6.3-astra",
   );
 });
+
+test("only focused verification edits get the short correction profile", () => {
+  const data = {
+    task: { id: "FINAL", origin: "integration", correction: "adjust wait" },
+    repairTemplate: { script: "example" },
+  };
+  assert.equal(profile("verifier", JSON.stringify(data)).effort, "high");
+  const focused = JSON.stringify({ ...data, focusedRepair: true });
+  assert.equal(profile("verifier", focused).effort, "medium");
+  assert.equal(profile("verifier", focused).model, "gpt-6-luna");
+  assert.equal(profile("reviewer", focused).model, "gpt-6.3-astra");
+});
+
+test("pooling shared prerequisites keeps the same specialist review requirement", async () => {
+  const { handoff } = await import("./delivery/agents.ts");
+  const jobs = ["A", "B"].map((id) => ({
+    task: {
+      id,
+      origin: "planned",
+      prerequisites: [{ id: "X", title: "work ".repeat(80) }, { id: "Y" }],
+    },
+    observation: { ok: true, output: "observed " + id },
+  }));
+  const pooled = handoff({ jobs });
+  assert.ok(pooled.jobs[0].task.prerequisites.reviewRef);
+  assert.equal(
+    profile("reviewer", JSON.stringify(pooled)).model,
+    "gpt-6.3-astra",
+  );
+});

@@ -1,3 +1,4 @@
+import { unchangedScript } from "./procedures.ts";
 import { audit } from "./inventory.ts";
 import { suiteRunner } from "./suite-runner.ts";
 import { play, eligible } from "./walkthrough.ts";
@@ -432,11 +433,7 @@ export async function captureBaselines(
             result.output.trim() &&
             check &&
             check.script.length <= 5000 &&
-            !check.script.includes("[redacted]") &&
-            redact(
-              check.script,
-              p.tasks.flatMap((x) => x.services ?? []),
-            ) === check.script
+            unchangedScript(p, check.script)
           )
             b.exampleScript = { runtime: check.runtime, script: check.script };
           return result;

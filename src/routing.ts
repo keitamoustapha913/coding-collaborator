@@ -150,6 +150,12 @@ export function profile(role: string, input: string): Profile {
       effort: "medium",
       reason: "Resolve ambiguous regression example",
     };
+  if (role === "verifier" && data?.focusedRepair && data?.repairTemplate)
+    return {
+      model: luna,
+      effort: "medium",
+      reason: "Apply a reviewed verification correction",
+    };
   if (role === "implementer" && data?.directRepair) {
     const model = data.editorQuote?.model === "gpt-6.3-astra" ? astra : luna;
     return {

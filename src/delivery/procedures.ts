@@ -37,6 +37,16 @@ export function validateProcedure(p: Procedure, t: Task) {
   return { ...p, supplement: p.supplement.trim() };
 }
 
+// Compare the raw runtime input with the redactor's result. A script may
+// itself print "[redacted]". Only unchanged content may be carried forward.
+export function unchangedScript(p: Project, script: string) {
+  const services = p.tasks.flatMap((x) => [
+    ...(x.services ?? []),
+    ...(x.readiness?.services ?? []),
+  ]);
+  return redact(script, services) === script;
+}
+
 // Cache only a reviewed supplemental procedure, never a pass or an output.
 // An edit may change behavior, but cannot change the approved check contract.
 function procedureStamp(p: Project, t: Task, check: Check) {
@@ -79,13 +89,22 @@ export function rememberSupplement(p: Project, t: Task) {
     !t.readiness?.access?.authorized ||
     t.check?.script !== t.suite.check.script ||
     check.script.length > 24000 ||
-    check.script.includes("[redacted]") ||
-    redact(
-      check.script,
-      p.tasks.flatMap((x) => x.services ?? []),
-    ) !== check.script
+    !unchangedScript(p, check.script)
   )
     return;
+  // A marker in an old or edited record has no provenance. Only trust
+  // one bound to the exact script captured before the current execution.
+  if (check.script.includes("[redacted]")) {
+    const e = p.evidence.findLast((row) => row.id === t.id);
+    if (
+      !e?.repairKey ||
+      e.revision !== t.revision ||
+      e.snapshot !== t.snapshot ||
+      e.supplement?.script !== check.script ||
+      e.repairKey !== procedureStamp(p, t, check)
+    )
+      return;
+  }
   t.approvedSupplement = {
     key: procedureStamp(p, t, check),
     check: structuredClone(check),
@@ -102,6 +121,7 @@ export function reusableSupplement(p: Project, t: Task) {
     !t.readiness?.access?.authorized ||
     t.readiness.access.pending?.length ||
     t.readiness.access.missing.length ||
+    !unchangedScript(p, saved.check.script) ||
     saved.key !== procedureStamp(p, t, saved.check)
   )
     return;
@@ -221,11 +241,7 @@ export function repairStamp(p: Project, t: Task, check: Check) {
     t.readiness.access.pending?.length ||
     t.readiness.access.missing.length ||
     check.script.length > 32000 ||
-    check.script.includes("[redacted]") ||
-    redact(
-      check.script,
-      p.tasks.flatMap((x) => x.services ?? []),
-    ) !== check.script
+    !unchangedScript(p, check.script)
   )
     return;
   return procedureStamp(p, t, check);

@@ -1265,25 +1265,84 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           if (saved)
             label("Replaying reviewed supplemental procedure on current files");
           const template = saved ? undefined : repairTemplate(p, t, start);
-          const proposal =
-            saved ??
-            (await call("verifier", {
+          const fullRequest = () =>
+            call("verifier", {
               task: input(),
               sources: packet(root, scope(p, t), 120000),
               supplementFor: checkScript,
               procedureHints: template ? undefined : procedureHints(root, p, t),
               repairTemplate: template,
-            }));
-          if (!fresh()) return;
-          let extra: Check = proposal;
-          if (template) {
-            try {
-              extra = patchProcedure(template, proposal?.edits);
-            } catch (error) {
-              route(t, "verify", String(error) + " " + t.finding);
-              return;
+            });
+          let extra: Check;
+          if (saved) extra = saved;
+          else if (template) {
+            const last = p.evidence.findLast((e) => e.id === t.id)!;
+            let patched: Check | undefined;
+            // A direct reviewer instruction can often be applied to the
+            // existing check alone. Never infer missing app interfaces.
+            if (
+              last.directFix &&
+              !t.escalations &&
+              t.failures === 1 &&
+              !direct &&
+              !fix
+            ) {
+              const { notes, knowledge } = stepContext(t);
+              const answer = await call("verifier", {
+                task: {
+                  id: t.id,
+                  title: t.title,
+                  action: t.action,
+                  expected: t.expected,
+                  acceptance: t.acceptance,
+                  correction: t.finding,
+                  tools: t.tools,
+                  permissions: t.permissions,
+                  notes,
+                  knowledge,
+                  clarification: t.clarification,
+                },
+                focusedRepair: true,
+                missingChecks: last.missingChecks,
+                supplementFor: checkScript,
+                repairTemplate: structuredClone(template),
+              });
+              if (!fresh()) return;
+              if (
+                !Array.isArray(answer?.edits) ||
+                Object.keys(answer).some((k) => k !== "edits")
+              ) {
+                route(
+                  t,
+                  "verify",
+                  "Verification repair must contain only script edits. " +
+                    t.finding,
+                );
+                return;
+              }
+              if (answer.edits.length) {
+                try {
+                  patched = patchProcedure(template, answer.edits);
+                } catch {
+                  // Invalid anchors never execute. Try once with full context.
+                }
+              }
+              if (!patched)
+                label("Restoring full sources for verification repair");
             }
-          }
+            if (patched) extra = patched;
+            else {
+              const proposal = await fullRequest();
+              if (!fresh()) return;
+              try {
+                extra = patchProcedure(template, proposal?.edits);
+              } catch (error) {
+                route(t, "verify", String(error) + " " + t.finding);
+                return;
+              }
+            }
+          } else extra = await fullRequest();
+          if (!fresh()) return;
           const declared =
             extra?.runtime === "command" ||
             (extra?.runtime === "node" &&

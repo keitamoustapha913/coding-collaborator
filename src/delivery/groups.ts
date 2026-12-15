@@ -84,9 +84,22 @@ export function rendezvous(group: Task[], ask: Agent, signal: AbortSignal) {
       if (ids.length > 1 && first.role === "reviewer" && group[0].suite) {
         const jobs = [...entries.values()].map((x) => x.data);
         const bytes = Buffer.byteLength(JSON.stringify(handoff({ jobs })));
+        // Compare against what two independent reviewers would actually
+        // receive after compaction. Only spend extra context on substantial
+        // exact sharing. Never combine two already oversized reviews.
+        const separate = jobs.map((job) =>
+          Buffer.byteLength(JSON.stringify(handoff(job))),
+        );
+        const total = separate.reduce((a, b) => a + b, 0);
+        const beneficial =
+          bytes <= 56000
+            ? bytes < total * 0.9
+            : jobs.length === 2 &&
+              bytes <= 80000 &&
+              separate.every((size) => size <= 56000) &&
+              bytes <= total * 0.8;
         if (
-          bytes > 56000 ||
-          bytes >= Buffer.byteLength(JSON.stringify(jobs)) * 0.9 ||
+          !beneficial ||
           jobs.some((j: any) => j.incremental || j.proof || j.specialistReview)
         ) {
           await Promise.all(

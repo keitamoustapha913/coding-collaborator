@@ -5287,7 +5287,8 @@ test("supplemented suites collect both checks before one review, replay fresh an
             assert.match(c.procedureHints[0].setup, /second view/);
           return {
             runtime: "node",
-            script: "console.log('second view')",
+            script:
+              "console.log('second view'.replace('private','[redacted]'))",
             permissions: [],
           };
         }
@@ -5310,7 +5311,39 @@ test("supplemented suites collect both checks before one review, replay fresh an
   assert.deepEqual([generated, reviews], [2, 4]);
   assert.deepEqual(scripts, Array(4).fill(["command", "node"]).flat());
   const a = p.tasks[0];
-  assert.ok(reusableSupplement(p, a));
+  assert.match(reusableSupplement(p, a)!.script, /\[redacted\]/);
+  const { rememberSupplement, repairTemplate, repairStamp } =
+    await import("./delivery/procedures.ts");
+  const e = p.evidence.findLast((row) => row.id === a.id)!;
+  assert.ok(e.repairKey);
+  const unknown = { ...p, evidence: [] };
+  const copy = structuredClone(a);
+  rememberSupplement(unknown, copy);
+  assert.equal(copy.approvedSupplement, undefined);
+  const service = {
+    name: "fixture",
+    settings: ["DELIBERATOR_TEST_REDACTION"],
+    credentials: [],
+    remote: false,
+    optional: true,
+  };
+  const scoped = { ...p, tasks: [...p.tasks, { ...a, services: [service] }] };
+  t.after(() => {
+    delete process.env.DELIBERATOR_TEST_REDACTION;
+  });
+  process.env.DELIBERATOR_TEST_REDACTION = "second view";
+  assert.equal(reusableSupplement(scoped, a), undefined);
+  assert.equal(repairStamp(scoped, a, a.supplement!), undefined);
+  e.diagnosis = "check";
+  const issue = {
+    ...a,
+    verificationIssue: "verification" as const,
+    finding: "check",
+  };
+  assert.equal(repairTemplate(scoped, issue, e.snapshot), undefined);
+  assert.ok(repairTemplate(p, issue, e.snapshot));
+  e.supplement = { ...e.supplement!, script: "console.log('[redacted]')" };
+  assert.equal(repairTemplate(p, issue, e.snapshot), undefined);
   assert.equal(
     reusableSupplement(p, { ...a, permissions: ["workspace-write"] }),
     undefined,
@@ -5534,7 +5567,9 @@ test("FINAL repairs just the rejected supplement and replays all checks without 
   }
   const final = p.tasks.at(-1)!;
   final.acceptance!.procedure = sampleProcedure;
-  let reviews = 0;
+  let reviews = 0,
+    focused = 0,
+    full = 0;
   await run(s, p, {
     ...opts,
     ask: async (role, c: any, signal) => {
@@ -5543,9 +5578,19 @@ test("FINAL repairs just the rejected supplement and replays all checks without 
           return {
             runtime: "node",
             permissions: [],
-            script: "console.log('keep'); console.log('first')",
+            script:
+              "console.log('keep'.replace('private','[redacted]')); console.log('first')",
           };
         assert.match(c.task.correction, /observe/);
+        if (c.focusedRepair) {
+          focused++;
+          assert.equal(c.sources, undefined);
+          assert.deepEqual(c.task.acceptance, final.acceptance);
+          assert.match(c.repairTemplate.script, /\[redacted\]/);
+          return { edits: [] };
+        }
+        full++;
+        assert.ok(c.sources.length);
         assert.match(c.repairTemplate.script, /keep/);
         return {
           edits: [
@@ -5573,6 +5618,7 @@ test("FINAL repairs just the rejected supplement and replays all checks without 
   });
   assert.equal(p.status, "complete", final.finding);
   assert.equal(reviews, 3);
+  assert.deepEqual([focused, full], [1, 2]);
   assert.equal(
     calls.some((c) => c.startsWith("manager")),
     false,
@@ -5729,4 +5775,114 @@ test("failed supplement reviews share exact inputs and keep the error and proven
   );
   assert.deepEqual(review.script, script);
   assert.ok(JSON.stringify(data).length < JSON.stringify(review).length);
+});
+
+test("large compatible reviews share exact data only when the compact pair saves enough", async (t) => {
+  const { prepare, opts } = setup(t, 2);
+  const { rendezvous } = await import("./delivery/groups.ts");
+  const { handoff } = await import("./delivery/agents.ts");
+  const tasks = (await prepare()).tasks.slice(0, 2);
+  for (const x of tasks)
+    x.suite = { isolated: true, check: { runtime: "command", script: "abc" } };
+  for (const [same, unique, expected] of [
+    [30000, 19000, 1],
+    [10000, 30000, 2],
+    [24000, 30000, 2],
+  ]) {
+    let count = 0;
+    const batch = rendezvous(
+      tasks,
+      async (_role, data: any) => {
+        count++;
+        if (!data.jobs) return data.task.id;
+        const compact = handoff(data);
+        for (const j of compact.jobs) {
+          assert.equal(
+            compact.sharedReviewData[j.sources[0].content.reviewRef].length,
+            same,
+          );
+          assert.equal(j.observation.output.length, unique);
+        }
+        return Object.fromEntries(
+          data.jobs.map((j: any) => [j.task.id, j.task.id]),
+        );
+      },
+      opts.signal,
+    );
+    const results = await Promise.all(
+      tasks.map((x, i) =>
+        batch.call(x.id, "reviewer", {
+          task: { id: x.id },
+          sources: [{ content: "x".repeat(same) }],
+          observation: { ok: true, output: String(i).repeat(unique) },
+        }),
+      ),
+    );
+    assert.deepEqual(
+      results,
+      tasks.map((x) => x.id),
+    );
+    assert.equal(count, expected);
+  }
+});
+
+test("a focused verification correction runs the amended script without another source request", async (t) => {
+  const { s, prepare, assignments, opts, ask, root } = setup(t, 1);
+  writeFileSync(join(root, "runner.js"), "console.log('normal')");
+  Object.assign(assignments[0], {
+    writes: [],
+    reads: ["runner.js"],
+    tools: ["cmd:node"],
+  });
+  const p = await prepare();
+  delete p.baseline;
+  p.status = "running";
+  for (const x of p.tasks) {
+    x.tools = ["cmd:node"];
+    x.suite = {
+      isolated: true,
+      check: {
+        runtime: "command",
+        script: JSON.stringify([
+          { argv: ["node", "runner.js"], stdout: "normal\n" },
+        ]),
+      },
+    };
+  }
+  p.tasks[0].acceptance!.procedure = sampleProcedure;
+  let requests = 0,
+    reviews = 0;
+  await run(s, p, {
+    ...opts,
+    ask: async (role, c: any, signal) => {
+      if (role === "verifier" && c.task.id === "R-001") {
+        if (!requests++)
+          return {
+            runtime: "node",
+            permissions: [],
+            script: "console.log('first')",
+          };
+        assert.equal(c.focusedRepair, true);
+        assert.equal(c.sources, undefined);
+        assert.equal(c.missingChecks[0].key, "change");
+        return { edits: [{ before: "'first'", after: "'second'" }] };
+      }
+      if (role === "reviewer" && c.task.id === "R-001") {
+        assert.ok(c.sources.length);
+        assert.match(c.observation.output, /normal/);
+        if (!reviews++)
+          return {
+            approved: false,
+            failure: "evidence",
+            reason: "Missing follow-up",
+            correction: "Inspect second step",
+            missingChecks: [{ key: "change", observe: "second step" }],
+          };
+        assert.match(c.observation.output, /second/);
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete", p.tasks[0].finding);
+  assert.deepEqual([requests, reviews], [2, 2]);
 });

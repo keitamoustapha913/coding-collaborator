@@ -88,3 +88,5 @@ See the [ninth live benchmark](ninth/README.md) for the autonomous result and in
 See the [tenth live benchmark](tenth/README.md) for the first measured focused corrections, a verification setup stop and the independent replay.
 
 See the [eleventh live benchmark](eleventh/README.md) for the execution ordering failure, recovery and independent replay.
+
+See the [twelfth live benchmark](twelfth/README.md) for the autonomous run with verification dependencies and automatic recovery.

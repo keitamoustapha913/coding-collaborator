@@ -53,8 +53,8 @@ export function shareReviewData(data: any) {
     !jobs.every(
       (j: any) =>
         j.task &&
-        j.observation?.ok &&
-        !j.diagnosisOnly &&
+        ((j.observation?.ok && !j.diagnosisOnly) ||
+          (j.observation && j.supplement && j.diagnosisOnly)) &&
         !j.incremental &&
         !j.proof,
     )
@@ -74,6 +74,24 @@ export function shareReviewData(data: any) {
     for (const e of job.task.linkedEvidence ?? []) note(e, "output");
     for (const e of job.task.preEdit?.observed ?? []) note(e, "result");
     note(job.originalBehaviour, "evidence");
+    note(job.task.partialEvidence, "output");
+    for (const entry of job.task.partialEvidence?.earlier ?? [])
+      note(entry, "output");
+    for (const field of [
+      "script",
+      "supplement",
+      "additionalChecks",
+      "originalLayouts",
+    ])
+      note(job, field);
+    for (const field of [
+      "action",
+      "expected",
+      "instructions",
+      "design",
+      "outcomes",
+    ])
+      note(job.task, field);
     note(job.observation, "output");
     for (const field of [
       "planningHashes",
@@ -94,4 +112,46 @@ export function shareReviewData(data: any) {
     for (const { obj, key } of refs) obj[key] = { reviewRef: id };
   }
   if (index) data.sharedReviewData = shared;
+}
+
+// Keep every line, its position and its evidence owner. A table saves space
+// when several procedures log the same events but have different endings.
+export function shareReportLines(data: any) {
+  const fields: { obj: any; key: string; lines: string[] }[] = [];
+  const counts = new Map<string, number>();
+  const add = (obj: any, key = "output") => {
+    if (typeof obj?.[key] !== "string") return;
+    const lines = obj[key].split("\n");
+    fields.push({ obj, key, lines });
+    for (const line of lines)
+      if (line.length >= 40) counts.set(line, (counts.get(line) ?? 0) + 1);
+  };
+  for (const job of data.jobs ?? [data]) {
+    if (!job.observation || !job.supplement || job.proof) continue;
+    add(job.observation);
+    add(job.originalBehaviour, "evidence");
+    add(job.task?.partialEvidence);
+    for (const x of job.task?.partialEvidence?.earlier ?? []) add(x);
+    for (const x of job.task?.linkedEvidence ?? []) add(x);
+    for (const x of job.task?.preEdit?.observed ?? []) add(x, "result");
+  }
+  const lines = [...counts].filter(([, n]) => n > 1).map(([line]) => line);
+  if (!lines.length) return;
+  const ids = new Map(lines.map((line, i) => [line, i]));
+  let saving = 0;
+  const updates = [];
+  for (const f of fields) {
+    const encoded = {
+      reportLines: f.lines.map((line) => ids.get(line) ?? line),
+    };
+    const delta =
+      JSON.stringify(f.obj[f.key]).length - JSON.stringify(encoded).length;
+    if (delta > 0) {
+      updates.push({ ...f, encoded });
+      saving += delta;
+    }
+  }
+  if (saving <= JSON.stringify(lines).length + 180) return;
+  data.reportDictionary = lines;
+  for (const { obj, key, encoded } of updates) obj[key] = encoded;
 }

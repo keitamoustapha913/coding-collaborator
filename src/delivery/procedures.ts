@@ -209,3 +209,112 @@ export function finalSupplement(root: string, p: Project, t: Task) {
   if (saved && JSON.stringify(saved) === JSON.stringify(e.supplement))
     return saved;
 }
+
+// A failed check is only an editing template. Bind it to the same scope as
+// an approved replay, plus the exact source snapshot and review attempt.
+export function repairStamp(p: Project, t: Task, check: Check) {
+  if (
+    !t.suite?.isolated ||
+    !localSuite(t) ||
+    !["node", "python"].includes(check.runtime) ||
+    !t.readiness?.access?.authorized ||
+    t.readiness.access.pending?.length ||
+    t.readiness.access.missing.length ||
+    check.script.length > 32000 ||
+    check.script.includes("[redacted]") ||
+    redact(
+      check.script,
+      p.tasks.flatMap((x) => x.services ?? []),
+    ) !== check.script
+  )
+    return;
+  return procedureStamp(p, t, check);
+}
+
+export function repairTemplate(p: Project, t: Task, snapshot: string) {
+  if (!t.verificationIssue || !t.finding) return;
+  const last = p.evidence.findLast((e) => e.id === t.id);
+  if (
+    !last?.repairKey ||
+    !last.diagnosis ||
+    !last.supplement ||
+    last.snapshot !== snapshot ||
+    last.revision !== t.revision ||
+    last.repairKey !== repairStamp(p, t, last.supplement)
+  )
+    return;
+  return structuredClone(last.supplement);
+}
+
+export function directVerificationFix(
+  p: Project,
+  t: Task,
+  snapshot: string,
+  result: {
+    approved?: boolean;
+    uncertain?: boolean;
+    reason?: string;
+    correction?: string;
+    failure?: string;
+  },
+) {
+  if (
+    result.approved !== false ||
+    result.uncertain ||
+    !result.reason?.trim() ||
+    !result.correction?.trim() ||
+    result.failure !== t.verificationIssue ||
+    !repairTemplate(p, t, snapshot)
+  )
+    return false;
+  const attempts = p.evidence.filter(
+    (e) =>
+      e.id === t.id && e.snapshot === snapshot && e.revision === t.revision,
+  );
+  const last = attempts.at(-1)!;
+  const key = hash(result.correction.trim().replace(/\s+/g, " ").toLowerCase());
+  if (
+    attempts.filter((e) => e.directFix).length >= 3 ||
+    attempts.some((e) => e.directFix === key)
+  )
+    return false;
+  last.directFix = key;
+  t.finding = last.diagnosis;
+  t.stage = "verify";
+  delete t.failedAt;
+  return true;
+}
+
+// All anchors refer to the unmodified script. Never interpret replacement
+// metacharacters, guess an occurrence or change runtime and permissions.
+export function patchProcedure(
+  base: Check,
+  edits: { before: string; after: string }[],
+): Check {
+  if (!Array.isArray(edits) || !edits.length || edits.length > 16)
+    throw Error("Supply one to sixteen exact verification edits.");
+  const parts = edits
+    .map(({ before, after }) => {
+      const index = base.script.indexOf(before);
+      if (
+        !before?.trim() ||
+        typeof after !== "string" ||
+        before === after ||
+        index < 0 ||
+        index !== base.script.lastIndexOf(before)
+      )
+        throw Error("Verification edit needs one unique, changed anchor.");
+      return { index, end: index + before.length, after };
+    })
+    .sort((a, b) => b.index - a.index);
+  let script = base.script,
+    limit = script.length;
+  for (const { index, end, after } of parts) {
+    if (end > limit) throw Error("Overlapping verification edits.");
+    script = script.slice(0, index) + after + script.slice(end);
+    limit = index;
+  }
+  if (!script.trim() || script === base.script || script.length > 32000)
+    throw Error("Invalid repaired verification procedure.");
+  return { ...base, script };
+}

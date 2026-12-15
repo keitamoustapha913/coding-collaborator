@@ -455,7 +455,9 @@ export async function captureBaselines(
       const text = redact(observed.output, t.services ?? []);
       b.evidence =
         text.length > 8192
-          ? text.slice(0, 8192) + "\n[remaining output omitted]"
+          ? text.slice(0, 4096) +
+            "\n[middle output omitted]\n" +
+            text.slice(-4096)
           : text;
     } catch (error) {
       signal.throwIfAborted();

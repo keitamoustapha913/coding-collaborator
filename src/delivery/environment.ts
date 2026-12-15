@@ -542,7 +542,7 @@ async function runCheck(
         command,
         cwd: root,
         timeoutMs: 60000,
-        outputBytesCap: 8192,
+        outputBytesCap: 65536,
         env: {
           ...(roots.length ? { PYTHONPATH: roots.join(delimiter) } : {}),
           ...(scratch ? { TMPDIR: scratch, TEMP: scratch, TMP: scratch } : {}),
@@ -558,6 +558,20 @@ async function runCheck(
       .filter(Boolean)
       .join("\n")
       .trim();
+    if (
+      [result.stdout, result.stderr].some(
+        (stream) => Buffer.byteLength(stream ?? "") >= 65536,
+      )
+    )
+      return {
+        ok: false,
+        exit: 1,
+        output:
+          "Verification output reached the capture limit. Report compact per-case observations and preserve errors. Rerun all checks.\n" +
+          output.slice(0, 2048) +
+          "\n[truncated]\n" +
+          output.slice(-4096),
+      };
     if (
       result.exitCode !== 0 &&
       (/ModuleNotFoundError: No module named|spawn(?:Sync)? .* ENOENT|Cannot find (?:package|module) ['"][@a-zA-Z]|command not found|Permission denied|operation not permitted/i.test(

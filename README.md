@@ -514,3 +514,9 @@ When the plan calls for a supplemental check, Deliberator runs the project comma
 An approved supplemental script can run again for the same isolated local suite when the task, procedure, tools and access still match. The plan reviewer can explicitly link FINAL to one prerequisite with identical isolated commands and the same supplemental steps. Deliberator checks the current prerequisite, procedure and access again before replay. Otherwise the verifier prepares a separate check. Other tasks can receive short setup excerpts as references. FINAL always needs its own fresh execution and independent verdict.
 
 A specific missing FINAL observation goes back to the verifier. Previously omitted prerequisite output can still be brought into review when available. Ambiguous findings and disputed results retain their independent review paths.
+
+### Correcting a verification procedure
+
+For isolated local command suites, a reviewer can send a specific verification or evidence correction straight back to the verifier. Deliberator checks the source snapshot, task revision, procedure, tools and permissions before offering the previous Node or Python supplement as an editing template. Replacements must match unique, non-overlapping text in that script. The runtime and permissions stay fixed. A repeated correction or a fourth distinct correction on the same revision and snapshot goes through the manager. Product defects and access requests keep their separate handling.
+
+Each correction needs fresh observations and independent review. FINAL reruns the full sequence. Review requests can share exact duplicate content and index repeated report lines in order. The stored observations stay separate. Verification commands have a 64 KiB capture limit per stream. Reaching that limit fails the check and requests a more concise report. Long baseline summaries retain both the beginning and the end.

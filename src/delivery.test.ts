@@ -5508,3 +5508,225 @@ test("specific missing FINAL observation goes directly to verification and still
   assert.equal(p.status, "complete");
   assert.deepEqual([reviews, checks], [2, 3]);
 });
+
+test("FINAL repairs just the rejected supplement and replays all checks without manager approval", async (t) => {
+  const { s, prepare, assignments, opts, ask, root, calls } = setup(t, 1);
+  writeFileSync(join(root, "runner.js"), "console.log('normal')");
+  Object.assign(assignments[0], {
+    writes: [],
+    reads: ["runner.js"],
+    tools: ["cmd:node"],
+  });
+  const p = await prepare();
+  delete p.baseline;
+  p.status = "running";
+  for (const x of p.tasks) {
+    x.tools = ["cmd:node"];
+    x.suite = {
+      isolated: true,
+      check: {
+        runtime: "command",
+        script: JSON.stringify([
+          { argv: ["node", "runner.js"], stdout: "normal\n" },
+        ]),
+      },
+    };
+  }
+  const final = p.tasks.at(-1)!;
+  final.acceptance!.procedure = sampleProcedure;
+  let reviews = 0;
+  await run(s, p, {
+    ...opts,
+    ask: async (role, c: any, signal) => {
+      if (role === "verifier" && c.task.id === "FINAL") {
+        if (!reviews)
+          return {
+            runtime: "node",
+            permissions: [],
+            script: "console.log('keep'); console.log('first')",
+          };
+        assert.match(c.task.correction, /observe/);
+        assert.match(c.repairTemplate.script, /keep/);
+        return {
+          edits: [
+            {
+              before: reviews === 1 ? "'first'" : "'second'",
+              after: reviews === 1 ? "'second'" : "'third'",
+            },
+          ],
+        };
+      }
+      if (role === "reviewer" && c.task.id === "FINAL") {
+        const expected = ["first", "second", "third"][reviews++];
+        assert.match(c.observation.output, /normal/);
+        assert.ok(c.observation.output.includes("keep\n" + expected));
+        if (reviews < 3)
+          return {
+            approved: false,
+            failure: "verification",
+            reason: "missing event",
+            correction: "observe phase " + (reviews + 1),
+          };
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete", final.finding);
+  assert.equal(reviews, 3);
+  assert.equal(
+    calls.some((c) => c.startsWith("manager")),
+    false,
+  );
+  const logs = p.evidence.filter((e) => e.id === "FINAL");
+  assert.equal(logs.length, 3);
+  assert.equal(logs.filter((e) => e.directFix).length, 2);
+  assert.match(logs[0].supplement!.script, /first/);
+  assert.match(logs[2].supplement!.script, /third/);
+  assert.ok(
+    logs.every(
+      (e) =>
+        e.check.script === final.suite!.check.script &&
+        !e.observation.reuse?.commands.some((c) => c.owner !== e.id),
+    ),
+  );
+  const { repairTemplate, directVerificationFix } =
+    await import("./delivery/procedures.ts");
+  p.evidence.pop();
+  final.verificationIssue = "verification";
+  final.finding = "repeat";
+  assert.ok(repairTemplate(p, final, logs[1].snapshot));
+  assert.equal(repairTemplate(p, final, "new snapshot"), undefined);
+  const rejected = {
+    approved: false,
+    failure: "verification",
+    reason: "missing",
+    correction: "observe phase 2",
+  };
+  assert.equal(
+    directVerificationFix(p, final, logs[1].snapshot, rejected),
+    false,
+  );
+  assert.equal(
+    directVerificationFix(p, final, logs[1].snapshot, {
+      ...rejected,
+      uncertain: true,
+      correction: "new",
+    }),
+    false,
+  );
+  p.evidence.push({ ...logs[1], directFix: "last allowed fix" });
+  assert.equal(
+    directVerificationFix(p, final, logs[1].snapshot, {
+      ...rejected,
+      correction: "fourth distinct correction",
+    }),
+    false,
+  );
+  final.approvedPermissions = ["external-network"];
+  assert.equal(repairTemplate(p, final, logs[1].snapshot), undefined);
+});
+
+test("procedure edits require unique independent anchors and preserve grants", async () => {
+  const { patchProcedure } = await import("./delivery/procedures.ts");
+  const check = {
+    runtime: "node" as const,
+    script: "one one two three",
+    permissions: [],
+  };
+  const edit = (before: string, after = "fixed") => ({ before, after });
+  for (const edits of [
+    [],
+    [edit("one")],
+    [edit("missing")],
+    [edit("two three"), edit("three")],
+    [edit("two", "two")],
+  ])
+    assert.throws(() => patchProcedure(check, edits));
+  assert.deepEqual(
+    patchProcedure(check, [edit("two", "$&"), edit("three", "two")]),
+    { ...check, script: "one one $& two" },
+  );
+});
+
+test("review report compression preserves timing, repeated events, errors and source evidence", async () => {
+  const { handoff } = await import("./delivery/agents.ts");
+  const event = "event ".repeat(20);
+  const output = [
+    ...Array(90).fill(event),
+    "final detail",
+    "error: original cause",
+  ].join("\n");
+  const ctx = {
+    task: { id: "FINAL" },
+    supplement: { script: "test" },
+    observation: { ok: false, exit: 1, output },
+    diagnosisOnly: true,
+  };
+  const compressed = handoff(ctx);
+  const lines = compressed.observation.output.reportLines;
+  assert.equal(
+    lines
+      .map((x: any) =>
+        typeof x === "number" ? compressed.reportDictionary[x] : x,
+      )
+      .join("\n"),
+    output,
+  );
+  assert.equal(ctx.observation.output, output);
+  assert.ok(JSON.stringify(compressed).length < output.length / 4);
+});
+
+test("long verification output preserves late evidence and refuses an incomplete capture", async (t) => {
+  const { root, opts } = setup(t);
+  const check = (length: number) =>
+    execute(
+      root,
+      {
+        runtime: "node",
+        script:
+          "console.log('x'.repeat(" +
+          length +
+          "));console.log('last observation');console.error('diagnostic detail')",
+      },
+      opts.signal,
+    );
+  const complete = await check(12000);
+  assert.ok(complete.ok);
+  assert.match(complete.output, /last observation\s+diagnostic detail$/);
+  const clipped = await check(90000);
+  assert.equal(clipped.ok, false);
+  assert.match(clipped.output, /capture limit/);
+  assert.match(clipped.output, /diagnostic detail/);
+});
+
+test("failed supplement reviews share exact inputs and keep the error and provenance separate", async () => {
+  const { handoff } = await import("./delivery/agents.ts");
+  const script = { runtime: "node", script: "sample ".repeat(100) };
+  const output = "prior event ".repeat(50);
+  const review = {
+    task: {
+      id: "FINAL",
+      partialEvidence: { output, approved: false },
+      linkedEvidence: [{ id: "A", output }],
+    },
+    diagnosisOnly: true,
+    script,
+    supplement: { runtime: "node", script: "different" },
+    additionalChecks: [script],
+    observation: { ok: false, exit: 1, output: "error" },
+  };
+  const data = handoff(review);
+  assert.equal(data.observation.output, "error");
+  assert.equal(data.task.partialEvidence.approved, false);
+  assert.equal(data.task.linkedEvidence[0].id, "A");
+  assert.equal(
+    data.sharedReviewData[data.task.partialEvidence.output.reviewRef],
+    output,
+  );
+  assert.equal(
+    data.task.partialEvidence.output.reviewRef,
+    data.task.linkedEvidence[0].output.reviewRef,
+  );
+  assert.deepEqual(review.script, script);
+  assert.ok(JSON.stringify(data).length < JSON.stringify(review).length);
+});

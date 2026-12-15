@@ -133,6 +133,8 @@ export type Project = import("./corrections.ts").Corrections & {
     observation: Observation;
     review?: string;
     diagnosis?: string;
+    repairKey?: string;
+    directFix?: string;
     coverageGap?: boolean;
     missingChecks?: { key: string; observe: string }[];
     tools?: string[];

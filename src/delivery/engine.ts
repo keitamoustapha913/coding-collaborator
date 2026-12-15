@@ -1,5 +1,9 @@
 import {
   finalSupplement,
+  directVerificationFix,
+  repairStamp,
+  repairTemplate,
+  patchProcedure,
   procedureHints,
   rememberSupplement,
   reusableSupplement,
@@ -552,6 +556,10 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
     const { prior, fix, direct } = correctionContext(p, t);
     const incremental = !!prior && candidate(p, t, direct?.report);
     function prepareRepair(result: any) {
+      if (directVerificationFix(p, t, start, result)) {
+        label("Reviewer correction → verifier · rerunning all checks");
+        return;
+      }
       const steps = repairProcedure(
         t,
         result.failure,
@@ -1256,15 +1264,26 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           const saved = reusableSupplement(p, t) ?? finalSupplement(root, p, t);
           if (saved)
             label("Replaying reviewed supplemental procedure on current files");
-          const extra: Check =
+          const template = saved ? undefined : repairTemplate(p, t, start);
+          const proposal =
             saved ??
             (await call("verifier", {
               task: input(),
               sources: packet(root, scope(p, t), 120000),
               supplementFor: checkScript,
-              procedureHints: procedureHints(root, p, t),
+              procedureHints: template ? undefined : procedureHints(root, p, t),
+              repairTemplate: template,
             }));
           if (!fresh()) return;
+          let extra: Check = proposal;
+          if (template) {
+            try {
+              extra = patchProcedure(template, proposal?.edits);
+            } catch (error) {
+              route(t, "verify", String(error) + " " + t.finding);
+              return;
+            }
+          }
           const declared =
             extra?.runtime === "command" ||
             (extra?.runtime === "node" &&
@@ -1386,6 +1405,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           checkScript.script = "Local Playwright · " + JSON.stringify(replay);
         }
         let observed: Observation;
+        let repairKey: string | undefined;
         try {
           const local = replay
             ? await playWalk(replay, t.readiness, stop)
@@ -1468,6 +1488,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           ) {
             if (!fresh()) return;
             label("Collecting supplemental observations before review");
+            repairKey = repairStamp(p, t, t.supplement);
             const part = opts.verify
               ? await opts.verify(root, t.supplement, stop)
               : await execute(
@@ -1661,6 +1682,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           permissions: t.readiness.access?.requested,
           check: checkScript,
           supplement: t.supplement,
+          repairKey,
           additional: [
             ...(t.extraChecks ?? []),
             ...(direct?.extra ? [direct.extra] : []),
@@ -2442,8 +2464,16 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           );
           if (!t) break;
 
+          const directed =
+            t.stage === "verify" &&
+            t.verificationIssue &&
+            p.evidence.findLast((e) => e.id === t.id)?.directFix &&
+            repairTemplate(p, t, signature(root, scope(p, t)));
           const pressure =
-            p.mode === "autonomous" && !tickets.has(t) && retryAlert(t, rows);
+            p.mode === "autonomous" &&
+            !directed &&
+            !tickets.has(t) &&
+            retryAlert(t, rows);
           if (pressure) {
             t.retryAlert = pressure;
             const reason =

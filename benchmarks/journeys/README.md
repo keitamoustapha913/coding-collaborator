@@ -96,3 +96,5 @@ See the [thirteenth live benchmark](thirteenth/README.md) for shared original ob
 See the [fourteenth live benchmark](fourteenth/README.md) for first-pass final verification, backend timeout recovery and the independent comparison.
 
 See the [fifteenth live benchmark](fifteenth/README.md) for backend recovery, shared browser observations and the cost of planning and verification retries.
+
+See the [sixteenth live benchmark](sixteenth/README.md) for lower planning usage, a verification stop, operator recovery and the independent comparison.

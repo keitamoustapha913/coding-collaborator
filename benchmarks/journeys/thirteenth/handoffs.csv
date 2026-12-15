@@ -1,0 +1,11 @@
+call,task,role,focusedRepair,repairTemplate,reportDictionary,sharedReviewData
+19,R-001,reviewer,False,False,True,True
+23,R-001,reviewer,False,False,True,True
+31,R-002,reviewer,False,False,True,True
+32,R-003,reviewer,False,False,True,True
+33,"R-004, R-008",reviewer,False,False,False,True
+34,R-006,reviewer,False,False,True,True
+35,R-008,reviewer,False,False,False,True
+38,FINAL,reviewer,False,False,True,False
+39,FINAL,verifier,True,True,False,False
+40,FINAL,reviewer,False,False,True,False

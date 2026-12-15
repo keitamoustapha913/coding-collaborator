@@ -2,7 +2,7 @@ import type { Check } from "./workspace.ts";
 import type { Task, Project } from "./graph.ts";
 import { hash, signature } from "./workspace.ts";
 import { watched } from "./graph.ts";
-import { localSuite } from "./suite-runner.ts";
+import { currentReuse, localSuite } from "./suite-runner.ts";
 import { redact } from "./services.ts";
 
 export type Procedure = {
@@ -128,6 +128,18 @@ export function reusableSupplement(p: Project, t: Task) {
   return structuredClone(saved.check);
 }
 
+const runnerKey = (a: Task) =>
+  JSON.stringify([
+    a.suite?.check,
+    a.tools,
+    a.services,
+    a.permissions,
+    a.approvedPermissions,
+    a.runnerSettings,
+    a.readiness?.access?.profile,
+    a.readiness?.pythonPath,
+  ]);
+
 // Short, non-executable references for other tasks. These never authorize execution or transfer an approval.
 export function procedureHints(root: string, p: Project, t: Task) {
   const hints = [];
@@ -146,6 +158,7 @@ export function procedureHints(root: string, p: Project, t: Task) {
     const e = p.evidence.findLast((r) => r.id === x.id);
     if (
       !e ||
+      !currentReuse(root, { ...x, observation: e.observation }) ||
       e.revision !== x.revision ||
       e.snapshot !== x.snapshot ||
       e.review !== x.verdict ||
@@ -159,11 +172,23 @@ export function procedureHints(root: string, p: Project, t: Task) {
     if (!["python", "node"].includes(c.runtime) || seen.has(c.script)) continue;
     seen.add(c.script);
     const script = redact(c.script, services);
-    const sample = script.slice(0, Math.min(1100, budget));
+    const compatible =
+      t.suite?.isolated &&
+      localSuite(t) &&
+      x.suite?.isolated &&
+      runnerKey(x) === runnerKey(t) &&
+      JSON.stringify(reusableSupplement(p, x)) === JSON.stringify(c) &&
+      !!e.supplement;
+    const limit = Math.min(compatible ? 2300 : 1100, budget);
+    const sample =
+      compatible && script.length > limit && limit >= 600
+        ? script.slice(0, limit - 500) + "\n…\n" + script.slice(-497)
+        : script.slice(0, limit);
     hints.push({
       id: x.id,
       runtime: c.runtime,
       setup: sample,
+      ...(compatible ? { matchingRunner: true } : {}),
       truncated: sample.length < script.length,
     });
     budget -= sample.length;
@@ -201,18 +226,7 @@ export function finalSupplement(root: string, p: Project, t: Task) {
     x.acceptance?.procedure?.supplement !== procedure.supplement
   )
     return;
-  const key = (a: Task) =>
-    JSON.stringify([
-      a.suite?.check,
-      a.tools,
-      a.services,
-      a.permissions,
-      a.approvedPermissions,
-      a.runnerSettings,
-      a.readiness?.access?.profile,
-      a.readiness?.pythonPath,
-    ]);
-  if (key(x) !== key(t)) return;
+  if (runnerKey(x) !== runnerKey(t)) return;
   const e = p.evidence.findLast((e) => e.id === x.id);
   if (
     !e ||
@@ -333,4 +347,105 @@ export function patchProcedure(
   if (!script.trim() || script === base.script || script.length > 32000)
     throw Error("Invalid repaired verification procedure.");
   return { ...base, script };
+}
+
+// Called only for a failing supplemental script after all approved commands
+// passed. An import in that extra process need not be a project dependency.
+export function runnerRetry(t: Task, failure: string) {
+  if (
+    !t.suite?.isolated ||
+    !localSuite(t) ||
+    t.failures ||
+    t.escalations ||
+    !t.readiness?.access?.authorized ||
+    t.readiness.missing.length ||
+    t.readiness.access.missing.length ||
+    t.readiness.access.pending?.length ||
+    t.check?.script !== t.suite.check.script ||
+    /EACCES|EPERM|permission denied|AssertionError/i.test(failure)
+  )
+    return;
+  const missing =
+    t.supplement?.runtime === "python"
+      ? /ModuleNotFoundError: No module named ['"]([\w.]+)['"]/.exec(
+          failure,
+        )?.[1]
+      : t.supplement?.runtime === "node"
+        ? /Cannot find (?:package|module) ['"]([@\w./-]+)['"]/.exec(
+            failure,
+          )?.[1]
+        : undefined;
+  if (
+    !missing ||
+    missing.startsWith(".") ||
+    missing.startsWith("/") ||
+    t.tools?.some(
+      (tool) =>
+        tool === "py:" + missing.split(".")[0] ||
+        tool === "py:" + missing ||
+        (tool.startsWith("package:") &&
+          (missing === tool.slice(8) ||
+            missing.startsWith(tool.slice(8) + "/"))),
+    )
+  )
+    return;
+  return (
+    "The approved suite passed but its supplemental process could not import " +
+    missing +
+    ". Use the project runner's own setup, build and launch helpers and its temporary environment. Exercise the real application through the runner instead of importing the application into the outer process. Keep every assertion and the approved commands. No installs, new access or product changes."
+  );
+}
+
+// Use full sources up front when a correction depends on information absent
+// from the small edit packet. Keep a targeted path for local timing fixes.
+export function needsRepairContext(
+  finding: string,
+  gaps: { observe: string }[] = [],
+) {
+  const request = [finding, ...gaps.map((g) => g.observe)].join(" ");
+  if (
+    gaps.some(
+      (g) =>
+        /\b(?:browser|page|UI)\b/i.test(g.observe) &&
+        /\b(?:while|separately|each|both|another|across)\b/i.test(g.observe),
+    )
+  )
+    return true;
+  return (
+    /\b(?:preEdit|originalSources|planningHashes|linkedEvidence|partialEvidence|reconstruct\w*|fingerprints?|digests?|hash(?:es)?|sha256)\b/i.test(
+      request,
+    ) ||
+    /\b(?:original|pre-edit|baseline|prior|previous|recorded|retained|prerequisite|existing) (?:application|sources?|snapshot|evidence|observations?|results?|files?|version)\b/i.test(
+      request,
+    ) ||
+    /\b(?:R|REQ|P)-\d+\b.{0,80}\b(?:observations?|evidence|results?)\b/i.test(
+      request,
+    ) ||
+    /\b(?:observations?|evidence|results?)\b.{0,80}\b(?:R|REQ|P)-\d+\b/i.test(
+      request,
+    )
+  );
+}
+
+// Resolve only the planning records supplied in this verifier request.
+// The token names a record, never a filesystem lookup or a current hash.
+export function bindPlanningHashes(
+  check: Check,
+  records: { path: string; digest?: string }[] = [],
+) {
+  if (!check?.script?.includes("__PLAN_SHA256(")) return check;
+  if (!["node", "python"].includes(check.runtime))
+    throw Error("Planning hashes require a Node or Python supplement.");
+  const script = check.script.replace(
+    /__PLAN_SHA256\(([^\r\n]*?)\)__/g,
+    (_, path: string) => {
+      const digest = records.find((r) => r.path === path)?.digest;
+      if (!digest || !/^[a-f0-9]{64}$/.test(digest))
+        throw Error("Use an exact path from preEdit.planningHashes.");
+      return digest;
+    },
+  );
+  if (script.includes("__PLAN_SHA256(") || script.length > 32000)
+    throw Error("Invalid or oversized planning hash substitution.");
+  return { ...check, script };
 }

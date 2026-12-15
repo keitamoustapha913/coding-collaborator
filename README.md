@@ -528,3 +528,13 @@ Deliberator compares generated scripts with the redactor's output before retaini
 For a first, specific verifier correction, Luna at medium effort gets the rejected script, the reviewer's correction, missing checks, acceptance examples, decisions and limits. It can request full context by returning no edits. Ambiguous edit locations also trigger one full-context attempt. A response trying to change permissions or replace the entire check outside the edit protocol is rejected. All changes still need execution and independent review.
 
 Compatible read-only reviews can share identical material in one request. Deliberator compares the combined request with the size of the two individually compacted requests. Pairs above 56,000 bytes must save at least 20%, stay within 80,000 bytes together and fit within 56,000 bytes individually. Each outcome needs its own verdict. Explicit specialist reviews and FINAL run separately.
+
+### Finding evidence before repeating work
+
+When an approved local command suite passes but an extra Node or Python check cannot import an undeclared module, Deliberator can give the verifier one attempt to fix the check. It includes setup excerpts from current, reviewed prerequisites and marks matching runner configurations. The verifier still needs to run the corrected check under the existing permissions. Missing declared tools, denied access and repeated import failures follow the usual setup process.
+
+Reviewers see excerpts from up to 16 current prerequisites within a 12,000-character output budget. Long excerpts show both ends. Naming requirements in a missing observation, for example “Compare R-001 through R-004”, can bring up to 32,000 characters into review, with at most 16,000 per named result. A second specialist look requires additional evidence after the first specialist review. Omitted values remain unknown. A previous result cannot replace a required fresh observation.
+
+For a comparison with the original project, an extra Node or Python check can use `__PLAN_SHA256(exact/path)__` inside a string. Deliberator fills in the fingerprint recorded for that path during planning. Unknown paths fail before execution.
+
+Corrections involving original files, recorded evidence or several interacting browser views can go straight to the verifier with sources. A precise gap confined to an extra check can skip a duplicate opinion on the unchanged shared command. Disputes about the shared result still receive specialist review. The corrected check must pass independent review, and FINAL still runs separately.

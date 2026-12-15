@@ -5886,3 +5886,216 @@ test("a focused verification correction runs the amended script without another 
   assert.equal(p.status, "complete", p.tasks[0].finding);
   assert.deepEqual([requests, reviews], [2, 2]);
 });
+
+test("an isolated supplemental import failure retries once with approved setup and fresh review", async (t) => {
+  const { s, prepare, assignments, opts, ask, root } = setup(t, 1);
+  writeFileSync(join(root, "runner.js"), "console.log('normal')");
+  Object.assign(assignments[0], {
+    writes: [],
+    reads: ["runner.js"],
+    tools: ["cmd:node"],
+  });
+  const p = await prepare();
+  delete p.baseline;
+  p.status = "running";
+  for (const x of p.tasks) {
+    x.tools = ["cmd:node"];
+    x.suite = {
+      isolated: true,
+      check: {
+        runtime: "command",
+        script: JSON.stringify([
+          { argv: ["node", "runner.js"], stdout: "normal\n" },
+        ]),
+      },
+    };
+  }
+  const first = p.tasks[0];
+  first.acceptance!.procedure = sampleProcedure;
+  let calls = 0,
+    reviews = 0;
+  const bad = "require('missing_local_fixture_module')";
+  await run(s, p, {
+    ...opts,
+    ask: async (role, c: any, signal) => {
+      if (role === "verifier" && c.task.id === first.id) {
+        if (!calls++) return { runtime: "node", permissions: [], script: bad };
+        assert.equal(c.repairTemplate.script, bad);
+        assert.ok(c.sources.length);
+        return { edits: [{ before: bad, after: "require('./runner.js')" }] };
+      }
+      if (role === "reviewer" && c.task.id === first.id) {
+        reviews++;
+        assert.match(c.observation.output, /normal[\s\S]*normal/);
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete", first.finding);
+  assert.deepEqual([calls, reviews], [2, 1]);
+  assert.match(p.evidence[0].diagnosis!, /runner/);
+  const { runnerRetry, procedureHints } =
+    await import("./delivery/procedures.ts");
+  const failure = "ModuleNotFoundError: No module named 'unknown'";
+  const py = {
+    ...first,
+    supplement: { runtime: "python" as const, script: "import unknown" },
+    failures: 0,
+  };
+  assert.ok(runnerRetry(py, failure));
+  assert.equal(runnerRetry({ ...py, failures: 1 }, failure), undefined);
+  assert.equal(
+    runnerRetry({ ...py, tools: ["py:unknown"] }, failure),
+    undefined,
+  );
+  assert.equal(
+    runnerRetry({ ...py, readiness: undefined }, failure),
+    undefined,
+  );
+  assert.equal(procedureHints(root, p, p.tasks[1])?.[0].matchingRunner, true);
+});
+
+test("review expands named ranges from missing observations without repeating checks", async (t) => {
+  const { s, prepare, opts, ask } = setup(t, 4);
+  const p = await prepare();
+  p.status = "running";
+  let checks = 0,
+    reviews = 0;
+  await run(s, p, {
+    ...opts,
+    verify: async () => ({
+      ...(await pass()),
+      output: String(++checks) + "z".repeat(checks <= 2 ? 11000 : 4000) + "end",
+    }),
+    ask: async (role, c: any, signal) => {
+      if (role === "reviewer" && c.task.id === "FINAL") {
+        const rows = c.task.linkedEvidence;
+        assert.equal(rows.length, 4);
+        if (!reviews++) {
+          assert.ok(
+            rows.every((r: any) => r.truncated && r.output.endsWith("end")),
+          );
+          return {
+            approved: false,
+            failure: "evidence",
+            reason: "Need complete values",
+            correction: "Read the omitted values",
+            missingChecks: [
+              { key: "change", observe: "Inspect R-001 through R-004" },
+            ],
+          };
+        }
+        assert.ok(c.specialistReview);
+        assert.ok(
+          rows.every(
+            (r: any) =>
+              !r.truncated &&
+              r.output.length === (Number(r.output[0]) <= 2 ? 11004 : 4004),
+          ),
+        );
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete", p.tasks.at(-1)?.finding);
+  assert.deepEqual([reviews, checks], [2, 5]);
+});
+
+test("a missing supplemental observation goes directly to full sources when the original evidence is needed", async (t) => {
+  const { s, prepare, opts, ask } = setup(t, 2);
+  const p = await prepare();
+  p.status = "running";
+  delete p.baseline;
+  for (const x of p.tasks) {
+    x.stage = "verify";
+    x.tools = ["cmd:node"];
+    x.suite = {
+      isolated: true,
+      check: {
+        runtime: "command",
+        script: JSON.stringify([{ argv: ["node", "check.js"], stdout: "ok" }]),
+      },
+    };
+  }
+  p.tasks[1].acceptance!.procedure = sampleProcedure;
+  let reviews = 0,
+    scripts = 0,
+    final = 0;
+  await run(s, p, {
+    ...opts,
+    verify: async (_, check) => ({
+      ...(await pass()),
+      output: check.runtime === "command" ? "ok" : check.script,
+    }),
+    ask: async (role, c: any, signal) => {
+      if (role === "verifier" && c.task.id === "R-002") {
+        if (!scripts++)
+          return {
+            runtime: "node",
+            permissions: [],
+            script: "console.log('first')",
+          };
+        assert.ok(c.sources);
+        assert.equal(c.focusedRepair, undefined);
+        return { edits: [{ before: "'first'", after: "'second'" }] };
+      }
+      if (role === "reviewer" && c.task.id === "R-002") {
+        if (!reviews) assert.ok(c.observation.reuse);
+        else assert.equal(c.observation.reuse, undefined);
+        assert.ok(!c.specialistReview);
+        if (!reviews++)
+          return {
+            approved: false,
+            reason: "The supplemental observation is missing",
+            failure: "evidence",
+            correction: "Compare original sources",
+            missingChecks: [
+              { key: "change", observe: "Compare against original evidence" },
+            ],
+          };
+        assert.match(c.observation.output, /second/);
+      }
+      if (role === "reviewer" && c.task.id === "FINAL") {
+        final++;
+        assert.equal(c.observation.reuse, undefined);
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete", p.tasks[1].finding);
+  assert.deepEqual([reviews, scripts, final], [2, 2, 1]);
+});
+
+test("supplemental hash references resolve only to recorded planning fingerprints", async () => {
+  const { bindPlanningHashes } = await import("./delivery/procedures.ts");
+  const path = "src/view.ts",
+    digest = "abcdef12".repeat(8);
+  const check = {
+    runtime: "python" as const,
+    script: "expected='__PLAN_SHA256(src/view.ts)__'",
+  };
+  assert.equal(
+    bindPlanningHashes(check, [{ path, digest }]).script,
+    "expected='" + digest + "'",
+  );
+  assert.throws(
+    () => bindPlanningHashes(check, [{ path: "view.ts", digest }]),
+    /exact path/,
+  );
+  assert.throws(
+    () => bindPlanningHashes(check, [{ path, digest: "bad" }]),
+    /exact path/,
+  );
+  assert.throws(
+    () =>
+      bindPlanningHashes({ ...check, runtime: "command" }, [{ path, digest }]),
+    /supplement/,
+  );
+  assert.throws(
+    () =>
+      bindPlanningHashes({ ...check, script: check.script.repeat(600) }, [
+        { path, digest },
+      ]),
+    /oversized/,
+  );
+});

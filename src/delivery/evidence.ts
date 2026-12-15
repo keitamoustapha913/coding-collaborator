@@ -5,25 +5,58 @@ import { redact } from "./services.ts";
 
 // Build a read-only view over the existing audit log. Neither the manager
 // nor a reviewer can promote one task's observation to another's verdict.
-export function linkedEvidence(root: string, p: Project, t: Task) {
+export function linkedEvidence(
+  root: string,
+  p: Project,
+  t: Task,
+  request = "",
+) {
   const byId = new Map(p.tasks.map((x) => [x.id, x]));
   const ids = new Set(t.depends);
   for (const id of ids)
     for (const parent of byId.get(id)?.depends ?? []) ids.add(parent);
   const latest = new Map<string, Project["evidence"][number]>();
   for (const e of p.evidence) if (ids.has(e.id)) latest.set(e.id, e);
-  const requested = new Set(
-    [t.finding, t.action, t.expected].join(" ").match(/\b(?:R|REQ|P)-\d+\b/g),
+  const references = (value: string) => {
+    const text = value.toUpperCase();
+    const found = new Set(text.match(/\b(?:R|REQ|P)-\d+\b/g));
+    for (const [, prefix, first, last] of text.matchAll(
+      /\b(R|REQ|P)-(\d+)\s*(?:through|to|–|-)\s*\1-(\d+)\b/gi,
+    ))
+      for (const id of ids)
+        if (
+          id.startsWith(prefix + "-") &&
+          Number(id.split("-")[1]) >= Number(first) &&
+          Number(id.split("-")[1]) <= Number(last)
+        )
+          found.add(id);
+    return found;
+  };
+  const named = references(request);
+  const requested = references(
+    [
+      t.finding,
+      t.action,
+      t.expected,
+      t.instructions,
+      t.acceptance?.procedure?.supplement,
+    ].join(" "),
   );
   const services = p.tasks.flatMap(
     (x) => x.readiness?.services ?? x.services ?? [],
   );
   const entries = [];
   const seen = new Map<string, string>();
-  let remaining = 12000,
-    setupBudget = 2400;
+  let setupBudget = 2400;
   const order = (id: string) =>
-    requested.has(id) ? 0 : latest.get(id)?.check.runtime === "command" ? 2 : 1;
+    named.has(id)
+      ? -1
+      : requested.has(id)
+        ? 0
+        : latest.get(id)?.check.runtime === "command"
+          ? 2
+          : 1;
+  const candidates = [];
   for (const id of [...ids].sort((a, b) => order(a) - order(b))) {
     const x = byId.get(id),
       e = latest.get(id);
@@ -45,6 +78,28 @@ export function linkedEvidence(root: string, p: Project, t: Task) {
       e.snapshot !== signature(root, watched(x))
     )
       continue;
+    candidates.push(e);
+    if (candidates.length === 16) break;
+  }
+  // Reserve space for every valid prerequisite, including late steps.
+  // An explicit review request gives named observations first use of the
+  // larger budget without starving other named requirements.
+  const targets = candidates.filter((e) => named.has(e.id)).length;
+  let remaining = targets ? 32000 : 12000;
+  // Spend small named records first so their unused shares also reach
+  // larger records that happen to be earlier in dependency order.
+  candidates.sort((a, b) =>
+    named.has(a.id) && named.has(b.id)
+      ? a.observation.output.length - b.observation.output.length
+      : 0,
+  );
+  for (const [index, e] of candidates.entries()) {
+    if (targets && index === targets)
+      remaining = Math.min(
+        remaining,
+        Math.floor((12000 * (candidates.length - targets)) / candidates.length),
+      );
+    const id = e.id;
     // Send only recorded execution metadata. Expand the actual check on a
     // named request; never substitute a current plan for a historical run.
     const tools = e.tools?.filter((tool) =>
@@ -52,7 +107,7 @@ export function linkedEvidence(root: string, p: Project, t: Task) {
     );
     let setup: string | undefined;
     if (
-      requested.has(id) &&
+      (requested.has(id) || named.has(id)) &&
       setupBudget > 0 &&
       ["node", "python", "command"].includes(e.check.runtime)
     ) {
@@ -79,14 +134,25 @@ export function linkedEvidence(root: string, p: Project, t: Task) {
     const other = seen.get(output);
     if (other) entries.push({ ...source, sameOutputAs: other });
     else {
-      const limit = Math.min(remaining, requested.has(id) ? 8000 : 4000);
+      const count = (index < targets ? targets : candidates.length) - index;
+      const limit = Math.min(
+        Math.floor(remaining / count),
+        named.has(id) ? 16000 : requested.has(id) ? 8000 : 4000,
+      );
       if (limit < 1) break;
       const truncated = output.length > limit;
-      entries.push({ ...source, output: output.slice(0, limit), truncated });
+      const marker = "\n[...truncated...]\n";
+      const head = Math.floor(limit / 2);
+      const excerpt =
+        truncated && limit > marker.length * 2
+          ? output.slice(0, head) +
+            marker +
+            output.slice(-(limit - head - marker.length))
+          : output.slice(0, limit);
+      entries.push({ ...source, output: excerpt, truncated });
       if (!truncated) seen.set(output, id);
       remaining -= Math.min(output.length, limit);
     }
-    if (entries.length >= 16) break;
   }
   return entries.length ? entries : undefined;
 }

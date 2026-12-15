@@ -5,6 +5,9 @@ import {
   repairTemplate,
   patchProcedure,
   procedureHints,
+  runnerRetry,
+  bindPlanningHashes,
+  needsRepairContext,
   rememberSupplement,
   reusableSupplement,
 } from "./procedures.ts";
@@ -512,7 +515,17 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         stage === "review" ||
         stage === "manager" ||
         (stage === "verify" && t.verificationIssue)
-          ? linkedEvidence(root, p, t)
+          ? linkedEvidence(
+              root,
+              p,
+              t,
+              t.verificationIssue === "evidence"
+                ? [
+                    lastReview?.diagnosis ?? t.finding,
+                    ...(lastReview?.missingChecks ?? []).map((g) => g.observe),
+                  ].join(" ")
+                : "",
+            )
           : undefined,
       verificationIssue: t.verificationIssue,
       partialEvidence: partialEvidence(root, p, t, start),
@@ -1265,14 +1278,23 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           if (saved)
             label("Replaying reviewed supplemental procedure on current files");
           const template = saved ? undefined : repairTemplate(p, t, start);
-          const fullRequest = () =>
-            call("verifier", {
-              task: input(),
+          let planningHashes: Parameters<typeof bindPlanningHashes>[1];
+          const fullRequest = () => {
+            const task = input();
+            if (
+              task.preEdit &&
+              "planningHashes" in task.preEdit &&
+              Array.isArray(task.preEdit.planningHashes)
+            )
+              planningHashes = task.preEdit.planningHashes;
+            return call("verifier", {
+              task,
               sources: packet(root, scope(p, t), 120000),
               supplementFor: checkScript,
-              procedureHints: template ? undefined : procedureHints(root, p, t),
+              procedureHints: procedureHints(root, p, t),
               repairTemplate: template,
             });
+          };
           let extra: Check;
           if (saved) extra = saved;
           else if (template) {
@@ -1282,6 +1304,10 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             // existing check alone. Never infer missing app interfaces.
             if (
               last.directFix &&
+              !needsRepairContext(
+                last.diagnosis ?? t.finding ?? "",
+                last.missingChecks,
+              ) &&
               !t.escalations &&
               t.failures === 1 &&
               !direct &&
@@ -1343,6 +1369,14 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             }
           } else extra = await fullRequest();
           if (!fresh()) return;
+          if (!saved) {
+            try {
+              extra = bindPlanningHashes(extra, planningHashes);
+            } catch (error) {
+              classifyFailure(t, "verification", String(error));
+              return;
+            }
+          }
           const declared =
             extra?.runtime === "command" ||
             (extra?.runtime === "node" &&
@@ -1465,6 +1499,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         }
         let observed: Observation;
         let repairKey: string | undefined;
+        let setupRetry: string | undefined;
         try {
           const local = replay
             ? await playWalk(replay, t.readiness, stop)
@@ -1557,6 +1592,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                   t.readiness!.access,
                   t.tools,
                 );
+            if (repairKey && !part.ok && part.exit === null)
+              setupRetry = runnerRetry(t, part.output);
             observed = {
               ...part,
               ok: part.ok && part.exit === 0 && !!part.output.trim(),
@@ -1763,7 +1800,14 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             t.expected +
             "\nObserved: " +
             (observed.output || "No evidence, exit " + observed.exit);
-          if (inventory) route(t, "verify", issue);
+          if (setupRetry) {
+            const diagnosis = redact(setupRetry, t.services ?? []);
+            p.evidence.at(-1)!.diagnosis = diagnosis;
+            classifyFailure(t, "verification", diagnosis);
+            label(
+              "Retrying the supplemental check with the approved runner setup",
+            );
+          } else if (inventory) route(t, "verify", issue);
           else if (
             observed.exit === 124 &&
             !t.failures &&
@@ -2204,82 +2248,93 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         // Asking for an identical rerun cannot clarify which stage owns a check.
         // If a requested prerequisite was clipped, bring its actual output
         // forward for independent review before requesting another execution.
-        const specificGap =
-          t.origin === "integration" &&
-          result.approved === false &&
-          result.failure === "evidence" &&
-          !uncertain(result) &&
-          Array.isArray(result.missingChecks) &&
-          result.missingChecks.some(
-            (g: any) =>
-              keys.includes(g?.key) &&
-              typeof g.observe === "string" &&
-              g.observe.trim(),
-          );
-        const requestedEvidence =
-          result.approved === false && result.failure === "evidence"
-            ? linkedEvidence(root, p, {
-                ...t,
-                finding: [result.reason, result.correction].join(" "),
-              })
-            : undefined;
-        const expanded = requestedEvidence?.some((e) => {
-          const old = reviewInput.task.linkedEvidence?.find(
-            (x) => x.id === e.id,
-          );
-          return (
-            "output" in e &&
-            (!old ||
-              ("output" in old && e.output.length > old.output.length) ||
-              (!specificGap && e.setup && !old.setup))
-          );
-        });
-        const disputed =
-          incremental &&
-          !result.approved &&
-          (reviewInput.comparison?.identicalFiles ||
-            ["verification", "evidence"].includes(result.failure));
-        if (
-          expanded ||
-          (!!t.observation.reuse &&
+        let records = reviewInput.task.linkedEvidence;
+        const requests: string[] = [];
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const gaps = Array.isArray(result.missingChecks)
+            ? result.missingChecks.filter(
+                (g: any) =>
+                  keys.includes(g?.key) &&
+                  typeof g.observe === "string" &&
+                  g.observe.trim(),
+              )
+            : [];
+          const issue = [
+            result.reason,
+            result.correction,
+            ...gaps.map((g: any) => g.observe),
+          ].join(" ");
+          const rejected =
+            result.approved === false && result.failure === "evidence";
+          if (rejected) requests.push(issue);
+          const requestedEvidence =
+            rejected && /\b(?:R|REQ|P)-\d+\b/i.test(issue)
+              ? linkedEvidence(root, p, t, requests.join(" "))
+              : undefined;
+          const expanded = requestedEvidence?.some((e) => {
+            const old = records?.find((x) => x.id === e.id);
+            return (
+              "output" in e &&
+              (!old ||
+                ("output" in old && e.output.length > old.output.length) ||
+                (e.setup &&
+                  !old.setup &&
+                  /setup|runner|procedure|script|environment/i.test(issue)))
+            );
+          });
+          if (attempt && !expanded) break;
+          // An explicit gap confined to the extra script does not dispute
+          // the shared command. The corrected result still needs review.
+          const extraOnly =
+            rejected &&
+            t.origin === "planned" &&
+            t.supplement &&
+            !uncertain(result) &&
+            gaps.length &&
+            /supplement(?:al)?|extra check/i.test(issue) &&
+            !/shared|reuse|replay|suite|command/i.test(issue);
+          const disputed =
+            incremental &&
             !result.approved &&
-            ["evidence", "verification"].includes(result.failure)) ||
-          disputed ||
-          (proof &&
-            (!result.approved ||
-              uncertain(result) ||
-              missingCoverage(result))) ||
-          (uncertain(result) &&
-            (incremental || !specialistReview(reviewInput.task)))
-        ) {
-          label(
-            "Independent specialist review requested" +
-              (proof
-                ? " · " +
-                  redact(
-                    result.reason?.slice(0, 240) || "Incomplete evidence",
-                    t.services ?? [],
-                  )
-                : ""),
-          );
-          result = await ask(
-            "reviewer",
-            {
-              ...reviewInput,
-              ...(expanded
-                ? {
-                    task: {
-                      ...reviewInput.task,
-                      linkedEvidence: requestedEvidence,
-                    },
-                  }
-                : {}),
-              specialistReview: true,
-              openIssue: result.reason,
-            },
-            stop,
-          );
-          if (!fresh()) return;
+            (reviewInput.comparison?.identicalFiles ||
+              ["verification", "evidence"].includes(result.failure));
+          if (
+            expanded ||
+            (!!t.observation.reuse &&
+              !extraOnly &&
+              !result.approved &&
+              ["evidence", "verification"].includes(result.failure)) ||
+            disputed ||
+            (proof &&
+              (!result.approved ||
+                uncertain(result) ||
+                missingCoverage(result))) ||
+            (uncertain(result) &&
+              (incremental || !specialistReview(reviewInput.task)))
+          ) {
+            label(
+              "Independent specialist review requested" +
+                (proof
+                  ? " · " +
+                    redact(
+                      result.reason?.slice(0, 240) || "Incomplete evidence",
+                      t.services ?? [],
+                    )
+                  : ""),
+            );
+            if (expanded) records = requestedEvidence;
+            result = await ask(
+              "reviewer",
+              {
+                ...reviewInput,
+                task: { ...reviewInput.task, linkedEvidence: records },
+                specialistReview: true,
+                openIssue: expanded ? issue.trim() : result.reason,
+              },
+              stop,
+            );
+            if (!fresh()) return;
+          } else break;
         }
         if (staleReuse()) return;
         // A newly disputed interpretation of an unchanged, approved result

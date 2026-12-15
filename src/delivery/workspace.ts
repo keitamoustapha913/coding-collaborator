@@ -17,6 +17,7 @@ export const hash = (s: string | Buffer) =>
   createHash("sha256").update(s).digest("hex");
 export type Edit = { path: string; before: string; after: string };
 export type Check = {
+  caseIds?: string[];
   runtime: "inventory" | "command" | "node" | "python" | "codex" | "manual";
   script: string;
   permissions?: Permission[];

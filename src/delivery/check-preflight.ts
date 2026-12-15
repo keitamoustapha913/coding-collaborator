@@ -1,3 +1,4 @@
+import { splitCases } from "./isolated.ts";
 import { Script } from "node:vm";
 import { execute } from "./environment.ts";
 import type { Check } from "./workspace.ts";
@@ -114,7 +115,15 @@ export async function preflight(
 ) {
   const procedure = requireSetup ? t.acceptance?.procedure : undefined;
   const calls = procedure?.setupCalls ?? [];
-  const problem = await scriptProblem(root, check, t, signal, calls);
+  async function inspect(input: Check) {
+    const cases = splitCases(input);
+    if (!cases) return scriptProblem(root, input, t, signal, calls);
+    for (const part of cases) {
+      const issue = await scriptProblem(root, part.check, t, signal, calls);
+      if (issue) return "Case " + part.id + ": " + issue;
+    }
+  }
+  const problem = await inspect(check);
   if (!problem) return check;
   if (!unchangedScript(project, check.script))
     throw Error("Generated check requires redaction before repair.");
@@ -135,7 +144,7 @@ export async function preflight(
   if (!result || Object.keys(result).some((key) => key !== "edits"))
     throw Error("Only exact script edits are permitted.");
   const fixed = patchProcedure(check, result.edits);
-  const remaining = await scriptProblem(root, fixed, t, signal, calls);
+  const remaining = await inspect(fixed);
   if (remaining) throw Error(remaining);
   return fixed;
 }

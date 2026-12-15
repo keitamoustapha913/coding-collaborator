@@ -479,6 +479,7 @@ async function runCheck(
   originalRoot?: string,
   scratch?: string,
 ): Promise<Observation> {
+  if (check.caseIds) throw Error("Run independent cases separately.");
   if (
     check.runtime === "inventory" ||
     check.runtime === "codex" ||

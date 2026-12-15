@@ -3,7 +3,7 @@ import type { Task, Project } from "./graph.ts";
 import { hash, signature } from "./workspace.ts";
 import { watched } from "./graph.ts";
 import { nativeCheck } from "./environment.ts";
-import { currentReuse, localSuite } from "./suite-runner.ts";
+import { currentReuse, localSuite, localSuitePlan } from "./suite-runner.ts";
 import { redact } from "./services.ts";
 
 export type Procedure = {
@@ -699,4 +699,57 @@ export function finalComponents(root: string, p: Project, t: Task) {
     });
   }
   return result;
+}
+
+// Select candidates before approval. A candidate still needs a reviewed,
+// unchanged script and matching effective access at execution time.
+export function selectReplays(tasks: Task[]) {
+  const final = tasks.find((t) => t.origin === "integration");
+  const proc = final?.acceptance?.procedure;
+  if (
+    !final?.suite?.isolated ||
+    !proc?.supplement ||
+    proc.repeatFrom ||
+    !localSuitePlan(final)
+  )
+    return;
+  const ids = proc.repeatCases?.filter((id) => {
+    const x = tasks.find((t) => t.id === id);
+    if (
+      !x ||
+      x.origin !== "planned" ||
+      !final.depends.includes(id) ||
+      x.services?.length ||
+      x.runnerSettings?.length ||
+      x.manualBrowser ||
+      !x.permissions?.includes("workspace-write") ||
+      x.permissions.some(
+        (k) =>
+          !["workspace-write", "local-server"].includes(k) ||
+          !final.permissions?.includes(k),
+      ) ||
+      !x.tools?.some((k) =>
+        ["node", "python", "cmd:node", "cmd:python3"].includes(k),
+      ) ||
+      x.tools.some(
+        (k) =>
+          !final.tools?.includes(k) ||
+          k === "inventory" ||
+          k === "browser" ||
+          k.startsWith("env:") ||
+          k.startsWith("mcp:"),
+      )
+    )
+      return false;
+    return x.suite
+      ? !!(
+          x.suite.isolated &&
+          x.acceptance?.procedure?.supplement &&
+          includesPrimary(final, x)
+        )
+      : !!x.acceptance?.procedure?.setupCalls?.length &&
+          !x.permissions.includes("local-server");
+  });
+  if (ids?.length)
+    proc.replayScripts = [...new Set([...(proc.replayScripts ?? []), ...ids])];
 }

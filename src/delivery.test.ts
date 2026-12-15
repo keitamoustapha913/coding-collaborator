@@ -7155,3 +7155,249 @@ test("failed fresh FINAL component cannot pass using earlier evidence or run a d
   );
   assert.equal(p.evidence.at(-1)?.observation.ok, false);
 });
+
+test("independent cases use fresh temporary data and retry only matching successful siblings", async (t) => {
+  const { root, opts, prepare } = setup(t, 1);
+  const { packCases, splitCases, isolatedRunner } =
+    await import("./delivery/isolated.ts");
+  const { preflight } = await import("./delivery/check-preflight.ts");
+  const { execute, environment } = await import("./delivery/environment.ts");
+  const p = await prepare();
+  const { access } = await environment(root, opts.signal).inspect(["node"], {
+    permissions: ["workspace-write"],
+    approvedPermissions: ["workspace-write"],
+  });
+  const shared = {
+    runtime: "node" as const,
+    permissions: ["workspace-write" as const],
+    script: `const fs=require('node:fs');const file=process.env.TMPDIR+'/db';fs.writeFileSync(file,'empty',{flag:'wx'});`,
+  };
+  const rows = [
+    { id: "first", body: "const result=1; console.log(result)" },
+    {
+      id: "second",
+      body: "const result=2; console.log(result);process.exit(1)",
+    },
+  ];
+  const script = packCases(shared, rows);
+  assert.throws(
+    () =>
+      splitCases({
+        ...script,
+        script: script.script.replace("CASE__ first", "CASE__ other"),
+      }),
+    /rename/,
+  );
+  assert.throws(
+    () => packCases(shared, rows, ["first", "missing"]),
+    /exact ID/,
+  );
+  await preflight(
+    root,
+    p.tasks[0],
+    script,
+    opts.signal,
+    async () => assert.fail("individually valid declarations"),
+    p,
+  );
+  const run = isolatedRunner();
+  let calls = 0;
+  const exec = (c: import("./delivery/workspace.ts").Check) => {
+    calls++;
+    return execute(root, c, opts.signal, access, ["node"]);
+  };
+  const failed = await run(script, exec, opts.signal, "same");
+  assert.equal(failed.ok, false);
+  assert.equal(failed.exit, 1, failed.output);
+  const repaired = {
+    ...script,
+    script: script.script.replace("process.exit(1)", ""),
+  };
+  const result = await run(repaired, exec, opts.signal, "same");
+  assert.equal(result.ok, true, result.output);
+  assert.match(result.output, /retained/);
+  assert.equal(calls, 3);
+  const final = await run(repaired, exec, opts.signal);
+  assert.equal(final.ok, true, final.output);
+  assert.equal(calls, 5);
+  let count = 0;
+  const simulate = async (c: import("./delivery/workspace.ts").Check) => {
+    count++;
+    return {
+      ok: !c.script.includes("exit"),
+      exit: c.script.includes("exit") ? 1 : 0,
+      output: "value",
+    };
+  };
+  await run(script, simulate, opts.signal, "old");
+  await run(script, simulate, opts.signal, "new");
+  await run(
+    { ...repaired, script: "// changed setup\n" + repaired.script },
+    simulate,
+    opts.signal,
+    "new",
+  );
+  assert.equal(count, 6);
+});
+
+test("original cases persist real successes, discard failed output and request only missing IDs", async (t) => {
+  const { root, opts, prepare, assignments } = setup(t, 1);
+  writeFileSync(join(root, "a.js"), "original");
+  assignments[0].reads = ["a.js"];
+  const p = await prepare();
+  p.status = "running";
+  const x = p.tasks[0],
+    b = p.baseline![x.id];
+  const { packCases } = await import("./delivery/isolated.ts");
+  const { captureBaselines } = await import("./delivery/baseline.ts");
+  const check = {
+    runtime: "command" as const,
+    script: JSON.stringify([{ argv: ["node", "a.js"], stdout: "observed" }]),
+  };
+  x.tools = ["cmd:node"];
+  x.suite = { isolated: true, before: check, check };
+  x.acceptance!.preserve = ["a", "b"].map((action) => ({
+    action,
+    expected: "keep",
+    before: { action, expected: "before" },
+  }));
+  x.acceptance!.procedure = {
+    ...sampleProcedure,
+    originalChecks: ["preserve1", "preserve2"],
+  };
+  const requests: string[][] = [];
+  const first = x.id + ".preserve1",
+    second = x.id + ".preserve2";
+  const agent: Agent = async (_role, data: any) => {
+    const ids = data.originalCases.map((c: any) => c.id);
+    requests.push(ids);
+    if (requests.length === 2)
+      assert.deepEqual(b.originals, { [first]: "real" });
+    return packCases(
+      { runtime: "node", script: "" },
+      ids.map((id: string) => ({
+        id,
+        body: "console.log(" + JSON.stringify(id) + ")",
+      })),
+    );
+  };
+  await captureBaselines(
+    root,
+    p,
+    agent,
+    opts.signal,
+    noop,
+    noop,
+    async (_, step) => {
+      if (step.runtime === "command") return pass();
+      const id = step.script.includes(first) ? first : second;
+      const ok = id === first || requests.length > 1;
+      return {
+        ok,
+        exit: ok ? 0 : 1,
+        output: JSON.stringify({ [id]: ok ? "real" : "invalid" }),
+      };
+    },
+  );
+  assert.deepEqual(requests, [[first, second], [second]]);
+  assert.deepEqual(b.originals, { [first]: "real", [second]: "real" });
+  assert.equal(b.originalIssue, undefined);
+  assert.equal(x.verdict, undefined);
+});
+
+test("planning separates FINAL fields, catches conflicting results and selects only eligible linked scripts", async (t) => {
+  const { prepare } = setup(t, 2);
+  const { acceptanceSchema } = await import("./delivery/agents.ts");
+  const { validateAssignments } = await import("./delivery/browser-plan.ts");
+  const { selectReplays } = await import("./delivery/procedures.ts");
+  const { tasks } = await prepare();
+  const [a, b, f] = tasks;
+  const [planned, final] = (acceptanceSchema([a.id, b.id]) as any).items.anyOf;
+  assert.deepEqual(planned.properties.id.enum, [a.id, b.id]);
+  assert.equal(planned.properties.procedure.properties.checkpoints, undefined);
+  assert.equal(final.properties.procedure.properties.originalChecks, undefined);
+  const suite = (stdout: string) => ({
+    isolated: true,
+    check: {
+      runtime: "command" as const,
+      script: JSON.stringify([{ argv: ["node", "app.js"], stdout }]),
+    },
+  });
+  for (const task of tasks) {
+    task.tools = ["cmd:node"];
+    task.permissions = ["workspace-write"];
+    task.suite = suite("ok");
+    task.acceptance!.procedure = { ...sampleProcedure, supplement: "observe" };
+  }
+  b.suite = suite("different");
+  assert.throws(() => validateAssignments(tasks), /R-001 and R-002/);
+  b.suite = suite("ok");
+  validateAssignments(tasks);
+  b.permissions!.push("external-network");
+  f.acceptance!.procedure!.repeatCases = [a.id, b.id];
+  selectReplays(tasks);
+  assert.deepEqual(f.acceptance!.procedure!.replayScripts, [a.id]);
+  assert.equal(
+    f.approvedPermissions?.includes("workspace-write") ?? false,
+    false,
+  );
+});
+
+test("repair within delivery retains a passing case and still requires independent review", async (t) => {
+  const { s, prepare, assignments, opts, ask, root } = setup(t, 1);
+  const { packCases } = await import("./delivery/isolated.ts");
+  writeFileSync(join(root, "runner.js"), "console.log('normal')");
+  Object.assign(assignments[0], {
+    writes: [],
+    reads: ["runner.js"],
+    tools: ["cmd:node"],
+  });
+  const p = await prepare();
+  delete p.baseline;
+  p.status = "running";
+  for (const x of p.tasks) {
+    x.tools = ["cmd:node"];
+    x.suite = {
+      isolated: true,
+      check: {
+        runtime: "command",
+        script: JSON.stringify([
+          { argv: ["node", "runner.js"], stdout: "normal\n" },
+        ]),
+      },
+    };
+  }
+  const first = p.tasks[0];
+  first.permissions = ["workspace-write"];
+  first.approvedPermissions = ["workspace-write"];
+  first.acceptance!.procedure = sampleProcedure;
+  let proposals = 0,
+    reviews = 0;
+  const bad = "require('missing_local_fixture_module')";
+  await run(s, p, {
+    ...opts,
+    ask: async (role, c: any, signal) => {
+      if (role === "verifier" && c.task.id === first.id) {
+        if (!proposals++) {
+          assert.equal(c.isolateScenarios, true);
+          return packCases({ runtime: "node", permissions: [], script: "" }, [
+            { id: "working", body: "console.log('original reading')" },
+            { id: "broken", body: bad },
+          ]);
+        }
+        assert.deepEqual(c.repairTemplate.caseIds, ["working", "broken"]);
+        return { edits: [{ before: bad, after: "require('./runner.js')" }] };
+      }
+      if (role === "reviewer" && c.task.id === first.id) {
+        reviews++;
+        assert.match(
+          c.observation.output,
+          /working .*retained[\s\S]*original reading[\s\S]*broken[\s\S]*normal/,
+        );
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete", first.finding);
+  assert.deepEqual([proposals, reviews], [2, 1]);
+});

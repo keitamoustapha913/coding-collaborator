@@ -10,7 +10,7 @@ import {
 import type { Task } from "./graph.ts";
 import { nativeCheck } from "./environment.ts";
 
-export function localSuite(t: Task) {
+export function localSuitePlan(t: Task) {
   return (
     !!t.suite &&
     !t.manualBrowser &&
@@ -20,15 +20,20 @@ export function localSuite(t: Task) {
     !t.services?.some(
       (s) => s.remote || s.credentials.length || s.settings.length,
     ) &&
-    (t.permissions ?? []).every(
-      (x) => x !== "external-network" && t.approvedPermissions?.includes(x),
-    )
+    !t.permissions?.includes("external-network")
+  );
+}
+
+export function localSuite(t: Task) {
+  return (
+    localSuitePlan(t) &&
+    (t.permissions ?? []).every((k) => t.approvedPermissions?.includes(k))
   );
 }
 
 // Avoid hashing large trees for an optional optimization. Untracked project
 // sources matter too, since two tasks can watch different parts of the app.
-function fingerprint(root: string) {
+export function fingerprint(root: string) {
   try {
     const paths = files(root);
     if (paths.length > 2000) return;

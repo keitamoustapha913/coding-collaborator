@@ -1,0 +1,119 @@
+import { hash, type Check, type Observation } from "./workspace.ts";
+
+// Keep a single editable source for literal repairs. The controller creates
+// the separators and checks their identity again after every repair.
+const token = "__DELIBERATOR_CASE__";
+export function packCases(
+  check: Check,
+  rows: { id: string; body: string }[],
+  expected?: string[],
+) {
+  if (
+    !Array.isArray(rows) ||
+    !rows.length ||
+    rows.length > (expected?.length ?? 12) ||
+    !["node", "python"].includes(check.runtime) ||
+    typeof check.script !== "string" ||
+    check.script.includes(token)
+  )
+    throw Error(
+      "Provide independent Python or Node cases with a common setup.",
+    );
+  const ids = rows.map((r) => r.id);
+  if (
+    new Set(ids).size !== ids.length ||
+    rows.some(
+      (r) =>
+        typeof r.id !== "string" ||
+        !/^[-.a-zA-Z0-9_]{1,100}$/.test(r.id) ||
+        !r.body?.trim() ||
+        r.body.includes(token),
+    ) ||
+    (expected &&
+      (ids.length !== expected.length ||
+        expected.some((id) => !ids.includes(id))))
+  )
+    throw Error(
+      "Supply every independent case once with an exact ID and nonempty body.",
+    );
+  const comment = check.runtime === "python" ? "#" : "//";
+  const script =
+    check.script +
+    rows
+      .map((r) => "\n" + comment + " " + token + " " + r.id + "\n" + r.body)
+      .join("");
+  if (script.length > 32000)
+    throw Error("Keep the shared setup and cases within 32000 characters.");
+  return { ...check, script, caseIds: ids };
+}
+export function splitCases(check: Check) {
+  const { caseIds, ...base } = check;
+  if (!caseIds) return;
+  const pieces = check.script.split(
+    /\n(?:#|\/\/) __DELIBERATOR_CASE__ ([-.a-zA-Z0-9_]+)\n/,
+  );
+  if (
+    !caseIds.length ||
+    pieces.length !== 1 + caseIds.length * 2 ||
+    pieces.some((x) => x.includes(token))
+  )
+    throw Error("Keep all independent case boundaries intact.");
+  return caseIds.map((id, i) => {
+    const body = pieces[2 * i + 2];
+    if (pieces[2 * i + 1] !== id || !body.trim())
+      throw Error("Do not remove, reorder or rename an independent case.");
+    return { id, check: { ...base, script: pieces[0] + "\n" + body } };
+  });
+}
+
+// Cache only successful siblings of a failed check for a single task in
+// this run. A change to common setup invalidates every case. FINAL always
+// receives a fresh executor without a cache key.
+export function isolatedRunner() {
+  const pending = new Map<string, Map<string, string>>();
+  return async (
+    script: Check,
+    run: (part: Check) => Promise<Observation>,
+    signal: AbortSignal,
+    key?: string,
+  ): Promise<Observation> => {
+    const cases = splitCases(script);
+    if (!cases) return run(script);
+    const previous = key ? pending.get(key) : undefined;
+    if (key) pending.delete(key);
+    const successes = new Map<string, string>(),
+      logs: string[] = [];
+    let failed: Observation | undefined;
+    for (const { id, check } of cases) {
+      signal.throwIfAborted();
+      const stamp = hash(JSON.stringify([id, check]));
+      const saved = previous?.get(stamp);
+      const o = saved ? { ok: true, exit: 0, output: saved } : await run(check);
+      signal.throwIfAborted();
+      const ok = o.ok && o.exit === 0 && !!o.output.trim();
+      if (ok) successes.set(stamp, o.output);
+      else failed ??= o;
+      logs.push(
+        "Case " +
+          id +
+          (saved
+            ? " (retained from the same revision)"
+            : ok
+              ? ""
+              : " (failed)") +
+          "\n" +
+          o.output,
+      );
+    }
+    const output = logs.join("\n");
+    if (Buffer.byteLength(output) > 65536)
+      return {
+        ok: false,
+        exit: 1,
+        output:
+          "Combined observations exceed the capture limit. Report compact per-case observations and preserve errors. Rerun all checks.",
+      };
+    if (key && failed && successes.size) pending.set(key, successes);
+    return { ok: !failed, exit: failed ? failed.exit : 0, output };
+  };
+}

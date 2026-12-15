@@ -194,7 +194,7 @@ export async function captureBaselines(
     // grouped observations pending. Recheck permissions before resuming.
     const resumeOriginal =
       b?.status === "observed" &&
-      !b.originals &&
+      originalCases(t).some((c) => !b.originals?.[c.id]) &&
       !b.originalIssue &&
       t.suite?.before &&
       t.acceptance?.procedure?.originalChecks?.length &&
@@ -206,6 +206,10 @@ export async function captureBaselines(
     )
       continue;
     signal.throwIfAborted();
+    if (b.status === "pending") {
+      delete b.originals;
+      delete b.originalIssue;
+    }
     const preserve = t.acceptance!.preserve.flatMap((e) =>
       e.before === null ? [] : [e.before ?? e],
     );

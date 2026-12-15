@@ -1,3 +1,5 @@
+import { selectReplays } from "./procedures.ts";
+import { validateAssignments } from "./browser-plan.ts";
 import { capabilities, environmentPlan, setupGaps } from "./records.ts";
 import { attachWalks, eligible } from "./walkthrough.ts";
 import { featureMemory, featureHints, featureReport } from "../features.ts";
@@ -766,6 +768,7 @@ export async function plan(
         spec.items,
       );
       sharePreservation(tasks);
+      validateAssignments(tasks);
       bindVerification(tasks);
       const inspectTask = async (t: Task) => {
         t.readiness = await manager.inspect(t.tools!, {
@@ -970,6 +973,7 @@ export async function plan(
           for (const t of tasks) delete t.replacements;
           applyCases(tasks, regressions, review.superseded);
           linkFinalCases(tasks);
+          selectReplays(tasks);
           for (const task of tasks) delete task.walk;
           if (environmentInfo.preview && review.walks)
             attachWalks(

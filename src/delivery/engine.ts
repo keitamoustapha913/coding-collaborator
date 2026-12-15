@@ -19,7 +19,13 @@ import {
 import { confirmedCases } from "./regressions.ts";
 import { audit } from "./inventory.ts";
 import { linkedEvidence, partialEvidence } from "./evidence.ts";
-import { currentReuse, suiteRunner } from "./suite-runner.ts";
+import { isolatedRunner } from "./isolated.ts";
+import {
+  fingerprint,
+  localSuite,
+  currentReuse,
+  suiteRunner,
+} from "./suite-runner.ts";
 import { playWalk, eligible, compactWalk } from "./walkthrough.ts";
 import { fixtureEvidence, recordedActivity } from "./records.ts";
 import { hash as digest } from "./workspace.ts";
@@ -483,6 +489,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
   const stop = AbortSignal.any([signal, local.signal]);
   const manager = environment(root, stop);
   const runSuite = suiteRunner(root, stop);
+  const runCases = isolatedRunner();
   function waitForTools(t: Task, reason: string) {
     t.previous = t.stage;
     t.failedAt = t.stage;
@@ -1437,6 +1444,16 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               task,
               sources: packet(root, scope(p, t), 120000),
               supplementFor: checkScript,
+              isolateScenarios:
+                !template &&
+                t.suite?.isolated &&
+                localSuite(t) &&
+                t.approvedPermissions?.includes("workspace-write") &&
+                t.tools?.some((k) =>
+                  ["node", "python", "cmd:node", "cmd:python3"].includes(k),
+                )
+                  ? true
+                  : undefined,
               freshComponents: components.length
                 ? components.map(({ id }) => ({
                     id,
@@ -1766,15 +1783,22 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             label("Running reviewed component afresh · " + id);
             executedComponents.add(id);
 
-            const part = opts.verify
-              ? await opts.verify(root, check, stop)
-              : await execute(
-                  root,
-                  check,
-                  stop,
-                  source.readiness!.access,
-                  source.tools,
-                );
+            const part = await runCases(
+              check,
+              (c) => {
+                if (!fresh()) throw Error("Verification inputs changed");
+                return opts.verify
+                  ? opts.verify(root, c, stop)
+                  : execute(
+                      root,
+                      c,
+                      stop,
+                      source.readiness!.access,
+                      source.tools,
+                    );
+              },
+              stop,
+            );
             if (!fresh()) return;
             observed = {
               ...part,
@@ -1799,15 +1823,37 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             if (!fresh()) return;
             label("Collecting supplemental observations before review");
             repairKey = repairStamp(p, t, t.supplement);
-            const part = opts.verify
-              ? await opts.verify(root, t.supplement, stop)
-              : await execute(
-                  root,
-                  t.supplement,
-                  stop,
-                  t.readiness!.access,
-                  t.tools,
-                );
+            const state =
+              t.supplement.caseIds &&
+              t.origin === "planned" &&
+              t.suite?.isolated &&
+              localSuite(t)
+                ? fingerprint(root)
+                : undefined;
+            const key = state
+              ? JSON.stringify([
+                  state,
+                  t.id,
+                  version,
+                  start,
+                  primaryKey(t),
+                  t.readiness,
+                  t.approvedPermissions,
+                  t.acceptance,
+                  t.runnerSettings,
+                ])
+              : undefined;
+            const part = await runCases(
+              t.supplement,
+              (c) => {
+                if (!fresh()) throw Error("Verification inputs changed");
+                return opts.verify
+                  ? opts.verify(root, c, stop)
+                  : execute(root, c, stop, t.readiness!.access, t.tools);
+              },
+              stop,
+              key,
+            );
             if (repairKey && !part.ok && part.exit === null)
               setupRetry = runnerRetry(
                 t,

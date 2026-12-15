@@ -425,3 +425,32 @@ export function sharePreservation(tasks: Task[]) {
     }
   }
 }
+
+// An identical isolated invocation in the same post-edit environment
+// cannot promise two different exact results. Before checks may differ.
+export function validateAssignments(tasks: Task[]) {
+  const seen = new Map<string, { id: string; stdout: string; exit: number }>();
+  for (const t of tasks) {
+    if (!t.suite?.isolated) continue;
+    for (const { argv, stdout, exit } of nativeCheck(t.suite.check, t.tools) ??
+      []) {
+      const key = JSON.stringify([
+        argv,
+        [...(t.tools ?? [])].sort(),
+        [...(t.permissions ?? [])].sort(),
+        t.runnerSettings,
+        t.services,
+      ]);
+      const prior = seen.get(key);
+      if (prior && (prior.stdout !== stdout || prior.exit !== exit))
+        throw Error(
+          "Conflicting expected output or exit for the same isolated command on " +
+            prior.id +
+            " and " +
+            t.id +
+            ". Reconcile the post-edit assignments.",
+        );
+      seen.set(key, { id: t.id, stdout, exit });
+    }
+  }
+}

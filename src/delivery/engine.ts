@@ -6,11 +6,14 @@ import {
   sourceKey,
   focusedSources,
   primaryCoverage,
+  isolatedCoverage,
 } from "./review-scope.ts";
 import { customAsgi } from "./asgi.ts";
 import {
   checkDirection,
   guardRepair,
+  RepairConflict,
+  changeStrategy,
   trackIssue,
   type Direction,
 } from "./verification-contract.ts";
@@ -193,6 +196,7 @@ export function classifyFailure(
   keys: string[] = [],
 ) {
   delete t.verificationRepair;
+  delete t.repairStrategy;
   t.verificationIssue =
     kind === "verification" || kind === "evidence" ? kind : undefined;
   if (kind === "environment") {
@@ -208,6 +212,20 @@ export function classifyFailure(
     t.finding = issue;
     const repeated = direction ? trackIssue(t, direction, keys) : undefined;
     t.failures++;
+    // The first finding starts a repair. Two unsuccessful executions
+    // of that repair require a different approach before another try.
+    if (repeated === 3 && direction) {
+      t.repairStrategy = {
+        key: t.verificationAttempts!.at(-1)!,
+        failures: 2,
+        approach:
+          direction.category === "timing" || direction.category === "selector"
+            ? "Inspect the actual state transition and synchronize on its observable result instead of repeating the same locator or timeout."
+            : "Trace the missing result back to its producer. Use an independent observation at that boundary, keeping existing assertions and scope.",
+      };
+      route(t, "verify", issue);
+      return;
+    }
     if (
       (repeated !== undefined
         ? repeated > 3 || (t.verificationAttempts?.length ?? 0) > 5
@@ -762,7 +780,14 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         const previousDirections =
           t.previousDirections?.filter((d) => d.revision === version) ?? [];
         const repeats = repeatedWork(t, rows);
+        const strategy = t.failedAt === "verify" ? t.repairStrategy : undefined;
         let decision = await call("manager", {
+          changeStrategy: strategy?.approach
+            ? {
+                failures: strategy.failures,
+                requiredApproach: strategy.approach,
+              }
+            : undefined,
           repeatedWork: repeats.length ? repeats : undefined,
           previousDirections: previousDirections.length
             ? previousDirections
@@ -844,6 +869,19 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               lastReview.diagnosis,
           );
           return;
+        }
+        if (strategy?.approach && decision.action === "retry") {
+          if (strategy.failures >= 6) {
+            block(
+              t,
+              "Repeated verification strategies exhausted. " + t.finding,
+            );
+            return;
+          }
+          decision = {
+            ...decision,
+            reason: strategy.approach + " " + decision.reason,
+          };
         }
         manage(s, p, t, decision);
         t.previousDirections = [
@@ -1615,6 +1653,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               sources: packet(root, scope(p, t), 120000),
               ...(specialistRepair ? { specialistRepair: true } : {}),
               repairFeedback,
+              requiredApproach: t.repairStrategy?.approach,
               ...(guidanceNeeded ? { guidanceNeeded } : {}),
               supplementFor: checkScript,
               isolateScenarios:
@@ -1651,14 +1690,20 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               edits: Parameters<typeof patchProcedure>[1],
             ) => {
               const updated = patchProcedure(template!, edits);
-              guardRepair(
-                template!,
-                updated,
-                t.verificationRepair?.direction.category === "setup" ||
-                  !!last.setupRepair ||
-                  !!last.runnerRetry,
-                last.observation.failedCases,
-              );
+              try {
+                guardRepair(
+                  template!,
+                  updated,
+                  t.verificationRepair?.direction.category === "setup" ||
+                    !!last.setupRepair ||
+                    !!last.runnerRetry,
+                  last.observation.failedCases,
+                );
+              } catch (error) {
+                if (error instanceof RepairConflict)
+                  changeStrategy(t, error.kind);
+                throw error;
+              }
               if (updated.bindings)
                 await ensureBindings(
                   Object.keys(updated.bindings),
@@ -1763,7 +1808,15 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                   patched = await patch(proposal?.edits);
                   break;
                 } catch (error) {
-                  feedback = proposal?.repairFeedback || String(error);
+                  feedback =
+                    error instanceof RepairConflict
+                      ? error.message
+                      : proposal?.repairFeedback || String(error);
+                  if (
+                    error instanceof RepairConflict &&
+                    (t.repairStrategy?.failures ?? 0) % 2 === 0
+                  )
+                    break;
                 }
               }
               if (!patched) {
@@ -1772,6 +1825,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               }
               extra = patched;
             }
+            delete t.repairStrategy;
           } else extra = await fullRequest();
           if (!fresh()) return;
           if (!saved) {
@@ -2996,7 +3050,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             (!/shared|reuse|replay|suite|command/i.test(issue) ||
               (!!binding &&
                 result.sourceComplete === true &&
-                !!primaryCoverage(keys, gaps, result) &&
+                !!primaryCoverage(t, keys, gaps, result) &&
                 gaps.every(
                   (g: { observe: string }) =>
                     !/shared|reuse|replay|suite|command/i.test(g.observe),
@@ -3144,10 +3198,24 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               });
               if (evidence.sourceReviewKey === binding && binding) {
                 const confirmed = primaryCoverage(
+                  t,
                   keys,
                   evidence.missingChecks,
                   result,
                 );
+                const isolated = isolatedCoverage(
+                  t,
+                  keys,
+                  evidence.missingChecks,
+                  result,
+                );
+                if (isolated)
+                  evidence.isolatedCoverage = Object.fromEntries(
+                    Object.entries(isolated).map(([k, v]) => [
+                      k,
+                      redact(v, t.services ?? []),
+                    ]),
+                  );
                 if (confirmed)
                   evidence.primaryCoverage = Object.fromEntries(
                     Object.entries(confirmed).map(([k, v]) => [
@@ -3209,6 +3277,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         t.stage = "done";
         delete t.verificationIssue;
         delete t.verificationRepair;
+        delete t.repairStrategy;
         delete t.verificationAttempts;
         t.verdict = evidence.review;
         t.regressions = confirmedCases(t, result.regressions);

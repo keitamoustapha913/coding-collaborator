@@ -9588,7 +9588,7 @@ test("separate verification findings get separate repair budgets and reset on re
     assert.equal(x.verificationRepair?.count, n);
     assert.equal(model().model, "gpt-6-luna");
     assert.equal(model().effort, "high");
-    assert.equal(x.stage, n === 4 ? "manager" : "verify");
+    assert.equal(x.stage, n >= 3 ? "manager" : "verify");
   }
   assert.equal(profile("repairAdvice", "{}").model, "gpt-6.3-astra");
   invalidate(p, [x.id], noop);
@@ -9632,7 +9632,7 @@ test("reject unrelated runner changes and passing-case edits while allowing a sc
   assert.doesNotThrow(() => guardRepair(check, changed, true));
   assert.throws(
     () => guardRepair(check, edit("first", "other"), false, ["two"]),
-    /passing isolated/,
+    /passing isolated.*one at original line 4/,
   );
   assert.doesNotThrow(() =>
     guardRepair(check, edit("second", "second.value"), false, ["two"]),
@@ -9728,4 +9728,268 @@ test("FINAL browser-only correction replays the approved backend afresh on both 
       .map((e) => e.components?.[0]?.executed),
     [true, true],
   );
+});
+
+test("original field gate rejects a partial success, recaptures it and checks saved readings on resume", async (t) => {
+  const { root, opts, prepare, assignments } = setup(t, 1);
+  writeFileSync(join(root, "a.js"), "original");
+  assignments[0].reads = ["a.js"];
+  const p = await prepare(),
+    x = p.tasks[0],
+    b = p.baseline![x.id];
+  p.status = "running";
+  const { captureBaselines } = await import("./delivery/baseline.ts");
+  const { baselineGate } = await import("./delivery/original-checks.ts");
+  const { verificationPlan } = await import("./delivery/verification-plan.ts");
+  const { bindOriginalChecks } = await import("./delivery/agents.ts");
+  const { attachExamples } = await import("./delivery/acceptance.ts");
+  const check = {
+    runtime: "command" as const,
+    script: JSON.stringify([{ argv: ["node", "a.js"], stdout: "observed" }]),
+  };
+  x.tools = ["cmd:node"];
+  x.suite = { isolated: true, before: check, check };
+  const requiredFields = ["status", "id", "body", "pending"];
+  const make = (fields: string[]) => ({
+    ...x.acceptance!,
+    preserve: [
+      {
+        action: "compare",
+        expected: "unchanged",
+        before: {
+          action: "submit",
+          expected: "record result",
+          requiredFields: fields,
+          captureOriginal: true,
+        },
+      },
+    ],
+    procedure: { ...sampleProcedure },
+  });
+  for (const fields of [[], ["id", "id"], requiredFields]) {
+    const row = make(fields);
+    bindOriginalChecks([row], [x.id]);
+    if (fields === requiredFields) attachExamples([x], [row], []);
+    else assert.throws(() => attachExamples([x], [row], []), /requiredFields/);
+  }
+  assert.match(verificationPlan(p).join("\n"), /status, id, body, pending/);
+  const id = x.id + ".preserve1";
+  let attempts = 0;
+  const agent: Agent = async (_, c: any) => {
+    assert.deepEqual(
+      c.originalCases[0].original.requiredFields,
+      requiredFields,
+    );
+    if (++attempts === 2) assert.match(c.previousFailure, /body, pending/);
+    return { runtime: "node", script: "console.log(1)" };
+  };
+  await captureBaselines(
+    root,
+    p,
+    agent,
+    opts.signal,
+    noop,
+    noop,
+    async (_, step) => {
+      if (step.runtime === "command") return pass();
+      const row =
+        attempts === 1
+          ? { status: 200, id: 0 }
+          : { status: 200, id: 0, body: [], pending: false };
+      return { ok: true, exit: 0, output: JSON.stringify({ [id]: row }) };
+    },
+  );
+  assert.equal(attempts, 2, b.originalIssue);
+  assert.deepEqual(baselineGate(p)(x), []);
+  for (const body of [null, "", "[redacted]", "not captured", undefined]) {
+    b.originals![id] = JSON.stringify({
+      status: 200,
+      id: 0,
+      body,
+      pending: false,
+    });
+    assert.deepEqual(baselineGate(p)(x), [id]);
+    assert.deepEqual(
+      baselineGate(p)({ ...x, id: "other", writes: ["unrelated.js"] }),
+      [],
+    );
+    assert.deepEqual(
+      baselineGate(p)({ ...x, id: "writer", writes: ["a.js"] }),
+      [id],
+    );
+  }
+});
+
+test("two rejected runner repairs trigger a new manager strategy before Luna retries", async (t) => {
+  const { s, p, x, opts, ask } = await localReviewFixture(t);
+  x.specialistReview = true;
+  let repairs = 0,
+    managers = 0,
+    reviews = 0;
+  const script = "const env = {};\nconsole.log('first')";
+  await run(s, p, {
+    ...opts,
+    ask: async (role, c: any, signal) => {
+      if (c.task?.id !== x.id) return ask(role, c, signal);
+      if (role === "reviewer" && !reviews++)
+        return {
+          approved: false,
+          sourceComplete: true,
+          reason: "missing comparison",
+          failure: "evidence",
+          correction: "observe second",
+          missingChecks: [{ key: "change", observe: "second value" }],
+        };
+      if (role === "manager") {
+        managers++;
+        assert.equal(c.changeStrategy.failures, 2);
+        assert.match(c.changeStrategy.requiredApproach, /single helper/);
+        return { action: "retry", reason: "collect the missing comparison" };
+      }
+      if (role === "verifier") {
+        if (!c.repairTemplate) return { runtime: "node", script };
+        repairs++;
+        if (repairs === 2) {
+          assert.match(c.repairFeedback, /original line.*1.*proposed line.*1/);
+          assert.doesNotMatch(c.repairFeedback, /privateValue/);
+        }
+        if (repairs < 3)
+          return {
+            edits: [
+              { before: "env = {}", after: "env = {example:'privateValue'}" },
+            ],
+          };
+        assert.match(c.requiredApproach, /single helper/);
+        return {
+          edits: [
+            {
+              before: script,
+              after:
+                "function read(){\n  const env = {};\n  console.log('first');\n  console.log('second');\n}\nread()",
+            },
+          ],
+        };
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete", x.finding);
+  assert.equal(managers, 1);
+  assert.equal(repairs, 3);
+  assert.equal(reviews, 2);
+  assert.equal(x.repairStrategy, undefined);
+});
+
+test("isolated review reuses only explicitly confirmed unchanged cases and keeps FINAL independent", async (t) => {
+  const { s, p, x, opts, ask } = await localReviewFixture(t);
+  const { packCases } = await import("./delivery/isolated.ts");
+  const { focusedSources } = await import("./delivery/review-scope.ts");
+  x.specialistReview = true;
+  let reviews = 0,
+    final = 0;
+  const check = {
+    ...packCases({ runtime: "node", script: "" }, [
+      { id: "correct", body: "console.log('old')" },
+      { id: "stable", body: "console.log('kept')" },
+    ]),
+    bindings: {
+      change: "case:correct",
+      preserve1: "case:stable",
+      supplement: "case:correct",
+    },
+  };
+  await run(s, p, {
+    ...opts,
+    ask: async (role, c: any, signal) => {
+      if (role === "verifier" && c.task.id === x.id)
+        return c.repairTemplate
+          ? { edits: [{ before: "'old'", after: "'new'" }] }
+          : check;
+      if (role === "reviewer" && c.task.id === "FINAL") {
+        final++;
+        assert.equal(c.priorSourceReview, undefined);
+      }
+      if (role === "reviewer" && c.task.id === x.id) {
+        if (!reviews++)
+          return {
+            approved: false,
+            sourceComplete: true,
+            confirmedIsolated: ["change", "preserve1"],
+            coverage: ["unconfirmed", "kept"],
+            reason: "need new",
+            failure: "evidence",
+            correction: "print new",
+            missingChecks: [{ key: "change", observe: "new" }],
+          };
+        assert.deepEqual(c.priorSourceReview.confirmed, { preserve1: "kept" });
+        assert.match(c.observation.output, /new/);
+        return {
+          approved: true,
+          reason: "checked changes",
+          priorStillValid: true,
+          coverage: ["new", "kept"],
+        };
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete", x.finding);
+  assert.equal(reviews, 2);
+  assert.equal(final, 1);
+  const [prev, next] = p.evidence;
+  const task = {
+    ...x,
+    verificationIssue: "evidence" as const,
+    check: next.check,
+    supplement: next.supplement,
+    observation: { ...next.observation, caseProofs: { stable: "changed" } },
+  };
+  assert.equal(
+    focusedSources(prev, prev.sourceReviewKey, task, [])?.priorSourceReview
+      .confirmed,
+    undefined,
+  );
+});
+
+test("case findings expire on changed setup, body or output and cannot replace a required supplement", async (t) => {
+  const { x, opts } = await localReviewFixture(t);
+  const { packCases, isolatedRunner } = await import("./delivery/isolated.ts");
+  const { primaryCoverage, isolatedCoverage } =
+    await import("./delivery/review-scope.ts");
+  const { handoff } = await import("./delivery/agents.ts");
+  const setup = "const a=1",
+    body = "console.log(a)";
+  const make = (script = setup, line = body) => ({
+    ...packCases({ runtime: "node", script }, [{ id: "only", body: line }]),
+    bindings: { change: "case:only", preserve1: "case:only" },
+  });
+  const runCase = (check = make(), output = "1") =>
+    isolatedRunner()(
+      check,
+      async () => ({ ok: true, exit: 0, output }),
+      opts.signal,
+    );
+  const observation = await runCase();
+  assert.ok(observation.caseProofs?.only);
+  for (const other of [
+    await runCase(make("const a=2")),
+    await runCase(make(setup, "console.log(1)")),
+    await runCase(make(), "2"),
+  ])
+    assert.notEqual(other.caseProofs?.only, observation.caseProofs.only);
+  assert.equal(handoff({ observation }).observation.caseProofs, undefined);
+  x.supplement = make();
+  x.observation = observation;
+  const keys = ["change", "preserve1"],
+    gaps = [{ key: "change" }],
+    r = {
+      confirmedPrimary: ["preserve1"],
+      confirmedIsolated: ["preserve1"],
+      coverage: ["gap", "ok"],
+    };
+  assert.equal(primaryCoverage(x, keys, gaps, r), undefined);
+  assert.equal(isolatedCoverage(x, keys, gaps, r), undefined);
+  x.supplement.bindings!.preserve1 = "primary:1";
+  x.acceptance!.preserve[0].needsSupplement = true;
+  assert.equal(primaryCoverage(x, keys, gaps, r), undefined);
 });

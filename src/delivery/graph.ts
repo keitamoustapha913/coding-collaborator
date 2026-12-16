@@ -24,6 +24,7 @@ export type Assignment = {
   permissions?: Permission[];
 };
 export type Task = Assignment & {
+  repairStrategy?: { key: string; failures: number; approach?: string };
   verificationAttempts?: string[];
   verificationRepair?: {
     count: number;
@@ -164,6 +165,7 @@ export type Project = import("./corrections.ts").Corrections & {
     supporting?: { index: number; stamp: string }[];
     sourceReviewKey?: string;
     primaryCoverage?: Record<string, string>;
+    isolatedCoverage?: Record<string, string>;
     missingChecks?: { key: string; observe: string }[];
     tools?: string[];
   }[];
@@ -343,6 +345,7 @@ export function invalidate(
   for (const id of affected) {
     const t = p.tasks.find((t) => t.id === id)!;
     t.revision++;
+    delete t.repairStrategy;
     delete t.verificationAttempts;
     delete t.verificationRepair;
     delete t.retryKey;

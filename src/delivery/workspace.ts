@@ -29,6 +29,7 @@ export type JourneyStep = {
   output: string;
 };
 export type Observation = {
+  caseProofs?: Record<string, string>;
   failedCases?: string[];
   comparisonsChecked?: number;
   reuse?: { stamp: string; commands: { index: number; owner: string }[] };

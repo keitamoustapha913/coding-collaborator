@@ -168,6 +168,17 @@ export function verificationPlan(p: Project) {
                 t.rebindReason,
             ]
           : []),
+        ...(a?.preserve ?? []).flatMap((r, i) =>
+          r.before?.requiredFields?.length
+            ? [
+                t.id +
+                  ".preserve" +
+                  (i + 1) +
+                  " · Record before editing · " +
+                  r.before.requiredFields.join(", "),
+              ]
+            : [],
+        ),
         ...rows.map(
           (r, i) =>
             t.id +

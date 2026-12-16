@@ -170,6 +170,41 @@ export function trackIssue(t: Task, d: Direction, keys: string[]) {
   return count;
 }
 
+// Only line numbers cross the guard. Never quote a
+// proposed environment value, which can contain credentials.
+export class RepairConflict extends Error {
+  kind: "runner" | "passing-case";
+  constructor(kind: RepairConflict["kind"], message: string) {
+    super(message);
+    this.kind = kind;
+  }
+}
+export function changeStrategy(t: Task, kind: RepairConflict["kind"]) {
+  const key = JSON.stringify([
+    t.revision,
+    t.verificationAttempts?.at(-1),
+    kind,
+  ]);
+  const prior = t.repairStrategy;
+  const failures = prior?.key === key ? prior.failures + 1 : 1;
+  const strategies =
+    kind === "runner"
+      ? [
+          "Extract the existing runner block into a single helper taking the project root. Retain the exact setup statements in order once, changing only indentation. Invoke it for each required comparison, using the original sources and hashes for a disposable baseline when needed.",
+          "Keep the runner block in place. Collect values at the existing request and response boundaries, using the existing fixture lifecycle. Do not duplicate setup or infer missing observations.",
+        ]
+      : [
+          "Keep the passing case bodies unchanged. Add observations only to the affected case at the point where real results are returned.",
+          "Use the existing shared helper to expose actual results to the failed case. Preserve all previous assertions, approved setup and independent case boundaries.",
+        ];
+  const approach =
+    failures < 2
+      ? undefined
+      : (strategies[Math.floor(failures / 2) - 1] ??
+        "The scoped approaches were exhausted. Inspect missing prerequisites or request a decision. Do not repeat this repair.");
+  return (t.repairStrategy = { key, failures, approach });
+}
+
 // Evidence-only fixes may add observations but must leave runner setup
 // intact. Compare the ordered setup statements, ignoring indentation.
 export function guardRepair(
@@ -190,17 +225,28 @@ export function guardRepair(
       c.script.split(/\n(?:#|\/\/) __DELIBERATOR_CASE__ [-.\w]+\n/).slice(1);
     const beforeBodies = bodies(before),
       afterBodies = bodies(after);
-    if (
-      parts.some(
-        ({ id }, i) =>
-          !failed.includes(id) && beforeBodies[i] !== afterBodies[i],
-      )
-    )
-      throw Error(
-        "Keep passing isolated case bodies unchanged. Repair only " +
+    const index = parts.findIndex(
+      ({ id }, i) => !failed.includes(id) && beforeBodies[i] !== afterBodies[i],
+    );
+    if (index >= 0) {
+      const offset = before.script.indexOf(
+        "__DELIBERATOR_CASE__ " + parts[index].id + "\n",
+      );
+      const lines = beforeBodies[index].split("\n"),
+        changed = afterBodies[index].split("\n");
+      let i = 0;
+      while (i < lines.length && lines[i] === changed[i]) i++;
+      throw new RepairConflict(
+        "passing-case",
+        "Keep passing isolated case bodies unchanged. Restore " +
+          parts[index].id +
+          " at original line " +
+          (before.script.slice(0, offset).split("\n").length + 1 + i) +
+          ". Repair only " +
           failed.join(", ") +
           " or the shared helper.",
       );
+    }
   }
   if (setup) return;
   // A new boolean scenario switch in a local child environment can
@@ -219,18 +265,38 @@ export function guardRepair(
   const setupLines = (script: string) =>
     script
       .split("\n")
-      .map((x) => x.trim())
-      .filter((x) => !scenarioFlag(x))
-      .filter((x) =>
+      .map((x, i) => ({ text: x.trim(), line: i + 1 }))
+      .filter(({ text }) => !scenarioFlag(text))
+      .filter(({ text: x }) =>
         /\b(?:configure|config|local_server|start|build)\s*\(|\b(?:process\.env|os\.environ|env)(?:\.\w+|\[[^\]]+\])?\s*=(?!=)|\b(?:sys\.path|PYTHONPATH|NODE_PATH|TMPDIR|PATH)\b|\benv\s*=|\b(?:from|import)\s+deliberator_runner\b/.test(
           x,
         ),
       );
-  if (
-    JSON.stringify(setupLines(before.script)) !==
-    JSON.stringify(setupLines(after.script))
-  )
-    throw Error(
-      "Restore the working runner configuration, imports, server startup and environment unchanged. Edit only the rejected observation.",
-    );
+  const a = setupLines(before.script),
+    b = setupLines(after.script);
+  let i = 0;
+  while (i < a.length && i < b.length && a[i].text === b[i].text) i++;
+  if (i === a.length && i === b.length) return;
+  let j = a.length - 1,
+    k = b.length - 1;
+  while (j >= i && k >= i && a[j].text === b[k].text) {
+    j--;
+    k--;
+  }
+  const affected = (rows: typeof a, end: number) =>
+    rows
+      .slice(i, Math.min(end + 1, i + 5))
+      .map((x) => x.line)
+      .join(", ");
+  throw new RepairConflict(
+    "runner",
+    "Restore the working runner configuration. " +
+      (j >= i
+        ? "Keep original line(s) " + affected(a, j) + " verbatim. "
+        : "") +
+      (k >= i
+        ? "Undo setup edits at proposed line(s) " + affected(b, k) + ". "
+        : "") +
+      "Reuse the existing setup once in a helper. Keep its statements and order, change only indentation and collect missing values in the observation code.",
+  );
 }

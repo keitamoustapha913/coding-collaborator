@@ -10,7 +10,9 @@ export type Acceptance = {
   id: string;
   change: Example;
   edgeCases?: Example[];
-  preserve: (Example & { before?: Example | null })[];
+  preserve: (Example & {
+    before?: (Example & { requiredFields?: string[] }) | null;
+  })[];
   procedure?: Procedure;
   blueprint?: Example;
   regressions?: Example[];

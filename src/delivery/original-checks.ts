@@ -21,6 +21,7 @@ export function originalCases(t: Task) {
       id: t.id + "." + key,
       original: example.before,
       context: example.action,
+      comparison: example.expected,
     };
   });
 }
@@ -36,7 +37,7 @@ export function declaredScript(t: Task, check: Check) {
 
 // A runner can report an object (for example a JSON response) instead of
 // stringifying it twice. Keep the entire value or request smaller evidence.
-export function originalReading(value: unknown) {
+export function originalReading(value: unknown, structured = false) {
   if (typeof value === "string")
     return value.trim() && value.length <= 1600 ? value : undefined;
   if (!value || typeof value !== "object" || !Object.keys(value).length) return;
@@ -56,7 +57,44 @@ export function originalReading(value: unknown) {
       observed = true;
     return v;
   });
-  return observed && !unsafe && body.length <= 1600 ? body : undefined;
+  return (observed || structured) && !unsafe && body.length <= 1600
+    ? body
+    : undefined;
+}
+
+// Check persisted readings again on resume. A successful process and a
+// populated example ID do not prove that the comparison can be made.
+type OriginalCase = ReturnType<typeof originalCases>[number];
+export function missingFields(c: OriginalCase, reading?: string) {
+  const keys = c.original?.requiredFields;
+  if (!keys?.length) return [];
+  let row: unknown;
+  try {
+    row = JSON.parse(reading ?? "");
+  } catch {
+    return keys;
+  }
+  if (!row || typeof row !== "object" || Array.isArray(row)) return keys;
+  return keys.filter((k) => {
+    if (!Object.hasOwn(row, k)) return true;
+    const v = (row as Record<string, unknown>)[k];
+    return (
+      v == null ||
+      (typeof v === "string" &&
+        (!v.trim() ||
+          /^(?:unknown|undefined|n\/a|tbd|missing|not captured)$/i.test(
+            v.trim(),
+          ))) ||
+      JSON.stringify(v).includes("[redacted]")
+    );
+  });
+}
+export function completeOriginal(
+  c: OriginalCase,
+  readings?: Record<string, string>,
+) {
+  const value = readings?.[c.id];
+  return !!value?.trim() && !missingFields(c, value).length;
 }
 
 // An explicit before example protects its own task and the writers of its
@@ -73,7 +111,7 @@ export function baselineGate(p: Project) {
     )
       return [];
     const ids = originalCases(t)
-      .filter((c) => !b.originals?.[c.id])
+      .filter((c) => !completeOriginal(c, b.originals))
       .map((c) => c.id);
     if (b.status === "observed" && !ids.length) return [];
     return [
@@ -147,7 +185,7 @@ export async function collectOriginals(
     if (
       !b ||
       b.status !== "observed" ||
-      !originalCases(t).some((c) => !b.originals?.[c.id]) ||
+      !originalCases(t).some((c) => !completeOriginal(c, b.originals)) ||
       !t.suite?.isolated ||
       !t.suite.before ||
       !localSuite(t) ||
@@ -182,7 +220,7 @@ export async function collectOriginals(
       }));
       const missing = () =>
         entries.flatMap(({ b, cases }) =>
-          cases.filter((c) => !b.originals?.[c.id]),
+          cases.filter((c) => !completeOriginal(c, b.originals)),
         );
       const ids = tasks.map((x) => x.id).join(", ");
       const services = p.tasks.flatMap(
@@ -304,7 +342,11 @@ export async function collectOriginals(
               )
                 throw Error("Unexpected original observations");
               for (const id of allowed) {
-                const value = originalReading(values[id]);
+                const original = cases.find((c) => c.id === id)!;
+                const value = originalReading(
+                  values[id],
+                  !!original.original?.requiredFields?.length,
+                );
                 if (!value) {
                   problems.push(
                     "Incomplete " +
@@ -316,7 +358,18 @@ export async function collectOriginals(
                 const { b } = entries.find((e) =>
                   e.cases.some((c) => c.id === id),
                 )!;
-                (b.originals ??= {})[id] = redact(value, services);
+                const clean = redact(value, services);
+                const absent = missingFields(original, clean);
+                if (absent.length) {
+                  problems.push(
+                    id +
+                      " missing original values: " +
+                      absent.join(", ") +
+                      ". Re-observe this whole case including these fields.",
+                  );
+                  continue;
+                }
+                (b.originals ??= {})[id] = clean;
               }
             } catch (error) {
               problems.push(part.id + " " + reason(error));
@@ -327,14 +380,20 @@ export async function collectOriginals(
           issue =
             problems.join(" · ").slice(0, 600) ||
             "Incomplete original observations";
-          if (!parts && cases.length === 1) break;
+          if (
+            !parts &&
+            cases.length === 1 &&
+            !cases[0].original?.requiredFields
+          )
+            break;
         }
       } catch (error) {
         signal.throwIfAborted();
         issue = reason(error);
       }
       for (const { b, cases } of entries) {
-        if (cases.some((c) => !b.originals?.[c.id])) b.originalIssue = issue;
+        if (cases.some((c) => !completeOriginal(c, b.originals)))
+          b.originalIssue = issue;
         else delete b.originalIssue;
       }
       if (missing().length)

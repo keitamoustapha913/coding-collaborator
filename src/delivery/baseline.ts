@@ -1,6 +1,10 @@
 import { customAsgi } from "./asgi.ts";
 import { preflight } from "./check-preflight.ts";
-import { collectOriginals, originalCases } from "./original-checks.ts";
+import {
+  collectOriginals,
+  originalCases,
+  completeOriginal,
+} from "./original-checks.ts";
 import { unchangedScript } from "./procedures.ts";
 import { audit, original } from "./inventory.ts";
 import { suiteRunner, localSuitePlan } from "./suite-runner.ts";
@@ -103,7 +107,9 @@ export function baselineReport(p: Project) {
         (c) =>
           c.id +
           " · " +
-          (b.originals?.[c.id] ??
+          ((completeOriginal(c, b.originals)
+            ? b.originals?.[c.id]
+            : undefined) ??
             "No additional observation · " +
               (b.originalIssue ?? "pending or unavailable")),
       ),
@@ -213,7 +219,7 @@ export async function captureBaselines(
     // grouped observations pending. Recheck permissions before resuming.
     const resumeOriginal =
       b?.status === "observed" &&
-      originalCases(t).some((c) => !b.originals?.[c.id]) &&
+      originalCases(t).some((c) => !completeOriginal(c, b.originals)) &&
       t.suite?.before &&
       t.acceptance?.procedure?.originalChecks?.length &&
       !touched;

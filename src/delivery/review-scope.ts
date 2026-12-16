@@ -121,6 +121,43 @@ export function sourceKey(
       ]),
     );
 }
+// Carry only explicit independent findings, never infer success from the
+// absence of a complaint. Reject an entire case if any bound key is in doubt.
+export function isolatedCoverage(
+  t: Task,
+  keys: string[],
+  missing: { key: string }[],
+  result: { confirmedIsolated?: unknown; coverage?: unknown },
+) {
+  if (
+    !Array.isArray(result.confirmedIsolated) ||
+    !Array.isArray(result.coverage) ||
+    result.coverage.length !== keys.length ||
+    !missing.length
+  )
+    return;
+  const bindings = t.supplement?.bindings;
+  if (!bindings) return;
+  const confirmed: Record<string, string> = {};
+  for (const key of result.confirmedIsolated) {
+    const i = keys.indexOf(key);
+    if (i < 0 || typeof key !== "string") continue;
+    const location = bindings[key],
+      value = result.coverage[i];
+    if (
+      !location?.startsWith("case:") ||
+      !t.observation?.caseProofs?.[location.slice(5)] ||
+      missing.some((m) => bindings[m.key] === location) ||
+      typeof value !== "string" ||
+      !value.trim() ||
+      value.length > 480
+    )
+      continue;
+    confirmed[key] = value;
+  }
+  if (Object.keys(confirmed).length) return confirmed;
+}
+
 export function focusedSources(
   previous: Entry | undefined,
   key: string | undefined,
@@ -156,10 +193,28 @@ export function focusedSources(
   );
   const omitted = sources.filter((x) => !keep.includes(x));
   const primary = primaryOutput(t.observation?.output);
-  const confirmed =
-    primary && primary === primaryOutput(previous.observation.output)
-      ? previous.primaryCoverage
-      : undefined;
+  let confirmed: Record<string, string> | undefined;
+  if (primary && primary === primaryOutput(previous.observation.output)) {
+    confirmed = previous.primaryCoverage;
+    for (const [key, value] of Object.entries(
+      previous.isolatedCoverage ?? {},
+    )) {
+      const location: string | undefined = previous.supplement.bindings?.[key];
+      if (
+        !location?.startsWith("case:") ||
+        t.supplement.bindings?.[key] !== location
+      )
+        continue;
+      const id = location.slice(5),
+        proof = previous.observation.caseProofs?.[id];
+      if (
+        typeof proof === "string" &&
+        proof &&
+        proof === t.observation?.caseProofs?.[id]
+      )
+        confirmed = { ...confirmed, [key]: value };
+    }
+  }
   if (
     !confirmed &&
     omitted.reduce((n, x) => n + (x.content?.length ?? 0), 0) < 2400
@@ -185,6 +240,7 @@ function primaryOutput(output?: string) {
   return pieces?.length === 2 && pieces[0].trim() ? pieces[0] : undefined;
 }
 export function primaryCoverage(
+  t: Task,
   keys: string[],
   missing: { key: string }[],
   result: { confirmedPrimary?: unknown; coverage?: unknown },
@@ -203,6 +259,10 @@ export function primaryCoverage(
     if (
       i < 0 ||
       missing.some((m) => m.key === key) ||
+      (t.supplement?.bindings &&
+        !t.supplement.bindings[key]?.startsWith("primary:")) ||
+      (key.startsWith("preserve") &&
+        t.acceptance?.preserve[Number(key.slice(8)) - 1]?.needsSupplement) ||
       !/^preserve\d+$|^sharedCheck$/.test(key) ||
       typeof value !== "string" ||
       !value.trim() ||

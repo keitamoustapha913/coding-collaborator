@@ -86,6 +86,7 @@ export function isolatedRunner() {
     let comparisonsChecked = 0;
     let failed: Observation | undefined;
     const failedCases: string[] = [];
+    const proofs = new Map<string, string>();
     for (const { id, check } of cases) {
       signal.throwIfAborted();
       const stamp = hash(JSON.stringify([id, check]));
@@ -95,6 +96,13 @@ export function isolatedRunner() {
       const ok = o.ok && o.exit === 0 && !!o.output.trim();
       if (ok) {
         successes.set(stamp, o);
+        // Bind the executable case (including shared setup) to real output.
+        // A retained result from a failed sibling cannot earn new credit.
+        if (!saved && script.bindings)
+          proofs.set(
+            id,
+            hash(JSON.stringify([stamp, o.output, o.comparisonsChecked])),
+          );
         comparisonsChecked += o.comparisonsChecked ?? 0;
       } else {
         failed ??= o;
@@ -123,6 +131,9 @@ export function isolatedRunner() {
     if (key && failed && successes.size) pending.set(key, successes);
     return {
       ok: !failed,
+      ...(!failed && proofs.size
+        ? { caseProofs: Object.fromEntries(proofs) }
+        : {}),
       ...(failedCases.length ? { failedCases } : {}),
       exit: failed ? failed.exit : 0,
       output,

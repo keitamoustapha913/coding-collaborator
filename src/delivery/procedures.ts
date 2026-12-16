@@ -107,6 +107,28 @@ export function validateProcedure(p: Procedure, t: Task) {
     );
   if (p.originalChecks !== undefined) {
     const keys = p.originalChecks;
+    for (const [i, entry] of (t.acceptance?.preserve ?? []).entries()) {
+      const fields = entry.before?.requiredFields;
+      if (
+        fields !== undefined &&
+        (!Array.isArray(fields) ||
+          !fields.length ||
+          fields.length > 24 ||
+          new Set(fields).size !== fields.length ||
+          fields.some(
+            (k) =>
+              typeof k !== "string" || !/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/.test(k),
+          ) ||
+          !Array.isArray(keys) ||
+          !keys.includes("preserve" + (i + 1)))
+      )
+        throw Error(
+          "List 1–24 unique requiredFields for every captured comparison on " +
+            t.id +
+            ".preserve" +
+            (i + 1),
+        );
+    }
     if (
       !Array.isArray(keys) ||
       keys.length !== new Set(keys).size ||
@@ -547,7 +569,7 @@ export function directVerificationFix(
     attempts.filter((e) => e.directFix).length >=
       (t.verificationRepair ? 5 : 3) ||
     (t.verificationRepair
-      ? t.verificationRepair.count > 3
+      ? t.verificationRepair.count >= 3
       : attempts.some((e) => e.directFix === key))
   )
     return false;

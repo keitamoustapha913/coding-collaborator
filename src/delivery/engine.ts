@@ -1,3 +1,4 @@
+import { VerificationEnvironment } from "./verification-environment.ts";
 import { setupProblem } from "./runner-environment.ts";
 import {
   localFirst,
@@ -11,6 +12,7 @@ import { preflight } from "./check-preflight.ts";
 import { declaredScript } from "./original-checks.ts";
 import {
   finalSupplement,
+  featureProcedure,
   finalComponents,
   sealComponent,
   directVerificationFix,
@@ -291,6 +293,7 @@ function context(p: Project, t: Task) {
   const linked = p.items.filter((i) => i.id === t.requirement);
   return {
     id: t.id,
+    feature: t.feature,
     title: t.title,
     origin: t.origin,
     reads: t.reads,
@@ -504,6 +507,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
   const stop = AbortSignal.any([signal, local.signal]);
   const manager = environment(root, stop);
   const runSuite = suiteRunner(root, stop);
+  const pool = new VerificationEnvironment(stop);
   const runCases = isolatedRunner();
   function waitForTools(t: Task, reason: string) {
     t.previous = t.stage;
@@ -1444,7 +1448,18 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             previous.deferredKey === repairStamp(p, t, previous.supplement)
               ? structuredClone(previous.supplement)
               : undefined;
-          const saved = reusableSupplement(p, t) ?? finalSupplement(root, p, t);
+          const own = reusableSupplement(p, t) ?? finalSupplement(root, p, t);
+          const peer =
+            !own && !fix && !deferred && !opts.verify
+              ? featureProcedure(root, p, t)
+              : undefined;
+          if (peer)
+            label(
+              "Running reviewed feature procedure from " +
+                peer.owner +
+                " on current files",
+            );
+          const saved = own ?? peer?.check;
           if (deferred)
             label("Keeping the unexecuted supplement for the primary retry");
           else if (saved)
@@ -1770,8 +1785,24 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           priorSetup.length < 2;
         let primaryFailed = false;
         try {
+          const warm =
+            t.origin === "planned" &&
+            !t.finding &&
+            !t.escalations &&
+            !t.failures &&
+            !t.services?.length &&
+            !t.permissions?.length &&
+            !t.tools?.some((k) => k.startsWith("mcp:"))
+              ? pool
+              : undefined;
           const local = replay
-            ? await playWalk(replay, t.readiness, stop)
+            ? await playWalk(
+                replay,
+                t.readiness,
+                stop,
+                warm,
+                warm && replay.start ? fingerprint(root) : undefined,
+              )
             : undefined;
           const supplement = t.finding && local?.ok ? local.output : undefined;
           observed = inventory
@@ -1812,6 +1843,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                           pinned
                             ? undefined
                             : scenarioImpact(root, p, t, !!saved && !fix),
+                          warm,
                         )
                       : await execute(
                           root,
@@ -3220,6 +3252,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
     await Promise.allSettled(active.values());
     p.status = "paused";
   } finally {
+    await pool.close();
     finishCorrections(p);
     monitor(history(), true);
     say(

@@ -797,9 +797,14 @@ export async function exercise(
   signal: AbortSignal,
   procedure?: Observation["journey"],
   impact?: import("./scenarios.ts").Impact,
+  pool?: import("./verification-environment.ts").VerificationEnvironment,
 ) {
   const flags = executionFlags(r.access);
-  const site = r.browser ? await preview(root, r.previewEntry) : undefined;
+  const site = r.browser
+    ? await (pool
+        ? pool.site(root, r.previewEntry)
+        : preview(root, r.previewEntry))
+    : undefined;
   try {
     if (
       site &&
@@ -830,6 +835,7 @@ export async function exercise(
             .map((n) => executable(n))
             .find(Boolean),
           impact,
+          pool,
         );
         if (observed) return observed;
       }
@@ -868,6 +874,6 @@ export async function exercise(
     );
     return record.finish(result);
   } finally {
-    site?.close();
+    if (!pool) site?.close();
   }
 }

@@ -539,6 +539,18 @@ For a comparison with the original project, an extra Node or Python check can us
 
 Corrections involving original files, recorded evidence or several interacting browser views can go straight to the verifier with sources. A precise gap confined to an extra check can skip a duplicate opinion on the unchanged shared command. Disputes about the shared result still receive specialist review. The corrected check must pass independent review, and FINAL still runs separately.
 
+### Working by feature
+
+The planner groups related requirements under one capability from the approved documents. The implementation plan shows each feature's progress, shared files, dependencies and links back to the individual outcomes. A new prerequisite inherits its parent’s feature. Existing plans without feature names still work.
+
+For example, searching a catalog and filtering the results may share a data reader. Deliberator can send the reader once with both instructions. If both changes need to edit that reader, the planner assigns the shared change to one task and orders the other work around it. Compatible first attempts can share an investigation, edit or verification request. Each requirement keeps its own acceptance examples, results and review. A correction reopens affected work through watched files and both dependency types. The feature name alone never reopens an outcome or grants approval.
+
+**PROCEDURES.md** lists the available verification methods and their review status. For matching read-only tasks, the controller can run a previously reviewed supplemental script again when the inputs, expected behavior, tools and access still match. The receiving task gets its own evidence.
+
+During compatible local checks, Deliberator keeps the preview and browser running. Every check opens a clean browser context. When the plan includes a disposable demo account, a local read-only walk can copy its starting state in memory and confirm the visible identity before interacting. A changed project, different account or different access prevents reuse. If the identity expires, setup gets one fresh attempt. Sign-in itself needs a fresh test.
+
+Project-owned runners keep their isolation rules. Within a disposable Python check, `actor_sessions(login, identify, reset)` can reuse login setup only when the project can reset the test data and confirm the actor. External services and real accounts do not use the shared browser starting state. FINAL runs separately from the warm environment. Deliberator closes the processes it owns when execution ends.
+
 ### Coordinating implementation and verification
 
 An implementation plan can express two kinds of dependencies.

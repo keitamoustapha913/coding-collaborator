@@ -262,6 +262,88 @@ export function expandSetup(
   return { ...check, script };
 }
 
+// A feature is a search boundary, never proof of compatibility. A saved
+// procedure may be executed again, but its result and review stay with its owner.
+function featurePeer(t: Task, x: Task) {
+  return (
+    !!t.feature &&
+    t.feature === x.feature &&
+    x !== t &&
+    t.origin === "planned" &&
+    x.origin === "planned" &&
+    !t.manualBrowser &&
+    !t.finding &&
+    !t.failures &&
+    !t.escalations &&
+    !t.clarification &&
+    !x.clarification &&
+    !x.finding &&
+    !t.extraChecks?.length &&
+    !x.extraChecks?.length &&
+    !!t.suite?.isolated &&
+    !!x.suite?.isolated &&
+    localSuite(t) &&
+    localSuite(x) &&
+    runnerKey(t) === runnerKey(x) &&
+    watched(x).every((path) => watched(t).includes(path))
+  );
+}
+export function featureProcedure(root: string, p: Project, t: Task) {
+  const access = t.readiness?.access;
+  if (
+    !t.feature ||
+    !t.acceptance?.procedure?.supplement ||
+    !access?.authorized ||
+    access.pending?.length ||
+    access.missing.length ||
+    t.readiness?.missing.length ||
+    t.specialistReview ||
+    t.verificationIssue ||
+    t.writes.length
+  )
+    return;
+  const contract = (task: Task) =>
+    JSON.stringify([
+      task.action,
+      task.expected,
+      { ...task.acceptance, id: undefined },
+      task.instructions,
+      task.depends,
+      task.verifyAfter,
+      task.reads,
+      task.writes,
+      task.imported,
+      task.suite,
+    ]);
+  const key = contract(t);
+  for (const x of p.tasks) {
+    if (
+      !featurePeer(t, x) ||
+      x.stage !== "done" ||
+      !x.verdict ||
+      x.specialistReview ||
+      contract(x) !== key ||
+      x.snapshot !== signature(root, watched(x))
+    )
+      continue;
+    const evidence = p.evidence.findLast((e) => e.id === x.id);
+    if (
+      !evidence ||
+      evidence.revision !== x.revision ||
+      evidence.snapshot !== x.snapshot ||
+      evidence.review !== x.verdict ||
+      evidence.diagnosis ||
+      !evidence.observation.ok ||
+      evidence.observation.exit !== 0 ||
+      !evidence.observation.output.trim() ||
+      !currentReuse(root, { ...x, observation: evidence.observation })
+    )
+      continue;
+    const check = reusableSupplement(p, x);
+    if (check && JSON.stringify(check) === JSON.stringify(evidence.supplement))
+      return { owner: x.id, check };
+  }
+}
 export function procedureHints(
   root: string,
   p: Project,
@@ -275,7 +357,7 @@ export function procedureHints(
   for (const x of p.tasks) {
     if (
       omit.includes(x.id) ||
-      !t.depends.includes(x.id) ||
+      (!t.depends.includes(x.id) && !featurePeer(t, x)) ||
       x.stage !== "done" ||
       !x.verdict ||
       !x.snapshot ||
@@ -297,7 +379,6 @@ export function procedureHints(
       continue;
     const c = e.supplement ?? e.check;
     if (!["python", "node"].includes(c.runtime) || seen.has(c.script)) continue;
-    seen.add(c.script);
     const script = redact(c.script, services);
     const compatible =
       t.suite?.isolated &&
@@ -327,6 +408,8 @@ export function procedureHints(
       prelude.length >= 300 &&
       prelude.length <= limit &&
       prelude.length < script.length;
+    if (!t.depends.includes(x.id) && !reusable) continue;
+    seen.add(c.script);
     const sample = reusable
       ? prelude
       : compatible && script.length > limit && limit >= 600

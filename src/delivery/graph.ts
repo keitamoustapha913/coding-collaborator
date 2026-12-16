@@ -8,6 +8,7 @@ import { safePath, type Check, type Observation } from "./workspace.ts";
 export type Stage =
   "analyze" | "edit" | "verify" | "review" | "manager" | "blocked" | "done";
 export type Assignment = {
+  feature?: string;
   instructions?: string;
   standalone?: boolean;
   specialistReview?: boolean;
@@ -202,6 +203,14 @@ export function validate(root: string, tasks: Assignment[], ids: string[]) {
       ![t.reads, t.writes, t.depends].every(Array.isArray)
     )
       throw Error("Missing or invalid task " + id);
+    if (
+      t.feature !== undefined &&
+      (typeof t.feature !== "string" ||
+        !t.feature.trim() ||
+        t.feature.length > 80 ||
+        /[\x00-\x1f\x7f]/.test(t.feature))
+    )
+      throw Error("Use a short feature name on " + id);
     for (const p of paths(t)) safePath(root, p);
     if (
       t.writes.some((p) =>
@@ -314,7 +323,18 @@ export function invalidate(
   ids: string[],
   event: (msg: string) => void,
 ) {
-  for (const id of dependents(p.tasks, ids)) {
+  // An edit gate is a verification dependency, even though its producer
+  // need not have completed review. Do not reopen unrelated feature peers.
+  const affected = new Set(ids);
+  for (let n = -1; n !== affected.size;) {
+    n = affected.size;
+    for (const t of p.tasks)
+      if (
+        [...t.depends, ...(t.verifyAfter ?? [])].some((id) => affected.has(id))
+      )
+        affected.add(t.id);
+  }
+  for (const id of affected) {
     const t = p.tasks.find((t) => t.id === id)!;
     t.revision++;
     delete t.retryKey;
@@ -398,7 +418,7 @@ export function insert(
     throw Error("Repeated or excessive prerequisite expansion");
   const id = "P-" + (count + 1);
   const added = task(
-    { ...a, id },
+    { ...a, id, feature: parent.feature },
     parent.requirement,
     action,
     expected,

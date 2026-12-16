@@ -1,5 +1,5 @@
 import { availableParallelism, freemem } from "node:os";
-import { createRequire } from "node:module";
+import { VerificationEnvironment } from "./verification-environment.ts";
 import { hash, type JourneyStep, type Observation } from "./workspace.ts";
 import { localPage } from "./preview.ts";
 
@@ -152,22 +152,14 @@ export async function localScenarios(
   steps: JourneyStep[],
   impact: Impact | undefined,
   smoke?: { quick: JourneyStep[]; fitLabels?: boolean },
+  pool?: VerificationEnvironment,
 ) {
   if (!localPage(url)) throw Error("Expected local preview");
-  const { chromium } = createRequire(import.meta.url)(
-    "playwright",
-  ) as typeof import("playwright");
   const { inspect, styles, replay, combinedCheck } =
     await import("./browser-batch.ts");
-  const browser = await chromium.launch({
-    executablePath: chrome,
-    headless: true,
-  });
-  const stop = () => {
-    void browser.close().catch(() => {});
-  };
-  signal.addEventListener("abort", stop, { once: true });
+  const env = pool ?? new VerificationEnvironment(signal);
   try {
+    const browser = await env.browser(chrome);
     signal.throwIfAborted();
     const origin = new URL(url).origin;
     const runPage = async (
@@ -265,8 +257,7 @@ export async function localScenarios(
     const observed = await schedule(splitScenarios(steps), impact, runPage);
     return { ...observed, output: prefix + observed.output, journey: steps };
   } finally {
-    signal.removeEventListener("abort", stop);
-    await browser.close();
+    if (!pool) await env.close();
   }
 }
 

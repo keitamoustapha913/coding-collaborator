@@ -1,3 +1,4 @@
+import { featureReportLines } from "./features.ts";
 import { retryGeneration } from "../retry-generation.ts";
 import { canCheckOriginals, selectReplays } from "./procedures.ts";
 import { validateAssignments } from "./browser-plan.ts";
@@ -137,6 +138,10 @@ export function summary(p: Project) {
   const done = p.tasks.filter(
     (t) => t.origin === "planned" && t.stage === "done",
   ).length;
+  const planned = p.tasks.filter((t) => t.origin === "planned");
+  const count = planned.some((t) => t.feature)
+    ? new Set(planned.map((t) => t.feature ?? t.id)).size
+    : 0;
   return [
     p.status +
       " · " +
@@ -144,6 +149,7 @@ export function summary(p: Project) {
       "/" +
       p.items.length +
       " verified outcomes · " +
+      (count ? count + (count === 1 ? " feature · " : " features · ") : "") +
       p.mode +
       " mode",
     ...executionHistory(p),
@@ -153,6 +159,7 @@ export function summary(p: Project) {
         " · " +
         t.stage +
         " · " +
+        (t.feature ? t.feature + " · " : "") +
         t.title +
         " · " +
         describe(t.readiness) +
@@ -283,7 +290,8 @@ function reports(p: Project, s: Store) {
         ]
       : []),
     summary(p).replaceAll("\n", "  \n"),
-    "[Corrections](CORRECTIONS.md) · [Component map](COMPONENTS.json) · [Performance](PERFORMANCE.md) · [Verification plan](VERIFICATION_PLAN.md) · [Verification evidence](VERIFICATION.md) · [Completion report](COMPLETION.md)",
+    "[Corrections](CORRECTIONS.md) · [Component map](COMPONENTS.json) · [Performance](PERFORMANCE.md) · [Verification plan](VERIFICATION_PLAN.md) · [Verification library](PROCEDURES.md) · [Verification evidence](VERIFICATION.md) · [Completion report](COMPLETION.md)",
+    ...featureReportLines(p),
     ...environmentLines,
     "## External dependencies",
     ...dependencyReport(p),
@@ -509,6 +517,36 @@ function reports(p: Project, s: Store) {
     IMPLEMENTATION: plan,
     VERIFICATION: verification,
     VERIFICATION_PLAN: verificationPlan(p),
+    PROCEDURES: [
+      "# Verification library",
+      "Each procedure runs under its current permissions. Earlier results are recorded separately.",
+      ...p.tasks
+        .filter((t) => t.origin === "planned")
+        .map((t) => {
+          const methods = [
+            t.suite ? "project commands" : "",
+            t.walk ? "local browser walk" : "",
+            t.walk?.start ? "disposable actor setup" : "",
+            t.approvedSteps ? "reviewed browser steps" : "",
+            t.approvedSupplement ? "reviewed supplemental script" : "",
+            t.tools?.includes("inventory") ? "file inventory" : "",
+          ].filter(Boolean);
+          return (
+            "## " +
+            t.id +
+            " · " +
+            (t.feature || t.title) +
+            "\n\n" +
+            (methods.join(" · ") || "Task-specific verification") +
+            "\n\n" +
+            (t.acceptance?.procedure?.setup ?? "") +
+            "\n\n" +
+            (t.stage === "done"
+              ? "Reviewed revision " + t.revision
+              : "Awaiting current verification")
+          );
+        }),
+    ],
     COMPLETION: completion,
     CORRECTIONS: correctionReport(p, readings(s.root, p.session)),
     PERFORMANCE: performance(p, readings(s.root, p.session)),
@@ -752,7 +790,14 @@ export async function plan(
         );
         if (a.instructions !== undefined && !a.instructions.trim())
           throw Error("Provide implementation instructions for " + item.id);
-        return task(a, item.id, item.action, item.expected);
+        return task(
+          a.feature
+            ? { ...a, feature: a.feature.trim().replace(/\s+/g, " ") }
+            : a,
+          item.id,
+          item.action,
+          item.expected,
+        );
       });
       tasks.push(
         task(

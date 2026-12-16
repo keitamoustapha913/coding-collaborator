@@ -43,6 +43,32 @@ def configure(env,required=()):
     return values
 
 from contextlib import contextmanager
+# Only an explicitly disposable runner can opt in. Keep separate snapshots
+# for each actor. A fresh copy cannot carry writes back to the next check.
+@contextmanager
+def actor_sessions(login,identify,reset):
+    from copy import deepcopy
+    states={}
+    active=True
+    def checkout(actor):
+        if not active or not isinstance(actor,str) or not actor.strip():
+            raise ValueError("An active disposable test actor is required")
+        if reset() is not True:
+            states.clear()
+            raise RuntimeError("Could not confirm isolated test data")
+        for _ in range(2):
+            if actor not in states:
+                states[actor]=deepcopy(login(actor))
+            copy=deepcopy(states[actor])
+            if identify(copy)==actor: return copy
+            del states[actor]
+        raise RuntimeError("Disposable session identity did not match")
+    try:
+        yield checkout
+    finally:
+        active=False
+        states.clear()
+
 @contextmanager
 def local_server(config,start,build=None,required=()):
     if not _scratch or not ${allowServer ? "True" : "False"}:

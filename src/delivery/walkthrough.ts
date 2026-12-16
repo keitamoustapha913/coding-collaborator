@@ -1,3 +1,4 @@
+import { VerificationEnvironment } from "./verification-environment.ts";
 import { createRequire } from "node:module";
 import { executable } from "./capabilities.ts";
 import { localPage } from "./preview.ts";
@@ -16,7 +17,8 @@ export const operations = [
   "release",
 ] as const;
 export type Step = { op: (typeof operations)[number]; target: string };
-export type Walk = { steps: Step[]; before: Step[] };
+type StartingPoint = { actor: string; steps: Step[] };
+export type Walk = { steps: Step[]; before: Step[]; start?: StartingPoint };
 const require = createRequire(import.meta.url);
 export function driver() {
   if (!localPage(process.env.DELIBERATOR_PREVIEW_URL ?? "")) return;
@@ -95,7 +97,13 @@ export function eligible(t: Task) {
 }
 export function attachWalks(
   tasks: Task[],
-  rows: { id: string; steps: Step[]; before: Step[] }[],
+  rows: {
+    id: string;
+    steps: Step[];
+    before: Step[];
+    actor?: string;
+    setup?: Step[];
+  }[],
   base: string,
 ) {
   for (const row of rows) {
@@ -103,16 +111,40 @@ export function attachWalks(
     if (!t || !eligible(t) || !row.steps.length) continue;
     validateSteps(row.steps, base);
     if (row.before.length) validateSteps(row.before, base);
-    t.walk = { steps: row.steps, before: row.before };
+    let start: StartingPoint | undefined;
+    if (row.setup?.length || row.actor) {
+      if (
+        !row.actor?.trim() ||
+        row.actor.length > 80 ||
+        !row.setup?.length ||
+        row.setup.length > 6 ||
+        row.setup.some((x) => !["open", "click"].includes(x.op)) ||
+        row.setup[0].op !== "open" ||
+        row.steps[0].op !== "open" ||
+        (row.before.length && row.before[0].op !== "open") ||
+        row.setup.some((x) => x.op === "open" && /[?#]/.test(x.target))
+      )
+        throw Error(
+          "Use a named disposable actor, a short local setup and a separate opening step for " +
+            row.id,
+        );
+      validateSteps(row.setup, base);
+      start = { actor: row.actor.trim(), steps: row.setup };
+    }
+    t.walk = {
+      steps: row.steps,
+      before: row.before,
+      ...(start ? { start } : {}),
+    };
   }
   for (const t of tasks) {
     const source = tasks.find((x) => x.id === t.repeatBrowserTask);
-    if (source?.walk && eligible(t))
+    if (source?.walk && !source.walk.start && eligible(t))
       t.walk = { steps: structuredClone(source.walk.steps), before: [] };
   }
 }
 export const walkGuide =
-  "For replayIds supply one walks row per id. Use only a read-only local desktop journey. steps exercises all approved examples for this task, before covers preservation checks replayed on BOTH the untouched and edited app (empty for FINAL). Only use steps meaningful on both versions. Cover the full shared action as well as the change example. Each begins with open target empty for configured URL. Up to 24 steps per sequence. For initial-load faults put abort or hold immediately BEFORE the first open. After a fault include recovery. For delayed responses exercise both directions when required. For shared interactions use the actual control to capture the resulting request, not just direct GETs. click uses exact accessible button or link name. check and uncheck use exact checkbox label. get observes a same-origin GET JSON endpoint. abort or hold sets up interception of the next matching real fetch/XHR triggered by the following action. release delivers the held real response after another action. For get/hold/abort use exact origin-relative path including query. Use empty target for release. Every action records visible text, control geometry, check states and real GET request and JSON result. Use [] for unsupported actions so the agent can verify them. Never invent destructive interactions or credentials.";
+  "For replayIds supply one walks row per id. Use only a read-only local desktop journey. steps exercises all approved examples for this task, before covers preservation checks replayed on BOTH the untouched and edited app (empty for FINAL). Only use steps meaningful on both versions. Cover the full shared action as well as the change example. Each begins with open target empty for configured URL. Up to 24 steps per sequence. For initial-load faults put abort or hold immediately BEFORE the first open. After a fault include recovery. For delayed responses exercise both directions when required. For shared interactions use the actual control to capture the resulting request, not just direct GETs. click uses exact accessible button or link name. check and uncheck use exact checkbox label. get observes a same-origin GET JSON endpoint. abort or hold sets up interception of the next matching real fetch/XHR triggered by the following action. release delivers the held real response after another action. For get/hold/abort use exact origin-relative path including query. Use empty target for release. Every action records visible text, control geometry, check states and real GET request and JSON result. Use [] for unsupported actions so the agent can verify them. Never invent destructive interactions or credentials. Use setup=[] and an empty actor by default. Only for a disposable local demo with a source-confirmed read-only account switch, use up to six open/click setup steps ending with actor visible as an exact unique signed-in label. The starting state must survive a fresh tab. Begin each separate check with open showing that same label. Never put tested interactions, authentication tests, secrets or real accounts in setup.";
 // Only shorten exact duplicate observations in the outgoing packet. Every
 // event stays in order and the full transcript stays in the evidence store.
 export function compactWalk(log: string) {
@@ -131,32 +163,92 @@ export function compactWalk(log: string) {
 }
 // A preservation example can be absent from the change journey (for
 // example a failure on first load, as opposed to a failed later click).
+type SessionState = Awaited<
+  ReturnType<import("playwright").BrowserContext["storageState"]>
+>;
 export async function playWalk(
   walk: Walk,
   r: Readiness,
   signal: AbortSignal,
+  pool?: VerificationEnvironment,
+  version?: string,
 ): Promise<Observation> {
-  const { steps, before } = walk;
-  const main = await play(steps, r, signal);
-  if (
-    !main.ok ||
-    before.every(
-      (step, i) => steps[i]?.op === step.op && steps[i].target === step.target,
-    )
-  )
-    return main;
-  const kept = await play(before, r, signal);
-  return {
-    ...kept,
-    output:
-      main.output + "\nPreservation on a separate fresh page:\n" + kept.output,
+  const { steps, before, start } = walk;
+  const env = pool ?? new VerificationEnvironment(signal);
+  const key = JSON.stringify([
+    process.env.DELIBERATOR_PREVIEW_URL,
+    version,
+    start,
+    r.access,
+  ]);
+  const run = async (actions: Step[]) => {
+    if (!start) return play(actions, r, signal, env);
+    const create = async () => {
+      let snapshot: SessionState | undefined;
+      const result = await play(start.steps, r, signal, env, {
+        actor: start.actor,
+        capture: (value) => {
+          snapshot = value;
+        },
+      });
+      if (!result.ok || !snapshot)
+        throw Error(
+          "The approved disposable starting state could not be established.",
+        );
+      return snapshot;
+    };
+    // A cached identity may expire. Only retry setup when the opening
+    // identity check failed, before the first tested interaction.
+    const reuse = !!version && env.hasSession(key);
+    for (let attempt = 0; ; attempt++) {
+      const state = version ? await env.session(key, create) : await create();
+      let missing = false;
+      const result = await play(actions, r, signal, env, {
+        actor: start.actor,
+        state,
+        missing: () => {
+          missing = true;
+        },
+      });
+      if (result.ok) return result;
+      env.forget(key);
+      if (!reuse || !missing || attempt) return result;
+    }
   };
+  try {
+    const main = await run(steps);
+    if (
+      !main.ok ||
+      before.every(
+        (step, i) =>
+          steps[i]?.op === step.op && steps[i].target === step.target,
+      )
+    )
+      return main;
+    const kept = await run(before);
+    return {
+      ...kept,
+      output:
+        main.output +
+        "\nPreservation on a separate fresh page:\n" +
+        kept.output,
+    };
+  } finally {
+    if (!pool) await env.close();
+  }
 }
 // Execute data only. No generated JavaScript or arbitrary URLs enter the driver.
 export async function play(
   steps: Step[],
   r: Readiness,
   signal: AbortSignal,
+  pool?: VerificationEnvironment,
+  session?: {
+    actor: string;
+    state?: SessionState;
+    missing?: () => void;
+    capture?: (value: SessionState) => void;
+  },
 ): Promise<Observation> {
   const base = process.env.DELIBERATOR_PREVIEW_URL ?? "",
     chrome = driver();
@@ -170,18 +262,15 @@ export async function play(
     throw Error("Local browser approval and preview required");
   validateSteps(steps, base);
   signal.throwIfAborted();
-  const { chromium } = require("playwright") as typeof import("playwright");
-  const browser = await chromium.launch({
-    executablePath: chrome,
-    headless: true,
-  });
-  const close = () => void browser.close().catch(() => {});
-  signal.addEventListener("abort", close, { once: true });
+  const env = pool ?? new VerificationEnvironment(signal);
+  let ctx: import("playwright").BrowserContext | undefined;
   const log: string[] = [];
   let release: (() => void) | undefined;
   try {
     signal.throwIfAborted();
-    const ctx = await browser.newContext({
+    const browser = await env.browser(chrome);
+    ctx = await browser.newContext({
+      storageState: session?.state,
       serviceWorkers: "block",
       acceptDownloads: false,
     });
@@ -315,7 +404,24 @@ export async function play(
         [...waiting].some((r) => r !== heldRequest);
       for (let i = 0; i < 100 && busy(); i++) await page.waitForTimeout(40);
       if (busy()) throw Error("Expected request did not settle");
+      if (session?.state && step === steps[0]) {
+        try {
+          await page
+            .getByText(session.actor, { exact: true })
+            .waitFor({ state: "visible" });
+        } catch (error) {
+          session.missing?.();
+          throw error;
+        }
+        log.push("Confirmed disposable actor · " + session.actor);
+      }
       await view();
+    }
+    if (session?.capture) {
+      await page
+        .getByText(session.actor, { exact: true })
+        .waitFor({ state: "visible" });
+      session.capture(await ctx.storageState());
     }
     return { ok: true, exit: 0, output: log.join("\n") };
   } catch (e) {
@@ -327,7 +433,7 @@ export async function play(
     };
   } finally {
     release?.();
-    signal.removeEventListener("abort", close);
-    await browser.close();
+    await ctx?.close().catch(() => {});
+    if (!pool) await env.close();
   }
 }

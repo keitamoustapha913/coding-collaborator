@@ -4,7 +4,7 @@ import { collectOriginals, originalCases } from "./original-checks.ts";
 import { unchangedScript } from "./procedures.ts";
 import { audit } from "./inventory.ts";
 import { suiteRunner } from "./suite-runner.ts";
-import { play, eligible } from "./walkthrough.ts";
+import { playWalk, eligible } from "./walkthrough.ts";
 import { fixtureEvidence } from "./records.ts";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -352,10 +352,14 @@ export async function captureBaselines(
             )
               throw Error("Browser not approved.");
             if (t.walk?.before.length) {
-              const key = JSON.stringify(t.walk.before);
+              const key = JSON.stringify([t.walk.before, t.walk.start]);
               const prior = walks.get(key);
               if (prior) return prior;
-              const result = await play(t.walk.before, r, signal);
+              const result = await playWalk(
+                { ...t.walk, steps: t.walk.before, before: [] },
+                r,
+                signal,
+              );
               if (result.ok) {
                 walks.set(key, result);
                 return result;

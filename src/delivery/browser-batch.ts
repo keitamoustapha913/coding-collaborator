@@ -390,6 +390,7 @@ export function buttonJourney(
   procedure?: import("./workspace.ts").JourneyStep[],
   chrome?: string,
   impact?: Impact,
+  pool?: import("./verification-environment.ts").VerificationEnvironment,
 ) {
   return scriptedCheck(
     (started) =>
@@ -413,10 +414,18 @@ export function buttonJourney(
           // MCP already checked the initial preview state. On an approved
           // replay use the same local driver for smoke and full checks.
           if (procedure && chrome && quick?.length && !planned?.rebindReason)
-            return localScenarios(url, chrome, signal, procedure, impact, {
-              quick,
-              fitLabels: planned?.integration?.fitLabels,
-            });
+            return localScenarios(
+              url,
+              chrome,
+              signal,
+              procedure,
+              impact,
+              {
+                quick,
+                fitLabels: planned?.integration?.fitLabels,
+              },
+              pool,
+            );
           let combined = "";
           if (quick?.length && !planned?.rebindReason) {
             const result = await combinedCheck(
@@ -555,6 +564,8 @@ export function buttonJourney(
               signal,
               steps,
               impact,
+              undefined,
+              pool,
             );
             result.output = combined + result.output;
             return result;

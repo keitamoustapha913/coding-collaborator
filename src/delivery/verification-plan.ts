@@ -95,6 +95,7 @@ export function verificationPlan(p: Project) {
       const steps = t.observation?.journey;
       return [
         "## " + t.id + " · " + t.title,
+        ...(t.feature ? ["Feature · " + t.feature] : []),
         "Prerequisites · " + (t.depends.join(", ") || "none"),
         ...(t.suite?.sharedAfter ?? []).map(
           (x) =>

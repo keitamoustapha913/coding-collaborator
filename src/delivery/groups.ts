@@ -1,12 +1,88 @@
-import type { Task } from "./graph.ts";
+import { watched, type Task } from "./graph.ts";
 import { suiteReview, suitePeers } from "./review-sharing.ts";
 import { handoff } from "./agents.ts";
 import type { Agent, Role } from "./agents.ts";
 import { usage } from "../usage.ts";
 
+// Do not merge tasks. Share the request only for ready siblings with
+// compatible execution contracts and no read/write or write/write races.
+function featureBatch(first: Task, ready: Task[], max: number) {
+  const group = [first];
+  const eligible = (t: Task) =>
+    t.origin === "planned" &&
+    t.feature === first.feature &&
+    t.stage === first.stage &&
+    !!t.instructions?.trim() &&
+    !!t.acceptance &&
+    !t.finding &&
+    !t.failedAt &&
+    !t.clarification &&
+    !t.failures &&
+    !t.escalations &&
+    !t.specialistReview &&
+    !t.manualBrowser &&
+    !t.integration &&
+    !t.tickets?.length &&
+    !t.retryKey &&
+    !t.direction &&
+    !t.extraChecks?.length &&
+    t.depends.length < 2 &&
+    !t.services?.length &&
+    !t.permissions?.length &&
+    !t.tools?.some(
+      (k) => k === "browser" || k.startsWith("env:") || k.startsWith("mcp:"),
+    ) &&
+    JSON.stringify([t.depends, t.tools, t.approvedPermissions]) ===
+      JSON.stringify([first.depends, first.tools, first.approvedPermissions]) &&
+    (["analyze", "edit"].includes(t.stage)
+      ? t.revision === 0 && t.writes.length > 0
+      : t.stage === "verify" &&
+        t.revision <= 1 &&
+        !t.suite &&
+        !t.check &&
+        !t.tools?.includes("inventory"));
+  if (!eligible(first)) return group;
+  for (const t of ready) {
+    if (group.length >= Math.min(3, max)) break;
+    if (
+      t === first ||
+      !eligible(t) ||
+      group.some(
+        (x) =>
+          x.writes.some((path) => watched(t).includes(path)) ||
+          t.writes.some((path) => watched(x).includes(path)),
+      )
+    )
+      continue;
+    group.push(t);
+  }
+  return group;
+}
+
 // Reserve one model call for compatible jobs. Each member still passes the
 // normal workspace, permission, freshness and review gates independently.
 export function groupFor(first: Task, ready: Task[], max = 4) {
+  if (first.feature) {
+    ready = ready.filter((t) => t.feature === first.feature);
+    const suiteDesign = (t: Task) =>
+      t.stage === "verify" &&
+      !t.check &&
+      !t.approvedSupplement &&
+      !!t.acceptance?.procedure?.supplement &&
+      suitePeers(first, t) &&
+      t.suite?.check.script === first.suite?.check.script &&
+      !t.verificationIssue &&
+      t.readiness?.access?.authorized &&
+      !t.readiness.access.pending?.length &&
+      !t.readiness.access.missing.length &&
+      !t.readiness.missing.length;
+    if (suiteDesign(first)) {
+      const peer = ready.find((t) => t !== first && suiteDesign(t));
+      if (peer && max > 1) return [first, peer];
+    }
+    const siblings = featureBatch(first, ready, max);
+    if (siblings.length > 1) return siblings;
+  } else ready = ready.filter((t) => !t.feature);
   if (suiteReview(first) && suitePeers(first, first)) {
     return [
       first,
@@ -81,7 +157,10 @@ export function rendezvous(group: Task[], ask: Agent, signal: AbortSignal) {
       const scope = usage.getStore();
       // Source and linked evidence sizes are only known at the rendezvous.
       // Split oversized requests rather than clipping any task's proof.
-      if (ids.length > 1 && first.role === "reviewer" && group[0].suite) {
+      if (
+        ids.length > 1 &&
+        (group[0].feature || (first.role === "reviewer" && group[0].suite))
+      ) {
         const jobs = [...entries.values()].map((x) => x.data);
         const bytes = Buffer.byteLength(JSON.stringify(handoff({ jobs })));
         // Compare against what two independent reviewers would actually
@@ -99,7 +178,10 @@ export function rendezvous(group: Task[], ask: Agent, signal: AbortSignal) {
               separate.every((size) => size <= 56000) &&
               bytes <= total * 0.8;
         if (
-          !beneficial ||
+          [...entries.values()].some((e) => e.role !== first.role) ||
+          (first.role === "reviewer" && group[0].suite
+            ? !beneficial
+            : bytes > 56000) ||
           new Set(jobs.map((j: any) => !!j.evidenceOnly)).size > 1 ||
           jobs.some((j: any) => j.incremental || j.proof || j.specialistReview)
         ) {
@@ -143,6 +225,9 @@ export function rendezvous(group: Task[], ask: Agent, signal: AbortSignal) {
   return {
     leave: arrive,
     call(id: string, role: Role, data: object) {
+      // A clarification or corrective request after the first rendezvous
+      // belongs to that task alone. Siblings have already been released.
+      if (!pending.has(id)) return ask(role, data, signal);
       const reply = Promise.withResolvers<any>();
       entries.set(id, { role, data, reply });
       void arrive(id);

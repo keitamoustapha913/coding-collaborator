@@ -8633,3 +8633,344 @@ test("preflight maps isolated parser lines to the original script and preserves 
   );
   assert.equal(correct.script, check.script.replace("= ;", "= x;"));
 });
+
+test("feature execution shares investigation edits and verification with separate reviews and selective reopening", async (t) => {
+  const { s, root, prepare, assignments, ask, opts } = setup(t, 3);
+  const shared = "const label='hello';\n".repeat(45);
+  writeFileSync(join(root, "common.txt"), shared);
+  for (const [i, a] of assignments.entries())
+    Object.assign(a, {
+      depends: [],
+      feature: i === 2 ? "History" : "Greeting",
+      reads: ["common.txt"],
+      instructions: "Implement this command",
+      tools: ["node"],
+    });
+  const p = await prepare();
+  assert.match(
+    readFileSync(join(p.dir, "IMPLEMENTATION.md"), "utf8"),
+    /Greeting · 0\/2 verified/,
+  );
+  const { handoff } = await import("./delivery/agents.ts");
+  const batches: string[] = [];
+  const agent: Agent = async (role, c: any, signal) => {
+    if (!c.jobs) return ask(role, c, signal);
+    assert.deepEqual(c.jobs.map((x: any) => x.task.id).sort(), [
+      "R-001",
+      "R-002",
+    ]);
+    const packed = handoff(c);
+    assert.equal(packed.featureSources[0].content, shared);
+    assert.ok(
+      packed.jobs.every(
+        (j: any) =>
+          j.sources.find((src: any) => src.path === "common.txt")
+            .featureSource === 0,
+      ),
+    );
+    batches.push(role);
+    return Object.fromEntries(
+      await Promise.all(
+        c.jobs.map(async (j: any) => [j.task.id, await ask(role, j, signal)]),
+      ),
+    );
+  };
+  p.status = "running";
+  await run(s, p, { ...opts, verify: pass, ask: agent, concurrency: 2 });
+  assert.equal(
+    p.status,
+    "complete",
+    JSON.stringify(p.tasks.map((t) => t.finding)),
+  );
+  assert.deepEqual(batches, ["analyst", "implementer", "verifier"]);
+  assert.equal(p.evidence.length, 4);
+  assert.match(
+    readFileSync(join(p.dir, "IMPLEMENTATION.md"), "utf8"),
+    /Greeting · 2\/2 verified/,
+  );
+  assert.ok(existsSync(join(p.dir, "PROCEDURES.md")));
+  const { invalidate } = await import("./delivery/graph.ts");
+  p.tasks[2].verifyAfter = ["R-001"];
+  invalidate(p, ["R-001"], noop);
+  assert.deepEqual(
+    p.tasks.map((t) => t.stage),
+    ["verify", "done", "verify", "verify"],
+  );
+});
+
+test("feature batches separate conflicting files, unrelated features and follow-up questions", async (t) => {
+  const { prepare, opts } = setup(t, 3);
+  const p = await prepare();
+  const { groupFor, rendezvous } = await import("./delivery/groups.ts");
+  const [a, b, c] = p.tasks;
+  for (const x of [a, b, c])
+    Object.assign(x, {
+      feature: "Catalog",
+      depends: [],
+      instructions: "Do this",
+      tools: ["node"],
+      reads: [],
+    });
+  c.feature = "Other";
+  b.reads = [a.writes[0]];
+  assert.deepEqual(groupFor(a, [a, b, c]), [a]);
+  b.reads = [];
+  assert.deepEqual(groupFor(a, [a, b, c]), [a, b]);
+  const group = rendezvous(
+    [a, b],
+    async (role, ctx: any) => (ctx.jobs ? { [a.id]: 1, [b.id]: 2 } : role),
+    opts.signal,
+  );
+  assert.deepEqual(
+    await Promise.all([
+      group.call(a.id, "analyst", { task: a }),
+      group.call(b.id, "analyst", { task: b }),
+    ]),
+    [1, 2],
+  );
+  assert.equal(await group.call(a.id, "architect", { task: a }), "architect");
+});
+
+test("warm verification keeps one local server and browser with fresh contexts, scoped actor state and cold FINAL", async (t) => {
+  const { root, opts } = setup(t, 1);
+  const { VerificationEnvironment } =
+    await import("./delivery/verification-environment.ts");
+  const { playWalk, driver } = await import("./delivery/walkthrough.ts");
+  const previous = process.env.DELIBERATOR_PREVIEW_URL;
+  delete process.env.DELIBERATOR_PREVIEW_URL;
+  const pool = new VerificationEnvironment(opts.signal);
+  t.after(async () => {
+    await pool.close();
+    if (previous === undefined) delete process.env.DELIBERATOR_PREVIEW_URL;
+    else process.env.DELIBERATOR_PREVIEW_URL = previous;
+  });
+  writeFileSync(
+    join(root, "index.html"),
+    `<button onclick="localStorage.actor='Member';location.reload()">Demo</button>
+ <button onclick="localStorage.dirty='yes'">Mark</button><h1></h1>
+ <script>document.querySelector("h1").textContent=localStorage.actor||"Welcome";
+ if(localStorage.dirty)document.body.append("DIRTY")</script>`,
+  );
+  const [site, second] = await Promise.all([pool.site(root), pool.site(root)]);
+  assert.ok(site && second && site.url === second.url);
+  process.env.DELIBERATOR_PREVIEW_URL = site.url;
+  const chrome = driver();
+  if (!chrome) return t.skip("No local browser installed");
+  const browser = await pool.browser(chrome);
+  let contexts = 0;
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (opts) => {
+    contexts++;
+    return newContext(opts);
+  };
+  const r = {
+    access: { authorized: true, requested: ["browser"], missing: [] },
+  } as any;
+  const open = { op: "open" as const, target: "" };
+  const start = {
+    actor: "Member",
+    steps: [open, { op: "click" as const, target: "Demo" }],
+  };
+  const initial = await playWalk(
+    { start, steps: [open, { op: "click", target: "Mark" }], before: [] },
+    r,
+    opts.signal,
+    pool,
+    "one",
+  );
+  assert.ok(initial.ok, initial.output);
+  const clean = await playWalk(
+    { start, steps: [open], before: [] },
+    r,
+    opts.signal,
+    pool,
+    "one",
+  );
+  assert.ok(clean.ok, clean.output);
+  assert.doesNotMatch(clean.output, /DIRTY/);
+  assert.equal(contexts, 3);
+  assert.equal(browser.contexts().length, 0);
+  assert.equal(
+    (
+      await playWalk(
+        { start, steps: [open], before: [] },
+        r,
+        opts.signal,
+        pool,
+        "two",
+      )
+    ).ok,
+    true,
+  );
+  assert.equal(contexts, 5);
+  assert.equal(
+    (await playWalk({ start, steps: [open], before: [] }, r, opts.signal)).ok,
+    true,
+  );
+  assert.equal(contexts, 5);
+  assert.equal(
+    (
+      await playWalk({ steps: [open], before: [] }, r, opts.signal, pool, "two")
+    ).output.includes("Welcome"),
+    true,
+  );
+  // Simulate an expired login in the next restored context only.
+  let expired = false;
+  browser.newContext = async (options) => {
+    contexts++;
+    if (options?.storageState && !expired) {
+      expired = true;
+      return newContext({ ...options, storageState: undefined });
+    }
+    return newContext(options);
+  };
+  const recovered = await playWalk(
+    { start, steps: [open], before: [] },
+    r,
+    opts.signal,
+    pool,
+    "two",
+  );
+  assert.ok(recovered.ok, recovered.output);
+  assert.equal(expired, true);
+  assert.equal(contexts, 9);
+  assert.equal(browser.contexts().length, 0);
+  await pool.close();
+  assert.equal(browser.isConnected(), false);
+  await assert.rejects(fetch(site.url));
+  await assert.rejects(pool.site(root), /closed/);
+});
+
+test("feature procedure runs without another generation while each outcome and FINAL get independent evidence", async (t) => {
+  const { s, root, prepare, assignments, opts, ask } = setup(t, 2);
+  writeFileSync(join(root, "runner.js"), "console.log('normal')");
+  for (const a of assignments)
+    Object.assign(a, {
+      feature: "Dashboard",
+      writes: [],
+      reads: ["runner.js"],
+      depends: [],
+      tools: ["cmd:node"],
+    });
+  const p = await prepare();
+  delete p.baseline;
+  p.status = "running";
+  for (const x of p.tasks) {
+    x.tools = ["cmd:node"];
+    x.action = "Run the same two views";
+    x.expected = "normal and second view";
+    x.acceptance!.change.action = x.action;
+    x.acceptance!.procedure = { ...sampleProcedure };
+    x.suite = {
+      isolated: true,
+      check: {
+        runtime: "command",
+        script: JSON.stringify([
+          { argv: ["node", "runner.js"], stdout: "normal\n" },
+        ]),
+      },
+    };
+  }
+  const generated: string[] = [],
+    reviews: string[] = [];
+  await run(s, p, {
+    ...opts,
+    concurrency: 1,
+    ask: async (role, c: any, signal) => {
+      if (role === "verifier") {
+        generated.push(c.task.id);
+        return {
+          runtime: "node",
+          script: "console.log('second view')",
+          permissions: [],
+        };
+      }
+      if (role === "reviewer") {
+        reviews.push(c.task.id);
+        assert.match(c.observation.output, /normal[\s\S]*second view/);
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(
+    p.status,
+    "complete",
+    JSON.stringify(p.tasks.map((t) => t.finding)),
+  );
+  assert.deepEqual(generated, ["R-001", "FINAL"]);
+  assert.deepEqual(reviews, ["R-001", "R-002", "FINAL"]);
+  assert.equal(p.evidence.length, 3);
+  assert.ok(
+    p.events.some((e) =>
+      e.includes("Running reviewed feature procedure from R-001"),
+    ),
+  );
+  const { groupFor } = await import("./delivery/groups.ts");
+  const [left, right] = structuredClone(p.tasks);
+  for (const x of [left, right]) {
+    x.stage = "verify";
+    delete x.approvedSupplement;
+    delete x.check;
+  }
+  assert.deepEqual(groupFor(left, [left, right]), [left, right]);
+  right.readiness!.access!.authorized = false;
+  assert.deepEqual(groupFor(left, [left, right]), [left]);
+  right.readiness!.access!.authorized = true;
+  right.suite!.check.script = "different";
+  assert.deepEqual(groupFor(left, [left, right]), [left]);
+  const { featureProcedure } = await import("./delivery/procedures.ts");
+  const [a, b] = p.tasks;
+  assert.equal(featureProcedure(root, p, b)?.owner, a.id);
+  assert.equal(
+    featureProcedure(root, p, { ...b, expected: "another expectation" }),
+    undefined,
+  );
+  assert.equal(
+    featureProcedure(root, p, { ...b, feature: "other" }),
+    undefined,
+  );
+  assert.equal(
+    featureProcedure(root, p, {
+      ...b,
+      approvedPermissions: ["workspace-write"],
+    }),
+    undefined,
+  );
+  writeFileSync(join(root, "runner.js"), "console.log('changed')");
+  assert.equal(featureProcedure(root, p, b), undefined);
+});
+
+test("disposable runner sessions check identity, isolate actor data and require successful resets", async (t) => {
+  const { root, opts } = setup(t, 1);
+  const result = await execute(
+    root,
+    {
+      runtime: "python",
+      permissions: [],
+      script: `from deliberator_runner import actor_sessions
+logins=[]
+def login(actor):
+    logins.append(actor)
+    return dict(actor=actor,items=[])
+with actor_sessions(login,lambda state:state['actor'],lambda:True) as checkout:
+    checkout('A')['items'].append(1)
+    assert checkout('A')['items']==[]
+    assert checkout('B')['actor']=='B'
+assert logins==['A','B']
+try: checkout('A')
+except ValueError: pass
+else: raise AssertionError('stale checkout')
+for identify,reset in [(lambda s:'wrong',lambda:True),(lambda s:s['actor'],lambda:False)]:
+    try:
+        with actor_sessions(login,identify,reset) as get: get('A')
+    except RuntimeError: pass
+    else: raise AssertionError('unsafe reuse')
+print("isolated")`,
+    },
+    opts.signal,
+    undefined,
+    ["python"],
+  );
+  assert.equal(result.ok, true, result.output);
+  assert.equal(result.output.trim(), "isolated");
+});

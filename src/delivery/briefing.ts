@@ -268,7 +268,10 @@ export function promptFor(p: Project) {
       prefix +
       next.why +
       (next.title === grantText("browser") && p.tasks.some((t) => t.walk)
-        ? " I’ll replay planned interactions in a fresh, local Playwright browser and record visible results and GET responses."
+        ? " I’ll replay planned interactions in fresh local Playwright contexts and record visible results and GET responses." +
+          (p.tasks.some((t) => t.walk?.start)
+            ? " I’ll reuse disposable demo sign-in state in memory for matching checks and discard it after this run."
+            : "")
         : "") +
       "\nMay I use this access for the planned checks?"
     );

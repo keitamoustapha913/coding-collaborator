@@ -399,7 +399,18 @@ export function profile(role: string, input: string): Profile {
   if (data?.jobs?.length)
     return {
       model: luna,
-      effort: "medium",
+      effort:
+        role !== "analyst" &&
+        data.jobs.some(
+          (j: any) =>
+            j.task?.feature &&
+            (j.task?.writes?.length > 1 ||
+              j.task?.prerequisites?.length ||
+              j.task?.services?.length ||
+              JSON.stringify(j).length > 16000),
+        )
+          ? "high"
+          : "medium",
       reason: "Independent modules with approved briefs",
     };
   if (!task)

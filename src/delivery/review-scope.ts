@@ -1,4 +1,5 @@
-import { specialistReview } from "../routing.ts";
+import { commandProof } from "./review-sharing.ts";
+import { evidenceTask, specialistReview } from "../routing.ts";
 import { hash } from "./workspace.ts";
 import { currentReuse, localSuite } from "./suite-runner.ts";
 import { repairStamp } from "./procedures.ts";
@@ -9,6 +10,7 @@ type ReviewTask = {
   knowledge?: unknown;
   outcome?: unknown;
   linkedEvidence?: unknown;
+  preEdit?: { observed?: unknown; originalSources?: Record<string, string> };
 };
 // This is only a routing decision. Never adjust effective grants or remove
 // access details from the reviewer's packet.
@@ -59,7 +61,11 @@ function sensitiveScope(t: Task, task: ReviewTask) {
       t.reads,
       t.acceptance,
       t.expected,
-      task.notes,
+      Array.isArray(task.notes)
+        ? task.notes.map((n) =>
+            n && typeof n === "object" ? [n.text, n.reason] : n,
+          )
+        : task.notes,
       task.knowledge,
       task.outcome,
     ]),
@@ -206,4 +212,95 @@ export function primaryCoverage(
     rows[key] = value;
   }
   if (Object.keys(rows).length) return rows;
+}
+
+// Evaluate before compacting the request. Dependencies must have current
+// independently reviewed records from linkedEvidence. They do not prove
+// this task — the reviewer still checks its own actual observations.
+export function evidenceOnly(t: Task, task: ReviewTask) {
+  const r = t.readiness,
+    o = t.observation;
+  if (
+    !evidenceTask(task) ||
+    !evidenceTask(t) ||
+    t.origin !== "planned" ||
+    t.writes.length ||
+    t.extraChecks?.length ||
+    t.runnerSettings?.length ||
+    t.tickets?.length ||
+    t.failedAt ||
+    t.finding ||
+    t.retryKey ||
+    t.verificationIssue ||
+    t.direction ||
+    t.rebindReason ||
+    !r?.access?.authorized ||
+    r.missing.length ||
+    r.access.missing.length ||
+    r.access.pending?.length ||
+    !o?.ok ||
+    o.exit !== 0 ||
+    !o.output.trim() ||
+    !t.check
+  )
+    return false;
+  const records = task.linkedEvidence;
+  if (
+    t.depends.some(
+      (id) =>
+        !Array.isArray(records) ||
+        !records.some((e) => e.id === id && e.exit === 0),
+    )
+  )
+    return false;
+  if (t.check.runtime === "inventory") {
+    if (
+      t.tools?.length !== 1 ||
+      t.tools[0] !== "inventory" ||
+      t.services?.length ||
+      t.permissions?.length ||
+      t.supplement
+    )
+      return false;
+    try {
+      const report = JSON.parse(o.output);
+      return (
+        report.outsideCount === 0 &&
+        report.outsideApprovedWrites?.length === 0 &&
+        Array.isArray(report.changed) &&
+        report.changed.length === report.indexedTextChanges &&
+        report.changed.every(
+          (path: unknown) =>
+            typeof path === "string" &&
+            !/(?:^|[^a-z])(?:auth(?:entication|orization)?|login|sessions?|credentials?|tokens?|passwords?|secrets?|permissions?|security|billing|payments?|migrations?)(?:[^a-z]|$)/i.test(
+              path,
+            ) &&
+            t.reads.includes(path) &&
+            Object.hasOwn(task.preEdit?.originalSources ?? {}, path),
+        )
+      );
+    } catch {
+      return false;
+    }
+  }
+  if (
+    !t.suite?.isolated ||
+    !localSuite(t) ||
+    t.check.runtime !== "command" ||
+    t.check.script !== t.suite.check.script
+  )
+    return false;
+  const proof = commandProof({ script: t.check, observation: o });
+  if (
+    !proof ||
+    proof.commands.some((c: any) => (c.exit ?? 0) !== 0 || !c.stdout.trim())
+  )
+    return false;
+  if (!t.supplement) return !proof.suffix;
+  return (
+    !!o.comparisonsChecked &&
+    o.comparisonsChecked <= 4 &&
+    !t.supplement.caseIds?.length &&
+    proof.suffix.startsWith("\nSupplemental observations:\n")
+  );
 }

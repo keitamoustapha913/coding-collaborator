@@ -24,6 +24,95 @@ export function integrationWork(task: {
     (n > 0 && !!task.tools?.includes("browser"))
   );
 }
+// A read-only evidence comparison can follow completed work without
+// owning the integration itself. Only the controller can establish that
+// the observations are exact, current and from approved local checks.
+export function evidenceTask(task: any) {
+  if (
+    !task ||
+    task.origin !== "planned" ||
+    task.id === "FINAL" ||
+    task.specialistReview ||
+    task.manualBrowser ||
+    task.integration ||
+    task.writes?.length !== 0 ||
+    task.correction ||
+    task.clarification ||
+    task.failures ||
+    task.escalations ||
+    task.verifyAfter?.length ||
+    task.acceptance?.linkedCases?.length ||
+    task.acceptance?.regressions?.length ||
+    task.acceptance?.procedure?.checkpoints?.length ||
+    !task.acceptance?.change
+  )
+    return false;
+  if (
+    task.permissions?.some(
+      (k: string) => k !== "workspace-write" && k !== "local-server",
+    ) ||
+    task.services?.some(
+      (s: any) =>
+        s.remote !== false ||
+        !Array.isArray(s.credentials) ||
+        s.credentials.length ||
+        !Array.isArray(s.settings) ||
+        s.settings.length,
+    ) ||
+    !task.tools?.length ||
+    task.tools.some((x: string) => x !== "inventory" && !x.startsWith("cmd:"))
+  )
+    return false;
+  return (
+    !riskInOutcome(task) &&
+    !specialistReview({
+      ...task,
+      permissions: [],
+      services: [],
+      prerequisites: [],
+    })
+  );
+}
+
+export function riskInOutcome(task: any) {
+  // A note's storage scope (e.g. "session") is not a requirement.
+  const notes = Array.isArray(task?.notes)
+    ? task.notes.map((n: any) =>
+        typeof n === "object" && n ? [n.text, n.reason] : n,
+      )
+    : task?.notes;
+  const core = [
+    task?.title,
+    task?.action,
+    task?.expected,
+    task?.outcome?.text,
+    task?.acceptance?.change,
+    task?.acceptance?.preserve,
+  ];
+  const high =
+    /\b(?:auth(?:entication|orization)?|access control|permissions?|roles?|credentials?|tokens?|passwords?|secrets?|privacy|personal data|payments?|billing|financial|security|medical|safety|delet(?:e|ion)|migration|concurrent|race condition|transaction|business rules?|ownership|unauthorized|privileges?)\b/i;
+  // Do not treat an explicit absence of external credentials in setup
+  // notes as a credential operation. Actual service grants are checked above.
+  const setupNotes = JSON.stringify(notes ?? []).replace(
+    /\b(?:without|no) external (?:(?:settings|configuration) (?:or|and) )?credentials\b/gi,
+    "",
+  );
+  const identity =
+    /\b(?:log[ -]?(?:in|out)|sign(?:ed)?[ -]?(?:in|out)|sessions?)\b/i;
+  // File-scope audits inspect the actual changed paths separately. A
+  // project-wide sign-in preservation note does not make an inventory
+  // comparison an authentication test.
+  const audit = task?.tools?.length === 1 && task.tools[0] === "inventory";
+  return (
+    high.test(
+      JSON.stringify([...core, task?.instructions, task?.acceptance]),
+    ) ||
+    high.test(setupNotes) ||
+    (!audit && identity.test(setupNotes)) ||
+    identity.test(JSON.stringify(core))
+  );
+}
+
 export function specialistReview(task: any) {
   return (
     task?.specialistReview === true ||
@@ -101,6 +190,48 @@ export function profile(role: string, input: string): Profile {
     data = JSON.parse(input);
   } catch {}
   const task = data?.task;
+  if (
+    role === "reviewer" &&
+    (data?.jobs ?? [data]).some((j: any) => j?.evidenceOnly)
+  ) {
+    const eligible =
+      !data?.specialistReview &&
+      !data?.diagnosisOnly &&
+      (data.jobs ?? [data]).every(
+        (j: any) =>
+          j.evidenceOnly === true &&
+          j.localFirst === true &&
+          !j.specialistReview &&
+          !j.diagnosisOnly &&
+          !j.incremental &&
+          !j.proof &&
+          !j.openIssue &&
+          j.observation?.ok &&
+          j.observation.exit === 0 &&
+          evidenceTask(j.task),
+      );
+    return {
+      model: eligible ? luna : astra,
+      effort: "medium",
+      reason: eligible
+        ? "Check approved local evidence against a read-only outcome"
+        : "Specialist review of mixed or disputed evidence",
+    };
+  }
+  if (
+    role === "reviewer" &&
+    (data?.jobs ?? [data]).some(
+      (j: any) =>
+        j?.task?.id === "FINAL" ||
+        j?.openIssue ||
+        (!j?.proof && riskInOutcome(j?.task)),
+    )
+  )
+    return {
+      model: astra,
+      effort: "medium",
+      reason: "Sensitive, disputed or final outcome",
+    };
   if (
     role === "reviewer" &&
     data?.proof &&

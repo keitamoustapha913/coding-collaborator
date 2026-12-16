@@ -100,6 +100,7 @@ export function rendezvous(group: Task[], ask: Agent, signal: AbortSignal) {
               bytes <= total * 0.8;
         if (
           !beneficial ||
+          new Set(jobs.map((j: any) => !!j.evidenceOnly)).size > 1 ||
           jobs.some((j: any) => j.incremental || j.proof || j.specialistReview)
         ) {
           await Promise.all(

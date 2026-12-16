@@ -1,6 +1,7 @@
 import { setupProblem } from "./runner-environment.ts";
 import {
   localFirst,
+  evidenceOnly,
   sourceKey,
   focusedSources,
   primaryCoverage,
@@ -2430,7 +2431,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                       {
                         ...details,
                         specialistReview: true,
-                        openIssue: result.reason,
+                        openIssue: result?.reason,
                       },
                       stop,
                     );
@@ -2470,7 +2471,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                       {
                         ...details,
                         specialistReview: true,
-                        openIssue: result.reason,
+                        openIssue: result?.reason,
                       },
                       stop,
                     );
@@ -2595,7 +2596,15 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           label("Compared fresh browser evidence with the approved version");
         const before = p.baseline?.[t.id];
         const reviewTask = input();
-        const first = !fix && !opts.verify && localFirst(t, reviewTask);
+        const routine =
+          !fix &&
+          !opts.verify &&
+          !incremental &&
+          !direct &&
+          !before?.originalIssue &&
+          evidenceOnly(t, reviewTask);
+        const first =
+          routine || (!fix && !opts.verify && localFirst(t, reviewTask));
         const binding =
           !fix && !first && !opts.verify
             ? sourceKey(p, t, start, reviewTask, root)
@@ -2657,6 +2666,16 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           ...narrow,
           ...(narrow ? { checkSourceScope: false } : {}),
           ...(first ? { localFirst: true } : {}),
+          ...(routine ? { evidenceOnly: true } : {}),
+        }).catch((error) => {
+          stop.throwIfAborted();
+          if (!routine) throw error;
+          return {
+            approved: false,
+            uncertain: true,
+            reason:
+              "Read-only review unavailable. Assess the original record independently.",
+          };
         });
         if (!fresh()) return;
         const keys = exampleKeys(t.acceptance);
@@ -2678,8 +2697,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         // specialist all original inputs before acting on doubts or gaps.
         if (
           (narrow || first) &&
-          ((narrow?.priorSourceReview.confirmed &&
-            result.priorStillValid !== true) ||
+          ((routine && result?.uncertain !== false) ||
+            (narrow?.priorSourceReview.confirmed &&
+              result.priorStillValid !== true) ||
             result.approved !== true ||
             uncertain(result) ||
             missingCoverage(result) ||
@@ -2691,7 +2711,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             {
               ...reviewInput,
               specialistReview: true,
-              openIssue: result.reason,
+              openIssue: result?.reason,
             },
             stop,
           );

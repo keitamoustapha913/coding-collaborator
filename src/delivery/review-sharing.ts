@@ -1,4 +1,4 @@
-import { specialistReview } from "../routing.ts";
+import { riskInOutcome, specialistReview } from "../routing.ts";
 import type { Task } from "./graph.ts";
 import { localSuite } from "./suite-runner.ts";
 
@@ -106,7 +106,9 @@ export function shareReviewData(data: any) {
   }
   // Routing runs after compaction. References can hide the prerequisite
   // count or sensitive instructions that required a specialist.
-  const senior = jobs.filter((job: any) => specialistReview(job.task));
+  const senior = jobs.filter(
+    (job: any) => specialistReview(job.task) || riskInOutcome(job.task),
+  );
   const shared: Record<string, unknown> = {};
   let index = 0;
   for (const refs of pool.values()) {
@@ -118,7 +120,8 @@ export function shareReviewData(data: any) {
   if (index) {
     data.sharedReviewData = shared;
     for (const job of senior)
-      if (!specialistReview(job.task)) job.task.specialistReview = true;
+      if (!specialistReview(job.task) && !riskInOutcome(job.task))
+        job.task.specialistReview = true;
   }
 }
 
@@ -135,7 +138,7 @@ export function shareReportLines(data: any) {
       if (line.length >= 40) counts.set(line, (counts.get(line) ?? 0) + 1);
   };
   for (const job of data.jobs ?? [data]) {
-    if (!job.observation || !job.supplement || job.proof) continue;
+    if (!job.observation || job.proof) continue;
     add(job.observation);
     add(job.originalBehaviour, "evidence");
     add(job.task?.partialEvidence);
@@ -166,7 +169,7 @@ export function shareReportLines(data: any) {
 
 // Replace only complete controller-formatted command transcripts. The full
 // expected stdout and argv remain in script and the audit log stays intact.
-export function compactCommandProof(job: any) {
+export function commandProof(job: any) {
   const o = job.observation;
   if (
     job.script?.runtime !== "command" ||
@@ -207,9 +210,51 @@ export function compactCommandProof(job: any) {
   }
   const suffix = o.output.slice(offset);
   if (suffix && !suffix.startsWith("\n")) return;
+  return { commands, offset, suffix };
+}
+export function compactCommandProof(job: any) {
+  const proof = commandProof(job);
+  if (!proof) return;
+  const { commands, offset, suffix } = proof;
+  const o = job.observation;
   const summary =
     "Runner matched all " +
     commands.length +
     " commands in script in order, including exact stdout and exit (default 0). See reuse for shared observations.";
   if (summary.length + 80 < offset) o.output = summary + suffix;
+  // A prerequisite or baseline can contain the very same command among
+  // other readings. Only replace exact complete records, keeping every
+  // owner, order, suffix and mismatch in the outgoing copy.
+  const replace = (obj: any, key = "output") => {
+    if (typeof obj?.[key] !== "string") return;
+    const lines = obj[key].split("\n");
+    for (let i = 0; i < lines.length - 2; i++) {
+      if (!lines[i].startsWith("Ran ")) continue;
+      const index = commands.findIndex((c: any) => {
+        const stdout = JSON.stringify(c.stdout);
+        return (
+          lines[i] ===
+            "Ran " + JSON.stringify(c.argv) + " · exit " + (c.exit ?? 0) &&
+          lines[i + 1] === "Observed output · " + stdout &&
+          lines[i + 2] === "Expected output · " + stdout
+        );
+      });
+      if (index < 0) continue;
+      const ref =
+        "Same argv, exit and exact observed/expected stdout as script command #" +
+        (index + 1);
+      if (
+        lines[i].length + lines[i + 1].length + lines[i + 2].length >
+        ref.length + 40
+      )
+        lines.splice(i, 3, ref);
+    }
+    obj[key] = lines.join("\n");
+  };
+  replace(job.originalBehaviour, "evidence");
+  replace(job.task?.partialEvidence);
+  for (const entry of job.task?.partialEvidence?.earlier ?? []) replace(entry);
+  for (const entry of job.task?.linkedEvidence ?? []) replace(entry);
+  for (const entry of job.task?.preEdit?.observed ?? [])
+    replace(entry, "result");
 }

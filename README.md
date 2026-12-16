@@ -128,7 +128,7 @@ Deliberator checks the models and reasoning levels advertised by the local Codex
 | Other edits and designing checks | GPT-6 Luna | Medium for a scoped change, high for linked or complex work |
 | Browser walkthrough design | GPT-6 Luna | High, with Astra medium for scripts reused at FINAL and for corrections |
 | Routine independent review | GPT-6 Luna | Medium |
-| Sensitive, uncertain, linked and final review | GPT-6.3 Astra | Medium |
+| Sensitive, uncertain, complex integration and final review | GPT-6.3 Astra | Medium |
 
 Corrections, dependencies, multi-file writes, browser or service checks, integration and large handoffs trigger the higher setting for the assigned role. The implementation plan includes instructions alongside each requirement's acceptance criteria. For a reviewed standalone creation, the planner's analysis can be reused when the target is absent, no other files or services are needed and verification uses only a plain runtime. Existing files and linked changes receive their own analysis. Each edit still passes through path and source checks, verification and independent review. Model selection grants no permissions.
 
@@ -621,7 +621,11 @@ The example assumes an existing browser page. The helpers run in the generated s
 
 A compatible isolated suite can reference a short, complete setup from a reviewed prerequisite. Deliberator checks the source, approved runner, setup instructions and access again before inserting it. Only the shared setup is copied. The new cases run separately and reviewers see the expanded script. For exact command matches the review request can point back to the full expectations already in the command list. The original transcript remains in the audit log.
 
-Eligible independent local checks can receive a first review from Luna even when temporary writes or a local server were approved. This requires a successful isolated command suite. Supplements also need controller-checked comparisons. Sensitive, linked and final work retain specialist review. If the local review raises doubts, rejects the work or omits evidence, Astra receives the full review request before any correction.
+Luna can review a read-only outcome even when it depends on earlier work. Each dependency needs a current, successful review record. The outcome also needs its own evidence, either a successful isolated command suite with matching output or a complete file inventory with the original sources for every changed path. Small supplemental checks require controller-verified comparisons. Approved temporary writes or a local server can support local checks. Review routing never changes permissions.
+
+For example, Luna can check that a queue still displays pending items in order after an earlier change. If a check is missing, Luna is unsure, rejects the result or cannot respond, Astra receives the full evidence before any correction. Sensitive outcomes, complex integrations and explicit specialist requests go directly to Astra. FINAL still runs fresh checks and gets an independent Astra review.
+
+To shorten review requests, Deliberator can reference a matching command by number when its arguments, exit status and exact output repeat in another record. Each record keeps its source and any differing observations. The stored audit log stays complete.
 
 When a reviewer explicitly finishes checking the product code and identifies a specific missing observation, Astra can review a corrected supplement without receiving large unchanged reference files again. The request keeps edited files, named files, the previous finding, the agreement, the full updated check and fresh evidence. Changed inputs invalidate this shortcut. Any disagreement or uncertainty restores full sources. FINAL always needs its own review.
 

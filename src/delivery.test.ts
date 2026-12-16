@@ -8247,3 +8247,242 @@ test("only runner environment lookup failures receive login setup guidance", asy
   assert.equal(setupProblem(check, trace + "\nAssertionError"), undefined);
   assert.equal(setupProblem(check, trace + "\npermission denied"), undefined);
 });
+
+test("read-only command reviews follow verified prerequisites without relaxing sensitive or complex checks", async (t) => {
+  const { x } = await localReviewFixture(t);
+  const { evidenceOnly } = await import("./delivery/review-scope.ts");
+  const { profile } = await import("./routing.ts");
+  const { handoff } = await import("./delivery/agents.ts");
+  const { environment } = await import("./delivery/environment.ts");
+  const root = mkdtempSync(join(tmpdir(), "review-route-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  x.readiness = await environment(root, new AbortController().signal).inspect(
+    x.tools!,
+    { permissions: x.permissions, approvedPermissions: x.approvedPermissions },
+  );
+  x.depends = ["A", "B"];
+  x.services = [
+    {
+      name: "Local store",
+      settings: [],
+      credentials: [],
+      remote: false,
+      optional: false,
+    },
+  ];
+  x.check = x.suite!.check;
+  x.observation = {
+    ok: true,
+    exit: 0,
+    output:
+      'Ran ["node","fixture.js"] · exit 0\nObserved output · "ok\\n"\nExpected output · "ok\\n"',
+  };
+  const task = {
+    ...x,
+    notes: [{ scope: "session", text: "Keep the displayed order" }],
+    linkedEvidence: x.depends.map((id) => ({
+      id,
+      exit: 0,
+      output: "observed",
+    })),
+    prerequisites: x.depends.map((id) => ({ id, stage: "done" })),
+  };
+  const job = {
+    task,
+    script: x.check,
+    observation: x.observation,
+    evidenceOnly: true,
+    localFirst: true,
+  };
+  const model = (input: any) =>
+    profile("reviewer", JSON.stringify(handoff(input))).model;
+  assert.equal(evidenceOnly(x, task), true);
+  assert.equal(model(job), "gpt-6-luna");
+  for (const change of [
+    { specialistReview: true },
+    { id: "FINAL" },
+    { origin: "integration" },
+    { writes: ["app.js"] },
+    { expected: "Change account permissions" },
+    { title: "Verify session expiry" },
+    { notes: [{ scope: "session", text: "Review passwords" }] },
+    { services: [{ ...x.services[0], remote: true }] },
+    { services: [{ ...x.services[0], credentials: ["API_KEY"] }] },
+    { permissions: ["external-network"] },
+    { tools: ["mcp:app/control"] },
+    { integration: { combined: "connect services" } },
+    { failures: 1 },
+    { escalations: 1 },
+  ]) {
+    assert.equal(
+      evidenceOnly(x, { ...task, ...change }),
+      false,
+      JSON.stringify(change),
+    );
+    assert.equal(
+      model({ ...job, task: { ...task, ...change } }),
+      "gpt-6.3-astra",
+      JSON.stringify(change),
+    );
+  }
+  assert.equal(model({ ...job, specialistReview: true }), "gpt-6.3-astra");
+  assert.equal(
+    model({
+      jobs: [job, { ...job, task: { ...task, title: "Verify payment" } }],
+    }),
+    "gpt-6.3-astra",
+  );
+  assert.equal(evidenceOnly(x, { ...task, linkedEvidence: [] }), false);
+  assert.equal(
+    evidenceOnly(
+      { ...x, observation: { ...x.observation, output: "success" } },
+      task,
+    ),
+    false,
+  );
+  assert.equal(
+    evidenceOnly({ ...x, observation: { ...x.observation, exit: 1 } }, task),
+    false,
+  );
+  assert.equal(evidenceOnly({ ...x, approvedPermissions: [] }, task), false);
+});
+
+test("read-only inventory requires complete original sources, exact scope and no extra grants", async (t) => {
+  const { assignments, prepare, root, opts } = setup(t, 1);
+  const { evidenceOnly } = await import("./delivery/review-scope.ts");
+  const { environment } = await import("./delivery/environment.ts");
+  writeFileSync(join(root, "entry.js"), "const a=1");
+  Object.assign(assignments[0], {
+    writes: [],
+    reads: ["entry.js"],
+    tools: ["inventory"],
+  });
+  const x = (await prepare()).tasks[0];
+  x.check = {
+    runtime: "inventory",
+    script: "Compare indexed files with approved writes",
+  };
+  x.readiness = await environment(root, opts.signal).inspect(x.tools!, {
+    approvedPermissions: [],
+  });
+  const report = {
+    indexedTextChanges: 1,
+    changed: ["entry.js"],
+    outsideApprovedWrites: [],
+    outsideCount: 0,
+  };
+  x.observation = { ok: true, exit: 0, output: JSON.stringify(report) };
+  const task = {
+    ...x,
+    preEdit: { originalSources: { "entry.js": "const a=0" } },
+  };
+  assert.equal(evidenceOnly(x, task), true);
+  assert.equal(evidenceOnly(x, { ...task, preEdit: {} }), false);
+  assert.equal(
+    evidenceOnly({ ...x, permissions: ["workspace-write"] }, task),
+    false,
+  );
+  for (const change of [
+    { outsideCount: 1 },
+    { indexedTextChanges: 2 },
+    { changed: ["other.js"] },
+  ]) {
+    assert.equal(
+      evidenceOnly(
+        {
+          ...x,
+          observation: {
+            ...x.observation,
+            output: JSON.stringify({ ...report, ...change }),
+          },
+        },
+        task,
+      ),
+      false,
+    );
+  }
+});
+
+test("read-only review escalates missing coverage and unavailable reviewers with full evidence before FINAL", async (t) => {
+  for (const failure of ["incomplete", "unavailable", "none"]) {
+    const { s, p, x, opts, ask } = await localReviewFixture(t);
+    delete x.acceptance!.procedure;
+    const { profile } = await import("./routing.ts");
+    const { handoff } = await import("./delivery/agents.ts");
+    const routes: string[] = [];
+    await run(s, p, {
+      ...opts,
+      ask: async (role, c: any, signal) => {
+        if (role === "reviewer") {
+          routes.push(profile(role, JSON.stringify(handoff(c))).model);
+          if (routes.length === 1) {
+            assert.equal(c.evidenceOnly, true);
+            if (failure === "unavailable") throw Error("unavailable");
+            if (failure === "none")
+              return {
+                approved: true,
+                reason: "Read the exact output",
+                uncertain: false,
+                coverage: ["output was ok", "original still ok"],
+              };
+            return {
+              approved: true,
+              reason: "checked",
+              uncertain: false,
+              coverage: ["one"],
+            };
+          }
+          assert.equal(c.evidenceOnly, undefined);
+          if (c.task.id === x.id) {
+            assert.ok(c.sources[0].content.length > 4000);
+            assert.equal(c.specialistReview, true);
+            assert.match(c.observation.output, /Observed output/);
+          } else assert.equal(c.task.id, "FINAL");
+        }
+        return ask(role, c, signal);
+      },
+    });
+    assert.equal(p.status, "complete", x.finding);
+    assert.deepEqual(
+      routes,
+      failure === "none"
+        ? ["gpt-6-luna", "gpt-6.3-astra"]
+        : ["gpt-6-luna", "gpt-6.3-astra", "gpt-6.3-astra"],
+    );
+  }
+});
+
+test("command records are shared only on exact evidence matches without dropping owners or mismatches", async () => {
+  const { handoff } = await import("./delivery/agents.ts");
+  const argv = ["node", "run.js"],
+    stdout = "observed ".repeat(50);
+  const record =
+    "Ran " +
+    JSON.stringify(argv) +
+    " · exit 0\nObserved output · " +
+    JSON.stringify(stdout) +
+    "\nExpected output · " +
+    JSON.stringify(stdout);
+  const previous =
+    "Shared observation from A\n" +
+    record +
+    "\nSupplemental observations:\nunique evidence";
+  const input = {
+    task: {
+      linkedEvidence: [
+        { id: "A", output: previous },
+        { id: "B", output: record.replace("exit 0", "exit 1") },
+      ],
+    },
+    script: { runtime: "command", script: JSON.stringify([{ argv, stdout }]) },
+    observation: { ok: true, exit: 0, output: record },
+  };
+  const compact = handoff(input);
+  assert.match(
+    compact.task.linkedEvidence[0].output,
+    /from A\nSame argv.*#1\nSupplemental observations:\nunique evidence/,
+  );
+  assert.match(compact.task.linkedEvidence[1].output, /exit 1/);
+  assert.equal(input.task.linkedEvidence[0].output, previous);
+  assert.ok(JSON.stringify(compact).length < JSON.stringify(input).length);
+});

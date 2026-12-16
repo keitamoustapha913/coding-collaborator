@@ -492,7 +492,21 @@ function reports(p: Project, s: Store) {
         ),
         "~~~~text\n" + e.observation.output + "\n~~~~",
         e.review || "Not approved",
-        ...(e.diagnosis
+        ...Object.entries(e.supplement?.bindings ?? e.check.bindings ?? {}).map(
+          ([k, value]) => e.id + "." + k + " · " + value,
+        ),
+        ...(e.direction
+          ? [
+              "Repair · " + e.direction.category + " · " + e.direction.target,
+              "Expected · " + e.direction.expected,
+              "Observed · " + e.direction.observed,
+              "Reason · " + e.direction.why,
+              "Correction · " + e.direction.fix,
+              "Preserve · " + e.direction.preserve,
+              "Verify again · " + e.direction.confirm,
+            ]
+          : []),
+        ...(e.diagnosis && !e.direction
           ? ["Diagnosis and suggested correction — " + e.diagnosis]
           : []),
       ].join("\n\n");

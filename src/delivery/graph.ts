@@ -24,6 +24,11 @@ export type Assignment = {
   permissions?: Permission[];
 };
 export type Task = Assignment & {
+  verificationAttempts?: string[];
+  verificationRepair?: {
+    count: number;
+    direction: import("./verification-contract.ts").Direction;
+  };
   runnerSettings?: { setting: string; path: string; line: number }[];
   suite?: {
     isolated?: boolean;
@@ -148,6 +153,7 @@ export type Project = import("./corrections.ts").Corrections & {
     observation: Observation;
     review?: string;
     diagnosis?: string;
+    direction?: import("./verification-contract.ts").Direction;
     repairKey?: string;
     runnerRetry?: boolean;
     setupRepair?: "local" | "specialist";
@@ -337,6 +343,8 @@ export function invalidate(
   for (const id of affected) {
     const t = p.tasks.find((t) => t.id === id)!;
     t.revision++;
+    delete t.verificationAttempts;
+    delete t.verificationRepair;
     delete t.retryKey;
     delete t.observation;
     delete t.verificationIssue;

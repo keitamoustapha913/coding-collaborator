@@ -77,7 +77,7 @@ test("short clarifications, ambiguity and escalation use separate profiles", () 
       "implementer",
       JSON.stringify({ task: { correction: "again", failures: 2 } }),
     ).model,
-    "gpt-6.3-astra",
+    "gpt-6-luna",
   );
 });
 test("pricing needs full rate coverage and excludes repeated cached input", async () => {
@@ -185,7 +185,7 @@ test("review routing protects sensitive, uncertain, linked and final checks", ()
       "browserVerifier",
       JSON.stringify({ task: { task: { correction: "retry" } } }),
     ).model,
-    "gpt-6.3-astra",
+    "gpt-6-luna",
   );
 });
 

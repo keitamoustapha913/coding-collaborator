@@ -533,6 +533,7 @@ export function directVerificationFix(
     !result.reason?.trim() ||
     !result.correction?.trim() ||
     result.failure !== t.verificationIssue ||
+    (t.verificationRepair && (t.verificationAttempts?.length ?? 0) > 5) ||
     !repairTemplate(p, t, snapshot)
   )
     return false;
@@ -543,8 +544,11 @@ export function directVerificationFix(
   const last = attempts.at(-1)!;
   const key = hash(result.correction.trim().replace(/\s+/g, " ").toLowerCase());
   if (
-    attempts.filter((e) => e.directFix).length >= 3 ||
-    attempts.some((e) => e.directFix === key)
+    attempts.filter((e) => e.directFix).length >=
+      (t.verificationRepair ? 5 : 3) ||
+    (t.verificationRepair
+      ? t.verificationRepair.count > 3
+      : attempts.some((e) => e.directFix === key))
   )
     return false;
   last.directFix = key;
@@ -746,6 +750,20 @@ function includesPrimary(t: Task, x: Task) {
 
 export function finalComponents(root: string, p: Project, t: Task) {
   const procedure = t.acceptance?.procedure;
+  // A supplement can only receive a repairKey after every selected component
+  // has actually passed. Never infer eligibility from a previous verdict.
+  const last = p.evidence.findLast((e) => e.id === t.id);
+  const retry = !!(
+    t.verificationIssue &&
+    last?.components?.length &&
+    last.components.every((c) => c.executed) &&
+    !last.missingChecks?.some((g) => g.key.startsWith("linked")) &&
+    repairTemplate(
+      p,
+      t,
+      signature(root, [...new Set(p.tasks.flatMap(watched))]),
+    )
+  );
   const result: {
     id: string;
     revision: number;
@@ -759,8 +777,7 @@ export function finalComponents(root: string, p: Project, t: Task) {
     !localSuite(t) ||
     !procedure?.supplement ||
     t.readiness?.missing.length ||
-    t.finding ||
-    t.failures ||
+    ((t.finding || t.failures) && !retry) ||
     t.escalations ||
     !t.readiness?.access?.authorized ||
     t.readiness.access.missing.length ||
@@ -829,6 +846,16 @@ export function finalComponents(root: string, p: Project, t: Task) {
       c.permissions?.some((k) => !x.permissions?.includes(k)) ||
       !includesPrimary(t, x) ||
       x.componentStamp !== componentKey(p, x, c)
+    )
+      continue;
+    if (
+      retry &&
+      !last!.components!.some(
+        (previous) =>
+          previous.id === id &&
+          previous.revision === x.revision &&
+          previous.digest === hash(c.script),
+      )
     )
       continue;
     budget -= c.script.length;

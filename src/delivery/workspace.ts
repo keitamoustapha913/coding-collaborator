@@ -17,6 +17,7 @@ export const hash = (s: string | Buffer) =>
   createHash("sha256").update(s).digest("hex");
 export type Edit = { path: string; before: string; after: string };
 export type Check = {
+  bindings?: Record<string, string>;
   caseIds?: string[];
   runtime: "inventory" | "command" | "node" | "python" | "codex" | "manual";
   script: string;
@@ -28,6 +29,7 @@ export type JourneyStep = {
   output: string;
 };
 export type Observation = {
+  failedCases?: string[];
   comparisonsChecked?: number;
   reuse?: { stamp: string; commands: { index: number; owner: string }[] };
   invocation?: { cwd: "project root"; argv: string[] };

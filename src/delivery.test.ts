@@ -2011,6 +2011,16 @@ test("a local integration correction skips reanalysis and reuses the successful 
             failure: "product",
             reason: "format",
             correction: "Use uppercase",
+            direction: {
+              category: "product",
+              target: "R-003.js",
+              expected: "RESULT 3",
+              observed: "result 3",
+              why: "Incorrect capitalization",
+              fix: "Use uppercase",
+              preserve: "Keep the number",
+              confirm: "Read RESULT 3 from output",
+            },
             repair: {
               complexity: "local",
               path: "R-003.js",
@@ -2019,6 +2029,7 @@ test("a local integration correction skips reanalysis and reuses the successful 
           };
         if (role === "implementer" && ++editors === 2) {
           assert.equal(c.directRepair.anchor, "result 3");
+          assert.equal(c.task.reviewDirection.preserve, "Keep the number");
           assert.ok(c.editorQuote.luna < c.editorQuote.astra);
           return {
             status: "edited",
@@ -2031,7 +2042,7 @@ test("a local integration correction skips reanalysis and reuses the successful 
       return data;
     },
   });
-  assert.equal(p.status, "complete");
+  assert.equal(p.status, "complete", p.tasks[2].finding);
   assert.equal(analyses, 1);
   assert.equal(editors, 2);
   assert.equal(reviews, 2);
@@ -2087,7 +2098,7 @@ test("correction routing rejects ambiguous and out-of-scope targets, prices only
       "implementer",
       JSON.stringify({ directRepair: r, editorQuote: quote }),
     ).model,
-    "gpt-6.3-astra",
+    "gpt-6-luna",
   );
   assert.equal(editorQuote("text", "{}"), undefined);
 });
@@ -7881,7 +7892,7 @@ test("case shape requires a first case or all named originals, and escalates onl
       };
     },
   );
-  assert.deepEqual(roles, ["gpt-6-luna", "gpt-6.3-astra"]);
+  assert.deepEqual(roles, ["gpt-6-luna", "gpt-6-luna"]);
   assert.equal(check.runtime, "python");
   assert.deepEqual(check.permissions, []);
   assert.deepEqual(check.caseIds, ["a"]);
@@ -7892,7 +7903,7 @@ test("case shape requires a first case or all named originals, and escalates onl
       return draft;
     }),
   );
-  assert.equal(tries, 2);
+  assert.equal(tries, 3);
   const named = await assembleCases(
     { ...draft, originalBodies: { b: "print(2)", a: "print(1)" } },
     ["a", "b"],
@@ -7934,7 +7945,7 @@ compare("ID",[9223372036854775808,-9223372036854775809],[9223372036854775808,-92
   assert.match(mismatch.output, / != expected/);
 });
 
-test("known browser setup errors go to Luna once, then Astra if repeated, with fresh review", async (t) => {
+test("known browser setup errors stay with Luna on retry, with fresh review", async (t) => {
   const { s, p, x, opts, ask } = await localReviewFixture(t);
   const { profile } = await import("./routing.ts");
   const { setupProblem } = await import("./delivery/runner-environment.ts");
@@ -7975,12 +7986,12 @@ test("known browser setup errors go to Luna once, then Astra if repeated, with f
     },
   });
   assert.equal(p.status, "complete", x.finding);
-  assert.deepEqual(routes, ["gpt-6-luna", "gpt-6.3-astra"]);
+  assert.deepEqual(routes, ["gpt-6-luna", "gpt-6-luna"]);
   assert.equal(runs, 3);
   assert.equal(reviewed, 1);
 });
 
-test("preflight escalates invalid Luna edits to Astra using the original check and keeps permissions", async (t) => {
+test("preflight retries invalid edits with Luna high using the original check and keeps permissions", async (t) => {
   const { root, opts, prepare } = setup(t, 1),
     p = await prepare();
   const { profile } = await import("./routing.ts");
@@ -8006,7 +8017,7 @@ test("preflight escalates invalid Luna edits to Astra using the original check a
     },
     p,
   );
-  assert.deepEqual(routes, ["gpt-6-luna", "gpt-6.3-astra"]);
+  assert.deepEqual(routes, ["gpt-6-luna", "gpt-6-luna"]);
   assert.deepEqual(fixed, { ...check, script: "console.log('ready')" });
 });
 
@@ -8578,7 +8589,7 @@ test("plan review binds original checks by example position only on eligible sui
   assert.throws(() => bindOriginalChecks([row], ["B"]), /Missing original/);
 });
 
-test("preflight maps isolated parser lines to the original script and preserves the cause when both repairs fail", async (t) => {
+test("preflight maps isolated parser lines to the original script and preserves the cause when all bounded repairs fail", async (t) => {
   const { root, opts, prepare } = setup(t, 1),
     p = await prepare();
   const { preflight } = await import("./delivery/check-preflight.ts");
@@ -8614,7 +8625,7 @@ test("preflight maps isolated parser lines to the original script and preserves 
     ),
     /Original check problem: Case second: Line 6: SyntaxError.*No edit proposed/,
   );
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
   const lines = repairLines(check.script, calls[0], true);
   assert.deepEqual(lines.packet.suggestedLines, [6]);
   assert.throws(
@@ -9147,7 +9158,7 @@ test("correction review references only identical readings and retains changed a
   );
 });
 
-test("failed numbered correction gives the specialist precise feedback without another manager round", async (t) => {
+test("failed numbered correction gives Luna precise feedback without another manager round", async (t) => {
   const { s, p, x, opts, ask } = await localReviewFixture(t);
   const { repairLines } = await import("./delivery/repair-lines.ts");
   const script = "console.log('first')";
@@ -9267,7 +9278,7 @@ test("missing originals hold only affected writes, escalate, then resume after i
     },
   };
   await run(s, p, options);
-  assert.deepEqual(requests, ["gpt-6-luna", "gpt-6-luna", "gpt-6.3-astra"]);
+  assert.deepEqual(requests, ["gpt-6-luna", "gpt-6-luna", "gpt-6-luna"]);
   assert.equal(p.status, "blocked");
   assert.equal(independent.stage, "done");
   assert.equal(existsSync(join(root, x.writes[0])), false);
@@ -9448,4 +9459,273 @@ test("supervised approval can collect a dependent original without approving its
   assert.equal(updated.baseline![reader.id].status, "observed");
   assert.deepEqual(updated.approved, [writer.id]);
   assert.equal(updated.tasks[1].stage, "analyze");
+});
+
+test("approved planning examples include boundary checks and bind to concrete locations", async (t) => {
+  const { prepare } = setup(t, 1);
+  const p = await prepare();
+  const { attachExamples, exampleKeys, linkFinalCases } =
+    await import("./delivery/acceptance.ts");
+  const { requiredBindings, validateBindings } =
+    await import("./delivery/verification-contract.ts");
+  const { verificationPlan } = await import("./delivery/verification-plan.ts");
+  const { packCases } = await import("./delivery/isolated.ts");
+  const [x, last] = p.tasks;
+  const edge = {
+    action: "Attempt an update owned by another user",
+    expected: "Conflict with no changes",
+  };
+  attachExamples([x], [{ ...x.acceptance!, edgeCases: [edge] }], []);
+  assert.ok(exampleKeys(x.acceptance).includes("edge1"));
+  assert.match(verificationPlan(p).toString(), /R-001.edge1/);
+  assert.throws(
+    () =>
+      attachExamples([x], [{ ...x.acceptance!, edgeCases: [edge, edge] }], []),
+    /distinct/,
+  );
+  last.acceptance!.procedure = { ...sampleProcedure, repeatCases: [x.id] };
+  linkFinalCases(p.tasks);
+  assert.ok(
+    last.acceptance!.linkedCases?.some((l) => l.source === x.id + ".edge1"),
+  );
+  const primary = {
+    runtime: "command" as const,
+    script: JSON.stringify([{ argv: ["node", "check.js"], stdout: "ok" }]),
+  };
+  const keys = requiredBindings({ task: x, supplementFor: primary });
+  const script = packCases({ runtime: "node", script: "" }, [
+    { id: "boundary", body: "console.log(actual)" },
+  ]);
+  const bindings = Object.fromEntries(
+    keys.map((k) => [k, k === "change" ? "primary:1" : "case:boundary"]),
+  );
+  assert.doesNotThrow(() =>
+    validateBindings(keys, { ...script, bindings }, primary),
+  );
+  assert.throws(
+    () =>
+      validateBindings(
+        keys,
+        { ...script, bindings: { ...bindings, edge1: "primary:1" } },
+        primary,
+        { ...x.acceptance!, edgeCases: [{ ...edge, needsSupplement: true }] },
+      ),
+    /edge1/,
+  );
+  for (const bad of [
+    "",
+    "case:missing",
+    "primary:2",
+    "command:1",
+    "madeUp()",
+  ]) {
+    assert.throws(
+      () =>
+        validateBindings(
+          keys,
+          { ...script, bindings: { ...bindings, edge1: bad } },
+          primary,
+        ),
+      /edge1/,
+    );
+  }
+  assert.throws(
+    () =>
+      validateBindings(
+        keys,
+        { ...script, bindings: { ...bindings, supplement: "primary:1" } },
+        primary,
+      ),
+    /supplement/,
+  );
+});
+
+test("separate verification findings get separate repair budgets and reset on revision", async (t) => {
+  const { prepare } = setup(t, 1);
+  const { classifyFailure } = await import("./delivery/engine.ts");
+  const { checkDirection } =
+    await import("./delivery/verification-contract.ts");
+  const { invalidate } = await import("./delivery/graph.ts");
+  const { profile } = await import("./routing.ts");
+  const p = await prepare(),
+    x = p.tasks[0];
+  const d = checkDirection({
+    category: "coverage",
+    target: "row",
+    observed: "one button",
+    expected: "zero",
+    why: "missing action count",
+    fix: "measure count",
+    preserve: "original runner",
+    confirm: "show zero",
+  });
+  assert.throws(() => checkDirection({ ...d, confirm: " " }), /incomplete/i);
+  classifyFailure(x, "evidence", "check row", d, ["preserve1"]);
+  classifyFailure(x, "verification", "wrong locator", {
+    ...d,
+    category: "selector",
+  });
+  assert.equal(x.stage, "verify");
+  assert.equal(x.verificationRepair?.count, 1);
+  const model = () =>
+    profile(
+      "verifier",
+      JSON.stringify({
+        task: x,
+        focusedRepair: true,
+        repairTemplate: { script: "a" },
+      }),
+    );
+  assert.equal(model().effort, "medium");
+  for (const n of [2, 3, 4]) {
+    classifyFailure(
+      x,
+      "evidence",
+      "rewritten " + n,
+      { ...d, target: "rephrased " + n },
+      ["preserve1"],
+    );
+    assert.equal(x.verificationRepair?.count, n);
+    assert.equal(model().model, "gpt-6-luna");
+    assert.equal(model().effort, "high");
+    assert.equal(x.stage, n === 4 ? "manager" : "verify");
+  }
+  assert.equal(profile("repairAdvice", "{}").model, "gpt-6.3-astra");
+  invalidate(p, [x.id], noop);
+  assert.equal(x.verificationAttempts, undefined);
+  assert.equal(x.verificationRepair, undefined);
+});
+
+test("reject unrelated runner changes and passing-case edits while allowing a scoped fix", async () => {
+  const { guardRepair } = await import("./delivery/verification-contract.ts");
+  const { packCases } = await import("./delivery/isolated.ts");
+  const check = packCases(
+    {
+      runtime: "python",
+      script: "env = config(folder)\nserver = start(env,port)",
+    },
+    [
+      { id: "one", body: "print(first)" },
+      { id: "two", body: "print(second)" },
+    ],
+  );
+  const edit = (before: string, after: string) => ({
+    ...check,
+    script: check.script.replace(before, after),
+  });
+  assert.doesNotThrow(() =>
+    guardRepair(
+      check,
+      edit("server =", "env['CHECK_EXTRA'] = '1' if extra else '0'\nserver ="),
+    ),
+  );
+  assert.throws(
+    () =>
+      guardRepair(
+        check,
+        edit("server =", "env['PYTHONPATH'] = folder\nserver ="),
+      ),
+    /runner configuration/,
+  );
+  const changed = edit("server =", "env = configure(env)\nserver =");
+  assert.throws(() => guardRepair(check, changed), /runner configuration/);
+  assert.doesNotThrow(() => guardRepair(check, changed, true));
+  assert.throws(
+    () => guardRepair(check, edit("first", "other"), false, ["two"]),
+    /passing isolated/,
+  );
+  assert.doesNotThrow(() =>
+    guardRepair(check, edit("second", "second.value"), false, ["two"]),
+  );
+  assert.throws(
+    () =>
+      guardRepair(check, { ...check, permissions: ["workspace-write"] }, true),
+    /permissions/,
+  );
+});
+
+test("FINAL browser-only correction replays the approved backend afresh on both attempts", async (t) => {
+  const { s, prepare, assignments, opts, ask } = setup(t, 1);
+  assignments[0].tools = ["node"];
+  const p = await prepare();
+  p.status = "running";
+  const [x, last] = p.tasks;
+  last.tools = ["cmd:node", "node"];
+  last.suite = {
+    isolated: true,
+    check: {
+      runtime: "command",
+      script: JSON.stringify([
+        { argv: ["node", "R-001.js"], stdout: "result 1\n" },
+      ]),
+    },
+  };
+  last.acceptance!.procedure = {
+    ...sampleProcedure,
+    repeatCases: [x.id],
+    replayScripts: [x.id],
+  };
+  const { linkFinalCases } = await import("./delivery/acceptance.ts");
+  linkFinalCases(p.tasks);
+  let repairs = 0;
+  const direction = {
+    category: "selector",
+    target: "page heading",
+    expected: "one heading",
+    observed: "two matches",
+    why: "button and heading share text",
+    fix: "choose heading",
+    preserve: "keep backend checks",
+    confirm: "one heading",
+  };
+  await run(s, p, {
+    ...opts,
+    ask: async (role, c: any, signal) => {
+      if (role === "verifier") {
+        if (c.task.id === x.id)
+          return {
+            runtime: "node",
+            script: "console.log('backend-'+Date.now())",
+          };
+        if (!c.repairTemplate)
+          return {
+            runtime: "node",
+            script:
+              "if ('ambiguous'!=='heading')throw Error('strict mode violation');console.log('ok')",
+          };
+        repairs++;
+        assert.deepEqual(c.task.verificationRepair.direction, direction);
+        return { edits: [{ before: "ambiguous", after: "heading" }] };
+      }
+      if (role === "reviewer" && c.diagnosisOnly)
+        return {
+          approved: false,
+          reason: direction.why,
+          correction: direction.fix,
+          direction,
+          failure: "verification",
+          uncertain: false,
+        };
+      const result = await ask(role, c, signal);
+      if (role === "reviewer" && c.task.id === "FINAL") {
+        assert.match(c.observation.output, /backend-\d+/);
+        result.coverage.push("third", "third");
+      }
+      return result;
+    },
+  });
+  assert.equal(p.status, "complete", JSON.stringify(p.events.slice(-6)));
+  const runs = p.evidence.map(
+    (e) => e.observation.output.match(/backend-\d+/)?.[0],
+  );
+  assert.equal(runs.length, 3);
+  assert.ok(runs.every(Boolean));
+  assert.equal(new Set(runs).size, 3);
+  assert.equal(repairs, 1);
+  assert.deepEqual(
+    p.evidence
+      .filter((e) => e.id === "FINAL")
+      .map((e) => e.components?.[0]?.executed),
+    [true, true],
+  );
 });

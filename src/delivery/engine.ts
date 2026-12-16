@@ -8,6 +8,13 @@ import {
   primaryCoverage,
 } from "./review-scope.ts";
 import { customAsgi } from "./asgi.ts";
+import {
+  checkDirection,
+  guardRepair,
+  trackIssue,
+  type Direction,
+} from "./verification-contract.ts";
+import { ensureBindings } from "./agents.ts";
 import { preflight } from "./check-preflight.ts";
 import {
   baselineGate,
@@ -178,7 +185,14 @@ function route(t: Task, stage: Stage, issue: string) {
   t.stage = "manager";
 }
 
-export function classifyFailure(t: Task, kind: string, issue: string) {
+export function classifyFailure(
+  t: Task,
+  kind: string,
+  issue: string,
+  direction?: Direction,
+  keys: string[] = [],
+) {
+  delete t.verificationRepair;
   t.verificationIssue =
     kind === "verification" || kind === "evidence" ? kind : undefined;
   if (kind === "environment") {
@@ -192,7 +206,15 @@ export function classifyFailure(t: Task, kind: string, issue: string) {
     delete t.check;
     delete t.approvedSteps;
     t.finding = issue;
-    if (++t.failures > 1 || t.manualBrowser) route(t, t.stage, issue);
+    const repeated = direction ? trackIssue(t, direction, keys) : undefined;
+    t.failures++;
+    if (
+      (repeated !== undefined
+        ? repeated > 3 || (t.verificationAttempts?.length ?? 0) > 5
+        : t.failures > 1) ||
+      t.manualBrowser
+    )
+      route(t, t.stage, issue);
     else t.stage = "verify";
   } else if (kind === "product") correction(t, issue);
   else route(t, t.stage, issue);
@@ -312,6 +334,7 @@ function context(p: Project, t: Task) {
     standalone: t.standalone,
     specialistReview: t.specialistReview,
     retryKey: t.retryKey,
+    verificationRepair: t.verificationRepair,
     failures: t.failures,
     escalations: t.escalations,
     outcome: linked[0],
@@ -561,6 +584,12 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
     const lastReview = p.evidence.findLast(
       (e) => e.id === t.id && e.diagnosis && e.revision >= version - 1,
     );
+    const reviewDirection = () =>
+      t.finding &&
+      lastReview?.revision === version &&
+      lastReview.snapshot === start
+        ? lastReview.direction
+        : undefined;
     const supporting: Support = [];
     const input = () => {
       const includeResults =
@@ -615,6 +644,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 stage === "verify" && !!t.acceptance?.procedure?.supplement,
               )
             : undefined,
+        reviewDirection: ["edit", "analyze", "manager"].includes(stage)
+          ? reviewDirection()
+          : undefined,
         previousFinding:
           t.finding &&
           lastReview?.diagnosis &&
@@ -649,6 +681,14 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
     let start = signature(root, scope(p, t));
     const { prior, fix, direct } = correctionContext(p, t);
     const incremental = !!prior && candidate(p, t, direct?.report);
+    function recordDirection(result: any, entry?: Project["evidence"][number]) {
+      if (!entry || !result.direction) return;
+      const clean = JSON.parse(
+        redact(JSON.stringify(result.direction), t.services ?? []),
+      );
+      entry.direction = checkDirection(clean);
+      return entry.direction;
+    }
     function prepareRepair(result: any) {
       if (directVerificationFix(p, t, start, result)) {
         label("Reviewer correction → verifier · rerunning all checks");
@@ -1021,6 +1061,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 acceptance: t.acceptance,
                 expected: t.expected,
                 correction: fix.correction,
+                reviewDirection: reviewDirection(),
               },
               directRepair: fix,
               sources: editorSources(root, [fix.path], [fix], true),
@@ -1519,11 +1560,13 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             label("Keeping the unexecuted supplement for the primary retry");
           else if (saved)
             label("Replaying reviewed supplemental procedure on current files");
-          const template =
-            saved || previous?.components?.length
-              ? undefined
-              : repairTemplate(p, t, start);
-          if (!saved && !template && !deferred && !fix) {
+          let template = saved ? undefined : repairTemplate(p, t, start);
+          if (
+            !saved &&
+            (!template || previous?.components?.length) &&
+            !deferred &&
+            !fix
+          ) {
             for (const component of finalComponents(root, p, t)) {
               const x = component.source;
               const ready = await manager.inspect(x.tools ?? [], {
@@ -1539,6 +1582,14 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 components.push(component);
             }
           }
+          if (
+            previous?.components?.length &&
+            previous.components.length !== components.length
+          ) {
+            // A partial template cannot stand alone. Regenerate the missing
+            // scenarios against the components that still pass live checks.
+            template = undefined;
+          }
           let planningHashes: Parameters<typeof bindPlanningHashes>[1];
           const hints = () =>
             procedureHints(
@@ -1550,6 +1601,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           const fullRequest = (
             specialistRepair = false,
             repairFeedback?: string,
+            guidanceNeeded = false,
           ) => {
             const task = input();
             if (
@@ -1563,6 +1615,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               sources: packet(root, scope(p, t), 120000),
               ...(specialistRepair ? { specialistRepair: true } : {}),
               repairFeedback,
+              ...(guidanceNeeded ? { guidanceNeeded } : {}),
               supplementFor: checkScript,
               isolateScenarios:
                 !template &&
@@ -1594,6 +1647,28 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           else if (saved) extra = saved;
           else if (template) {
             const last = p.evidence.findLast((e) => e.id === t.id)!;
+            const patch = async (
+              edits: Parameters<typeof patchProcedure>[1],
+            ) => {
+              const updated = patchProcedure(template!, edits);
+              guardRepair(
+                template!,
+                updated,
+                t.verificationRepair?.direction.category === "setup" ||
+                  !!last.setupRepair ||
+                  !!last.runnerRetry,
+                last.observation.failedCases,
+              );
+              if (updated.bindings)
+                await ensureBindings(
+                  Object.keys(updated.bindings),
+                  updated,
+                  checkScript,
+                  t.acceptance,
+                  stop,
+                );
+              return updated;
+            };
             let patched: Check | undefined;
             let declined = false;
             let feedback: string | undefined;
@@ -1622,7 +1697,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 last.missingChecks,
               ) &&
               !t.escalations &&
-              t.failures === 1 &&
+              (t.verificationRepair?.count ?? t.failures) === 1 &&
               !direct &&
               !fix
             ) {
@@ -1635,6 +1710,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                   expected: t.expected,
                   acceptance: t.acceptance,
                   correction: t.finding,
+                  verificationRepair: t.verificationRepair,
                   tools: t.tools,
                   permissions: t.permissions,
                   notes,
@@ -1664,38 +1740,37 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               feedback = answer.repairFeedback;
               if (answer.edits.length) {
                 try {
-                  patched = patchProcedure(template, answer.edits);
+                  patched = await patch(answer.edits);
                 } catch (error) {
                   feedback = String(error);
                 }
               }
               if (!patched) {
                 declined = true;
-                label(
-                  "Restoring full sources for specialist verification repair",
-                );
+                label("Restoring full sources for Luna verification repair");
               }
             }
             if (patched) extra = patched;
             else {
-              let proposal = await fullRequest(declined, feedback);
-              if (!fresh()) return;
-              // A formatting rejection is not a product failure. One
-              // specialist retry on the same draft, never an open loop.
-              if (!declined && !t.escalations && proposal?.repairFeedback) {
-                proposal = await fullRequest(true, proposal.repairFeedback);
-              }
-              if (!fresh()) return;
-              try {
-                extra = patchProcedure(template, proposal?.edits);
-              } catch (error) {
-                route(
-                  t,
-                  "verify",
-                  (proposal?.repairFeedback || String(error)) + " " + t.finding,
+              for (let attempt = 0; attempt < 2; attempt++) {
+                const proposal = await fullRequest(
+                  declined || attempt > 0,
+                  feedback,
+                  attempt > 0 && declined,
                 );
+                if (!fresh()) return;
+                try {
+                  patched = await patch(proposal?.edits);
+                  break;
+                } catch (error) {
+                  feedback = proposal?.repairFeedback || String(error);
+                }
+              }
+              if (!patched) {
+                route(t, "verify", feedback + " " + t.finding);
                 return;
               }
+              extra = patched;
             }
           } else extra = await fullRequest();
           if (!fresh()) return;
@@ -2696,6 +2771,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 !diagnosis.uncertain
                 ? failed.diagnosis
                 : issue + "\n" + diagnosis.reason + "\n" + diagnosis.correction,
+              recordDirection(diagnosis, failed),
             );
             if (
               observed.combinedFailure &&
@@ -3103,6 +3179,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                   result.reason,
                   result.correction,
                 ].join("\n"),
+            recordDirection(result, evidence),
+            evidence.missingChecks?.map((g) => g.key),
           );
           prepareRepair(result);
           label(
@@ -3130,6 +3208,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           };
         t.stage = "done";
         delete t.verificationIssue;
+        delete t.verificationRepair;
+        delete t.verificationAttempts;
         t.verdict = evidence.review;
         t.regressions = confirmedCases(t, result.regressions);
         if (t.origin === "planned" && t.observation.journey?.length)
@@ -3268,6 +3348,11 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           const pressure =
             p.mode === "autonomous" &&
             !directed &&
+            !(
+              t.stage === "verify" &&
+              t.verificationRepair &&
+              t.verificationRepair.count <= 3
+            ) &&
             !tickets.has(t) &&
             retryAlert(t, rows);
           if (pressure) {

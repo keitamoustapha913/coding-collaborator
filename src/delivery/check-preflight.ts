@@ -1,3 +1,4 @@
+import { guardRepair } from "./verification-contract.ts";
 import { InvalidRepair } from "./repair-lines.ts";
 import { splitCases } from "./isolated.ts";
 import { browserProblem, embeddedScripts } from "./browser-preflight.ts";
@@ -9,7 +10,7 @@ import {
   patchProcedure,
   unchangedScript,
 } from "./procedures.ts";
-import type { Agent } from "./agents.ts";
+import { ensureBindings, type Agent } from "./agents.ts";
 
 // Parse generated code without loading application modules. Python syntax
 // is checked by the approved interpreter through the same Codex workspace.
@@ -168,7 +169,7 @@ export async function preflight(
     throw Error("Generated check requires redaction before repair.");
   signal.throwIfAborted();
   let previousFailure: string | undefined;
-  for (;;) {
+  for (let attempt = specialist ? 1 : 0; ; attempt++) {
     signal.throwIfAborted();
     let received = false;
     try {
@@ -178,6 +179,7 @@ export async function preflight(
           task: { id: t.id, tools: t.tools, permissions: t.permissions },
           repairTemplate: check,
           preflight: problem,
+          ...(attempt === 2 ? { guidanceNeeded: true } : {}),
           ...(specialist || previousFailure
             ? { specialistRepair: true, previousFailure }
             : {}),
@@ -194,13 +196,27 @@ export async function preflight(
       if (Array.isArray(result.edits) && !result.edits.length)
         throw new InvalidRepair("No edit proposed for the original problem.");
       const fixed = patchProcedure(check, result.edits);
+      guardRepair(
+        check,
+        fixed,
+        !!runtimeProblem ||
+          (!!calls.length && problem.startsWith("Missing required setup")),
+      );
+      if (fixed.bindings)
+        await ensureBindings(
+          Object.keys(fixed.bindings),
+          fixed,
+          t.suite?.check,
+          t.acceptance,
+          signal,
+        );
       const remaining = await inspect(fixed);
       if (remaining) throw Error(remaining);
       return bindPlanningHashes(fixed, hashes);
     } catch (error) {
       signal.throwIfAborted();
       if (!received && !(error instanceof InvalidRepair)) throw error;
-      if (specialist || previousFailure)
+      if (attempt >= 2)
         throw Error(
           "Original check problem: " +
             problem.slice(0, 245) +

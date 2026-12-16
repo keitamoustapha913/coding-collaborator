@@ -85,6 +85,7 @@ export function isolatedRunner() {
       logs: string[] = [];
     let comparisonsChecked = 0;
     let failed: Observation | undefined;
+    const failedCases: string[] = [];
     for (const { id, check } of cases) {
       signal.throwIfAborted();
       const stamp = hash(JSON.stringify([id, check]));
@@ -95,7 +96,10 @@ export function isolatedRunner() {
       if (ok) {
         successes.set(stamp, o);
         comparisonsChecked += o.comparisonsChecked ?? 0;
-      } else failed ??= o;
+      } else {
+        failed ??= o;
+        failedCases.push(id);
+      }
       logs.push(
         "Case " +
           id +
@@ -119,6 +123,7 @@ export function isolatedRunner() {
     if (key && failed && successes.size) pending.set(key, successes);
     return {
       ok: !failed,
+      ...(failedCases.length ? { failedCases } : {}),
       exit: failed ? failed.exit : 0,
       output,
       ...(!failed && comparisonsChecked ? { comparisonsChecked } : {}),

@@ -1,10 +1,15 @@
 import { validateProcedure, type Procedure } from "./procedures.ts";
 import type { Project, Task } from "./graph.ts";
 
-export type Example = { action: string; expected: string };
+export type Example = {
+  action: string;
+  expected: string;
+  needsSupplement?: boolean;
+};
 export type Acceptance = {
   id: string;
   change: Example;
+  edgeCases?: Example[];
   preserve: (Example & { before?: Example | null })[];
   procedure?: Procedure;
   blueprint?: Example;
@@ -18,6 +23,7 @@ export function exampleKeys(a?: Acceptance) {
     ? [
         "change",
         ...a.preserve.map((_, i) => "preserve" + (i + 1)),
+        ...(a.edgeCases ?? []).map((_, i) => "edge" + (i + 1)),
         ...(a.sharedCheck ? ["sharedCheck"] : []),
         ...(a.blueprint ? ["blueprint"] : []),
         ...(a.regressions ?? []).map((_, i) => "regression" + (i + 1)),
@@ -52,8 +58,27 @@ export function attachExamples(
           t.id +
           " using an existing behavior.",
       );
+    if (
+      row.edgeCases !== undefined &&
+      (!Array.isArray(row.edgeCases) || row.edgeCases.length > 8)
+    )
+      throw Error("Supply up to eight distinct edge cases for " + t.id);
     const seen = new Set<string>();
-    for (const example of [row.change, ...row.preserve]) {
+    for (const example of [
+      row.change,
+      ...row.preserve,
+      ...(row.edgeCases ?? []),
+    ]) {
+      if (
+        example.needsSupplement &&
+        (!t.suite ||
+          !(row.procedure?.supplement?.trim() || row.procedure?.repeatFrom))
+      )
+        throw Error(
+          "Provide an executable supplement for the uncovered example on " +
+            t.id,
+        );
+      if (example.needsSupplement === false) delete example.needsSupplement;
       const key = example.action?.trim().replace(/\s+/g, " ").toLowerCase();
       if (!key || !example.expected?.trim() || seen.has(key))
         throw Error(
@@ -80,6 +105,7 @@ export function attachExamples(
     // example when both its action and its expected result match exactly.
     const outcome = outcomes.find((i) => i.id === t.requirement);
     t.acceptance = { id: row.id, change: row.change, preserve: row.preserve };
+    if (row.edgeCases?.length) t.acceptance.edgeCases = row.edgeCases;
     if (row.procedure)
       t.acceptance.procedure = validateProcedure(row.procedure, t);
     if (
@@ -130,6 +156,9 @@ export function describeExamples(a?: Acceptance) {
     ...(a.regressions ?? []).map(
       (x) => "Required regression — " + x.action + " → " + x.expected,
     ),
+    ...(a.edgeCases ?? []).map(
+      (x) => "Boundary — " + x.action + " → " + x.expected,
+    ),
     ...a.preserve.map((x) => "Keep working — " + x.action + " → " + x.expected),
     ...(a.blueprint
       ? [
@@ -164,6 +193,7 @@ export function linkFinalCases(tasks: Task[]) {
       };
       add("change", a.change);
       a.preserve.forEach((v, i) => add("preserve" + (i + 1), v));
+      a.edgeCases?.forEach((v, i) => add("edge" + (i + 1), v));
       if (a.blueprint) add("blueprint", a.blueprint);
       if (a.sharedCheck) add("sharedCheck", source);
       a.regressions?.forEach((v, i) => add("regression" + (i + 1), v));

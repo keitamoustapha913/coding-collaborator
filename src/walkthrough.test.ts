@@ -247,5 +247,5 @@ test("local handoffs preserve event order, original logs and distinct states", (
     { id: "FINAL" },
     { freshLocalObservations: "" },
   ])
-    assert.equal(rerun(args), "gpt-6.3-astra");
+    assert.equal(rerun(args), "gpt-6-luna");
 });

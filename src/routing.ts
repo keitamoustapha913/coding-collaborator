@@ -275,31 +275,36 @@ export function profile(role: string, input: string): Profile {
       effort: "medium",
       reason: "Linked browser diagnosis",
     };
-  if (
-    role === "verifier" &&
-    data?.originalRecovery &&
-    data.originalCases?.length
-  )
+  if (role === "verificationMap")
+    return {
+      model: luna,
+      effort: "medium",
+      reason: "Bind missing verification examples",
+    };
+  if (role === "repairAdvice")
     return {
       model: astra,
       effort: "medium",
-      reason: "Recover missing original observations before editing",
+      reason: "Diagnose only and guide the Luna repair",
+    };
+  if (
+    role === "verifier" &&
+    (data?.originalRecovery ||
+      (data?.originalCases && data?.previousFailure) ||
+      data?.specialistRepair ||
+      data?.repairGuidance ||
+      task?.verificationRepair?.count >= 2)
+  )
+    return {
+      model: luna,
+      effort: "high",
+      reason: "Resolve the specific verification issue with full context",
     };
   if (role === "regression" && data?.specialistReview)
     return {
       model: astra,
       effort: "medium",
       reason: "Resolve ambiguous regression example",
-    };
-  if (
-    role === "verifier" &&
-    data?.specialistRepair &&
-    (data.caseFormatRepair || data.repairTemplate)
-  )
-    return {
-      model: astra,
-      effort: "medium",
-      reason: "Resolve failed local verification repair",
     };
   if (
     role === "verifier" &&
@@ -316,26 +321,23 @@ export function profile(role: string, input: string): Profile {
       effort: "medium",
       reason: "Apply a reviewed verification correction",
     };
-  if (role === "implementer" && data?.directRepair) {
-    const model = data.editorQuote?.model === "gpt-6.3-astra" ? astra : luna;
+  if (
+    role === "implementer" &&
+    (data?.directRepair || task?.correction || task?.failures >= 2)
+  )
     return {
-      model,
-      effort: "medium",
-      reason: data.editorQuote
-        ? "Lower estimated cost for reviewed local correction"
-        : "Reviewed local correction",
-    };
-  }
-  if (role === "implementer" && data?.retryPressure && task?.failures >= 2)
-    return {
-      model: astra,
-      effort: "medium",
-      reason: "Repeated unsuccessful corrections",
+      model: luna,
+      effort: data?.directRepair ? "medium" : "high",
+      reason: "Apply the reviewed correction with Luna",
     };
   if (role === "browserVerifier") {
     // A script reused for FINAL must cover both sets of acceptance criteria.
     // Keep interactive fallback tools on the routine profile unless correcting.
-    if (task?.task?.includeForReplay)
+    if (
+      task?.task?.includeForReplay &&
+      !task.task.correction &&
+      !task.correction
+    )
       return {
         model: astra,
         effort: "medium",
@@ -354,7 +356,7 @@ export function profile(role: string, input: string): Profile {
       };
     const retry = task?.task?.correction || task?.correction;
     return retry
-      ? { model: astra, effort: "medium", reason: "Repair failed walkthrough" }
+      ? { model: luna, effort: "high", reason: "Repair failed walkthrough" }
       : { model: luna, effort: "high", reason: "Prepare browser walkthrough" };
   }
   if (
@@ -440,7 +442,10 @@ export function profile(role: string, input: string): Profile {
       effort: task.correction ? "high" : "medium",
       reason: "Apply the integration brief",
     };
-  if (task.failures >= 2 || (task.escalations > 0 && task.correction))
+  if (
+    role !== "verifier" &&
+    (task.failures >= 2 || (task.escalations > 0 && task.correction))
+  )
     return {
       model: astra,
       effort: "medium",

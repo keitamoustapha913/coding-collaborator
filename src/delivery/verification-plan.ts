@@ -1,3 +1,4 @@
+import { exampleKeys } from "./acceptance.ts";
 import type { Task, Project } from "./graph.ts";
 import type { JourneyStep } from "./workspace.ts";
 
@@ -87,11 +88,13 @@ export function verificationPlan(p: Project) {
         ? [
             a.change,
             ...a.preserve,
+            ...(a.edgeCases ?? []),
             ...(a.sharedCheck ? [t] : []),
             ...(a.blueprint ? [a.blueprint] : []),
             ...(a.regressions ?? []),
           ]
         : [t];
+      const keys = exampleKeys(a);
       const steps = t.observation?.journey;
       return [
         "## " + t.id + " · " + t.title,
@@ -167,7 +170,17 @@ export function verificationPlan(p: Project) {
           : []),
         ...rows.map(
           (r, i) =>
-            t.id + "-V" + (i + 1) + " · " + r.action + " → " + r.expected,
+            t.id +
+            "-V" +
+            (i + 1) +
+            " · " +
+            r.action +
+            " → " +
+            r.expected +
+            ("needsSupplement" in r && r.needsSupplement
+              ? " · supplemental evidence required"
+              : "") +
+            (keys[i] ? " [" + t.id + "." + keys[i] + "]" : ""),
         ),
         "Status · " + t.stage + " · revision " + t.revision,
         ...(steps?.length

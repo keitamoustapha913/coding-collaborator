@@ -1,0 +1,16 @@
+call,task,role,focusedRepair,repairTemplate,reportDictionary,sharedReviewData,priorSourceReview,checkSourceScope,preflight,specialistRepair,caseFormatRepair
+28,R-001,reviewer,False,False,True,False,False,False,False,False,False
+30,R-003,verifier,False,True,False,False,False,False,True,False,False
+31,R-003,reviewer,False,False,True,False,False,False,False,False,False
+32,R-003,verifier,True,True,False,False,False,False,False,False,False
+33,R-003,reviewer,False,False,True,False,False,False,False,False,False
+36,R-005,reviewer,False,False,True,False,False,False,False,False,False
+37,R-004,reviewer,False,False,True,False,False,False,False,False,False
+38,R-002,reviewer,False,False,True,False,False,False,False,False,False
+40,R-006,reviewer,False,False,True,False,False,False,False,False,False
+41,R-006,verifier,False,True,False,False,False,False,False,False,False
+43,R-006,verifier,False,True,False,False,False,False,False,False,False
+44,R-006,reviewer,False,False,True,False,False,False,False,False,False
+46,FINAL,verifier,False,True,False,False,False,False,True,False,False
+47,FINAL,verifier,False,True,False,False,False,False,True,True,False
+50,FINAL,reviewer,False,False,True,False,False,False,False,False,False

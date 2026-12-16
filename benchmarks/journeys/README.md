@@ -102,3 +102,5 @@ See the [sixteenth live benchmark](sixteenth/README.md) for lower planning usage
 See the [seventeenth live benchmark](seventeenth/README.md) for Luna-to-Astra repair attempts, a planning retry, autonomous execution and five independent before-and-after checks.
 
 See the [eighteenth live benchmark](eighteenth/README.md) for a clean run without recovery prompts, the Luna repair results and the independent before-and-after checks.
+
+See the [nineteenth live benchmark](nineteenth/README.md) for lower review cost, planning and verification retries, and independent replay against run 18.

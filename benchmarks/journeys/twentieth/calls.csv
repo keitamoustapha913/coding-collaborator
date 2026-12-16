@@ -1,0 +1,46 @@
+project,offset_ms,duration_ms,role,task,model,effort,total,cached,output,estimated_USD,compactions,peak,ok
+web,86,10625,readback,,gpt-6-luna,medium,5452,0,127,0.000596,0,5452,True
+web,18239,14949,Discussing,,gpt-6.3-astra,low,13957,0,387,0.12404,0,13957,True
+web,40029,7122,readback,,gpt-6-luna,medium,5426,0,134,0.0005962000000000001,0,5426,True
+web,54235,5985,readback,,gpt-6-luna,medium,5441,0,98,0.0005833,0,5441,True
+web,73530,71106,Writing SPEC,,gpt-6.3-astra,medium,11448,0,3174,0.193152,0,11448,True
+web,144656,46292,Writing BLUEPRINT,,gpt-6.3-astra,medium,12675,0,1683,0.155256,0,12675,True
+web,203420,11469,analyst,,gpt-6-luna,medium,11376,0,321,0.001266,0,11376,True
+web,215800,72912,planner,,gpt-6.3-astra,medium,23467,0,3171,0.289208,0,23467,True
+web,289164,14138,planReview,,gpt-6.3-astra,medium,23809,0,238,0.198088,0,23809,True
+web,303339,9716,planner,,gpt-6.3-astra,medium,22915,0,272,0.192024,0,22915,True
+web,313081,16773,planReview,,gpt-6.3-astra,medium,24924,0,263,0.207808,0,24924,True
+web,329863,93438,planReview,,gpt-6.3-astra,medium,27976,0,3335,0.330528,0,27976,True
+web,465687,34328,verifier,baseline R-002,gpt-6-luna,high,12637,0,1207,0.0017465,0,12637,True
+web,504785,65555,verifier,"baseline R-001, R-003, R-004, R-006",gpt-6-luna,high,14599,0,2570,0.0024879,0,14599,True
+web,586066,13971,analyst,R-001,gpt-6-luna,medium,13979,3968,317,0.0011675799999999999,0,13979,True
+web,600053,25392,implementer,R-001,gpt-6-luna,high,12768,0,894,0.0016344,0,12768,True
+web,625903,11070,analyst,R-002,gpt-6-luna,medium,14368,0,329,0.0015684000000000002,0,14368,True
+web,636989,18661,implementer,R-002,gpt-6-luna,high,12641,0,630,0.0015161,0,12641,True
+web,655682,74425,verifier,R-001,gpt-6-luna,high,20306,0,2934,0.0032042,0,20306,True
+web,732330,7351,reviewer,R-001,gpt-6.3-astra,medium,19471,0,187,0.161752,0,19471,True
+web,739697,12221,analyst,R-001,gpt-6-luna,medium,15918,0,229,0.0016834,0,15918,True
+web,751935,8090,implementer,R-001,gpt-6-luna,high,15319,3840,132,0.0012391000000000001,0,15319,True
+web,760053,76877,verifier,R-001,gpt-6-luna,high,20978,0,3017,0.0033046000000000004,0,20978,True
+web,857439,22450,reviewer,R-001,gpt-6.3-astra,medium,21381,0,545,0.188488,0,21381,True
+web,879943,8588,verifier,R-001,gpt-6.3-astra,medium,21540,0,176,0.177952,0,21540,True
+web,908931,13082,reviewer,R-001,gpt-6.3-astra,medium,21376,0,436,0.18496,0,21376,True
+web,922066,50655,verifier,R-002,gpt-6-luna,high,17668,0,1944,0.0025444,0,17668,True
+web,975911,16301,reviewer,R-002,gpt-6.3-astra,medium,19086,0,407,0.165712,0,19086,True
+web,992345,81398,verifier,R-003,gpt-6-luna,high,20578,0,3290,0.0033738,0,20578,True
+web,992348,65123,verifier,R-004,gpt-6-luna,high,19991,0,2568,0.0030263,0,19991,True
+web,992359,43289,verifier,R-006,gpt-6-luna,high,19017,0,1706,0.0025841,0,19017,True
+web,992388,7567,reviewer,R-007,gpt-6-luna,medium,15888,0,184,0.0016624,0,15888,True
+web,1000001,50764,verifier,R-008,gpt-6-luna,high,19520,0,2016,0.0027584000000000003,0,19520,True
+web,1039290,12447,reviewer,R-006,gpt-6.3-astra,medium,18894,0,316,0.161264,0,18894,True
+web,1062571,15387,reviewer,R-008,gpt-6.3-astra,medium,22266,0,328,0.188624,0,22266,True
+web,1080045,14915,reviewer,"R-003, R-005",gpt-6.3-astra,medium,25450,0,457,0.218224,0,25450,True
+web,1080053,14996,reviewer,R-004,gpt-6.3-astra,medium,21850,0,446,0.189072,0,21850,True
+web,1095051,19127,reviewer,R-004,gpt-6.3-astra,medium,21985,0,498,0.191816,0,21985,True
+web,1114236,9065,verifier,R-004,gpt-6-luna,medium,6815,0,56,0.0007039000000000001,0,6815,True
+web,1123307,60662,verifier,R-004,gpt-6.3-astra,medium,25901,0,2825,0.297608,0,25901,True
+web,1183989,12408,manager,R-004,gpt-6.3-astra,medium,15785,0,281,0.135272,0,15785,True
+web,1196428,70776,verifier,R-004,gpt-6.3-astra,medium,26566,0,3289,0.317776,0,26566,True
+web,1285500,17808,reviewer,R-004,gpt-6.3-astra,medium,26496,0,292,0.221312,0,26496,True
+web,1303338,99959,verifier,FINAL,gpt-6-luna,high,23042,0,3991,0.0039006,0,23042,True
+web,1431596,22832,reviewer,FINAL,gpt-6.3-astra,medium,25984,0,816,0.233984,0,25984,True

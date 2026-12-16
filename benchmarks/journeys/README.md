@@ -98,3 +98,5 @@ See the [fourteenth live benchmark](fourteenth/README.md) for first-pass final v
 See the [fifteenth live benchmark](fifteenth/README.md) for backend recovery, shared browser observations and the cost of planning and verification retries.
 
 See the [sixteenth live benchmark](sixteenth/README.md) for lower planning usage, a verification stop, operator recovery and the independent comparison.
+
+See the [seventeenth live benchmark](seventeenth/README.md) for Luna-to-Astra repair attempts, a planning retry, autonomous execution and five independent before-and-after checks.

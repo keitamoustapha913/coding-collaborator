@@ -112,3 +112,5 @@ See the [twenty-first live benchmark](twenty-first/README.md) for early project 
 See the [twenty-second live benchmark](twenty-second/README.md) for complete original observations, fresh backend replay, automatic corrections and a two-book usability difference.
 
 See the [twenty-third live benchmark](twenty-third/README.md) for a faster final verification, an incomplete baseline that required operator guidance and the full cost of recovery.
+
+See the [twenty-fourth live benchmark](twenty-fourth/README.md) for restored post-approval autonomy, three planning interventions and the measured cost of repeated planning.

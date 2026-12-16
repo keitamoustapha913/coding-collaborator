@@ -1,0 +1,42 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "initialRowCount": 0,
+    "requestId": 1,
+    "title": "Atlas",
+    "status": "pending",
+    "pendingRowCount": 1
+  },
+  "R-006.preserve2": {
+    "failedHeading": "Member and librarian sign in",
+    "failedFieldLabels": [
+      "Name",
+      "Password"
+    ],
+    "failedSignInVisible": true,
+    "failedAlert": "Sign-in failed",
+    "failedNavigation": [],
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "signedOutHeading": "Member and librarian sign in",
+    "signedOutFieldLabels": [
+      "Name",
+      "Password"
+    ],
+    "signedOutSignInVisible": true,
+    "signedOutNavigation": []
+  },
+  "R-006.preserve3": {
+    "adaRequestId": 1,
+    "adaTitle": "Atlas",
+    "adaStatus": "approved",
+    "adaCancelCount": 0,
+    "benTitle": "Atlas",
+    "benAvailability": "Reserved",
+    "benRequestCount": 0
+  }
+}

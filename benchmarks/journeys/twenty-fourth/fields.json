@@ -1,0 +1,32 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "emptyText",
+    "initialRowCount",
+    "requestId",
+    "title",
+    "status",
+    "pendingRowCount"
+  ],
+  "R-006.preserve2": [
+    "failedHeading",
+    "failedFieldLabels",
+    "failedSignInVisible",
+    "failedAlert",
+    "failedNavigation",
+    "memberNavigation",
+    "signedOutHeading",
+    "signedOutFieldLabels",
+    "signedOutSignInVisible",
+    "signedOutNavigation"
+  ],
+  "R-006.preserve3": [
+    "adaRequestId",
+    "adaTitle",
+    "adaStatus",
+    "adaCancelCount",
+    "benTitle",
+    "benAvailability",
+    "benRequestCount"
+  ]
+}

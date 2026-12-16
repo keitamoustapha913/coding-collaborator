@@ -675,19 +675,21 @@ export function bindPlanningHashes(
   check: Check,
   records: { path: string; digest?: string }[] = [],
 ) {
-  if (!check?.script?.includes("__PLAN_SHA256(")) return check;
+  if (!/__PLAN_(?:SHA256\(|HASH_)/.test(check?.script ?? "")) return check;
   if (!["node", "python"].includes(check.runtime))
     throw Error("Planning hashes require a Node or Python supplement.");
   const script = check.script.replace(
-    /__PLAN_SHA256\(([^\r\n]*?)\)__/g,
-    (_, path: string) => {
-      const digest = records.find((r) => r.path === path)?.digest;
+    /__PLAN_(?:SHA256\(([^\r\n]*?)\)|HASH_([1-9]\d*))__/g,
+    (_, path: string, index: string) => {
+      const digest = index
+        ? records[Number(index) - 1]?.digest
+        : records.find((r) => r.path === path)?.digest;
       if (!digest || !/^[a-f0-9]{64}$/.test(digest))
         throw Error("Use an exact path from preEdit.planningHashes.");
       return digest;
     },
   );
-  if (script.includes("__PLAN_SHA256(") || script.length > 32000)
+  if (/__PLAN_(?:SHA256\(|HASH_)/.test(script) || script.length > 32000)
     throw Error("Invalid or oversized planning hash substitution.");
   return { ...check, script };
 }
@@ -887,8 +889,7 @@ export function selectReplays(tasks: Task[]) {
           x.acceptance?.procedure?.supplement &&
           includesPrimary(final, x)
         )
-      : !!x.acceptance?.procedure?.setupCalls?.length &&
-          !x.permissions.includes("local-server");
+      : !x.permissions.includes("local-server");
   });
   if (ids?.length)
     proc.replayScripts = [...new Set([...(proc.replayScripts ?? []), ...ids])];

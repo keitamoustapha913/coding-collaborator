@@ -1,3 +1,4 @@
+import { baselineWait } from "./original-checks.ts";
 import { confirmRunnerSettings } from "./services.ts";
 import { beginCorrection } from "./corrections.ts";
 import {
@@ -543,7 +544,12 @@ export async function delivery(
       throw Error("Say “resume implementation” to continue.");
     refresh(s, p);
     if (p.status === "complete") return (c.resultText ?? summary)(p);
-    if (extra || manual) p.status = "running";
+    const requested = next?.[1]?.toUpperCase();
+    const beforeOnly =
+      requested && baselineWait(p)?.approval === requested
+        ? requested
+        : undefined;
+    if (extra || manual || beforeOnly) p.status = "running";
     else
       authorize(
         p,
@@ -553,6 +559,7 @@ export async function delivery(
     c.onState?.(p);
     persist(s, p);
     await run(s, p, {
+      beforeOnly,
       manual,
       ask,
       signal: c.signal,

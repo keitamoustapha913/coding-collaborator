@@ -1,3 +1,4 @@
+import { baselineWait } from "./delivery/original-checks.ts";
 import { question as discoveryQuestion } from "./discovery.ts";
 import { pendingReadback, readbackPrompt } from "./readback.ts";
 import { revisionHint } from "./revision.ts";
@@ -49,6 +50,8 @@ export function implementation(p: Project): Guide {
       p.mode === "autonomous" ? "resume implementation" : "approve next";
     return step(5, label + " → “" + action + "”", "Work is paused.");
   }
+  const wait = baselineWait(p);
+  if (wait) return step(5, label + " → “" + wait.action + "”", wait.hint);
   const blocked = p.tasks.filter((t) => t.stage === "blocked");
   const task = blocked.find((t) => t.waitingManual) ?? blocked[0];
   if (!task)

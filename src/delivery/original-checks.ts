@@ -1,8 +1,8 @@
 import { setupProblem } from "./runner-environment.ts";
 import { splitCases } from "./isolated.ts";
-import type { Task, Project } from "./graph.ts";
+import { ready, type Task, type Project } from "./graph.ts";
 import type { Agent } from "./agents.ts";
-import { localSuite } from "./suite-runner.ts";
+import { localSuite, localSuitePlan } from "./suite-runner.ts";
 import { execute, type Readiness } from "./environment.ts";
 import {
   signature,
@@ -32,6 +32,97 @@ export function declaredScript(t: Task, check: Check) {
     (check?.runtime === "python" &&
       t.tools?.some((x) => x === "cmd:python3" || x === "python"))
   );
+}
+
+// A runner can report an object (for example a JSON response) instead of
+// stringifying it twice. Keep the entire value or request smaller evidence.
+export function originalReading(value: unknown) {
+  if (typeof value === "string")
+    return value.trim() && value.length <= 1600 ? value : undefined;
+  if (!value || typeof value !== "object" || !Object.keys(value).length) return;
+  let unsafe = false,
+    observed = false;
+  const body = JSON.stringify(value, (_, v) => {
+    if (
+      typeof v === "number" &&
+      (!Number.isFinite(v) || (Number.isInteger(v) && !Number.isSafeInteger(v)))
+    )
+      unsafe = true;
+    if (
+      typeof v === "number" ||
+      typeof v === "boolean" ||
+      (typeof v === "string" && v.trim())
+    )
+      observed = true;
+    return v;
+  });
+  return observed && !unsafe && body.length <= 1600 ? body : undefined;
+}
+
+// An explicit before example protects its own task and the writers of its
+// inputs. Recompute on dispatch because a manager can insert prerequisites.
+export function baselineGate(p: Project) {
+  const missing = p.tasks.flatMap((t) => {
+    const b = p.baseline?.[t.id];
+    if (
+      !b ||
+      t.origin !== "planned" ||
+      !t.suite?.isolated ||
+      !t.suite.before ||
+      !localSuitePlan(t)
+    )
+      return [];
+    const ids = originalCases(t)
+      .filter((c) => !b.originals?.[c.id])
+      .map((c) => c.id);
+    if (b.status === "observed" && !ids.length) return [];
+    return [
+      {
+        id: t.id,
+        files: new Set([...b.files, ...t.reads, ...t.writes]),
+        ids: ids.length ? ids : [t.id],
+      },
+    ];
+  });
+  return (t: Task) =>
+    missing.flatMap((g) =>
+      t.id === g.id || t.writes.some((path) => g.files.has(path)) ? g.ids : [],
+    );
+}
+
+// Supervised approval of a writer may require observing a dependent task
+// first. Offer a one-time check without authorizing that task's edits.
+export function baselineWait(p: Project) {
+  if (p.status !== "blocked") return;
+  const held = baselineGate(p);
+  const missing = [
+    ...new Set(
+      ready(p.tasks, new Set())
+        .filter((t) => p.mode === "autonomous" || p.approved.includes(t.id))
+        .flatMap(held),
+    ),
+  ];
+  if (!missing.length) return;
+  const approval =
+    p.mode !== "autonomous"
+      ? missing
+          .map((id) => id.split(".")[0])
+          .find((id) => !p.approved.includes(id))
+      : undefined;
+  const action = approval ? "approve " + approval : "resume implementation";
+  return {
+    approval,
+    action,
+    hint: approval
+      ? "Before editing, I need to check the original behaviour for " +
+        approval +
+        ". Say “" +
+        action +
+        "” to run only its original checks and continue approved work."
+      : "Missing original observations for " +
+        missing.slice(0, 4).join(", ") +
+        ". Check BASELINE.md and say “resume implementation” to retry.",
+  };
 }
 
 // Tasks already passed their approved before commands. Combine only
@@ -109,7 +200,7 @@ export async function collectOriginals(
       const reason = (error: unknown) =>
         redact(String(error), services).slice(0, 240);
       try {
-        for (let attempt = 0; attempt < 2 && missing().length; attempt++) {
+        for (let attempt = 0; attempt < 3 && missing().length; attempt++) {
           current();
           const cases = missing();
           const sources = packet(
@@ -124,30 +215,38 @@ export async function collectOriginals(
               "Retrying only missing original examples · " +
                 cases.map((c) => c.id).join(", "),
             );
-          const check: Check = await usage.run(
-            {
-              ...usage.getStore()!,
-              task: "baseline " + ids,
-              revision: t.revision,
-            },
-            () =>
-              ask(
-                "verifier",
-                {
-                  task: {
-                    id: t.id,
-                    tools: t.tools,
-                    permissions: t.permissions,
-                    verification: r,
+          let check: Check;
+          try {
+            check = await usage.run(
+              {
+                ...usage.getStore()!,
+                task: "baseline " + ids,
+                revision: t.revision,
+              },
+              () =>
+                ask(
+                  "verifier",
+                  {
+                    task: {
+                      id: t.id,
+                      tools: t.tools,
+                      permissions: t.permissions,
+                      verification: r,
+                    },
+                    originalCases: cases,
+                    ...(attempt === 2 ? { originalRecovery: true } : {}),
+                    originalCommand: t.suite!.before,
+                    sources,
+                    ...(attempt ? { previousFailure: issue } : {}),
                   },
-                  originalCases: cases,
-                  originalCommand: t.suite!.before,
-                  sources,
-                  ...(attempt ? { previousFailure: issue } : {}),
-                },
-                signal,
-              ),
-          );
+                  signal,
+                ),
+            );
+          } catch (error) {
+            signal.throwIfAborted();
+            issue = reason(error);
+            continue;
+          }
           current();
           if (
             !declaredScript(t, check) ||
@@ -167,8 +266,10 @@ export async function collectOriginals(
             parts &&
             (parts.length !== cases.length ||
               cases.some((c) => !parts.some((part) => part.id === c.id)))
-          )
-            throw Error("Incomplete original case assignments");
+          ) {
+            issue = "Incomplete original case assignments";
+            continue;
+          }
           const problems: string[] = [];
           for (const part of parts ?? [{ id: "", check }]) {
             current();
@@ -203,13 +304,15 @@ export async function collectOriginals(
               )
                 throw Error("Unexpected original observations");
               for (const id of allowed) {
-                const value = values[id];
-                if (
-                  typeof value !== "string" ||
-                  !value.trim() ||
-                  value.length > 1600
-                )
+                const value = originalReading(values[id]);
+                if (!value) {
+                  problems.push(
+                    "Incomplete " +
+                      id +
+                      ": return a nonempty observation under its exact ID, at most 1600 characters. Quote large integers.",
+                  );
                   continue;
+                }
                 const { b } = entries.find((e) =>
                   e.cases.some((c) => c.id === id),
                 )!;

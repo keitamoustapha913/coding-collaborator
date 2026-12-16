@@ -801,6 +801,7 @@ export function coverageKeys(task: any): string[] {
 // Build the initial final check from the same keys that independent
 // review must cover. An intended observation is never execution evidence.
 export function finalChecklist(job: {
+  freshComponents?: { id: string; linked?: string[] }[];
   task?: { origin?: string; acceptance?: Parameters<typeof exampleKeys>[0] };
   repairTemplate?: unknown;
   supplementFor?: unknown;
@@ -814,7 +815,14 @@ export function finalChecklist(job: {
   )
     return;
   return [
-    ...exampleKeys(job.task.acceptance),
+    ...exampleKeys(job.task.acceptance).filter((key) => {
+      if (!key.startsWith("linked")) return true;
+      const link =
+        job.task?.acceptance?.linkedCases?.[Number(key.slice(6)) - 1];
+      return !job.freshComponents?.some(
+        (c) => c.linked?.includes(key) && link?.source.startsWith(c.id + "."),
+      );
+    }),
     ...(job.supplementFor ? ["supplement"] : []),
   ];
 }
@@ -914,6 +922,14 @@ export const codexAgent: Agent = async (role, context, signal) => {
   const data = handoff(context);
   if (role === "verifier")
     for (const job of data.jobs ?? [data]) {
+      const pre = job.task?.preEdit;
+      if (job.supplementFor && Array.isArray(pre?.planningHashes))
+        pre.planningHashes = pre.planningHashes.map(
+          ({ path }: { path: string }, i: number) => ({
+            path,
+            ref: "__PLAN_HASH_" + (i + 1) + "__",
+          }),
+        );
       const keys = finalChecklist(job);
       if (keys) job.finalChecklist = keys;
     }
@@ -1241,7 +1257,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
             (j.task?.preEdit?.planningHashes?.length ||
               j.task?.preEdit?.planningHashes?.reviewRef),
         )
-          ? "In Node or Python supplements use a quoted __PLAN_SHA256(exact/path)__ with a path from preEdit.planningHashes. The controller inserts the recorded digest before execution. Never transcribe hashes manually. "
+          ? "In Node or Python supplements quote the matching ref from preEdit.planningHashes or __PLAN_SHA256(exact/path)__ for a listed path. The controller inserts the recorded digest before execution. Never transcribe hashes manually. "
           : "") +
         (data.reviewedSources
           ? "Treat reviewedSources as historical evidence only. Compare the approved documents against the user's explanations, exceptions, corrections and examples. Preserve the reasons behind decisions and the separate blueprint tests. Never treat a discarded proposal or deferred choice as approval. Surface unresolved conflicts affecting implementation in plan review before any edits. "
@@ -1266,7 +1282,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
           : "") +
         (role === "verifier" &&
         (data.jobs ?? [data]).some((j: any) => j.freshComponents?.length)
-          ? "The controller executes freshComponents independently after primary commands and before your supplement. Map their linked cases to the named runs. Do not regenerate those scripts. Cover every remaining observation and any cross-component sequence in full. Only fresh output can prove success. "
+          ? "The controller executes freshComponents independently after primary commands and before your supplement. Their linked cases are already mapped to those runs. Do not regenerate those scripts. Cover every remaining observation and any cross-component sequence in full. Only fresh output can prove success. "
           : "") +
         ((role === "verifier" || role === "reviewer") &&
         (data.jobs ?? [data]).some(
@@ -1304,8 +1320,12 @@ export const codexAgent: Agent = async (role, context, signal) => {
         )
           ? "When a complete setupRef exactly suits the new cases, put its literal token alone on the first line of sharedSetup. The controller expands it with the shown setup before checking. Never include old case bodies or results. Otherwise write your own setup. "
           : "") +
+        (role === "verifier" &&
+        (data.jobs ?? [data]).some((j: any) => j.freshInventory)
+          ? "For jobs with freshInventory the controller independently compares the approved file inventory and hashes against allowed writes after checks. Omit duplicate inventory scans. Still verify every specific content, behaviour and preservation requirement. "
+          : "") +
         (role === "verifier" && data.originalCases
-          ? "Observe only originalCases on the unchanged application. Use the existing runner setup, disposable state and approved local runtime. Each original field is the before example. Context explains it and never authorizes exercising a new feature. Wait for data to load. Return one originalBodies entry per original case. Each body prints only a JSON object with its single exact id as a key and a short string of actual observed values (max 1600 characters) per key. Exit nonzero on any failure. No product edits or installations. "
+          ? "Observe only originalCases on the unchanged application. Use the existing runner setup, disposable state and approved local runtime. Each original field is the before example. Context explains it and never authorizes exercising a new feature. Wait for data to load. Return one originalBodies entry per original case. Each body prints only a JSON object with its single exact id as a key and a short string or compact JSON object of actual observed values (max 1600 characters, quote large integers) per key. Exit nonzero on any failure. No product edits or installations. "
           : "") +
         (role === "verifier" &&
         (data.jobs ?? [data]).some(

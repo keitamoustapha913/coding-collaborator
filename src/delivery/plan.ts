@@ -6,6 +6,7 @@ import { capabilities, environmentPlan, setupGaps } from "./records.ts";
 import { attachWalks, eligible } from "./walkthrough.ts";
 import { featureMemory, featureHints, featureReport } from "../features.ts";
 import { repository } from "./repository.ts";
+import { baselineWait } from "./original-checks.ts";
 import { baselinePlan, baselineReport } from "./baseline.ts";
 import { planningCheckpoint } from "./checkpoint.ts";
 import { correctionReport } from "./corrections.ts";
@@ -188,11 +189,12 @@ export function summary(p: Project) {
       : p.status === "paused"
         ? "Say “resume implementation” to continue."
         : p.status === "blocked"
-          ? p.tasks.some((t) => t.waitingManual)
-            ? "Report the manual observations listed above."
-            : p.tasks.some((t) => t.waitingForTools)
-              ? "Check “show verification tools”, resolve the environment issue and say “resume implementation”."
-              : "Say “resolve TASK-ID: your clarification” to return a blocker to the manager."
+          ? (baselineWait(p)?.hint ??
+            (p.tasks.some((t) => t.waitingManual)
+              ? "Report the manual observations listed above."
+              : p.tasks.some((t) => t.waitingForTools)
+                ? "Check “show verification tools”, resolve the environment issue and say “resume implementation”."
+                : "Say “resolve TASK-ID: your clarification” to return a blocker to the manager."))
           : "",
     join(p.dir, "IMPLEMENTATION.md"),
     join(p.dir, "VERIFICATION.md"),

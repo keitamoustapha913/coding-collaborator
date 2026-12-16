@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { content, files, hash, type Observation } from "./workspace.ts";
 import type { Project } from "./graph.ts";
 
-function original(p: Project) {
+export function original(p: Project) {
   const raw = readFileSync(join(p.dir, "REPOSITORY.json"));
   if (p.inventoryHash && hash(raw) !== p.inventoryHash)
     throw Error("The approved inventory changed.");

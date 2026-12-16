@@ -2,8 +2,8 @@ import { customAsgi } from "./asgi.ts";
 import { preflight } from "./check-preflight.ts";
 import { collectOriginals, originalCases } from "./original-checks.ts";
 import { unchangedScript } from "./procedures.ts";
-import { audit } from "./inventory.ts";
-import { suiteRunner } from "./suite-runner.ts";
+import { audit, original } from "./inventory.ts";
+import { suiteRunner, localSuitePlan } from "./suite-runner.ts";
 import { playWalk, eligible } from "./walkthrough.ts";
 import { fixtureEvidence } from "./records.ts";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -54,7 +54,7 @@ export function baselinePlan(root: string, tasks: Task[], existing: string[]) {
       existing.includes(f),
     );
     if (
-      (!files.length && !t.tools?.includes("inventory")) ||
+      (!files.length && !t.tools?.includes("inventory") && !t.suite?.before) ||
       !t.acceptance ||
       (!t.acceptance.preserve.length &&
         !t.suite?.before &&
@@ -181,6 +181,7 @@ export async function captureBaselines(
     check: Check,
     signal: AbortSignal,
   ) => Promise<Observation>,
+  beforeOnly?: string,
 ) {
   if (p.status !== "running" || p.reviewIssue)
     throw Error("Approve the plan before baseline checks.");
@@ -190,19 +191,38 @@ export async function captureBaselines(
   const walks = new Map<string, Observation>();
   for (const t of p.tasks) {
     const b = p.baseline?.[t.id];
+    const isolatedBefore =
+      b && t.suite?.isolated && t.suite.before && localSuitePlan(t);
+    const touched = isolatedBefore
+      ? p.tasks.some((x) =>
+          x.changes?.some(
+            (path) =>
+              b.files.includes(path) ||
+              t.reads.includes(path) ||
+              t.writes.includes(path),
+          ),
+        )
+      : p.tasks.some((x) => x.changes?.length);
+    if (
+      isolatedBefore &&
+      !touched &&
+      (b.status === "failed check" || b.status === "unverified")
+    )
+      b.status = "pending";
     // An interruption may leave the primary result persisted but the
     // grouped observations pending. Recheck permissions before resuming.
     const resumeOriginal =
       b?.status === "observed" &&
       originalCases(t).some((c) => !b.originals?.[c.id]) &&
-      !b.originalIssue &&
       t.suite?.before &&
       t.acceptance?.procedure?.originalChecks?.length &&
-      !p.tasks.some((x) => x.changes?.length);
+      !touched;
     if (
       !b ||
       (b.status !== "pending" && !resumeOriginal) ||
-      (p.mode !== "autonomous" && !p.approved.includes(t.id))
+      (p.mode !== "autonomous" &&
+        !p.approved.includes(t.id) &&
+        beforeOnly !== t.id)
     )
       continue;
     signal.throwIfAborted();
@@ -215,7 +235,7 @@ export async function captureBaselines(
     );
     notify(t.id + " · Checking existing behaviour before edits");
     try {
-      if (p.tasks.some((x) => x.changes?.length))
+      if (touched)
         throw Error(
           "Implementation already started. The original workspace is no longer available.",
         );
@@ -561,6 +581,7 @@ export function priorEvidence(
   paths: string[],
   preferred?: string,
   linked: string[] = [],
+  supplement = false,
 ) {
   if (!p.baseline) return;
   const selected = new Set(paths);
@@ -615,9 +636,8 @@ export function priorEvidence(
   try {
     const map = join(p.dir, "REPOSITORY.json");
     if (statSync(map).size > 4000000) return evidence;
-    const inventory: { path: string; digest: string | null }[] = JSON.parse(
-      readFileSync(map, "utf8"),
-    ).files;
+    const inventory: { path: string; digest: string | null }[] =
+      original(p).entries;
     const currentPaths = inventory.length <= 25 ? files(root) : undefined;
     const scopeDelta = currentPaths
       ? {
@@ -677,7 +697,10 @@ export function priorEvidence(
       scopeDelta,
       planningInventory:
         inventory.length <= 25 ? inventory.map((x) => x.path) : undefined,
-      planningHashes: tracked.map(({ path, digest }) => ({ path, digest })),
+      planningHashes: (supplement && p.inventoryHash && inventory.length <= 25
+        ? inventory.filter((x) => x.digest)
+        : tracked
+      ).map(({ path, digest }) => ({ path, digest })),
       originalSources: Object.fromEntries(originals),
     };
   } catch {

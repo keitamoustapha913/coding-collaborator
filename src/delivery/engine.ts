@@ -9,7 +9,11 @@ import {
 } from "./review-scope.ts";
 import { customAsgi } from "./asgi.ts";
 import { preflight } from "./check-preflight.ts";
-import { declaredScript } from "./original-checks.ts";
+import {
+  baselineGate,
+  baselineWait,
+  declaredScript,
+} from "./original-checks.ts";
 import {
   finalSupplement,
   featureProcedure,
@@ -130,6 +134,7 @@ import {
 } from "./graph.ts";
 
 type RunOptions = {
+  beforeOnly?: string;
   manual?: { id: string; snapshot: string; ok: boolean; output: string };
   ask: Agent;
   signal: AbortSignal;
@@ -601,7 +606,14 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         preEdit:
           ["analyze", "verify", "review", "manager"].includes(stage) ||
           (stage === "edit" && t.finding)
-            ? priorEvidence(root, p, scope(p, t), t.id, originalIds)
+            ? priorEvidence(
+                root,
+                p,
+                scope(p, t),
+                t.id,
+                originalIds,
+                stage === "verify" && !!t.acceptance?.procedure?.supplement,
+              )
             : undefined,
         previousFinding:
           t.finding &&
@@ -1403,10 +1415,16 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           !viaTools &&
           (t.acceptance?.procedure?.setupCalls?.length ||
             (checkScript.runtime === "python" &&
-              customAsgi(checkScript.script)))
+              (customAsgi(checkScript.script) ||
+                /\bnode\b/.test(checkScript.script))) ||
+            checkScript.runtime === "node")
         ) {
           try {
-            if (!declaredScript(t, checkScript))
+            if (
+              !declaredScript(t, checkScript) &&
+              (checkScript.runtime !== "node" ||
+                t.acceptance?.procedure?.setupCalls?.length)
+            )
               throw Error(
                 "Use a declared Python or Node script for the required setup calls.",
               );
@@ -1556,6 +1574,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 )
                   ? true
                   : undefined,
+              freshInventory:
+                (t.origin === "integration" && !!p.inventoryHash) || undefined,
               freshComponents: components.length
                 ? components.map(({ id }) => ({
                     id,
@@ -1683,7 +1703,12 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             try {
               if (extra?.script?.includes("__DELIBERATOR_SETUP_"))
                 extra = expandSetup(extra, hints());
-              extra = bindPlanningHashes(extra, planningHashes);
+              if (
+                deferred ||
+                setupChecked === extra.script ||
+                extra.runtime === "command"
+              )
+                extra = bindPlanningHashes(extra, planningHashes);
             } catch (error) {
               classifyFailure(t, "verification", String(error));
               return;
@@ -1722,7 +1747,18 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           nativeCheck(extra, t.tools);
           if (!saved && !deferred && setupChecked !== extra.script) {
             try {
-              extra = await preflight(root, t, extra, stop, ask, p, true);
+              extra = await preflight(
+                root,
+                t,
+                extra,
+                stop,
+                ask,
+                p,
+                true,
+                undefined,
+                false,
+                planningHashes,
+              );
               if (!fresh()) return;
               if (invalid())
                 throw Error("A repaired check must address the previous gap.");
@@ -2159,6 +2195,24 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               }
             }
             direct.probed = true;
+          }
+          if (
+            t.origin === "integration" &&
+            p.inventoryHash &&
+            observed.ok &&
+            observed.exit === 0 &&
+            observed.output.trim()
+          ) {
+            const inventoryResult = audit(root, p);
+            observed = {
+              ...observed,
+              ok: inventoryResult.ok,
+              exit: inventoryResult.exit,
+              output:
+                observed.output +
+                "\nFresh controller inventory: " +
+                inventoryResult.output,
+            };
           }
         } catch (e) {
           stop.throwIfAborted();
@@ -3142,8 +3196,23 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
       );
     if (p.baseline && !opts.pause?.())
       await usage.run({ root: s.root, session: p.session }, () =>
-        captureBaselines(root, p, ask, stop, save, say, opts.verify),
+        captureBaselines(
+          root,
+          p,
+          ask,
+          stop,
+          save,
+          say,
+          opts.verify,
+          opts.beforeOnly,
+        ),
       );
+    const eligibleWork = (lookAhead = false) => {
+      const held = baselineGate(p);
+      return ready(p.tasks, new Set(active.keys()), lookAhead).filter(
+        (t) => !held(t).length,
+      );
+    };
     while (true) {
       check();
       if (!opts.pause?.()) {
@@ -3160,7 +3229,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             "Project manager · up to " + limit + " independent steps at once",
           );
         }
-        let candidates = ready(p.tasks, new Set(active.keys()), true);
+        let candidates = eligibleWork(true);
         if (p.mode === "autonomous")
           for (const t of candidates) {
             if (t.stage === "analyze" && isolatedCreation(root, t)) {
@@ -3269,7 +3338,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               for (const x of group) active.delete(x.id);
             });
           for (const x of group) active.set(x.id, worker);
-          candidates = ready(p.tasks, new Set(active.keys()), true);
+          candidates = eligibleWork(true);
         }
       }
       if (!active.size) {
@@ -3287,9 +3356,13 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               );
           }
           p.status = "complete";
-        } else if (opts.pause?.() || ready(p.tasks, new Set()).length)
-          p.status = "paused";
-        else p.status = "blocked";
+        } else if (opts.pause?.()) p.status = "paused";
+        else {
+          p.status = "blocked";
+          const wait = baselineWait(p);
+          if (wait) say(wait.hint);
+          else if (eligibleWork().length) p.status = "paused";
+        }
         break;
       }
       await Promise.race(active.values());

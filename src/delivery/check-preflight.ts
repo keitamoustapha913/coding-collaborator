@@ -1,10 +1,14 @@
 import { InvalidRepair } from "./repair-lines.ts";
 import { splitCases } from "./isolated.ts";
-import { Script } from "node:vm";
+import { browserProblem, embeddedScripts } from "./browser-preflight.ts";
 import { execute } from "./environment.ts";
 import type { Check } from "./workspace.ts";
 import type { Task, Project } from "./graph.ts";
-import { patchProcedure, unchangedScript } from "./procedures.ts";
+import {
+  bindPlanningHashes,
+  patchProcedure,
+  unchangedScript,
+} from "./procedures.ts";
 import type { Agent } from "./agents.ts";
 
 // Parse generated code without loading application modules. Python syntax
@@ -40,16 +44,7 @@ export async function scriptProblem(
     );
     if (missing.length)
       return "Missing required setup calls: " + missing.join(", ");
-    if (/^\s*import\s*(?:["'{*]|[\w$]+\s*(?:,|from\b))/m.test(check.script))
-      return;
-    try {
-      new Script(check.script);
-    } catch (e) {
-      const line =
-        e instanceof Error &&
-        /^evalmachine\.<anonymous>:(\d+)/.exec(e.stack ?? "")?.[1];
-      return (line ? "Line " + line + ": " : "") + String(e).slice(0, 240);
-    }
+    return browserProblem([[1, check.script]]);
   }
   if (check.runtime !== "python") return;
   const script = `import ast
@@ -93,6 +88,7 @@ else:
             inspect_statement(child)
     for statement in tree.body:
         inspect_statement(statement)
+${embeddedScripts}
     print("parsed")`;
   const result = await execute(
     root,
@@ -103,11 +99,15 @@ else:
   );
   if (!result.ok || result.exit !== 0)
     throw Error("Could not check Python syntax: " + result.output.slice(-240));
-  if (result.output.trim() !== "parsed")
-    return (
-      result.output.replace(/\nparsed$/, "").slice(0, 420) ||
-      "Python preflight produced no result"
-    );
+  const lines = result.output.trim().split("\n");
+  for (const row of lines) {
+    if (row.startsWith("node-input ")) {
+      const issue = browserProblem(JSON.parse(row.slice(11)));
+      if (issue) return issue;
+    } else if (row !== "parsed")
+      return row.slice(0, 420) || "Python preflight produced no result";
+  }
+  if (lines.at(-1) !== "parsed") return "Incomplete Python preflight";
 }
 
 // A bad script must not trigger an expensive primary journey just to
@@ -122,10 +122,23 @@ export async function preflight(
   requireSetup = false,
   runtimeProblem?: string,
   specialist = false,
+  hashes?: Parameters<typeof bindPlanningHashes>[1],
 ) {
   const procedure = requireSetup ? t.acceptance?.procedure : undefined;
   const calls = procedure?.setupCalls ?? [];
   async function inspect(input: Check) {
+    try {
+      input = bindPlanningHashes(input, hashes);
+    } catch (error) {
+      return (
+        String(error) +
+        " Available references: " +
+        (hashes ?? [])
+          .map((x, i) => x.path + "=__PLAN_HASH_" + (i + 1) + "__")
+          .join(", ")
+          .slice(0, 1600)
+      );
+    }
     const cases = splitCases(input);
     if (!cases) return scriptProblem(root, input, t, signal, calls);
     // Each isolated case runs as setup + body. Map its parser locations
@@ -150,7 +163,7 @@ export async function preflight(
     }
   }
   const problem = runtimeProblem ?? (await inspect(check));
-  if (!problem) return check;
+  if (!problem) return bindPlanningHashes(check, hashes);
   if (!unchangedScript(project, check.script))
     throw Error("Generated check requires redaction before repair.");
   signal.throwIfAborted();
@@ -183,7 +196,7 @@ export async function preflight(
       const fixed = patchProcedure(check, result.edits);
       const remaining = await inspect(fixed);
       if (remaining) throw Error(remaining);
-      return fixed;
+      return bindPlanningHashes(fixed, hashes);
     } catch (error) {
       signal.throwIfAborted();
       if (!received && !(error instanceof InvalidRepair)) throw error;

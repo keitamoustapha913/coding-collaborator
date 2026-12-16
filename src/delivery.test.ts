@@ -2264,7 +2264,7 @@ test("matching failures share a diagnostic, batch corrected scripts and still ru
       for (const job of c.jobs) {
         result[job.task.id] =
           role === "verifier" && !job.task.retryKey
-            ? { runtime: "node", script: "const invalid = ;" }
+            ? { runtime: "node", script: "JSON.parse('invalid')" }
             : await ask(role, job, signal);
       }
       return result;
@@ -7065,6 +7065,8 @@ test("FINAL reruns an approved local component independently without regeneratin
   assignments[0].tools = ["node"];
   const p = await prepare();
   p.status = "running";
+  const { hash } = await import("./delivery/workspace.ts");
+  p.inventoryHash = hash(readFileSync(join(p.dir, "REPOSITORY.json")));
   const [x, last] = p.tasks;
   last.tools = ["cmd:node", "node"];
   last.suite = {
@@ -7099,12 +7101,13 @@ test("FINAL reruns an approved local component independently without regeneratin
       if (role === "verifier") {
         if (c.task.id === x.id) r.script = "console.log('component')";
         else {
-          offered = c.freshComponents?.[0]?.id === x.id;
+          offered = c.freshInventory && c.freshComponents?.[0]?.id === x.id;
           r.script = "console.log('extra')";
         }
       }
       if (role === "reviewer" && c.task.id === "FINAL") {
         reviewed =
+          c.observation.output.includes("Fresh controller inventory") &&
           c.observation.output.includes("fresh-2") &&
           !c.observation.output.includes("fresh-1");
         r.coverage.push("fresh-2", "fresh-2");
@@ -9212,4 +9215,237 @@ test("workspace changes during extra test design prevent reuse of the earlier co
   });
   assert.equal(primary, 2);
   assert.equal(p.status, "complete", x.finding);
+});
+
+test("missing originals hold only affected writes, escalate, then resume after independent work", async (t) => {
+  const { root, prepare, assignments, opts, s, ask } = setup(t, 3);
+  const { packCases } = await import("./delivery/isolated.ts");
+  const { baselineGate, originalReading } =
+    await import("./delivery/original-checks.ts");
+  const { profile } = await import("./routing.ts");
+  writeFileSync(join(root, "input.js"), "original");
+  assignments[0].reads = ["input.js"];
+  const p = await prepare();
+  p.status = "running";
+  const [x, , independent] = p.tasks;
+  const check = {
+    runtime: "command" as const,
+    script: JSON.stringify([
+      { argv: ["node", "input.js"], stdout: "observed" },
+    ]),
+  };
+  x.tools = ["cmd:node"];
+  x.suite = { isolated: true, before: check, check };
+  x.acceptance!.preserve[0].before = { action: "read", expected: "original" };
+  x.acceptance!.procedure = {
+    ...sampleProcedure,
+    originalChecks: ["preserve1"],
+  };
+  const key = x.id + ".preserve1";
+  const requests: string[] = [];
+  let recovered = false;
+  const agent: Agent = async (role, c: any, signal) => {
+    if (!c.originalCases) return ask(role, c, signal);
+    requests.push(profile(role, JSON.stringify(c)).model);
+    return packCases({ runtime: "node", script: "" }, [
+      { id: key, body: "console.log('read')" },
+    ]);
+  };
+  const options = {
+    ...opts,
+    ask: agent,
+    verify: async (_: string, c: any) => {
+      if (c.script.includes("'read'"))
+        return {
+          ok: true,
+          exit: 0,
+          output: JSON.stringify({
+            [key]: recovered ? { count: 0, visible: false } : {},
+          }),
+        };
+      return pass();
+    },
+  };
+  await run(s, p, options);
+  assert.deepEqual(requests, ["gpt-6-luna", "gpt-6-luna", "gpt-6.3-astra"]);
+  assert.equal(p.status, "blocked");
+  assert.equal(independent.stage, "done");
+  assert.equal(existsSync(join(root, x.writes[0])), false);
+  assert.deepEqual(baselineGate(p)({ ...independent, writes: ["input.js"] }), [
+    key,
+  ]);
+  assert.equal(originalReading({ x: Number.MAX_SAFE_INTEGER + 1 }), undefined);
+  assert.equal(originalReading([null, " "]), undefined);
+  recovered = true;
+  p.status = "running";
+  const { captureBaselines } = await import("./delivery/baseline.ts");
+  await captureBaselines(
+    root,
+    p,
+    agent,
+    opts.signal,
+    noop,
+    noop,
+    options.verify,
+  );
+  assert.equal(
+    p.baseline![x.id].originals?.[key],
+    '{"count":0,"visible":false}',
+  );
+  assert.deepEqual(baselineGate(p)(x), []);
+});
+
+test("embedded browser preflight checks literal Node inputs and preserves fetch semantics", async (t) => {
+  const { root, prepare, opts } = setup(t, 1);
+  const x = (await prepare()).tasks[0];
+  const { scriptProblem } = await import("./delivery/check-preflight.ts");
+  x.tools = ["python"];
+  const inspect = (script: string) =>
+    scriptProblem(root, { runtime: "python", script }, x, opts.signal);
+  const runner = (body: string) => `import subprocess
+pre=r"""const {chromium}=require('playwright');
+"""
+def run(body):
+    js=pre+"(async()=>{"+body+"})();"
+    subprocess.run(["node","-"],input=js,text=True)
+run(r"""
+${body}
+""")`;
+  const bad =
+    "const [r]=await Promise.all([page.waitForResponse('url'),click()]);\nreturn r.status;";
+  assert.match((await inspect(runner(bad)))!, /Line 9.*status\(\)/);
+  assert.equal(
+    await inspect(runner(bad.replace("r.status", "r.status()"))),
+    undefined,
+  );
+  assert.equal(
+    await inspect(runner("const r=await fetch(url); return r.status;")),
+    undefined,
+  );
+  assert.match(
+    (await inspect(`import subprocess
+js="""const x=require("x");
+await x()"""
+subprocess.run(["node","-e",js])`))!,
+    /Line 3.*await/,
+  );
+  const { browserProblem } = await import("./delivery/browser-preflight.ts");
+  assert.equal(
+    browserProblem([[1, "import x from 'missing'; await x();"]]),
+    undefined,
+  );
+  assert.match(
+    browserProblem([[1, "import x from 'missing'; const a=;"]])!,
+    /SyntaxError/,
+  );
+});
+
+test("bound inventory supplies small-project references and local repairs use only approved digests", async (t) => {
+  const { root, prepare, opts } = setup(t, 1);
+  const { priorEvidence } = await import("./delivery/baseline.ts");
+  const { preflight } = await import("./delivery/check-preflight.ts");
+  const { hash } = await import("./delivery/workspace.ts");
+  const { audit } = await import("./delivery/inventory.ts");
+  writeFileSync(join(root, "index.html"), "original");
+  const p = await prepare();
+  p.baseline ??= {};
+  const map = join(p.dir, "REPOSITORY.json");
+  p.inventoryHash = hash(readFileSync(map));
+  const evidence = priorEvidence(root, p, [], undefined, [], true)!;
+  assert.ok("planningHashes" in evidence);
+  const records = evidence.planningHashes;
+  assert.deepEqual(records, [{ path: "index.html", digest: hash("original") }]);
+  const check = {
+    runtime: "node" as const,
+    script: "console.log('__PLAN_HASH_2__')",
+  };
+  const fixed = await preflight(
+    root,
+    p.tasks[0],
+    check,
+    opts.signal,
+    async (_, job: any) => {
+      assert.match(job.preflight, /index.html=__PLAN_HASH_1__/);
+      return {
+        edits: [{ before: "__PLAN_HASH_2__", after: "__PLAN_HASH_1__" }],
+      };
+    },
+    p,
+    false,
+    undefined,
+    false,
+    records,
+  );
+  assert.equal(fixed.script, "console.log('" + hash("original") + "')");
+  writeFileSync(join(root, "index.html"), "changed");
+  assert.equal(audit(root, p).ok, false);
+  writeFileSync(map, "{}");
+  assert.throws(() => audit(root, p), /inventory changed/);
+  assert.equal("planningHashes" in priorEvidence(root, p, [])!, false);
+});
+
+test("FINAL schedules plain local scripts only for explicitly repeated work and keeps other examples", async (t) => {
+  const { prepare } = setup(t, 2);
+  const { tasks } = await prepare();
+  const [a, b, f] = tasks;
+  const { selectReplays } = await import("./delivery/procedures.ts");
+  const { finalChecklist } = await import("./delivery/agents.ts");
+  for (const x of tasks) {
+    x.tools = ["python", "cmd:python3"];
+    x.permissions = ["workspace-write"];
+  }
+  f.suite = {
+    isolated: true,
+    check: {
+      runtime: "command",
+      script: JSON.stringify([{ argv: ["python3", "run.py"], stdout: "ok" }]),
+    },
+  };
+  f.acceptance!.procedure = { ...sampleProcedure, repeatCases: [a.id] };
+  f.acceptance!.linkedCases = [a, b].map((x) => ({
+    source: x.id + ".change",
+    action: x.action,
+    expected: x.expected,
+  }));
+  selectReplays(tasks);
+  assert.deepEqual(f.acceptance!.procedure.replayScripts, [a.id]);
+  const all = finalChecklist({ task: f, supplementFor: {} })!;
+  assert.ok(all.includes("linked1") && all.includes("linked2"));
+  assert.deepEqual(
+    finalChecklist({
+      task: f,
+      supplementFor: {},
+      freshComponents: [{ id: a.id, linked: ["linked1", "linked2"] }],
+    }),
+    all.filter((k) => k !== "linked1"),
+  );
+});
+
+test("supervised approval can collect a dependent original without approving its edits", async (t) => {
+  const { root, prepare, assignments, opts, s, id } = setup(t, 3);
+  writeFileSync(join(root, "R-001.js"), "console.log('old')");
+  assignments[1].reads = ["R-001.js"];
+  const p = await prepare();
+  const [writer, reader] = p.tasks;
+  const check = {
+    runtime: "command" as const,
+    script: JSON.stringify([{ argv: ["node", "R-001.js"], stdout: "old\n" }]),
+  };
+  reader.tools = ["cmd:node"];
+  reader.suite = { isolated: true, before: check, check };
+  p.mode = "supervised";
+  p.approved = [writer.id];
+  p.status = "running";
+  await run(s, p, opts);
+  assert.equal(p.status, "blocked");
+  assert.match(guide(s, id).line, /approve R-002/);
+  assert.equal(
+    readFileSync(join(root, "R-001.js"), "utf8"),
+    "console.log('old')",
+  );
+  await delivery(s, id, "approve R-002", opts);
+  const updated = load(s, id)!;
+  assert.equal(updated.baseline![reader.id].status, "observed");
+  assert.deepEqual(updated.approved, [writer.id]);
+  assert.equal(updated.tasks[1].stage, "analyze");
 });

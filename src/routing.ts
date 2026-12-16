@@ -275,6 +275,16 @@ export function profile(role: string, input: string): Profile {
       effort: "medium",
       reason: "Linked browser diagnosis",
     };
+  if (
+    role === "verifier" &&
+    data?.originalRecovery &&
+    data.originalCases?.length
+  )
+    return {
+      model: astra,
+      effort: "medium",
+      reason: "Recover missing original observations before editing",
+    };
   if (role === "regression" && data?.specialistReview)
     return {
       model: astra,

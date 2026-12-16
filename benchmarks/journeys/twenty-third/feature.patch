@@ -1,0 +1,51 @@
+diff --git a/api/requests.py b/api/requests.py
+index 5af56da..ba0c99c 100644
+--- a/api/requests.py
++++ b/api/requests.py
+@@ -34,3 +34,13 @@ def approve(item:int, name=Depends(staff)):
+         if not row.rowcount:
+             raise HTTPException(409,"Request no longer pending")
+         return {"id":item,"status":"approved"}
++
++@router.post("/requests/{item}/cancel")
++def cancel(item:int, name=Depends(member)):
++    if not -(1 << 63) <= item < (1 << 63):
++        raise HTTPException(409,"Cancellation unavailable")
++    with db() as c:
++        row=c.execute("UPDATE requests SET status='cancelled' WHERE id=? AND member=? AND status='pending'", (item,name))
++        if not row.rowcount:
++            raise HTTPException(409,"Cancellation unavailable")
++        return {"id":item,"status":"cancelled"}
+diff --git a/ui/api.ts b/ui/api.ts
+index a2516e9..6bd26b3 100644
+--- a/ui/api.ts
++++ b/ui/api.ts
+@@ -1,6 +1,9 @@
+ export interface User {name:string;role:"member"|"librarian"}
+ export interface Book {id:number;title:string;author:string;available:number}
+-export interface Loan {id:number;book:number;member:string;title:string;status:"pending"|"approved"}
++export interface Loan {id:number;book:number;member:string;title:string;status:"pending"|"approved"|"cancelled"}
++export function cancelRequest(id:number, act:(url:string)=>Promise<void>):Promise<void>{
++ return act("/requests/"+id+"/cancel")
++}
+ export async function api<T>(url:string, body?:object):Promise<T>{
+  const res=await fetch("/api"+url,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})
+  const data=await res.json()
+diff --git a/ui/pages/Mine.tsx b/ui/pages/Mine.tsx
+index 3a6f3da..469cb6c 100644
+--- a/ui/pages/Mine.tsx
++++ b/ui/pages/Mine.tsx
+@@ -1,9 +1,10 @@
+-import {Loan} from "../api"
++import {Loan,cancelRequest} from "../api"
+ import {useList} from "../list"
+ export function Mine(){
+- const {rows,error}=useList<Loan>("/mine")
++ const {rows,error,busy,act}=useList<Loan>("/mine")
+  return <><h2>My requests</h2>
+  {error&&<p role="alert">{error}</p>}
+- {rows.map(r=><article key={r.id}><strong>{r.title}</strong><span>{r.status}</span></article>)}
++ {rows.map(r=><article key={r.id}><strong>{r.title}</strong><span>{r.status}</span>
++ {r.status==="pending"&&<button disabled={busy} onClick={()=>cancelRequest(r.id,act)}>Cancel</button>}</article>)}
+  {!rows.length&&<p>No requests yet</p>}</>
+ }

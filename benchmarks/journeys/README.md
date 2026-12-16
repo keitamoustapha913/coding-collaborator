@@ -110,3 +110,5 @@ See the [twentieth live benchmark](twentieth/README.md) for feature grouping, au
 See the [twenty-first live benchmark](twenty-first/README.md) for early project checks, shared verification, the cost of missing original observations and independent before-and-after browser checks.
 
 See the [twenty-second live benchmark](twenty-second/README.md) for complete original observations, fresh backend replay, automatic corrections and a two-book usability difference.
+
+See the [twenty-third live benchmark](twenty-third/README.md) for a faster final verification, an incomplete baseline that required operator guidance and the full cost of recovery.

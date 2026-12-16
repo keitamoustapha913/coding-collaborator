@@ -177,11 +177,18 @@ export function rendezvous(group: Task[], ask: Agent, signal: AbortSignal) {
               bytes <= 80000 &&
               separate.every((size) => size <= 56000) &&
               bytes <= total * 0.8;
+        const largeSharedVerification =
+          first.role === "verifier" &&
+          !!group[0].feature &&
+          group.length === 2 &&
+          group.every((t) => suitePeers(group[0], t)) &&
+          jobs.every((j: any) => j.supplementFor && !j.repairTemplate) &&
+          beneficial;
         if (
           [...entries.values()].some((e) => e.role !== first.role) ||
           (first.role === "reviewer" && group[0].suite
             ? !beneficial
-            : bytes > 56000) ||
+            : bytes > 56000 && !largeSharedVerification) ||
           new Set(jobs.map((j: any) => !!j.evidenceOnly)).size > 1 ||
           jobs.some((j: any) => j.incremental || j.proof || j.specialistReview)
         ) {

@@ -8974,3 +8974,242 @@ print("isolated")`,
   assert.equal(result.ok, true, result.output);
   assert.equal(result.output.trim(), "isolated");
 });
+
+test("edited product runs its approved primary before supplement generation and stops on build failure", async (t) => {
+  for (const fail of [true, false]) {
+    const { s, p, x, opts, ask } = await localReviewFixture(t);
+    x.changes = ["fixture.js"];
+    x.writes = ["fixture.js"];
+    const order: string[] = [];
+    await run(s, p, {
+      ...opts,
+      verify: async (_, check) => {
+        if (check.runtime === "command") {
+          order.push("primary");
+          if (fail)
+            return { ok: false, exit: 1, output: "Build error in fixture.js" };
+        } else order.push("extra");
+        return pass();
+      },
+      ask: async (role, c: any, signal) => {
+        if (c.task?.id === x.id) {
+          if (role === "verifier") {
+            order.push("design");
+            return { runtime: "node", script: "console.log('another view')" };
+          }
+          if (role === "reviewer" && fail)
+            return {
+              approved: false,
+              reason: "Build error",
+              failure: "verification",
+              correction: "Inspect build",
+            };
+          if (role === "manager")
+            return { action: "ask", reason: "Check build setup" };
+        }
+        return ask(role, c, signal);
+      },
+    });
+    if (fail) {
+      assert.ok(p.evidence[0].primaryKey);
+      assert.equal(p.evidence[0].supplement, undefined);
+      assert.ok(!order.includes("design"));
+      assert.notEqual(p.status, "complete");
+    } else {
+      assert.equal(p.status, "complete", x.finding);
+      assert.deepEqual(order.slice(0, 3), ["primary", "design", "extra"]);
+      assert.equal(order.filter((k) => k === "primary").length, 1);
+    }
+  }
+});
+
+test("case repair keeps setup and the named case and returns specific rejected range feedback", async () => {
+  const { repairLines } = await import("./delivery/repair-lines.ts");
+  const script =
+    "setup()\n# __DELIBERATOR_CASE__ Retry\nretry()\n# __DELIBERATOR_CASE__ Other\n" +
+    "other()\n".repeat(500);
+  const lines = repairLines(script, "Correct Retry only", true);
+  assert.equal(lines.packet.partial, true);
+  assert.match(lines.packet.numberedScript, /setup\(\)/);
+  assert.doesNotMatch(lines.packet.numberedScript, /other\(/);
+  for (const n of [2, 5])
+    assert.match(
+      lines.proposal([{ first: n, last: n, replacement: "bad" }])
+        .repairFeedback!,
+      new RegExp("Line " + n),
+    );
+  assert.equal(
+    lines.proposal([{ first: 3, last: 3, replacement: "retry(2)" }]).edits[0]
+      .after,
+    script.replace("retry()", "retry(2)"),
+  );
+  assert.equal(
+    repairLines(script, "Correct Retry", false).packet.partial,
+    false,
+  );
+});
+
+test("substantial exact sharing fits two feature verification requests without clipping separate criteria", async (t) => {
+  const { x, opts } = await localReviewFixture(t);
+  const { handoff } = await import("./delivery/agents.ts");
+  const { rendezvous } = await import("./delivery/groups.ts");
+  x.feature = "Browse";
+  const y = { ...x, id: "R-002" };
+  const shared = "m".repeat(32000);
+  const jobs = [x, y].map((a) => ({
+    task: {
+      id: a.id,
+      feature: a.feature,
+      preEdit: { originalSources: { common: shared } },
+      acceptance: { change: { expected: a.id.repeat(3000) } },
+    },
+    supplementFor: x.suite!.check,
+  }));
+  const packet = handoff({ jobs });
+  const size = JSON.stringify(packet).length;
+  assert.ok(size > 56000 && size <= 80000);
+  assert.equal(
+    packet.sharedReviewData[
+      packet.jobs[0].task.preEdit.originalSources.reviewRef
+    ].common,
+    shared,
+  );
+  assert.notDeepEqual(
+    packet.jobs[0].task.acceptance,
+    packet.jobs[1].task.acceptance,
+  );
+  for (const split of [false, true]) {
+    let calls = 0;
+    const batch = rendezvous(
+      [x, y],
+      async (_, c: any) => {
+        calls++;
+        return c.jobs
+          ? { [x.id]: "left", [y.id]: "right" }
+          : c.task.id === x.id
+            ? "left"
+            : "right";
+      },
+      opts.signal,
+    );
+    const requests = structuredClone(jobs);
+    if (split) requests[1].task.preEdit.originalSources.common += "changed";
+    assert.deepEqual(
+      await Promise.all(
+        requests.map((j) => batch.call(j.task.id, "verifier", j)),
+      ),
+      ["left", "right"],
+    );
+    assert.equal(calls, split ? 2 : 1);
+  }
+});
+
+test("correction review references only identical readings and retains changed and removed evidence", async () => {
+  const { handoff } = await import("./delivery/agents.ts");
+  const same = Array.from({ length: 110 }, (_, i) => "observed " + i);
+  const old = [...same, "previous", "removed", "tail"].join("\n");
+  const current = [...same, "corrected", "tail"].join("\n");
+  const request = {
+    task: {
+      id: "R-001",
+      origin: "planned",
+      verificationIssue: "evidence",
+      partialEvidence: {
+        approved: false,
+        output: old,
+        missingChecks: [{ key: "change", observe: "corrected" }],
+      },
+    },
+    observation: { ok: true, exit: 0, output: current },
+    supplement: { script: "read()" },
+  };
+  const result = handoff(request);
+  assert.equal(result.correctionDelta, true);
+  assert.deepEqual(result.task.partialEvidence.output, {
+    sameOpeningLines: 110,
+    previousMiddle: ["previous", "removed"],
+    sameClosingLines: 1,
+    freshMiddleCount: 1,
+  });
+  assert.equal(result.observation.output, current);
+  assert.equal(request.task.partialEvidence.output, old);
+  assert.equal(
+    handoff({ ...request, openIssue: "restore" }).correctionDelta,
+    undefined,
+  );
+  assert.equal(
+    handoff({ ...request, task: { ...request.task, origin: "integration" } })
+      .correctionDelta,
+    undefined,
+  );
+});
+
+test("failed numbered correction gives the specialist precise feedback without another manager round", async (t) => {
+  const { s, p, x, opts, ask } = await localReviewFixture(t);
+  const { repairLines } = await import("./delivery/repair-lines.ts");
+  const script = "console.log('first')";
+  let repairs = 0,
+    reviews = 0,
+    managers = 0;
+  await run(s, p, {
+    ...opts,
+    ask: async (role, c: any, signal) => {
+      if (role === "manager") managers++;
+      if (role === "verifier" && c.task.id === x.id) {
+        if (!c.repairTemplate) return { runtime: "node", script };
+        repairs++;
+        assert.equal(c.repairTemplate.script, script);
+        const lines = repairLines(script, "show second", false);
+        if (repairs === 1)
+          return lines.proposal([
+            { first: 2, last: 2, replacement: "invalid" },
+          ]);
+        assert.equal(c.specialistRepair, true);
+        assert.match(c.repairFeedback, /2–2/);
+        return lines.proposal([
+          { first: 1, last: 1, replacement: "console.log('second')" },
+        ]);
+      }
+      if (role === "reviewer" && c.task.id === x.id) {
+        if (!reviews++)
+          return {
+            approved: false,
+            failure: "evidence",
+            reason: "Missing follow-up",
+            correction: "Inspect second step",
+            missingChecks: [{ key: "change", observe: "second step" }],
+          };
+        assert.match(c.observation.output, /second/);
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete", x.finding);
+  assert.deepEqual([repairs, reviews, managers], [2, 2, 0]);
+});
+
+test("workspace changes during extra test design prevent reuse of the earlier command", async (t) => {
+  const { s, p, x, opts, ask, root } = await localReviewFixture(t);
+  x.changes = ["fixture.js"];
+  x.writes = ["fixture.js"];
+  let primary = 0;
+  await run(s, p, {
+    ...opts,
+    verify: async (_, check) => {
+      if (check.runtime === "command")
+        return { ok: true, exit: 0, output: "round " + ++primary };
+      return pass();
+    },
+    ask: async (role, c: any, signal) => {
+      if (role === "verifier" && c.task.id === x.id) {
+        writeFileSync(join(root, "unwatched.js"), "// another edit");
+        return { runtime: "node", script: "console.log('extra')" };
+      }
+      if (role === "reviewer" && c.task.id === x.id)
+        assert.match(c.observation.output, /round 2/);
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(primary, 2);
+  assert.equal(p.status, "complete", x.finding);
+});

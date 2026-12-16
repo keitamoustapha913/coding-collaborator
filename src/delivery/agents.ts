@@ -2,6 +2,7 @@ import { repairLines } from "./repair-lines.ts";
 import { packCases } from "./isolated.ts";
 import {
   compactCommandProof,
+  correctionDelta,
   shareReviewData,
   shareReportLines,
 } from "./review-sharing.ts";
@@ -773,6 +774,21 @@ export function handoff(context: object, nested = false) {
     }
   }
   if (!nested) {
+    if (data.task?.partialEvidence && data.observation) {
+      // The line dictionary may already be smaller than a change summary.
+      const candidate = structuredClone(data);
+      correctionDelta(candidate);
+      if (candidate.correctionDelta) {
+        shareReviewData(candidate);
+        shareReportLines(candidate);
+        shareReviewData(data);
+        shareReportLines(data);
+        return Buffer.byteLength(JSON.stringify(candidate)) + 320 <
+          Buffer.byteLength(JSON.stringify(data))
+          ? candidate
+          : data;
+      }
+    }
     shareReviewData(data);
     shareReportLines(data);
   }
@@ -1094,11 +1110,10 @@ export const codexAgent: Agent = async (role, context, signal) => {
         undefined,
         role,
       );
-      return {
-        edits: numbered
-          ? numbered.resolve(answer.edits, !!data.preflight)
-          : answer.edits,
-      };
+      if (!numbered) return { edits: answer.edits };
+      return data.preflight
+        ? { edits: numbered.resolve(answer.edits, true) }
+        : numbered.proposal(answer.edits);
     }
     if (role === "implementer" && data.directRepair) {
       const fix = data.directRepair;
@@ -1201,6 +1216,9 @@ export const codexAgent: Agent = async (role, context, signal) => {
         ((data.jobs ?? [data]).some((j: any) => j.checkSourceScope)
           ? "Set sourceComplete true only on an evidence-only rejection after fully reviewing product sources and finding no unresolved product questions. Identify exact missing checks. In confirmedPrimary list only preserve or sharedCheck keys fully proved by the primary command alone, independent of the supplement, with their observations in coverage. Otherwise return []. "
           : "") +
+        (data.correctionDelta
+          ? "Compare the fresh middle lines against partialEvidence.missingChecks. The unapproved previous output is exactly the first sameOpeningLines lines of the current observation, then previousMiddle, then the last sameClosingLines lines. Decode references first. Review all current evidence independently, including unchanged lines. "
+          : "") +
         (data.priorSourceReview
           ? "Focus on missing checks. Assess the full corrected script and new results for contradictions. When priorSourceReview.confirmed is present, priorStillValid must confirm those previously reviewed primary observations still hold. Mark uncertain for any conflict or need for full sources. "
           : "") +
@@ -1217,8 +1235,12 @@ export const codexAgent: Agent = async (role, context, signal) => {
           ? "During prerequisite analysis distinguish missing inputs from results a later verifier can obtain. If the planned verifier can inspect current files or compute hashes, let it do so. Controller preEdit is a retained record, not a prerequisite for the editor to obtain. Use observed[].originals for recorded preservation values. Reconstruct only missing observations. Use planningHashes and originalSources for comparisons. checkExit zero is a confirmed successful pre-edit run. Logged unchanged fixtures were hashed by the controller. Never open external paths or invent a missing observation. "
           : "") +
         (role === "verifier" &&
-        data.supplementFor &&
-        data.task?.preEdit?.planningHashes?.length
+        (data.jobs ?? [data]).some(
+          (j: any) =>
+            j.supplementFor &&
+            (j.task?.preEdit?.planningHashes?.length ||
+              j.task?.preEdit?.planningHashes?.reviewRef),
+        )
           ? "In Node or Python supplements use a quoted __PLAN_SHA256(exact/path)__ with a path from preEdit.planningHashes. The controller inserts the recorded digest before execution. Never transcribe hashes manually. "
           : "") +
         (data.reviewedSources
@@ -1342,6 +1364,9 @@ export const codexAgent: Agent = async (role, context, signal) => {
         (data.jobs ?? [data]).some((j: any) => j.observation?.reuse)
           ? " The controller verified the exact isolated commands, expectations, permissions and source snapshot for observation.reuse. Zero-based command indices identify matching actual executions. Treat them as valid current observations for the receiving job. A different owner alone is never a reason to require another execution. Independently assess coverage and reject concrete gaps or product failures. FINAL always runs separately. "
           : "") +
+        (data.repairFeedback
+          ? "The previous proposal was rejected before execution. Correct the specific repairFeedback using the unchanged original numberedScript. "
+          : "") +
         (numbered
           ? editGuide
           : role === "verifier" && data.repairTemplate
@@ -1382,7 +1407,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
     );
     if (role === "planReview")
       bindOriginalChecks(response.examples, originalIds);
-    if (numbered) return { edits: numbered.resolve(response.edits) };
+    if (numbered) return numbered.proposal(response.edits);
     if (role === "verifier")
       for (const job of data.jobs ?? [data]) {
         const row = data.jobs ? response[job.task.id] : response;

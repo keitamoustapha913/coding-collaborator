@@ -1434,7 +1434,44 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         const components: ReturnType<typeof finalComponents> = [];
         const executedComponents = new Set<string>();
 
-        if (plannedExtra) {
+        // A writer's approved suite often builds the product. Let it fail
+        // before asking a model to design a supplemental check. Retain the
+        // actual result only for this step, under the same workspace stamp.
+        const primary = () =>
+          runSuite(
+            t,
+            checkScript,
+            (c) =>
+              opts.verify
+                ? opts.verify(root, c, stop)
+                : execute(root, c, stop, t.readiness!.access, t.tools),
+            label,
+          );
+        const earlyStamp =
+          plannedExtra &&
+          !fix &&
+          !inventory &&
+          t.origin === "planned" &&
+          t.changes?.length &&
+          !t.verificationIssue &&
+          !t.escalations &&
+          t.suite?.isolated &&
+          localSuite(t) &&
+          checkScript.runtime === "command" &&
+          t.readiness.access?.authorized &&
+          !t.readiness.access.pending?.length
+            ? fingerprint(root)
+            : undefined;
+        let early: Observation | undefined;
+        if (earlyStamp) {
+          label("Running approved project checks before designing extra tests");
+          early = await primary();
+          if (!fresh()) return;
+          if (fingerprint(root) !== earlyStamp) early = undefined;
+        }
+        const failedEarly =
+          early && (!early.ok || early.exit !== 0 || !early.output.trim());
+        if (plannedExtra && !failedEarly) {
           // A failed primary never launched the supplement. Reuse its
           // proposed bytes once on the same inputs, never a result.
           const previous = p.evidence.findLast((e) => e.id === t.id);
@@ -1492,7 +1529,10 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               t,
               components.map((x) => x.id),
             );
-          const fullRequest = (specialistRepair = false) => {
+          const fullRequest = (
+            specialistRepair = false,
+            repairFeedback?: string,
+          ) => {
             const task = input();
             if (
               task.preEdit &&
@@ -1504,6 +1544,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               task,
               sources: packet(root, scope(p, t), 120000),
               ...(specialistRepair ? { specialistRepair: true } : {}),
+              repairFeedback,
               supplementFor: checkScript,
               isolateScenarios:
                 !template &&
@@ -1535,6 +1576,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             const last = p.evidence.findLast((e) => e.id === t.id)!;
             let patched: Check | undefined;
             let declined = false;
+            let feedback: string | undefined;
             if (last.setupRepair && last.diagnosis) {
               patched = await preflight(
                 root,
@@ -1587,7 +1629,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               if (!fresh()) return;
               if (
                 !Array.isArray(answer?.edits) ||
-                Object.keys(answer).some((k) => k !== "edits")
+                Object.keys(answer).some(
+                  (k) => k !== "edits" && k !== "repairFeedback",
+                )
               ) {
                 route(
                   t,
@@ -1597,11 +1641,12 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 );
                 return;
               }
+              feedback = answer.repairFeedback;
               if (answer.edits.length) {
                 try {
                   patched = patchProcedure(template, answer.edits);
-                } catch {
-                  // Invalid anchors never execute. Try once with full context.
+                } catch (error) {
+                  feedback = String(error);
                 }
               }
               if (!patched) {
@@ -1613,12 +1658,22 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             }
             if (patched) extra = patched;
             else {
-              const proposal = await fullRequest(declined);
+              let proposal = await fullRequest(declined, feedback);
+              if (!fresh()) return;
+              // A formatting rejection is not a product failure. One
+              // specialist retry on the same draft, never an open loop.
+              if (!declined && !t.escalations && proposal?.repairFeedback) {
+                proposal = await fullRequest(true, proposal.repairFeedback);
+              }
               if (!fresh()) return;
               try {
                 extra = patchProcedure(template, proposal?.edits);
               } catch (error) {
-                route(t, "verify", String(error) + " " + t.finding);
+                route(
+                  t,
+                  "verify",
+                  (proposal?.repairFeedback || String(error)) + " " + t.finding,
+                );
                 return;
               }
             }
@@ -1814,15 +1869,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                   output: manual.output,
                 }
               : !viaTools && !local && t.suite && !fix
-                ? await runSuite(
-                    t,
-                    checkScript,
-                    (c) =>
-                      opts.verify
-                        ? opts.verify(root, c, stop)
-                        : execute(root, c, stop, t.readiness!.access, t.tools),
-                    label,
-                  )
+                ? early && (failedEarly || earlyStamp === fingerprint(root))
+                  ? early
+                  : await primary()
                 : opts.verify
                   ? await opts.verify(root, checkScript, stop)
                   : local && !t.finding
@@ -1922,7 +1971,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             };
           }
           primaryFailed =
-            !!t.supplement &&
+            (!!t.supplement || !!failedEarly) &&
             (!observed.ok || observed.exit !== 0 || !observed.output.trim());
           if (
             t.supplement &&
@@ -2185,10 +2234,10 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 })),
               }
             : {}),
-          ...(primaryFailed && t.supplement && !components.length
+          ...(primaryFailed && !components.length
             ? {
                 primaryKey: primaryKey(t),
-                deferredKey: repairStamp(p, t, t.supplement),
+                deferredKey: t.supplement && repairStamp(p, t, t.supplement),
               }
             : {}),
           ...(setupRetry ? { runnerRetry: true } : {}),

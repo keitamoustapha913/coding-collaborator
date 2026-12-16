@@ -26,11 +26,31 @@ export function repairLines(script: string, finding: string, focused: boolean) {
     const line = Number(match[1]);
     if (line > 0 && line <= lines.length) hits.add(line - 1);
   }
+  // A case ID in its separator points to a body, not an editable line.
+  for (const index of hits)
+    if (lines[index].includes("__DELIBERATOR_CASE__")) hits.delete(index);
   const visible = new Set<number>();
   const crop =
     focused && hits.size > 0 && hits.size <= 5 && script.length > 2400;
+  // If the reviewer names a case rather than a unique source line, send
+  // shared setup and the complete named bodies, retaining original numbers.
+  const markers = lines.map(
+    (line) => /^(?:#|\/\/) __DELIBERATOR_CASE__ ([-.\w]+)$/.exec(line)?.[1],
+  );
+  const mentioned = new Set(
+    finding.match(/[-.\w]+/g)?.map((word) => word.replace(/\.$/, "")) ?? [],
+  );
+  const selected =
+    focused &&
+    !crop &&
+    script.length > 2400 &&
+    markers.some((id) => id && mentioned.has(id));
+  let show = true;
   const body: string[] = [];
   lines.forEach((line, i) => {
+    const id = markers[i];
+    if (id) show = mentioned.has(id);
+    if (selected && !show) return;
     if (crop && ![...hits].some((h) => Math.abs(h - i) <= 8)) return;
     visible.add(i + 1);
     body.push(i + 1 + "|" + line);
@@ -68,11 +88,13 @@ export function repairLines(script: string, finding: string, focused: boolean) {
         typeof replacement !== "string" ||
         replacement.length > 32000
       )
-        return reject("Use valid, non-overlapping original line ranges.");
+        return reject(
+          `Invalid or overlapping range ${first}–${last}. Use non-overlapping original lines 1–${lines.length}.`,
+        );
       for (let i = first; i <= last; i++)
         if (!visible.has(i) || lines[i - 1].includes("__DELIBERATOR_CASE__"))
           return reject(
-            "Cannot edit omitted lines or case separators. Edit the case body or shared setup only.",
+            `Line ${i} cannot be edited. Leave omitted lines and case separators intact.`,
           );
       if (
         replacement.includes("__DELIBERATOR_CASE__") ||
@@ -95,7 +117,15 @@ export function repairLines(script: string, finding: string, focused: boolean) {
           "The result must be changed, nonempty and within 32000 characters.",
         );
   }
-  return { packet, resolve };
+  function proposal(edits: Parameters<typeof resolve>[0]) {
+    try {
+      return { edits: resolve(edits, true) };
+    } catch (error) {
+      if (!(error instanceof InvalidRepair)) throw error;
+      return { edits: [], repairFeedback: error.message };
+    }
+  }
+  return { packet, resolve, proposal };
 }
 
 export class InvalidRepair extends Error {}

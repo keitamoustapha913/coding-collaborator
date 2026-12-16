@@ -50,7 +50,19 @@ export function suiteReview(t: Task) {
 // observations nor the outcome-specific approval and coverage fields change.
 export function shareReviewData(data: any) {
   const jobs = data.jobs ?? [data];
+  const designing =
+    jobs.length === 2 &&
+    jobs[0].task?.feature &&
+    jobs.every(
+      (j: any) =>
+        j.task?.feature === jobs[0].task.feature &&
+        j.supplementFor &&
+        !j.observation &&
+        !j.repairTemplate &&
+        !j.specialistRepair,
+    );
   if (
+    !designing &&
     !jobs.every(
       (j: any) =>
         j.task &&
@@ -73,7 +85,24 @@ export function shareReviewData(data: any) {
   for (const job of jobs) {
     for (const src of job.sources ?? []) note(src, "content");
     for (const e of job.task.linkedEvidence ?? []) note(e, "output");
-    for (const e of job.task.preEdit?.observed ?? []) note(e, "result");
+    for (const e of job.task.preEdit?.observed ?? []) {
+      note(e, "result");
+      if (designing) note(e, "originals");
+    }
+    if (designing) {
+      // Share immutable inputs only. The output schema and permission
+      // checks still depend on each task's own tools and acceptance.
+      note(job, "supplementFor");
+      for (const field of [
+        "originalSources",
+        "planningInventory",
+        "scopeDelta",
+        "planningHashes",
+      ])
+        note(job.task.preEdit, field);
+      note(job.task, "verification");
+      continue;
+    }
     note(job.originalBehaviour, "evidence");
     note(job.task.partialEvidence, "output");
     for (const entry of job.task.partialEvidence?.earlier ?? [])
@@ -221,7 +250,20 @@ export function compactCommandProof(job: any) {
     "Runner matched all " +
     commands.length +
     " commands in script in order, including exact stdout and exit (default 0). See reuse for shared observations.";
-  if (summary.length + 80 < offset) o.output = summary + suffix;
+  if (summary.length + 80 < offset) {
+    const prior = job.task?.partialEvidence;
+    const prefix = o.output.slice(0, offset);
+    if (
+      job.task?.verificationIssue === "evidence" &&
+      prior?.approved === false &&
+      !prior.truncated &&
+      typeof prior.output === "string" &&
+      prior.output.startsWith(prefix + "\nSupplemental observations:\n")
+    ) {
+      prior.output = summary + prior.output.slice(offset);
+    }
+    o.output = summary + suffix;
+  }
   // A prerequisite or baseline can contain the very same command among
   // other readings. Only replace exact complete records, keeping every
   // owner, order, suffix and mismatch in the outgoing copy.
@@ -257,4 +299,48 @@ export function compactCommandProof(job: any) {
   for (const entry of job.task?.linkedEvidence ?? []) replace(entry);
   for (const entry of job.task?.preEdit?.observed ?? [])
     replace(entry, "result");
+}
+
+// Keep fresh readings verbatim. Encode a superseded reading relative to
+// this task's own output only. Exact line ranges retain order, duplicates,
+// removed readings and failure details, even for sensitive reviews.
+export function correctionDelta(data: any) {
+  const prior = data.task?.partialEvidence;
+  const fresh = data.observation;
+  if (
+    data.task?.verificationIssue !== "evidence" ||
+    data.task?.origin !== "planned" ||
+    !fresh?.ok ||
+    fresh.exit !== 0 ||
+    !data.supplement ||
+    data.diagnosisOnly ||
+    data.openIssue ||
+    data.proof ||
+    data.incremental ||
+    prior?.approved !== false ||
+    prior.truncated ||
+    typeof prior.output !== "string" ||
+    typeof fresh.output !== "string" ||
+    prior.output === fresh.output ||
+    prior.output.length < 640
+  )
+    return;
+  const old = prior.output.split("\n"),
+    current = fresh.output.split("\n");
+  let head = 0,
+    tail = 0;
+  const n = Math.min(old.length, current.length);
+  while (head < n && old[head] === current[head]) head++;
+  while (head + tail < n && old.at(-1 - tail) === current.at(-1 - tail)) tail++;
+  if (!head && !tail) return;
+  const delta = {
+    sameOpeningLines: head,
+    previousMiddle: old.slice(head, old.length - tail),
+    sameClosingLines: tail,
+    freshMiddleCount: current.length - head - tail,
+  };
+  if (JSON.stringify(delta).length + 320 >= JSON.stringify(prior.output).length)
+    return;
+  prior.output = delta;
+  data.correctionDelta = true;
 }

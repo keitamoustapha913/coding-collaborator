@@ -659,6 +659,12 @@ env = configure(env)  # env comes from the approved project setup
 
 This helper installs nothing and grants no additional access. Python comparisons preserve large integer identifiers exactly. JavaScript checks should use decimal strings for identifiers outside the safe integer range.
 
+### Checking edits before designing extra tests
+
+After a writer changes files, Deliberator can run the approved isolated project commands before asking an agent to write additional tests. This catches build errors early when the project's commands include a build. On failure it sends the actual output for diagnosis. On success it uses that result for the current step while the project fingerprint stays unchanged. A change during test design forces a fresh run. Projects without an eligible command or reliable fingerprint keep the usual verification order.
+
+Two compatible read-only tasks in the same feature can share a request to design extra tests. Deliberator sends identical setup details once and preserves each requirement’s examples and test script. For a combined request above 56,000 bytes, both individual requests must fit within 56,000 bytes, the pair must fit within 80,000 bytes and sharing must save at least 20%. Otherwise they run separately.
+
 ### Planning and checking small corrections
 
 Planning removes unnecessary permission requests from standalone read-only inventory checks. If an audit is combined with edits, a service, a browser suite or other tools, the planner gets the affected assignments and relevant plan sections to correct before independent review. An unresolved conflict keeps implementation locked. No permission is granted by this correction.
@@ -678,3 +684,7 @@ The example assumes the project provides those callbacks. The helper requires ap
 For small verification fixes, Luna receives numbered lines with surrounding context when a finding identifies a unique location. The controller rejects overlapping edits, changes to omitted lines and edits to case boundaries. For isolated cases, parser line numbers are translated back to the full script. An insufficient local repair can go to Astra with the full draft. If both attempts fail, the manager receives the original problem alongside the repair failure. The corrected check must run again.
 
 A reviewer can explicitly confirm preservation or shared checks proved by the primary command alone. If a separate observation is missing, a follow-up review can focus on the remaining evidence. This requires a matching task, agreement, source snapshot, permissions, primary command and result. The reviewer must confirm the earlier findings still hold. Doubts restore full review. Sensitive work and FINAL retain full review.
+
+A named test case can receive a focused repair with the common setup and its own body. The controller rejects edits to hidden lines or case boundaries and sends precise range errors to the specialist before involving the manager. The original script stays unchanged until a valid repair passes validation.
+
+For evidence corrections, the reviewer gets the current results in full. When shorter, the previous unapproved output refers to matching opening and closing lines of the new result, with all changed or removed lines preserved separately. The controller compares this representation with the existing line dictionary and keeps the smaller request. The stored observations stay intact.

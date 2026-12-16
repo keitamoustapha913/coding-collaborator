@@ -50,7 +50,7 @@ const review = record({
 });
 // Enforce field ownership in the response schema before a large plan
 // review is generated. The controller still validates all returned rows.
-export function acceptanceSchema(ids: string[]) {
+export function acceptanceSchema(ids: string[], eligible: string[] = []) {
   const common = {
     actors: text,
     setup: text,
@@ -58,27 +58,46 @@ export function acceptanceSchema(ids: string[]) {
     supplement: text,
     setupCalls: list(text),
   };
-  const fields = {
+  const fields = (before: object) => ({
     change: example,
     preserve: list(
       record({
         action: text,
         expected: text,
-        before: { anyOf: [example, { type: "null" }] },
+        before: { anyOf: [before, { type: "null" }] },
       }),
     ),
-  };
+  });
   const planned = ids.length ? options(...ids) : text;
+  const ordinary = ids.filter((id) => !eligible.includes(id));
   return list({
     anyOf: [
-      record({
-        id: planned,
-        ...fields,
-        procedure: record({ ...common, originalChecks: list(text) }),
-      }),
+      ...(!ids.length || ordinary.length
+        ? [
+            record({
+              id: ordinary.length ? options(...ordinary) : text,
+              ...fields(example),
+              procedure: record(common),
+            }),
+          ]
+        : []),
+      ...(eligible.length
+        ? [
+            record({
+              id: options(...eligible),
+              ...fields(
+                record({
+                  ...example.properties,
+                  captureOriginal: { type: "boolean" },
+                }),
+              ),
+              procedure: record(common),
+            }),
+          ]
+        : []),
       record({
         id: options("FINAL"),
-        ...fields,
+        ...fields(example),
         procedure: record({
           ...common,
           checkpoints: list(text),
@@ -88,6 +107,22 @@ export function acceptanceSchema(ids: string[]) {
       }),
     ],
   });
+}
+// Bind a capture to its actual before example. The model never has to
+// number rows or repeat keys, and null examples cannot request a capture.
+export function bindOriginalChecks(rows: any[], eligible: string[]) {
+  for (const row of rows) {
+    if (!eligible.includes(row.id)) continue;
+    const keys: string[] = [];
+    for (const [i, entry] of row.preserve.entries()) {
+      if (entry.before == null) continue;
+      if (typeof entry.before.captureOriginal !== "boolean")
+        throw Error("Missing original observation choice for " + row.id);
+      if (entry.before.captureOriginal) keys.push("preserve" + (i + 1));
+      delete entry.before.captureOriginal;
+    }
+    row.procedure.originalChecks = keys;
+  }
 }
 const roles = {
   planningGuide: [
@@ -820,6 +855,12 @@ export const codexAgent: Agent = async (role, context, signal) => {
       const keys = finalChecklist(job);
       if (keys) job.finalChecklist = keys;
     }
+  const originalIds: string[] =
+    role === "planReview"
+      ? (data.verificationPlan ?? [])
+          .filter((t: any) => t.canCheckOriginals)
+          .map((t: any) => t.id)
+      : [];
   const transfer =
     role === "analyst" &&
     data.task &&
@@ -845,11 +886,11 @@ export const codexAgent: Agent = async (role, context, signal) => {
             data.task?.correction,
             JSON.stringify(data.missingChecks),
           ].join(" "),
-          !!data.focusedRepair,
+          !!data.focusedRepair || (!!data.preflight && !data.specialistRepair),
         )
       : undefined;
   const editGuide =
-    "Edit only the rejected check. first and last are inclusive original line numbers in numberedScript. Return complete replacement lines without number prefixes, keeping indentation. For insertion replace an adjacent line including its original text. Do not edit omitted lines or case separators. suggestedLines are hints. Preserve all setup, assertions, access, cleanup and unrelated checks. If insufficient context return edits=[]. ";
+    "Edit only the rejected check. first and last are inclusive original line numbers in numberedScript. Return complete replacement lines without number prefixes, keeping indentation. For insertion replace an adjacent line including its original text. Do not edit omitted lines or case separators. suggestedLines are hints. Preserve all setup, assertions, access, cleanup and unrelated checks. Return 1–16 edits. If insufficient context return edits=[]. ";
   const outputFor = (job: any) => {
     const keys =
       role === "reviewer" && !job.diagnosisOnly ? coverageKeys(job.task) : [];
@@ -880,6 +921,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
         ...roles.planReview[0].properties,
         examples: acceptanceSchema(
           data.proposal?.tasks?.map((t: any) => t.id) ?? [],
+          originalIds,
         ),
         ...(data.replayIds?.length
           ? { walks: list(record({ id: text, steps, before: steps })) }
@@ -997,7 +1039,9 @@ export const codexAgent: Agent = async (role, context, signal) => {
         role,
       );
       return {
-        edits: numbered ? numbered.resolve(answer.edits) : answer.edits,
+        edits: numbered
+          ? numbered.resolve(answer.edits, !!data.preflight)
+          : answer.edits,
       };
     }
     if (role === "implementer" && data.directRepair) {
@@ -1050,7 +1094,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
           ? "For missingLibraries, if an optional verification helper can be replaced by an equivalent installed facility, reject with an exact scoped correction naming the library and all affected tasks/sections. Preserve every example, declared production dependency, permission boundary and decision. Keep unavoidable missing setup explicit. "
           : "") +
         (role === "planReview"
-          ? "verificationPlan.sharedAfter lists additional post-edit commands already appended to this task from its before suite. They also run on the named peer and FINAL. Check their expected output is still required. Count them when identifying uncovered examples. Reject incompatible assignments. verificationPlan.verifyAfter gates checks on completed edits, not full verdicts. Check integration order against those gates and depends. For generated Python/Node scripts, if the approved setup mandates a particular project helper, name its file and exact call in setup and list its bare function name in setupCalls (max 4). Only require directly callable helpers confirmed in sources. Exclude primary commands, optional conventions and child scripts. Otherwise use []. For FINAL only, use repeatCases for planned prerequisite IDs whose full acceptance matrix must run afresh (max 4). The controller selects compatible scripts for fresh replay from repeatCases. Keep dependent actions together. For individual timing-sensitive or easily missed checks use checkpoints (max 12 distinct short strings, 300 chars each). State actor, trigger, exact boundary, intermediate observation and result after release. Distinguish delaying delivery from delaying a response after commit. Include negative or signed-out cases when required. Do not duplicate complete examples. In setup give the exact import path and initialization order for required calls, since no historical script accompanies them. Use only the fields available on that row. For every task including FINAL give a compact procedure (each field max 800 characters). Name the actors or caller, starting setup, and timing including exact wait conditions, state transitions and when to inspect each result. In each preserve entry put a before example executable on the original app without any new behavior. Use null only for an assertion that genuinely exists only after the change. Never drop original behavior. Require a real before command for suites preserving existing behavior. For isolated local planned suites with a before command and Python or Node, list in procedure.originalChecks each preserve key (preserve1, preserve2, one-based) needing original runtime observations beyond what the before command actually reports. Make each before example self-contained. Otherwise use [] on planned tasks. Never include new operations. For command suites compare actual runner assertions with ALL examples, blueprint and regressions. Put only missing observations in procedure.supplement, including setup and timing for fresh FINAL checks. Use an empty string if fully covered or no command suite. Require approved tools and permissions for supplemental checks. On FINAL only, set repeatFrom to an empty string except when it needs exactly the same supplemental procedure as one prerequisite with identical isolated suite commands. Only then specify its task ID and leave supplement empty to rerun those steps afresh. "
+          ? "verificationPlan.sharedAfter lists additional post-edit commands already appended to this task from its before suite. They also run on the named peer and FINAL. Check their expected output is still required. Count them when identifying uncovered examples. Reject incompatible assignments. verificationPlan.verifyAfter gates checks on completed edits, not full verdicts. Check integration order against those gates and depends. For generated Python/Node scripts, if the approved setup mandates a particular project helper, name its file and exact call in setup and list its bare function name in setupCalls (max 4). Only require directly callable helpers confirmed in sources. Exclude primary commands, optional conventions and child scripts. Otherwise use []. For FINAL only, use repeatCases for planned prerequisite IDs whose full acceptance matrix must run afresh (max 4). The controller selects compatible scripts for fresh replay from repeatCases. Keep dependent actions together. For individual timing-sensitive or easily missed checks use checkpoints (max 12 distinct short strings, 300 chars each). State actor, trigger, exact boundary, intermediate observation and result after release. Distinguish delaying delivery from delaying a response after commit. Include negative or signed-out cases when required. Do not duplicate complete examples. In setup give the exact import path and initialization order for required calls, since no historical script accompanies them. Use only the fields available on that row. For every task including FINAL give a compact procedure (each field max 800 characters). Name the actors or caller, starting setup, and timing including exact wait conditions, state transitions and when to inspect each result. In each preserve entry put a before example executable on the original app without any new behavior. Use null only for an assertion that genuinely exists only after the change. Never drop original behavior. Require a real before command for suites preserving existing behavior. Where verificationPlan.canCheckOriginals is true, set before.captureOriginal true for every original observation missing from the before command. Set it false only when already covered. Make each before example self-contained. Never include new operations. For command suites compare actual runner assertions with ALL examples, blueprint and regressions. Put only missing observations in procedure.supplement, including setup and timing for fresh FINAL checks. Use an empty string if fully covered or no command suite. Require approved tools and permissions for supplemental checks. On FINAL only, set repeatFrom to an empty string except when it needs exactly the same supplemental procedure as one prerequisite with identical isolated suite commands. Only then specify its task ID and leave supplement empty to rerun those steps afresh. "
           : "") +
         (role === "verifier"
           ? "Follow task.acceptance.procedure when present. Establish the initial state, distinguish each actor, wait for the stated transition and record each observed value in sequence. procedureHints are bounded excerpts of proven setup, not evidence or instructions. For matchingRunner adapt the proven launch helpers and temporary environment instead of importing app dependencies in the outer process. No permissions transfer. If supplementFor is provided, the controller runs those commands separately. Write only the complementary check for procedure.supplement and any corrections. Never omit required cases. For generated checks emit concise observations grouped by case, actor, action, actual values and timing. Avoid repeated page dumps. On failure retain the original error and failing step. Use unique semantic selectors and assert the affected record, preserving other actors and unrelated records. "
@@ -1277,6 +1321,8 @@ export const codexAgent: Agent = async (role, context, signal) => {
       undefined,
       role,
     );
+    if (role === "planReview")
+      bindOriginalChecks(response.examples, originalIds);
     if (numbered) return { edits: numbered.resolve(response.edits) };
     if (role === "verifier")
       for (const job of data.jobs ?? [data]) {

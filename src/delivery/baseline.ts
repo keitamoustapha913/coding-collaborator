@@ -556,9 +556,18 @@ export function priorEvidence(
   p: Project,
   paths: string[],
   preferred?: string,
+  linked: string[] = [],
 ) {
   if (!p.baseline) return;
   const selected = new Set(paths);
+  // Keep the existing six-record and character limits. Named prerequisites
+  // can have different files, so prefer them over incidental path matches.
+  const rank = (id: string) =>
+    id === preferred
+      ? -1
+      : linked.includes(id)
+        ? linked.indexOf(id)
+        : linked.length;
   let originalBudget = 6400;
   function boundedOriginals(values: Record<string, string>) {
     const retained: Record<string, string> = {};
@@ -571,15 +580,16 @@ export function priorEvidence(
   }
   const observed = Object.entries(p.baseline)
     .filter(
-      ([, b]) =>
-        b.status === "observed" && b.files.some((f) => selected.has(f)),
+      ([id, b]) =>
+        b.status === "observed" &&
+        ((linked.includes(id) && b.originals) ||
+          b.files.some((f) => selected.has(f))),
     )
     // A broad shared file can otherwise push the task's own original
     // observation beyond the handoff limit.
     .sort(
       ([a, x], [b, y]) =>
-        Number(b === preferred) - Number(a === preferred) ||
-        Number(!!y.originals) - Number(!!x.originals),
+        rank(a) - rank(b) || Number(!!y.originals) - Number(!!x.originals),
     )
     .slice(0, 6)
     // Only observed checks have both ok=true and exit=0, including
@@ -587,7 +597,8 @@ export function priorEvidence(
     .map(([id, b]) => ({
       id,
       checkExit: 0,
-      ...(b.originals && (id === preferred || preferred === "FINAL")
+      ...(b.originals &&
+      (id === preferred || preferred === "FINAL" || linked.includes(id))
         ? { originals: boundedOriginals(b.originals) }
         : {}),
       ...(b.invocation ? { invocation: b.invocation } : {}),

@@ -875,3 +875,46 @@ test("blueprint adopts only the matching specification check and renders the ful
     assert.throws(() => projectBrief(draft, bad));
   }
 });
+
+test("document timeouts retry only the interrupted draft with unchanged context", async (t) => {
+  const { s, id } = project(t);
+  await turn(s, id, "Timer for baking", async () => conversation);
+  await turn(s, id, "Generate both documents", never);
+  const seen = new Map<string, string>();
+  const calls: string[] = [];
+  await turn(s, id, "yes", async (input: any) => {
+    calls.push(input.name);
+    if (!seen.has(input.name)) {
+      seen.set(input.name, JSON.stringify(input));
+      throw Error(
+        input.name === "SPEC" ? "Codex timed out" : "Codex disconnected",
+      );
+    }
+    assert.equal(JSON.stringify(input), seen.get(input.name));
+    if (input.name === "BLUEPRINT")
+      assert.deepEqual(input.checkedSpecification, draft);
+    return draft;
+  });
+  assert.deepEqual(calls, ["SPEC", "SPEC", "BLUEPRINT", "BLUEPRINT"]);
+  assert.equal(s.docs().length, 2);
+});
+test("generation retry is bounded, respects cancellation and ignores other failures", async () => {
+  const { retryGeneration } = await import("./retry-generation.ts");
+  for (const [problem, abort, expected] of [
+    ["Codex timed out", false, 2],
+    ["Permission denied", false, 1],
+    ["Codex timed out", true, 1],
+  ] as const) {
+    const c = new AbortController();
+    let calls = 0;
+    await assert.rejects(
+      retryGeneration(c.signal, async () => {
+        calls++;
+        if (abort) c.abort(Error("stopped"));
+        throw Error(problem);
+      }),
+      new RegExp(abort ? "stopped" : problem),
+    );
+    assert.equal(calls, expected);
+  }
+});

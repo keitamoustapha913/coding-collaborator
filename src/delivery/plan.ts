@@ -1,4 +1,5 @@
-import { selectReplays } from "./procedures.ts";
+import { retryGeneration } from "../retry-generation.ts";
+import { canCheckOriginals, selectReplays } from "./procedures.ts";
 import { validateAssignments } from "./browser-plan.ts";
 import { capabilities, environmentPlan, setupGaps } from "./records.ts";
 import { attachWalks, eligible } from "./walkthrough.ts";
@@ -921,33 +922,29 @@ export async function plan(
             : proposal.browserPlan,
         },
         browserCoverage,
-        verificationPlan: tasks.map(
-          ({ id, tools, readiness, permissions, verifyAfter, suite }) => ({
+        verificationPlan: tasks.map((task) => {
+          const { id, tools, readiness, permissions, verifyAfter, suite } =
+            task;
+          return {
+            canCheckOriginals: canCheckOriginals(task),
             sharedAfter: suite?.sharedAfter,
             verifyAfter,
             permissions,
             id,
             tools,
             readiness,
-          }),
-        ),
+          };
+        }),
       });
       const reviewKey = hash(JSON.stringify(reviewInput()));
       priorReview = progress.feedback(reviewKey) ?? priorReview;
       const reviewPlan = () => ask("planReview", reviewInput(), signal);
       const reviewWithRetry = () =>
-        reviewPlan().catch((e: unknown) => {
-          signal.throwIfAborted();
-          if (
-            !(e instanceof Error) ||
-            !/^Codex (timed out|disconnected)$/.test(e.message)
-          )
-            throw e;
+        retryGeneration(signal, reviewPlan, () =>
           notify(
             "The plan review was interrupted. Retrying once with the same plan.",
-          );
-          return reviewPlan();
-        });
+          ),
+        );
       let review = await reviewWithRetry();
       let runnerSources: Record<string, string> | undefined;
       if (

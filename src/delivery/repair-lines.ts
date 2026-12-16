@@ -22,6 +22,10 @@ export function repairLines(script: string, finding: string, focused: boolean) {
     const where = lines.flatMap((l, i) => (l.includes(m[1]) ? [i] : []));
     if (where.length === 1) hits.add(where[0]);
   }
+  for (const match of finding.matchAll(/\bLine (\d+)\b/g)) {
+    const line = Number(match[1]);
+    if (line > 0 && line <= lines.length) hits.add(line - 1);
+  }
   const visible = new Set<number>();
   const crop =
     focused && hits.size > 0 && hits.size <= 5 && script.length > 2400;
@@ -38,8 +42,18 @@ export function repairLines(script: string, finding: string, focused: boolean) {
   };
   function resolve(
     edits: { first: number; last: number; replacement: string }[],
+    strict = false,
   ) {
-    if (!Array.isArray(edits) || !edits.length || edits.length > 16) return [];
+    function reject(reason: string): never[] {
+      if (strict) throw new InvalidRepair(reason);
+      return [];
+    }
+    if (!Array.isArray(edits) || edits.length > 16)
+      return reject("Return at most 16 numbered edits.");
+    if (!edits.length)
+      return reject(
+        "No edit proposed. Resolve the original problem using the full numbered script.",
+      );
     const result = lines.slice();
     let limit = lines.length + 1;
     for (const { first, last, replacement } of [...edits].sort(
@@ -54,15 +68,19 @@ export function repairLines(script: string, finding: string, focused: boolean) {
         typeof replacement !== "string" ||
         replacement.length > 32000
       )
-        return [];
+        return reject("Use valid, non-overlapping original line ranges.");
       for (let i = first; i <= last; i++)
         if (!visible.has(i) || lines[i - 1].includes("__DELIBERATOR_CASE__"))
-          return [];
+          return reject(
+            "Cannot edit omitted lines or case separators. Edit the case body or shared setup only.",
+          );
       if (
         replacement.includes("__DELIBERATOR_CASE__") ||
         replacement === lines.slice(first - 1, last).join("\n")
       )
-        return [];
+        return reject(
+          "Replace changed lines only and preserve all case separators.",
+        );
       result.splice(
         first - 1,
         last - first + 1,
@@ -73,7 +91,11 @@ export function repairLines(script: string, finding: string, focused: boolean) {
     const after = result.join("\n");
     return after.trim() && after !== script && after.length <= 32000
       ? [{ before: script, after }]
-      : [];
+      : reject(
+          "The result must be changed, nonempty and within 32000 characters.",
+        );
   }
   return { packet, resolve };
 }
+
+export class InvalidRepair extends Error {}

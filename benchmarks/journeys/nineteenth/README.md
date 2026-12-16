@@ -69,3 +69,21 @@ python3 -B pending.py
 ```
 
 With two pending books, holding Atlas cancellation disabled Birch’s Cancel button until Atlas finished in [18](pending18.txt) and [19](pending19.txt). Both restored the action afterwards. The original criteria specify the held request’s button state and leave simultaneous cancellations unspecified.
+
+## Follow-up repair experiment
+
+After the benchmark, a separate paired test compared the original implementation at d418678 with the revised preflight logic. The test removed the last closing parenthesis from an in-memory copy of the saved 278-line FINAL Python supplement. Both versions ran their syntax checks and asked Luna at medium effort to repair the copy. Neither executed the application journey or changed the archived results.
+
+| One repair | Original | Revised |
+|---|---:|---:|
+| Reported line in the Backend case | 271 | 278 |
+| Request data in bytes | 23,306 | 1,501 |
+| Total tokens | 11,828 | 5,587 |
+| Cached input tokens | 3,840 | 0 |
+| Estimated API equivalent | $0.0008664 | $0.0005867 |
+| Model call time | 5.586 s | 4.651 s |
+| Exact original script restored | Yes | Yes |
+
+The isolated parser sees shared setup plus one case. Its line 271 corresponds to line 278 in the full draft. Translating that location lets Luna receive just the surrounding lines. This deliberately introduced syntax error differs from the original run’s failed repair. Cache usage differed, and one pair cannot establish typical speed or end-to-end savings.
+
+A separate read-only replay of the R-006 handoff recovered R-004.preserve1 from stored prerequisite evidence, including the original 401 response, alert and visible form. No fresh verdict was inferred from the earlier observation.

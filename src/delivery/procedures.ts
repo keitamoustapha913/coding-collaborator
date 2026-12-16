@@ -19,6 +19,17 @@ export type Procedure = {
   replayScripts?: string[];
 };
 
+export function canCheckOriginals(t: Task) {
+  return (
+    t.origin === "planned" &&
+    !!t.suite?.isolated &&
+    !!t.suite.before &&
+    !!t.tools?.some((x) =>
+      ["python", "cmd:python3", "node", "cmd:node"].includes(x),
+    )
+  );
+}
+
 export function validateProcedure(p: Procedure, t: Task) {
   for (const key of ["actors", "setup", "timing", "supplement"] as const) {
     const value = p[key];
@@ -105,13 +116,7 @@ export function validateProcedure(p: Procedure, t: Task) {
           !/^preserve[1-9]\d*$/.test(key) ||
           !t.acceptance?.preserve[Number(key.slice(8)) - 1]?.before,
       ) ||
-      (keys.length &&
-        (t.origin !== "planned" ||
-          !t.suite?.isolated ||
-          !t.suite.before ||
-          !t.tools?.some((x) =>
-            ["python", "cmd:python3", "node", "cmd:node"].includes(x),
-          )))
+      (keys.length && !canCheckOriginals(t))
     )
       throw Error(
         "Use unique originalChecks keys such as preserve1 only for executable before examples on isolated planned suites with a before command and approved interpreter: " +

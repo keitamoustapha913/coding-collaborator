@@ -29,6 +29,7 @@ import { confirmedCases } from "./regressions.ts";
 import { audit } from "./inventory.ts";
 import {
   linkedEvidence,
+  linkedOriginalIds,
   partialEvidence,
   supportingRows,
   type Support,
@@ -552,47 +553,63 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
       (e) => e.id === t.id && e.diagnosis && e.revision >= version - 1,
     );
     const supporting: Support = [];
-    const input = () => ({
-      linkedEvidence:
+    const input = () => {
+      const includeResults =
         stage === "review" ||
         stage === "manager" ||
-        (stage === "verify" && t.verificationIssue)
+        (stage === "verify" && t.verificationIssue);
+      // A read-only integration can need a prerequisite's original examples
+      // before it generates a check. Only send complete, current dependencies.
+      const needOriginals =
+        t.id !== "FINAL" &&
+        (includeResults ||
+          (stage === "verify" &&
+            !t.writes.length &&
+            !!t.acceptance?.procedure?.supplement));
+      const request = [
+        lastReview?.diagnosis,
+        t.finding,
+        ...(lastReview?.missingChecks ?? []).map((g) => g.observe),
+      ].join(" ");
+      const linked =
+        includeResults || (needOriginals && t.depends.length)
           ? linkedEvidence(
               root,
               p,
               t,
-              t.verificationIssue === "evidence"
-                ? [
-                    lastReview?.diagnosis ?? t.finding,
-                    ...(lastReview?.missingChecks ?? []).map((g) => g.observe),
-                  ].join(" ")
-                : "",
+              t.verificationIssue === "evidence" ? request : "",
             )
-          : undefined,
-      verificationIssue: t.verificationIssue,
-      partialEvidence: partialEvidence(
-        root,
-        p,
-        t,
-        start,
-        stage === "review" ? supporting : undefined,
-      ),
-      recordedActivity: recordedActivity(p, t),
-      preEdit:
-        ["analyze", "verify", "review", "manager"].includes(stage) ||
-        (stage === "edit" && t.finding)
-          ? priorEvidence(root, p, scope(p, t), t.id)
-          : undefined,
-      previousFinding:
-        t.finding &&
-        lastReview?.diagnosis &&
-        !t.finding.includes(lastReview.diagnosis)
-          ? lastReview.diagnosis.slice(0, 800)
-          : undefined,
-      ...stepContext(t),
-      specialistDirection:
-        t.direction?.snapshot === start ? t.direction.answer : undefined,
-    });
+          : undefined;
+      const originalIds = needOriginals
+        ? linkedOriginalIds(t, linked, request)
+        : undefined;
+      return {
+        linkedEvidence: includeResults ? linked : undefined,
+        verificationIssue: t.verificationIssue,
+        partialEvidence: partialEvidence(
+          root,
+          p,
+          t,
+          start,
+          stage === "review" ? supporting : undefined,
+        ),
+        recordedActivity: recordedActivity(p, t),
+        preEdit:
+          ["analyze", "verify", "review", "manager"].includes(stage) ||
+          (stage === "edit" && t.finding)
+            ? priorEvidence(root, p, scope(p, t), t.id, originalIds)
+            : undefined,
+        previousFinding:
+          t.finding &&
+          lastReview?.diagnosis &&
+          !t.finding.includes(lastReview.diagnosis)
+            ? lastReview.diagnosis.slice(0, 800)
+            : undefined,
+        ...stepContext(t),
+        specialistDirection:
+          t.direction?.snapshot === start ? t.direction.answer : undefined,
+      };
+    };
     const transfer =
       t.writes.length > 0 &&
       (!!t.integration ||

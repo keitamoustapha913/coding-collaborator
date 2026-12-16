@@ -3992,6 +3992,34 @@ test("linked evidence binds approved transitive results to live files, redacts a
   const { linkedEvidence } = await import("./delivery/evidence.ts");
   const [a, b, c, final] = p.tasks;
   c.depends = [b.id];
+  const { linkedOriginalIds } = await import("./delivery/evidence.ts");
+  const dependent = {
+    ...c,
+    writes: [],
+    acceptance: {
+      ...c.acceptance!,
+      procedure: {
+        ...sampleProcedure,
+        supplement: "Compare with the earlier results",
+      },
+    },
+  };
+  assert.deepEqual(
+    linkedOriginalIds(dependent, linkedEvidence(root, p, c), ""),
+    [b.id],
+  );
+  assert.deepEqual(
+    linkedOriginalIds(
+      dependent,
+      linkedEvidence(root, p, c),
+      "Compare " + a.id + ".preserve1",
+    ),
+    [a.id, b.id],
+  );
+  assert.deepEqual(
+    linkedOriginalIds(dependent, linkedEvidence(root, p, c), a.id + "0"),
+    [b.id],
+  );
   assert.deepEqual(
     linkedEvidence(root, p, c)?.map((e) => e.id),
     [b.id, a.id],
@@ -4034,6 +4062,10 @@ test("linked evidence binds approved transitive results to live files, redacts a
   c.stage = "blocked";
   writeFileSync(join(root, a.writes[0]), "stale");
   assert.equal(linkedEvidence(root, p, final), undefined);
+  assert.deepEqual(
+    linkedOriginalIds(dependent, linkedEvidence(root, p, c), a.id),
+    [],
+  );
 });
 
 test("review requests can fetch omitted prerequisite observations without repeating FINAL", async (t) => {
@@ -6464,6 +6496,12 @@ test("compatible original examples share one check with separate retained observ
   const own = priorEvidence(root, p, ["before.js"], "R-002")!;
   assert.deepEqual(own.observed[0].originals, { "R-002.preserve1": "18" });
   assert.equal(own.observed[1].originals, undefined);
+  const related = priorEvidence(root, p, ["different.js"], "R-003", ["R-002"])!;
+  assert.deepEqual(
+    related.observed.map((x) => x.id),
+    ["R-002"],
+  );
+  assert.deepEqual(related.observed[0].originals, { "R-002.preserve1": "18" });
   assert.ok(
     priorEvidence(root, p, ["before.js"], "FINAL")!.observed.every(
       (x) => x.originals,
@@ -8485,4 +8523,113 @@ test("command records are shared only on exact evidence matches without dropping
   assert.match(compact.task.linkedEvidence[1].output, /exit 1/);
   assert.equal(input.task.linkedEvidence[0].output, previous);
   assert.ok(JSON.stringify(compact).length < JSON.stringify(input).length);
+});
+
+test("inventory and planner retry once without repeating completed stages or approving a plan", async (t) => {
+  const { prepare, ask } = setup(t, 1);
+  const attempts: string[] = [];
+  const p = await prepare(async (role, c, signal) => {
+    const first = !attempts.includes(role);
+    attempts.push(role);
+    if (first && role !== "planReview") throw Error("Codex disconnected");
+    return ask(role, c, signal);
+  });
+  assert.deepEqual(attempts, [
+    "analyst",
+    "analyst",
+    "planner",
+    "planner",
+    "planReview",
+  ]);
+  assert.equal(p.status, "proposed");
+  assert.deepEqual(p.approved, []);
+});
+
+test("plan review binds original checks by example position only on eligible suites", async () => {
+  const { acceptanceSchema, bindOriginalChecks } =
+    await import("./delivery/agents.ts");
+  const [ordinary, eligible, final] = (
+    acceptanceSchema(["A", "B"], ["B"]) as any
+  ).items.anyOf;
+  assert.deepEqual(ordinary.properties.id.enum, ["A"]);
+  assert.deepEqual(eligible.properties.id.enum, ["B"]);
+  const capture = (row: any) =>
+    row.properties.preserve.items.properties.before.anyOf[0].properties
+      .captureOriginal;
+  assert.equal(capture(ordinary), undefined);
+  assert.equal(capture(final), undefined);
+  assert.equal(capture(eligible).type, "boolean");
+  const before = { action: "sign in", expected: "denied" };
+  const row = {
+    id: "B",
+    procedure: {} as any,
+    preserve: [
+      { before: null },
+      { before: { ...before, captureOriginal: false } },
+      { before: { ...before, captureOriginal: true } },
+    ],
+  };
+  bindOriginalChecks([row], ["B"]);
+  assert.deepEqual(row.procedure.originalChecks, ["preserve3"]);
+  assert.deepEqual(row.preserve, [{ before: null }, { before }, { before }]);
+  assert.throws(() => bindOriginalChecks([row], ["B"]), /Missing original/);
+});
+
+test("preflight maps isolated parser lines to the original script and preserves the cause when both repairs fail", async (t) => {
+  const { root, opts, prepare } = setup(t, 1),
+    p = await prepare();
+  const { preflight } = await import("./delivery/check-preflight.ts");
+  const { repairLines } = await import("./delivery/repair-lines.ts");
+  const check = {
+    runtime: "node" as const,
+    permissions: [],
+    caseIds: ["first", "second"],
+    script: [
+      "const x=1;",
+      "// __DELIBERATOR_CASE__ first",
+      "// " + "a".repeat(3000),
+      "console.log(x)",
+      "// __DELIBERATOR_CASE__ second",
+      "const broken = ;",
+    ].join("\n"),
+  };
+  const calls: string[] = [];
+  await assert.rejects(
+    preflight(
+      root,
+      p.tasks.at(-1)!,
+      check,
+      opts.signal,
+      async (_, c: any) => {
+        calls.push(c.preflight);
+        assert.match(c.preflight, /Case second: Line 6: SyntaxError/);
+        if (c.specialistRepair)
+          assert.match(c.previousFailure, /No edit proposed/);
+        return { edits: [] };
+      },
+      p,
+    ),
+    /Original check problem: Case second: Line 6: SyntaxError.*No edit proposed/,
+  );
+  assert.equal(calls.length, 2);
+  const lines = repairLines(check.script, calls[0], true);
+  assert.deepEqual(lines.packet.suggestedLines, [6]);
+  assert.throws(
+    () => lines.resolve([{ first: 5, last: 6, replacement: "x" }], true),
+    /separators/,
+  );
+  const correct = await preflight(
+    root,
+    p.tasks.at(-1)!,
+    check,
+    opts.signal,
+    async () => ({
+      edits: lines.resolve(
+        [{ first: 6, last: 6, replacement: "const broken = x;" }],
+        true,
+      ),
+    }),
+    p,
+  );
+  assert.equal(correct.script, check.script.replace("= ;", "= x;"));
 });

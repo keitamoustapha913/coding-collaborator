@@ -1,3 +1,4 @@
+import { retryGeneration } from "../retry-generation.ts";
 import type { Store } from "../store.ts";
 import type { Agent } from "./agents.ts";
 import { hash } from "./workspace.ts";
@@ -45,7 +46,16 @@ export function planningCheckpoint(
     }
     if (role === "analyst") delete progress.planner;
     delete progress.feedback;
-    const value = await ask(role, data, signal);
+    const value = await retryGeneration(
+      signal,
+      () => ask(role, data, signal),
+      () =>
+        notify(
+          "Connection interrupted. Retrying the same " +
+            (role === "analyst" ? "inventory" : "plan") +
+            " request once.",
+        ),
+    );
     progress[role] = { key, value: structuredClone(value) };
     save();
     return value;

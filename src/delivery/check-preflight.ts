@@ -1,3 +1,4 @@
+import { InvalidRepair } from "./repair-lines.ts";
 import { splitCases } from "./isolated.ts";
 import { Script } from "node:vm";
 import { execute } from "./environment.ts";
@@ -26,7 +27,11 @@ export async function scriptProblem(
       check.script,
     );
   if (earlyCount)
-    return "A positive locator count is asserted before its readiness wait. Wait for the loaded target first, then keep the exact count assertion.";
+    return (
+      "Line " +
+      check.script.slice(0, earlyCount.index).split("\n").length +
+      ": A positive locator count is asserted before its readiness wait. Wait for the loaded target first, then keep the exact count assertion."
+    );
   if (check.runtime === "node") {
     // A conservative spelling check only. Review still checks the origin
     // and use of the helper, including for module scripts.
@@ -40,7 +45,10 @@ export async function scriptProblem(
     try {
       new Script(check.script);
     } catch (e) {
-      return String(e).slice(0, 240);
+      const line =
+        e instanceof Error &&
+        /^evalmachine\.<anonymous>:(\d+)/.exec(e.stack ?? "")?.[1];
+      return (line ? "Line " + line + ": " : "") + String(e).slice(0, 240);
     }
   }
   if (check.runtime !== "python") return;
@@ -120,9 +128,25 @@ export async function preflight(
   async function inspect(input: Check) {
     const cases = splitCases(input);
     if (!cases) return scriptProblem(root, input, t, signal, calls);
-    for (const part of cases) {
+    // Each isolated case runs as setup + body. Map its parser locations
+    // back to the immutable combined script the editor actually receives.
+    const lines = input.script.split("\n");
+    const markers = lines.flatMap((line, index) =>
+      /^(#|\/\/) __DELIBERATOR_CASE__ /.test(line) ? [index + 1] : [],
+    );
+    for (const [i, part] of cases.entries()) {
       const issue = await scriptProblem(root, part.check, t, signal, calls);
-      if (issue) return "Case " + part.id + ": " + issue;
+      if (issue)
+        return (
+          "Case " +
+          part.id +
+          ": " +
+          issue.replace(/\bLine (\d+)\b/g, (match, n) =>
+            Number(n) < markers[0]
+              ? match
+              : "Line " + (Number(n) + markers[i] - markers[0] + 1),
+          )
+        );
     }
   }
   const problem = runtimeProblem ?? (await inspect(check));
@@ -133,32 +157,44 @@ export async function preflight(
   let previousFailure: string | undefined;
   for (;;) {
     signal.throwIfAborted();
-    const result = await ask(
-      "verifier",
-      {
-        task: { id: t.id, tools: t.tools, permissions: t.permissions },
-        repairTemplate: check,
-        preflight: problem,
-        ...(specialist || previousFailure
-          ? { specialistRepair: true, previousFailure }
-          : {}),
-        ...(calls.length
-          ? { requiredSetup: { setup: procedure!.setup, calls } }
-          : {}),
-      },
-      signal,
-    );
-    signal.throwIfAborted();
+    let received = false;
     try {
+      const result = await ask(
+        "verifier",
+        {
+          task: { id: t.id, tools: t.tools, permissions: t.permissions },
+          repairTemplate: check,
+          preflight: problem,
+          ...(specialist || previousFailure
+            ? { specialistRepair: true, previousFailure }
+            : {}),
+          ...(calls.length
+            ? { requiredSetup: { setup: procedure!.setup, calls } }
+            : {}),
+        },
+        signal,
+      );
+      received = true;
+      signal.throwIfAborted();
       if (!result || Object.keys(result).some((k) => k !== "edits"))
-        throw Error("Only exact script edits are permitted.");
+        throw new InvalidRepair("Only exact script edits are permitted.");
+      if (Array.isArray(result.edits) && !result.edits.length)
+        throw new InvalidRepair("No edit proposed for the original problem.");
       const fixed = patchProcedure(check, result.edits);
       const remaining = await inspect(fixed);
       if (remaining) throw Error(remaining);
       return fixed;
     } catch (error) {
       signal.throwIfAborted();
-      if (specialist || previousFailure) throw error;
+      if (!received && !(error instanceof InvalidRepair)) throw error;
+      if (specialist || previousFailure)
+        throw Error(
+          "Original check problem: " +
+            problem.slice(0, 245) +
+            " | Repair failed: " +
+            String(error).slice(0, 180),
+          { cause: error },
+        );
       previousFailure = String(error).slice(0, 400);
     }
   }

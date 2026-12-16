@@ -240,6 +240,30 @@ export function linkedEvidence(
   return entries.length ? entries : undefined;
 }
 
+// Use only the prerequisites that passed the live revision and source
+// checks above. Put explicitly requested originals first in the bounded
+// pre-edit packet, ahead of the other inputs to a read-only comparison.
+export function linkedOriginalIds(
+  t: Task,
+  linked: ReturnType<typeof linkedEvidence>,
+  request: string,
+) {
+  const cited = new Set(
+    [request, t.acceptance?.procedure?.supplement]
+      .join(" ")
+      .toUpperCase()
+      .match(/\b(?:R|REQ|P)-\d+\b/g),
+  );
+  for (const c of t.acceptance?.linkedCases ?? [])
+    cited.add(c.source.split(".")[0]);
+  const direct = !t.writes.length && !!t.acceptance?.procedure?.supplement;
+  const ids = linked?.map((e) => e.id) ?? [];
+  return [
+    ...[...cited].filter((id) => ids.includes(id)),
+    ...ids.filter((id) => direct && !cited.has(id) && t.depends.includes(id)),
+  ];
+}
+
 // A passing command can leave an example uncovered. Preserve the observed
 // part for reconciliation, never as approval or a substitute for a fresh run.
 export function partialEvidence(

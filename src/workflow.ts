@@ -1,3 +1,4 @@
+import { retryGeneration } from "./retry-generation.ts";
 import { investigate } from "./investigation.ts";
 import {
   exploration,
@@ -842,26 +843,28 @@ export async function turn(
     const name = spec ? "BLUEPRINT" : "SPEC";
     let validationError = "";
     for (let i = 0; i < 2; i++) {
-      const d = await ask(
-        {
-          ...context,
-          name,
-          checkedSpecification: spec,
-          validationError,
-        },
-        author +
-          (discovered
-            ? "\nTreat discovery file and browser summaries as tentative evidence. Only confirmed discovery decisions define scope. Exclude unconfirmed rules. Show agreed layouts and action-to-result journeys and check each agreed rule at its boundary when applicable. Link each change and preservation constraint to affected outcomes and include observable preservation checks. Phrase preserved behaviour as a user expectation. Never claim it already works based on a test title, screen observation or request."
-            : "") +
-          (f.revision
-            ? "\nApply the approved corrections in revision.changes (user message IDs) to the indicated section and everything that depends on it. Preserve unaffected requirements, IDs and design details. Cite the latest correction in the affected item’s messages in both documents."
-            : "") +
-          "\n" +
-          (spec
-            ? "For each item adopting the specification's exact inputs, actions and expected results, set specCheck to its matching requirement ID and leave action and expected empty. Prefer this over paraphrasing the same test. If the blueprint adds any case, behavior or result, set specCheck to an empty string and give the complete additional test. Follow the checked specification’s architecture and exact region positions. Include implementation guidance for all its pages, states and failure paths. The client attaches the same diagrams."
-            : visualInstructions),
-        spec ? blueprintSchema : documentSchema,
-        (i ? "Repairing " : "Writing ") + name,
+      const d = await retryGeneration(signal, () =>
+        ask(
+          {
+            ...context,
+            name,
+            checkedSpecification: spec,
+            validationError,
+          },
+          author +
+            (discovered
+              ? "\nTreat discovery file and browser summaries as tentative evidence. Only confirmed discovery decisions define scope. Exclude unconfirmed rules. Show agreed layouts and action-to-result journeys and check each agreed rule at its boundary when applicable. Link each change and preservation constraint to affected outcomes and include observable preservation checks. Phrase preserved behaviour as a user expectation. Never claim it already works based on a test title, screen observation or request."
+              : "") +
+            (f.revision
+              ? "\nApply the approved corrections in revision.changes (user message IDs) to the indicated section and everything that depends on it. Preserve unaffected requirements, IDs and design details. Cite the latest correction in the affected item’s messages in both documents."
+              : "") +
+            "\n" +
+            (spec
+              ? "For each item adopting the specification's exact inputs, actions and expected results, set specCheck to its matching requirement ID and leave action and expected empty. Prefer this over paraphrasing the same test. If the blueprint adds any case, behavior or result, set specCheck to an empty string and give the complete additional test. Follow the checked specification’s architecture and exact region positions. Include implementation guidance for all its pages, states and failure paths. The client attaches the same diagrams."
+              : visualInstructions),
+          spec ? blueprintSchema : documentSchema,
+          (i ? "Repairing " : "Writing ") + name,
+        ),
       );
       try {
         const checked = spec

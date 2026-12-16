@@ -1,0 +1,2 @@
+Birch Cancel enabled during Atlas request false
+Birch Cancel enabled after Atlas request true

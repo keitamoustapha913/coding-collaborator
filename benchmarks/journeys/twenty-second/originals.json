@@ -1,0 +1,60 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "empty": "No requests yet",
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ]
+  },
+  "R-001.preserve2": {
+    "history": [
+      [
+        "Atlas",
+        "approved"
+      ]
+    ],
+    "cancel": 0
+  },
+  "R-002.preserve1": {
+    "initial": "No requests yet",
+    "rows": [
+      [
+        "Birch",
+        "pending"
+      ],
+      [
+        "Atlas",
+        "pending"
+      ]
+    ]
+  },
+  "R-003.preserve1": {
+    "before": [
+      "Atlas",
+      "Birch"
+    ],
+    "after": [
+      [
+        "Birch",
+        "pending"
+      ]
+    ],
+    "Atlas": "Reserved"
+  },
+  "R-005.preserve2": {
+    "history": [
+      [
+        "Atlas",
+        "approved"
+      ]
+    ],
+    "cancel": 0,
+    "ben": "Reserved",
+    "requestButton": 0,
+    "duplicate": 409,
+    "reservationsUnchanged": true,
+    "signedOut": 401
+  }
+}

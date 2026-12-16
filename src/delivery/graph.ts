@@ -156,6 +156,7 @@ export type Project = import("./corrections.ts").Corrections & {
     coverageGap?: boolean;
     supporting?: { index: number; stamp: string }[];
     sourceReviewKey?: string;
+    primaryCoverage?: Record<string, string>;
     missingChecks?: { key: string; observe: string }[];
     tools?: string[];
   }[];

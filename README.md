@@ -640,3 +640,23 @@ env = configure(env)  # env comes from the approved project setup
 ```
 
 This helper installs nothing and grants no additional access. Python comparisons preserve large integer identifiers exactly. JavaScript checks should use decimal strings for identifiers outside the safe integer range.
+
+### Planning and checking small corrections
+
+Planning removes unnecessary permission requests from standalone read-only inventory checks. If an audit is combined with edits, a service, a browser suite or other tools, the planner gets the affected assignments and relevant plan sections to correct before independent review. An unresolved conflict keeps implementation locked. No permission is granted by this correction.
+
+For compatible Python project runners, generated checks can start an isolated local server with the project's own callbacks.
+
+```python
+from deliberator_runner import local_server
+
+with local_server(config, start, build, required=["TEST_ACCOUNT"]) as (env, url):
+    # Pass env and url to the project's browser check.
+    run_browser_check(env, url)
+```
+
+The example assumes the project provides those callbacks. The helper requires approved workspace writes and local server access. It calls config with a fresh directory, checks required setting names before building, and starts the server with start(env, port). The server must return a subprocess handle. The helper waits for the loopback port and cleans up on exit. The check must still wait for the application to load and verify the actual behavior. The child process keeps the project runner's dependency paths. In-process imports remain limited to the configured workspace and approved roots. Projects with different startup conventions can use their native runner.
+
+For small verification fixes, Luna receives numbered lines with surrounding context when a finding identifies a unique location. The controller rejects overlapping edits, changes to omitted lines and edits to case boundaries. An insufficient local repair can go to Astra with the full draft. The corrected check must run again.
+
+A reviewer can explicitly confirm preservation or shared checks proved by the primary command alone. If a separate observation is missing, a follow-up review can focus on the remaining evidence. This requires a matching task, agreement, source snapshot, permissions, primary command and result. The reviewer must confirm the earlier findings still hold. Doubts restore full review. Sensitive work and FINAL retain full review.

@@ -8027,3 +8027,223 @@ test("in-process Python import failure repairs only the generated check and reru
   assert.equal(p.evidence[1].observation.ok, false);
   assert.equal(p.evidence[2].observation.ok, true);
 });
+
+test("inventory planning removes unused grants and repairs only the conflicting task before review", async (t) => {
+  const { assignments, prepare, ask } = setup(t, 3);
+  Object.assign(assignments[0], {
+    writes: [],
+    tools: ["inventory"],
+    permissions: ["workspace-write", "local-server"],
+  });
+  Object.assign(assignments[1], { tools: ["inventory", "node"] });
+  let repairs = 0,
+    reviews = 0;
+  const p = await prepare(async (role, c: any, signal) => {
+    if (role === "planner" && c.repair) {
+      assert.deepEqual(c.repair.ids, ["R-002"]);
+      assert.match(c.correction, /R-002.*inventory/);
+      repairs++;
+      return { tasks: [{ ...assignments[1], tools: ["node"] }] };
+    }
+    if (role === "planReview") {
+      reviews++;
+      assert.deepEqual(c.proposal.tasks[0].permissions, []);
+      assert.deepEqual(c.proposal.tasks[1].tools, ["node"]);
+    }
+    return ask(role, c, signal);
+  });
+  assert.deepEqual([repairs, reviews], [1, 1]);
+  assert.deepEqual(p.tasks[0].permissions, []);
+  assert.equal(p.tasks.length, 4);
+  assert.deepEqual(p.approved, []);
+});
+
+test("inventory conflicts include suite ownership and FINAL and repeated invalid answers remain locked", async (t) => {
+  const { auditAssignments, AuditConflict } =
+    await import("./delivery/plan-repair.ts");
+  const { prepare, assignments, ask } = setup(t, 1);
+  Object.assign(assignments[0], { writes: [], tools: ["inventory"] });
+  assert.throws(
+    () =>
+      auditAssignments(assignments, ["inventory"], {
+        suites: [{ tasks: ["R-001"] }],
+      }),
+    (e) => {
+      assert.ok(e instanceof AuditConflict);
+      assert.deepEqual(e.scope, {
+        ids: ["R-001"],
+        fields: ["journeyTools", "journeyPermissions", "browserPlan"],
+      });
+      return true;
+    },
+  );
+  assignments[0].tools = ["inventory", "node"];
+  let tries = 0;
+  const p = await prepare(async (role, c: any, s) => {
+    if (role === "planner" && ++tries > 1) return { tasks: assignments };
+    if (role === "planReview") assert.fail("invalid proposal reached review");
+    return ask(role, c, s);
+  });
+  assert.equal(tries, 2);
+  assert.equal(p.tasks.length, 0);
+  assert.match(p.reviewIssue!, /R-001/);
+});
+
+test("numbered repairs distinguish repeated lines, restrict visibility and reject overlaps or case changes", async () => {
+  const { repairLines } = await import("./delivery/repair-lines.ts");
+  const part = "print('same')";
+  const before =
+    part +
+    "\n" +
+    "# padding\n".repeat(300) +
+    "# __DELIBERATOR_CASE__ abc\ndef read_status():\n    " +
+    part;
+  const { packet, resolve } = repairLines(before, "Fix read_status", true);
+  assert.ok(packet.partial && packet.numberedScript.length < 500);
+  assert.deepEqual(packet.suggestedLines, [303]);
+  const replace = { first: 304, last: 304, replacement: "    print('fixed')" };
+  assert.equal(
+    resolve([replace])[0].after,
+    before.slice(0, -part.length) + "print('fixed')",
+  );
+  for (const invalid of [
+    [replace, replace],
+    [{ ...replace, first: 1, last: 1 }],
+    [{ ...replace, first: 302 }],
+    [{ ...replace, last: 320 }],
+    [{ ...replace, replacement: "# __DELIBERATOR_CASE__ x" }],
+  ])
+    assert.deepEqual(resolve(invalid), []);
+  assert.equal(
+    repairLines(before, "Fix read_status", false).packet.partial,
+    false,
+  );
+});
+
+test("local server helper validates disposable settings before start, shares login with children and cleans up", async (t) => {
+  const { root, opts } = setup(t, 1);
+  const { environment } = await import("./delivery/environment.ts");
+  const tools = ["python"];
+  const runScript = async (
+    permissions: ("workspace-write" | "local-server")[],
+    script: string,
+  ) => {
+    const { access } = await environment(root, opts.signal).inspect(tools, {
+      permissions,
+      approvedPermissions: permissions,
+    });
+    return execute(
+      root,
+      { runtime: "python", permissions, script },
+      opts.signal,
+      access,
+      tools,
+    );
+  };
+  const script = `import os,sys,subprocess
+from urllib.request import urlopen
+from deliberator_runner import local_server
+def config(folder):
+    return dict(os.environ,TEST_ACCOUNT="temporary",DATA=str(folder),PYTHONPATH=os.path.abspath(".."))
+def build(env):
+    assert os.environ["TEST_ACCOUNT"]==env["TEST_ACCOUNT"]
+    assert env["PYTHONPATH"]==os.path.abspath("..")
+    assert env["PYTHONPATH"] not in sys.path and env["PYTHONPATH"] not in os.environ["PYTHONPATH"]
+    open(env["DATA"]+"/ready","w").write("ready")
+def start(env,port):
+    return subprocess.Popen([sys.executable,"-m","http.server",str(port),"--bind","127.0.0.1"],cwd=env["DATA"],env=env,stderr=subprocess.DEVNULL)
+with local_server(config,start,build,required=["TEST_ACCOUNT"]) as (env,url):
+    assert urlopen(url+"/ready",timeout=3).read()==b"ready"
+    subprocess.run([sys.executable,"-c","import os; assert os.environ['TEST_ACCOUNT']=='temporary'"],check=True,env=env)
+assert not os.path.exists(env["DATA"]) and "TEST_ACCOUNT" not in os.environ
+print("clean")`;
+  const result = await runScript(["workspace-write", "local-server"], script);
+  assert.equal(result.ok, true, result.output);
+  assert.equal(result.output.trim(), "clean");
+  const denied = await runScript(["workspace-write"], script);
+  assert.equal(denied.ok, false);
+  assert.match(denied.output, /Requires approved/);
+  const missing = await runScript(
+    ["workspace-write", "local-server"],
+    script.replace('required=["TEST_ACCOUNT"]', 'required=["UNKNOWN_SETTING"]'),
+  );
+  assert.equal(missing.ok, false);
+  assert.match(missing.output, /Missing disposable runner settings/);
+});
+
+test("primary confirmations are restricted to reviewed unchanged checks and disputed observations restore full review", async (t) => {
+  const { s, p, x, opts, ask } = await localReviewFixture(t);
+  x.specialistReview = true;
+  let reviews = 0;
+  await run(s, p, {
+    ...opts,
+    ask: async (role, c: any, signal) => {
+      if (role === "verifier" && c.task.id === x.id)
+        return c.repairTemplate
+          ? { edits: [{ before: "'first'", after: "'second'" }] }
+          : { runtime: "node", script: "console.log('first')" };
+      if (role === "reviewer" && c.task.id === x.id) {
+        reviews++;
+        if (reviews === 1)
+          return {
+            approved: false,
+            sourceComplete: true,
+            confirmedPrimary: ["change", "preserve1", "bogus"],
+            coverage: ["unconfirmed", "primary ok"],
+            reason: "Need more supplemental evidence",
+            failure: "evidence",
+            correction: "Show second value",
+            missingChecks: [{ key: "change", observe: "second value" }],
+          };
+        if (reviews === 2) {
+          assert.deepEqual(c.priorSourceReview.confirmed, {
+            preserve1: "primary ok",
+          });
+          assert.match(c.observation.output, /second/);
+          return {
+            approved: false,
+            uncertain: true,
+            failure: "unclear",
+            reason: "Need sources",
+          };
+        }
+        assert.equal(c.priorSourceReview, undefined);
+        assert.equal(c.sources.length, 1);
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(reviews, 3);
+  assert.equal(p.status, "complete");
+  const { focusedSources } = await import("./delivery/review-scope.ts");
+  const previous = p.evidence.find((e) => e.id === x.id)!;
+  const task = {
+    ...x,
+    verificationIssue: "evidence" as const,
+    observation: {
+      ...x.observation!,
+      output: "different primary\nSupplemental observations:\nsecond",
+    },
+  };
+  assert.equal(
+    focusedSources(previous, previous.sourceReviewKey, task, [
+      { path: "fixture.js", content: "x".repeat(3000) },
+    ])?.priorSourceReview.confirmed,
+    undefined,
+  );
+});
+
+test("only runner environment lookup failures receive login setup guidance", async () => {
+  const { setupProblem } = await import("./delivery/runner-environment.ts");
+  const check = {
+    runtime: "python" as const,
+    script: 'env=config(path)\nprint(len(os.environ["ACCOUNT"]))',
+  };
+  const key = "KeyError: 'ACCOUNT'";
+  const trace =
+    'File "/usr/lib/python3.10/os.py", line 680, in __getitem__\n' + key;
+  assert.match(setupProblem(check, trace)!, /disposable configuration/);
+  assert.equal(setupProblem(check, key), undefined);
+  assert.equal(setupProblem(check, trace + "\nAssertionError"), undefined);
+  assert.equal(setupProblem(check, trace + "\npermission denied"), undefined);
+});

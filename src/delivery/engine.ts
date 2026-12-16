@@ -1,5 +1,10 @@
 import { setupProblem } from "./runner-environment.ts";
-import { localFirst, sourceKey, focusedSources } from "./review-scope.ts";
+import {
+  localFirst,
+  sourceKey,
+  focusedSources,
+  primaryCoverage,
+} from "./review-scope.ts";
 import { customAsgi } from "./asgi.ts";
 import { preflight } from "./check-preflight.ts";
 import { declaredScript } from "./original-checks.ts";
@@ -2593,7 +2598,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         const first = !fix && !opts.verify && localFirst(t, reviewTask);
         const binding =
           !fix && !first && !opts.verify
-            ? sourceKey(p, t, start, reviewTask)
+            ? sourceKey(p, t, start, reviewTask, root)
             : undefined;
         const reviewInput = {
           ...(binding ? { checkSourceScope: true } : {}),
@@ -2650,6 +2655,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         let result = await call("reviewer", {
           ...reviewInput,
           ...narrow,
+          ...(narrow ? { checkSourceScope: false } : {}),
           ...(first ? { localFirst: true } : {}),
         });
         if (!fresh()) return;
@@ -2672,7 +2678,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         // specialist all original inputs before acting on doubts or gaps.
         if (
           (narrow || first) &&
-          (result.approved !== true ||
+          ((narrow?.priorSourceReview.confirmed &&
+            result.priorStillValid !== true) ||
+            result.approved !== true ||
             uncertain(result) ||
             missingCoverage(result) ||
             result.correction?.trim())
@@ -2737,7 +2745,14 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             !uncertain(result) &&
             gaps.length &&
             /supplement(?:al)?|extra check/i.test(issue) &&
-            !/shared|reuse|replay|suite|command/i.test(issue);
+            (!/shared|reuse|replay|suite|command/i.test(issue) ||
+              (!!binding &&
+                result.sourceComplete === true &&
+                !!primaryCoverage(keys, gaps, result) &&
+                gaps.every(
+                  (g: { observe: string }) =>
+                    !/shared|reuse|replay|suite|command/i.test(g.observe),
+                )));
           const disputed =
             incremental &&
             !result.approved &&
@@ -2851,6 +2866,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             evidence.coverageGap = true;
             if (
               binding &&
+              records === reviewInput.task.linkedEvidence &&
               !narrow &&
               result.sourceComplete === true &&
               result.approved === false &&
@@ -2878,6 +2894,20 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                     ]
                   : [];
               });
+              if (evidence.sourceReviewKey === binding && binding) {
+                const confirmed = primaryCoverage(
+                  keys,
+                  evidence.missingChecks,
+                  result,
+                );
+                if (confirmed)
+                  evidence.primaryCoverage = Object.fromEntries(
+                    Object.entries(confirmed).map(([k, v]) => [
+                      k,
+                      redact(v, t.services ?? []),
+                    ]),
+                  );
+              }
             }
           }
           if (direct && ["verification", "evidence"].includes(result.failure)) {

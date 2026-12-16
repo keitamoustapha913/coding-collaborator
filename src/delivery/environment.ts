@@ -546,6 +546,8 @@ async function runCheck(
               withLibrary(check, pythonScript(check.script)),
               roots,
               scratch,
+              !!access?.authorized &&
+                !!access.requested?.includes("local-server"),
             ),
           ];
     const result = await appServer(root, executionFlags(access), signal, (r) =>

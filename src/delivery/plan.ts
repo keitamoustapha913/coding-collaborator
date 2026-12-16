@@ -14,6 +14,8 @@ import {
   verificationPlan,
 } from "./verification-plan.ts";
 import {
+  auditAssignments,
+  AuditConflict,
   mergeRepair,
   missingLibraries,
   libraryScope,
@@ -704,6 +706,7 @@ export async function plan(
     : correction
       ? prior?.rejectedProposal
       : undefined;
+  let lastAudit: string | undefined;
   // One normal correction plus one bounded attempt for new facts or a
   // changed finding with named owners. Never loop on an unchanged rejection.
   for (let i = 0; i < 3; i++) {
@@ -728,6 +731,17 @@ export async function plan(
         patch && scope ? mergeRepair(previousProposal, scope, draft) : draft;
       previousProposal = proposal;
       validate(s.project, proposal.tasks, ids);
+      for (const a of proposal.tasks)
+        if (a.tools?.includes("inventory")) required(a.permissions);
+      const audited = auditAssignments(
+        proposal.tasks,
+        proposal.journeyTools,
+        proposal.browserPlan,
+      );
+      if (audited.some((a, n) => a !== proposal.tasks[n])) {
+        notify("Removed unused permissions from read-only inventory checks.");
+        previousProposal = proposal = { ...proposal, tasks: audited };
+      }
       const rules = sharedRules(proposal.sharedDecisions, ids);
       if (!proposal.journey?.trim()) throw Error("Missing integration journey");
 
@@ -806,9 +820,7 @@ export async function plan(
             t.manualBrowser ||
             t.suite)
         )
-          throw Error(
-            "Inventory is only for a standalone read-only source audit without other tools or grants",
-          );
+          throw new AuditConflict({ ids: [t.id], fields: [] });
         if (t.tools.includes("browser"))
           Object.assign(
             t,
@@ -1125,13 +1137,18 @@ export async function plan(
     } catch (e) {
       if (signal.aborted || !checkingDraft) throw e;
       correction = e instanceof Error ? e.message : String(e);
-      if (i === 0 && !scope) {
+      const targetedAudit =
+        e instanceof AuditConflict && i < 2 && correction !== lastAudit;
+      if (targetedAudit) {
+        scope = e.scope;
+        lastAudit = correction;
+      } else if (i === 0 && !scope) {
         const affected = ids.filter((id) =>
           correction.split(/[^A-Za-z0-9-]+/).includes(id),
         );
         if (affected.length) scope = { ids: affected, fields: [] };
       }
-      if (i >= 1) {
+      if (i >= 1 && !targetedAudit) {
         const held: Project = {
           session: id,
           planningFiles: planningFiles(),
@@ -1144,6 +1161,7 @@ export async function plan(
           review: "The draft needs correction before review.",
           reviewIssue: correction,
           rejectedProposal: proposal,
+          ...(e instanceof AuditConflict ? { repairScope: e.scope } : {}),
           briefing: briefing(),
           items,
           notes,

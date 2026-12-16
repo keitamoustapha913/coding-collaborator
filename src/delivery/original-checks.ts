@@ -1,3 +1,4 @@
+import { setupProblem } from "./runner-environment.ts";
 import { splitCases } from "./isolated.ts";
 import type { Task, Project } from "./graph.ts";
 import type { Agent } from "./agents.ts";
@@ -185,10 +186,13 @@ export async function collectOriginals(
                 ? verify(root, fixed, signal)
                 : execute(root, fixed, signal, r.access, t.tools));
               current();
-              if (!output.ok || output.exit !== 0)
+              if (!output.ok || output.exit !== 0) {
+                const hint = setupProblem(fixed, output.output);
+                if (hint) throw Error(hint);
                 throw Error(
                   "Original example check failed " + output.output.slice(-170),
                 );
+              }
               const values = JSON.parse(output.output);
               const allowed = part.id ? [part.id] : cases.map((c) => c.id);
               if (

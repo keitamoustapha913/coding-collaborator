@@ -8,6 +8,7 @@ export function runnerEnvironment(
   program: string,
   roots: string[],
   scratch?: string,
+  allowServer = false,
 ) {
   if (
     check.runtime !== "python" ||
@@ -22,8 +23,10 @@ from pathlib import Path
 _root=Path.cwd().resolve()
 _approved={Path(p).resolve() for p in ${JSON.stringify(roots)}}
 _scratch=${JSON.stringify(scratch ?? "")}
-def configure(env):
+def configure(env,required=()):
     values=dict(env)
+    if any(not values.get(k) for k in required):
+        raise RuntimeError("Missing disposable runner settings. Use the approved project configuration before login.")
     if _scratch:
         for key in ("TMPDIR","TEMP","TMP"):
             values[key]=_scratch
@@ -38,6 +41,48 @@ def configure(env):
     os.environ.update(values)
     sys.path[:0]=[p for p in paths if p not in sys.path]
     return values
+
+from contextlib import contextmanager
+@contextmanager
+def local_server(config,start,build=None,required=()):
+    if not _scratch or not ${allowServer ? "True" : "False"}:
+        raise PermissionError("Requires approved workspace-write and local-server")
+    import socket,tempfile,time
+    previous=dict(os.environ)
+    paths=sys.path[:]
+    try:
+        with tempfile.TemporaryDirectory(dir=_scratch) as folder:
+            original=config(Path(folder))
+            env=configure(original,required)
+            # Preserve the native runner's child environment. The main
+            # interpreter still imports only workspace and approved roots.
+            if "PYTHONPATH" in original: env["PYTHONPATH"]=original["PYTHONPATH"]
+            if build is not None: build(env)
+            with socket.socket() as sock:
+                sock.bind(("127.0.0.1",0))
+                port=sock.getsockname()[1]
+            proc=start(env,port)
+            try:
+                deadline=time.monotonic()+10
+                while True:
+                    if proc.poll() is not None: raise RuntimeError("Project server exited before readiness")
+                    try:
+                        with socket.create_connection(("127.0.0.1",port),timeout=.25): break
+                    except OSError:
+                        if time.monotonic()>=deadline: raise TimeoutError("Project server did not start")
+                        time.sleep(.05)
+                yield env,"http://127.0.0.1:"+str(port)
+            finally:
+                if proc.poll() is None: proc.terminate()
+                import subprocess
+                try: proc.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=3)
+    finally:
+        sys.path[:]=paths
+        os.environ.clear()
+        os.environ.update(previous)
 `;
   return (
     "import types,sys\nm=types.ModuleType('deliberator_runner')\nexec(" +
@@ -56,6 +101,14 @@ export function setupProblem(check: Check, output: string) {
     /AssertionError| != expected |permission denied|EPERM|EACCES/i.test(output)
   )
     return;
+  if (
+    check.runtime === "python" &&
+    /(?:os\.py"|<frozen os>"), line \d+, in __getitem__/.test(output) &&
+    /KeyError: ['"][A-Za-z_][A-Za-z_0-9]*['"]/.test(output) &&
+    /os\.environ\s*\[/.test(check.script) &&
+    /\b(?:env|environ)\s*=/.test(check.script)
+  )
+    return "An environment lookup failed. Use the disposable configuration returned by the existing project runner for this case. Apply env=configure(env,required=[...]) before login and pass env to children. Never supply invented settings or print their values.";
   if (
     /Socket path too long: .*SingletonSocket/i.test(output) &&
     /TMPDIR/.test(check.script)

@@ -101,3 +101,55 @@ export function libraryScope(
       : [],
   };
 }
+
+// An inventory pass is implemented by the controller. It cannot consume
+// grants. Never silently drop an executable check, service or planned edit.
+export function auditAssignments(
+  tasks: Assignment[],
+  journeyTools: string[] = [],
+  browserPlan?: { suites?: { tasks: string[] }[]; manualTasks?: string[] },
+) {
+  const ids: string[] = [];
+  const browserIds = new Set([
+    ...(browserPlan?.manualTasks ?? []),
+    ...(browserPlan?.suites ?? []).flatMap((s) => s.tasks),
+  ]);
+  const normalized = tasks.map((t) => {
+    if (!t.tools?.includes("inventory")) return t;
+    if (
+      t.tools.some((x) => x !== "inventory") ||
+      t.writes.length ||
+      browserIds.has(t.id) ||
+      t.services?.length
+    ) {
+      ids.push(t.id);
+      return t;
+    }
+    return t.permissions?.length ? { ...t, permissions: [] } : t;
+  });
+  const final = journeyTools.includes("inventory");
+  if (ids.length || final)
+    throw new AuditConflict({
+      ids,
+      fields: [
+        ...(final ? (["journeyTools", "journeyPermissions"] as const) : []),
+        ...(ids.some((id) => browserIds.has(id))
+          ? (["browserPlan"] as const)
+          : []),
+      ],
+    });
+  return normalized;
+}
+export class AuditConflict extends Error {
+  scope: PlanRepair;
+  constructor(scope: PlanRepair) {
+    super(
+      [
+        ...scope.ids,
+        ...(scope.fields.includes("journeyTools") ? ["FINAL"] : []),
+      ].join(", ") +
+        " must separate inventory from executable verification. Use inventory alone with no permissions, services, suite or writes for a read-only audit. For executable tasks and FINAL remove inventory and retain every required check and its tools.",
+    );
+    this.scope = scope;
+  }
+}

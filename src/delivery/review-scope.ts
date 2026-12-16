@@ -1,6 +1,6 @@
 import { specialistReview } from "../routing.ts";
 import { hash } from "./workspace.ts";
-import { localSuite } from "./suite-runner.ts";
+import { currentReuse, localSuite } from "./suite-runner.ts";
 import { repairStamp } from "./procedures.ts";
 import type { Project, Task } from "./graph.ts";
 
@@ -72,6 +72,7 @@ export function sourceKey(
   t: Task,
   snapshot: string,
   task: ReviewTask,
+  root?: string,
 ) {
   if (
     t.origin !== "planned" ||
@@ -84,7 +85,7 @@ export function sourceKey(
     t.snapshot !== snapshot ||
     !t.observation?.ok ||
     t.observation.exit !== 0 ||
-    t.observation.reuse ||
+    (t.observation.reuse && (!root || !currentReuse(root, t))) ||
     sensitiveScope(t, task)
   )
     return;
@@ -101,6 +102,10 @@ export function sourceKey(
         t.revision,
         snapshot,
         t.readiness,
+        t.check,
+        t.observation.reuse,
+        primaryOutput(t.observation.output),
+        p.baseline?.[t.id],
         t.changes,
         t.patches,
         p.notes,
@@ -120,6 +125,8 @@ export function focusedSources(
     !key ||
     !previous ||
     previous.sourceReviewKey !== key ||
+    previous.id !== t.id ||
+    JSON.stringify(previous.check) !== JSON.stringify(t.check) ||
     !previous.review ||
     !previous.diagnosis ||
     !previous.coverageGap ||
@@ -142,14 +149,61 @@ export function focusedSources(
       t.writes.includes(x.path) || issue.includes(x.path.split("/").at(-1)!),
   );
   const omitted = sources.filter((x) => !keep.includes(x));
-  if (omitted.reduce((n, x) => n + (x.content?.length ?? 0), 0) < 2400) return;
+  const primary = primaryOutput(t.observation?.output);
+  const confirmed =
+    primary && primary === primaryOutput(previous.observation.output)
+      ? previous.primaryCoverage
+      : undefined;
+  if (
+    !confirmed &&
+    omitted.reduce((n, x) => n + (x.content?.length ?? 0), 0) < 2400
+  )
+    return;
   return {
     sources: keep,
     specialistReview: true,
     priorSourceReview: {
+      confirmed,
       unchanged: omitted.map((x) => x.path),
       finding: previous.diagnosis,
       missing: previous.missingChecks,
     },
   };
+}
+
+// Only explicit reviewer approvals based entirely on identical primary
+// output may survive a supplemental repair. A changed example is never
+// inferred from the absence of a gap.
+function primaryOutput(output?: string) {
+  const pieces = output?.split("\nSupplemental observations:\n");
+  return pieces?.length === 2 && pieces[0].trim() ? pieces[0] : undefined;
+}
+export function primaryCoverage(
+  keys: string[],
+  missing: { key: string }[],
+  result: { confirmedPrimary?: unknown; coverage?: unknown },
+) {
+  if (
+    !Array.isArray(result.confirmedPrimary) ||
+    !Array.isArray(result.coverage) ||
+    result.coverage.length !== keys.length ||
+    !missing.length
+  )
+    return;
+  const rows: Record<string, string> = {};
+  for (const key of result.confirmedPrimary) {
+    const i = keys.indexOf(key);
+    const value = result.coverage[i];
+    if (
+      i < 0 ||
+      missing.some((m) => m.key === key) ||
+      !/^preserve\d+$|^sharedCheck$/.test(key) ||
+      typeof value !== "string" ||
+      !value.trim() ||
+      value.length > 480
+    )
+      continue;
+    rows[key] = value;
+  }
+  if (Object.keys(rows).length) return rows;
 }

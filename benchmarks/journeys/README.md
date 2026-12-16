@@ -106,3 +106,5 @@ See the [eighteenth live benchmark](eighteenth/README.md) for a clean run withou
 See the [nineteenth live benchmark](nineteenth/README.md) for lower review cost, planning and verification retries, and independent replay against run 18.
 
 See the [twentieth live benchmark](twentieth/README.md) for feature grouping, autonomous recovery, measured costs and an independent replay against runs 18 and 19.
+
+See the [twenty-first live benchmark](twenty-first/README.md) for early project checks, shared verification, the cost of missing original observations and independent before-and-after browser checks.

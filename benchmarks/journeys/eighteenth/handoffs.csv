@@ -1,0 +1,15 @@
+call,task,role,focusedRepair,repairTemplate,reportDictionary,sharedReviewData,priorSourceReview,checkSourceScope,preflight,specialistRepair,caseFormatRepair
+20,R-001,reviewer,False,False,False,True,False,False,False,False,False
+21,R-001,verifier,True,True,False,False,False,False,False,False,False
+22,R-001,verifier,False,True,False,False,False,False,False,True,False
+23,R-001,reviewer,False,False,True,True,False,False,False,False,False
+33,R-007,reviewer,False,False,True,True,False,False,False,False,False
+34,R-002,reviewer,False,False,True,True,False,False,False,False,False
+35,R-003,reviewer,False,False,True,True,False,False,False,False,False
+36,R-004,reviewer,False,False,False,True,False,False,False,False,False
+37,R-006,reviewer,False,False,True,True,False,False,False,False,False
+38,R-009,reviewer,False,False,False,True,False,False,False,False,False
+39,R-002,reviewer,False,False,True,True,False,False,False,False,False
+40,R-002,verifier,True,True,False,False,False,False,False,False,False
+41,R-002,reviewer,False,False,True,True,False,False,False,False,False
+43,FINAL,reviewer,False,False,True,False,False,False,False,False,False

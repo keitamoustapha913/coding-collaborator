@@ -100,3 +100,5 @@ See the [fifteenth live benchmark](fifteenth/README.md) for backend recovery, sh
 See the [sixteenth live benchmark](sixteenth/README.md) for lower planning usage, a verification stop, operator recovery and the independent comparison.
 
 See the [seventeenth live benchmark](seventeenth/README.md) for Luna-to-Astra repair attempts, a planning retry, autonomous execution and five independent before-and-after checks.
+
+See the [eighteenth live benchmark](eighteenth/README.md) for a clean run without recovery prompts, the Luna repair results and the independent before-and-after checks.

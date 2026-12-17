@@ -1,0 +1,36 @@
+{
+  "R-001.preserve1": [
+    "historyHeading",
+    "emptyText",
+    "catalogueHeading",
+    "navigationLabels"
+  ],
+  "R-002.preserve1": [
+    "historyHeading",
+    "emptyText",
+    "pendingRequestId",
+    "pendingTitle",
+    "pendingStatus",
+    "historyCount"
+  ],
+  "R-005.preserve2": [
+    "adaApprovedTitle",
+    "adaApprovedStatus",
+    "adaCancelCount",
+    "benCatalogueTitle",
+    "benAvailabilityText",
+    "benRequestCount"
+  ],
+  "R-005.preserve3": [
+    "memberIdentity",
+    "memberNavigation",
+    "memberHeading",
+    "memberControlPositions",
+    "librarianIdentity",
+    "librarianNavigation",
+    "librarianHeading",
+    "librarianControlPositions",
+    "signedOutHeading",
+    "signedOutControls"
+  ]
+}

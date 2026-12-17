@@ -114,3 +114,5 @@ See the [twenty-second live benchmark](twenty-second/README.md) for complete ori
 See the [twenty-third live benchmark](twenty-third/README.md) for a faster final verification, an incomplete baseline that required operator guidance and the full cost of recovery.
 
 See the [twenty-fourth live benchmark](twenty-fourth/README.md) for restored post-approval autonomy, three planning interventions and the measured cost of repeated planning.
+
+See the [twenty-fifth live benchmark](twenty-fifth/README.md) for lower post-approval execution costs, two unpriced interruptions and the independent cancellation replay.

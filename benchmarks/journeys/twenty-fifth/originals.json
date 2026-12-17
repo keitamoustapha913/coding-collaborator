@@ -1,0 +1,79 @@
+{
+  "R-001.preserve1": {
+    "historyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "catalogueHeading": "Catalogue",
+    "navigationLabels": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ]
+  },
+  "R-002.preserve1": {
+    "historyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "pendingRequestId": 1,
+    "pendingTitle": "Atlas",
+    "pendingStatus": "pending",
+    "historyCount": 1
+  },
+  "R-005.preserve3": {
+    "memberIdentity": {
+      "name": "Ada",
+      "role": "member"
+    },
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "memberHeading": "Catalogue",
+    "memberControlPositions": [
+      {
+        "label": "Catalogue",
+        "index": 0
+      },
+      {
+        "label": "My requests",
+        "index": 1
+      },
+      {
+        "label": "Sign out",
+        "index": 2
+      }
+    ],
+    "librarianIdentity": {
+      "name": "Liv",
+      "role": "librarian"
+    },
+    "librarianNavigation": [
+      "Sign out"
+    ],
+    "librarianHeading": "Pending requests",
+    "librarianControlPositions": [
+      {
+        "label": "Sign out",
+        "index": 0
+      }
+    ],
+    "signedOutHeading": "Member and librarian sign in",
+    "signedOutControls": {
+      "labels": [
+        "Name",
+        "Password"
+      ],
+      "buttons": [
+        "Sign in"
+      ],
+      "signOutCount": 0
+    }
+  },
+  "R-005.preserve2": {
+    "adaApprovedTitle": "Atlas",
+    "adaApprovedStatus": "approved",
+    "adaCancelCount": 0,
+    "benCatalogueTitle": "Atlas",
+    "benAvailabilityText": "Reserved",
+    "benRequestCount": 0
+  }
+}

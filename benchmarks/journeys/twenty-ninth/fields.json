@@ -1,0 +1,159 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "navigation",
+    "signOutPosition",
+    "emptyText",
+    "articleCount"
+  ],
+  "R-001.preserve2": [
+    "historyTitle",
+    "historyStatus",
+    "historyActions",
+    "catalogueHeading",
+    "catalogueStatus"
+  ],
+  "R-001.preserve3": [
+    "initialHeading",
+    "initialEmptyText",
+    "initialArticleCount",
+    "failureAlert",
+    "failureEmptyText"
+  ],
+  "R-003.preserve1": [
+    "historyHeading",
+    "emptyText",
+    "navigation",
+    "catalogueHeading"
+  ],
+  "R-003.preserve2": [
+    "initialText",
+    "initialArticleCount",
+    "loadedTitles",
+    "loadedStatuses",
+    "historyIds"
+  ],
+  "R-004.preserve1": [
+    "requestIds",
+    "titles",
+    "statuses",
+    "articleCount"
+  ],
+  "R-005.preserve3": [
+    "adaRequestId",
+    "adaStatus",
+    "benResponseStatus",
+    "benResponseBody",
+    "queueIds",
+    "availability"
+  ],
+  "R-006.preserve2": [
+    "heading",
+    "initialEmptyText",
+    "initialArticleCount",
+    "loadedTitle",
+    "loadedMember",
+    "approvalLabel",
+    "approvalPosition"
+  ],
+  "R-006.preserve3": [
+    "failureAlert",
+    "failureEmptyText",
+    "recoveredTitle",
+    "recoveredMember",
+    "recoveredAlertCount"
+  ],
+  "R-006.preserve4": [
+    "requestId",
+    "firstApprovalStatus",
+    "secondApprovalStatus",
+    "secondApprovalBody",
+    "alertText",
+    "emptyText",
+    "queueIds"
+  ],
+  "R-007.preserve1": [
+    "heading",
+    "formLabels",
+    "controlPositions",
+    "failureStatus",
+    "failureBody",
+    "failureAlert",
+    "navigationCount"
+  ],
+  "R-007.preserve2": [
+    "memberHeading",
+    "memberNavigation",
+    "memberNavigationPosition",
+    "staffHeading",
+    "staffNavigation",
+    "staffNavigationPosition"
+  ],
+  "R-007.preserve3": [
+    "initialHeading",
+    "initialArticleCount",
+    "emptyArticleCount",
+    "emptyText",
+    "loadedTitles",
+    "loadedAuthors",
+    "requestLabels",
+    "navigationPosition"
+  ],
+  "R-007.preserve5": [
+    "adaRequestId",
+    "duplicateStatus",
+    "duplicateBody",
+    "alertText",
+    "catalogueStatus",
+    "benHistoryIds",
+    "queueIds"
+  ],
+  "R-007.preserve6": [
+    "initialHeading",
+    "initialText",
+    "emptyText",
+    "articleCount",
+    "navigation",
+    "returnHeading"
+  ],
+  "R-007.preserve7": [
+    "initialHeading",
+    "initialEmptyText",
+    "emptyText",
+    "failureAlert",
+    "recoveredTitle",
+    "recoveredMember",
+    "approveLabel",
+    "approvePosition"
+  ],
+  "R-007.preserve8": [
+    "requestId",
+    "approvalStatus",
+    "approvalBody",
+    "firstQueueText",
+    "staleStatus",
+    "staleBody",
+    "staleAlert",
+    "secondQueueText"
+  ],
+  "R-007.preserve9": [
+    "requestId",
+    "historyStatus",
+    "historyActions",
+    "benCatalogueStatus",
+    "benRequestCount",
+    "duplicateStatus",
+    "duplicateBody",
+    "benHistoryIds"
+  ],
+  "R-007.preserve10": [
+    "logoutStatus",
+    "logoutBody",
+    "signedOutHeading",
+    "signInVisible",
+    "navigationCount",
+    "sessionStatus",
+    "sessionBody",
+    "reloadedHeading"
+  ]
+}

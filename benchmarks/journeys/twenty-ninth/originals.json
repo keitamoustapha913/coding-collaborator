@@ -1,0 +1,280 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "signOutPosition": {
+      "x": 552,
+      "y": 157,
+      "width": 96,
+      "height": 43
+    },
+    "emptyText": "No requests yet",
+    "articleCount": 0
+  },
+  "R-001.preserve2": {
+    "historyTitle": "Atlas",
+    "historyStatus": "approved",
+    "historyActions": [],
+    "catalogueHeading": "Catalogue",
+    "catalogueStatus": "Reserved"
+  },
+  "R-001.preserve3": {
+    "initialHeading": "My requests",
+    "initialEmptyText": "No requests yet",
+    "initialArticleCount": 0,
+    "failureAlert": "Failed to fetch",
+    "failureEmptyText": "No requests yet"
+  },
+  "R-003.preserve1": {
+    "historyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "catalogueHeading": "Catalogue"
+  },
+  "R-003.preserve2": {
+    "initialText": "No requests yet",
+    "initialArticleCount": 0,
+    "loadedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "loadedStatuses": [
+      "pending",
+      "pending"
+    ],
+    "historyIds": [
+      2,
+      1
+    ]
+  },
+  "R-004.preserve1": {
+    "requestIds": [
+      2,
+      1
+    ],
+    "titles": [
+      "Birch",
+      "Atlas"
+    ],
+    "statuses": [
+      "pending",
+      "pending"
+    ],
+    "articleCount": 2
+  },
+  "R-005.preserve3": {
+    "adaRequestId": 1,
+    "adaStatus": "pending",
+    "benResponseStatus": 409,
+    "benResponseBody": {
+      "detail": "Book already reserved"
+    },
+    "queueIds": [
+      1
+    ],
+    "availability": 0
+  },
+  "R-006.preserve2": {
+    "heading": "Pending requests",
+    "initialEmptyText": "Queue empty",
+    "initialArticleCount": 0,
+    "loadedTitle": "Atlas",
+    "loadedMember": "Ada",
+    "approvalLabel": "Approve",
+    "approvalPosition": {
+      "x": 934,
+      "y": 295,
+      "width": 97,
+      "height": 43
+    }
+  },
+  "R-006.preserve3": {
+    "failureAlert": "Failed to fetch",
+    "failureEmptyText": "Queue empty",
+    "recoveredTitle": "Atlas",
+    "recoveredMember": "Ada",
+    "recoveredAlertCount": 0
+  },
+  "R-006.preserve4": {
+    "requestId": 1,
+    "firstApprovalStatus": 200,
+    "secondApprovalStatus": 409,
+    "secondApprovalBody": {
+      "detail": "Request no longer pending"
+    },
+    "alertText": "Request no longer pending",
+    "emptyText": "Queue empty",
+    "queueIds": []
+  },
+  "R-007.preserve1": {
+    "heading": "Member and librarian sign in",
+    "formLabels": [
+      "Name",
+      "Password"
+    ],
+    "controlPositions": {
+      "name": {
+        "x": 249,
+        "y": 257,
+        "width": 247,
+        "height": 43
+      },
+      "password": {
+        "x": 510,
+        "y": 257,
+        "width": 247,
+        "height": 43
+      },
+      "signIn": {
+        "x": 771,
+        "y": 243,
+        "width": 83,
+        "height": 43
+      }
+    },
+    "failureStatus": 401,
+    "failureBody": {
+      "detail": "Sign-in failed"
+    },
+    "failureAlert": "Sign-in failed",
+    "navigationCount": 0
+  },
+  "R-007.preserve2": {
+    "memberHeading": "Catalogue",
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "memberNavigationPosition": {
+      "x": 230,
+      "y": 157,
+      "width": 820,
+      "height": 43
+    },
+    "staffHeading": "Pending requests",
+    "staffNavigation": [
+      "Sign out"
+    ],
+    "staffNavigationPosition": {
+      "x": 230,
+      "y": 157,
+      "width": 820,
+      "height": 43
+    }
+  },
+  "R-007.preserve3": {
+    "initialHeading": "Catalogue",
+    "initialArticleCount": 0,
+    "emptyArticleCount": 0,
+    "emptyText": [],
+    "loadedTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "loadedAuthors": [
+      "M. Turner",
+      "L. Day",
+      "E. Cole",
+      "V. Shaw"
+    ],
+    "requestLabels": [
+      "Request",
+      "Request",
+      "Request",
+      "Request"
+    ],
+    "navigationPosition": {
+      "x": 230,
+      "y": 157,
+      "width": 820,
+      "height": 43
+    }
+  },
+  "R-007.preserve5": {
+    "adaRequestId": 1,
+    "duplicateStatus": 409,
+    "duplicateBody": {
+      "detail": "Book already reserved"
+    },
+    "alertText": "Book already reserved",
+    "catalogueStatus": "Reserved",
+    "benHistoryIds": [],
+    "queueIds": [
+      1
+    ]
+  },
+  "R-007.preserve6": {
+    "initialHeading": "My requests",
+    "initialText": "No requests yet",
+    "emptyText": "No requests yet",
+    "articleCount": 0,
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "returnHeading": "Catalogue"
+  },
+  "R-007.preserve8": {
+    "requestId": 1,
+    "approvalStatus": 200,
+    "approvalBody": {
+      "id": 1,
+      "status": "approved"
+    },
+    "firstQueueText": "Queue empty",
+    "staleStatus": 409,
+    "staleBody": {
+      "detail": "Request no longer pending"
+    },
+    "staleAlert": "Request no longer pending",
+    "secondQueueText": "Queue empty"
+  },
+  "R-007.preserve9": {
+    "requestId": 1,
+    "historyStatus": "approved",
+    "historyActions": [],
+    "benCatalogueStatus": "Reserved",
+    "benRequestCount": 0,
+    "duplicateStatus": 409,
+    "duplicateBody": {
+      "detail": "Book already reserved"
+    },
+    "benHistoryIds": []
+  },
+  "R-007.preserve10": {
+    "logoutStatus": 200,
+    "logoutBody": {
+      "ok": true
+    },
+    "signedOutHeading": "Member and librarian sign in",
+    "signInVisible": true,
+    "navigationCount": 0,
+    "sessionStatus": 401,
+    "sessionBody": {
+      "detail": "Please sign in"
+    },
+    "reloadedHeading": "Member and librarian sign in"
+  },
+  "R-007.preserve7": {
+    "initialHeading": "Pending requests",
+    "initialEmptyText": "Queue empty",
+    "emptyText": "Queue empty",
+    "failureAlert": "Failed to fetch",
+    "recoveredTitle": "Atlas",
+    "recoveredMember": "Ada",
+    "approveLabel": "Approve",
+    "approvePosition": 2
+  }
+}

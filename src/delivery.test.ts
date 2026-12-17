@@ -7134,6 +7134,15 @@ test("FINAL reruns an approved local component independently without regeneratin
   assert.equal(last.approvedSupplement, undefined);
   const { finalComponents } = await import("./delivery/procedures.ts");
   assert.equal(finalComponents(root, p, last).length, 1);
+  // If the first script stops qualifying after approval, a later one must
+  // move into the generated sequence too, even if it is still current.
+  const proc = last.acceptance!.procedure!;
+  proc.repeatCases = ["R-000", x.id];
+  proc.replayScripts = ["R-000", x.id];
+  assert.deepEqual(finalComponents(root, p, last), []);
+  proc.repeatCases = [x.id];
+  proc.replayScripts = [x.id];
+  assert.equal(finalComponents(root, p, last).length, 1);
   const original = x.check!.script;
   x.check!.script += " ";
   assert.equal(finalComponents(root, p, last).length, 0);
@@ -9158,6 +9167,32 @@ test("correction review references only identical readings and retains changed a
     freshMiddleCount: 1,
   });
   assert.equal(result.observation.output, current);
+  const final = handoff({
+    ...request,
+    task: {
+      ...request.task,
+      origin: "integration",
+      id: "FINAL",
+      partialEvidence: {
+        ...request.task.partialEvidence,
+        snapshot: "current",
+        revision: 1,
+      },
+    },
+  });
+  assert.equal(final.correctionDelta, true);
+  assert.equal(final.observation.output, current);
+  const delta = final.task.partialEvidence.output;
+  const fresh = final.observation.output.split("\n");
+  assert.equal(
+    [
+      ...fresh.slice(0, delta.sameOpeningLines),
+      ...delta.previousMiddle,
+      ...fresh.slice(fresh.length - delta.sameClosingLines),
+    ].join("\n"),
+    old,
+  );
+  assert.equal(final.priorSourceReview, undefined);
   assert.equal(request.task.partialEvidence.output, old);
   assert.equal(
     handoff({ ...request, openIssue: "restore" }).correctionDelta,
@@ -10764,4 +10799,300 @@ test("failed local original holds a related writer while independent work finish
   assert.equal(writer.stage, "done", writer.finding);
   assert.equal(p.status, "complete", owner.finding);
   assert.equal(p.evidence.at(-1)?.id, "FINAL");
+});
+
+test("FINAL validates declared order and never schedules a later replay past a gap", async (t) => {
+  const { prepare } = setup(t, 3);
+  const { tasks } = await prepare();
+  const [a, b, c, f] = tasks;
+  const { selectReplays, validateProcedure } =
+    await import("./delivery/procedures.ts");
+  for (const task of tasks) {
+    task.permissions = ["workspace-write"];
+    task.tools = ["node", "cmd:node"];
+  }
+  f.suite = {
+    isolated: true,
+    check: {
+      runtime: "command",
+      script: JSON.stringify([{ argv: ["node", "app.js"], stdout: "ok" }]),
+    },
+  };
+  const order = [a.id, b.id, c.id];
+  const proc = {
+    ...sampleProcedure,
+    repeatCases: order,
+    timing: "R-001 then R-002 then R-003",
+  };
+  assert.throws(
+    () =>
+      validateProcedure({ ...proc, timing: "R-001 then R-003 then R-002" }, f),
+    /replay order/,
+  );
+  assert.throws(
+    () => validateProcedure({ ...proc, replayScripts: [b.id] }, f),
+    /ordered subset/,
+  );
+  f.acceptance!.procedure = validateProcedure(proc, f);
+  b.permissions!.push("external-network");
+  selectReplays(tasks);
+  assert.deepEqual(f.acceptance!.procedure.replayScripts, [a.id]);
+  a.permissions!.push("external-network");
+  selectReplays(tasks);
+  assert.equal(f.acceptance!.procedure.replayScripts, undefined);
+  assert.deepEqual(f.acceptance!.procedure.repeatCases, order);
+});
+
+test("evidence mapping resolves unique draft lines locally and repairs only invalid references", async () => {
+  const { ensureBindings } = await import("./delivery/agents.ts");
+  const { missingBindings } =
+    await import("./delivery/verification-contract.ts");
+  const signal = new AbortController().signal;
+  const make = () => ({
+    runtime: "python" as const,
+    script:
+      "# comment\nassert before == after\nassert result == 42\nprint(result)\nprint(result)",
+    bindings: { change: "line:3", preserve1: "`assert before == after`" },
+  });
+  const keys = ["change", "preserve1"];
+  const local = make();
+  await ensureBindings(
+    keys,
+    local,
+    undefined,
+    undefined,
+    signal,
+    false,
+    async () => assert.fail("no mapper required"),
+  );
+  assert.deepEqual(local.bindings, {
+    change: "assert result == 42",
+    preserve1: "assert before == after",
+  });
+  assert.deepEqual(
+    missingBindings(keys, {
+      ...local,
+      script: local.script.replace("42", "43"),
+    }),
+    ["change"],
+  );
+  for (const [invalid, replacement] of [
+    ["line:4", "line:3"],
+    ["line:1", "line:1"],
+    ["line:93", ""],
+  ]) {
+    const check = make();
+    check.bindings.change = invalid;
+    let requests = 0;
+    const resolve = ensureBindings(
+      keys,
+      check,
+      undefined,
+      undefined,
+      signal,
+      false,
+      async (input) => {
+        const ctx = JSON.parse(input);
+        if (++requests === 1) {
+          assert.deepEqual(ctx.missing, ["change"]);
+          return { locations: { change: "invalid reference" } };
+        }
+        assert.equal(ctx.check, undefined);
+        assert.deepEqual(ctx.unresolved, ["change"]);
+        assert.deepEqual(
+          ctx.lines.map((l: any) => l.ref),
+          ["line:2", "line:3"],
+        );
+        return { locations: { change: replacement } };
+      },
+    );
+    if (replacement === "line:3") {
+      await resolve;
+      assert.deepEqual(check.bindings, local.bindings);
+    } else {
+      await assert.rejects(resolve, /invalid verification locations: change/);
+      assert.equal(check.bindings.change, invalid);
+    }
+    assert.equal(requests, 2);
+    assert.equal(check.script, local.script);
+  }
+});
+
+test("FINAL receives a bounded correction after successful navigation repair and drops stale advice", async (t) => {
+  const { root, p, x, opts } = await localReviewFixture(t);
+  const { rememberSupplement, verifiedCorrections } =
+    await import("./delivery/procedures.ts");
+  const { environment } = await import("./delivery/environment.ts");
+  const { signature } = await import("./delivery/workspace.ts");
+  x.readiness = await environment(root, opts.signal).inspect(x.tools!, {
+    permissions: x.permissions,
+    approvedPermissions: x.approvedPermissions,
+  });
+  x.check = x.suite!.check;
+  x.stage = "done";
+  x.verdict = "approved";
+  x.snapshot = signature(root, x.reads);
+  x.supplement = { runtime: "node", script: "console.log('fixed')" };
+  x.observation = await pass();
+  const next = {
+    id: x.id,
+    time: "now",
+    revision: x.revision,
+    snapshot: x.snapshot,
+    check: x.check,
+    supplement: x.supplement,
+    observation: x.observation,
+    review: x.verdict,
+  };
+  const direction = {
+    category: "timing" as const,
+    target: "history",
+    expected: "open list first",
+    observed: "timeout",
+    why: "wrong page",
+    fix: "open list after reload",
+    preserve: "all assertions",
+    confirm: "read history",
+  };
+  p.evidence.push(
+    {
+      ...next,
+      review: undefined,
+      supplement: { runtime: "node", script: "console.log('old')" },
+      diagnosis: "navigation issue",
+      direction,
+      observation: { ok: false, exit: 1, output: "private prior output" },
+    },
+    next,
+  );
+  rememberSupplement(p, x);
+  const f = {
+    ...structuredClone(x),
+    id: "FINAL",
+    origin: "integration" as const,
+    depends: [x.id],
+  };
+  const hints = () => verifiedCorrections(root, p, f);
+  assert.deepEqual(hints(), [
+    {
+      from: x.id,
+      target: "history",
+      expected: "open list first",
+      fix: "open list after reload",
+    },
+  ]);
+  f.approvedPermissions = [];
+  assert.equal(hints(), undefined);
+  f.approvedPermissions = x.approvedPermissions;
+  next.revision++;
+  assert.equal(hints(), undefined);
+  next.revision--;
+  writeFileSync(join(root, "fixture.js"), "different");
+  assert.equal(hints(), undefined);
+});
+
+test("a remapped correction retains only unchanged reviewed primary locations", async (t) => {
+  const { root, p, x, opts } = await localReviewFixture(t);
+  const { sourceKey, focusedSources } =
+    await import("./delivery/review-scope.ts");
+  const { environment } = await import("./delivery/environment.ts");
+  x.readiness = await environment(root, opts.signal).inspect(x.tools!, {
+    permissions: x.permissions,
+    approvedPermissions: x.approvedPermissions,
+  });
+  x.check = x.suite!.check;
+  x.snapshot = "same";
+  x.verificationIssue = "evidence";
+  x.observation = {
+    ok: true,
+    exit: 0,
+    output: "primary\nSupplemental observations:\nold",
+  };
+  x.supplement = {
+    runtime: "node",
+    script: "old()",
+    bindings: { change: "old()", preserve1: "primary:1" },
+  };
+  const key = sourceKey(p, x, "same", {});
+  assert.ok(key);
+  const prev = {
+    id: x.id,
+    revision: x.revision,
+    snapshot: x.snapshot,
+    time: "before",
+    observation: x.observation,
+    check: x.check,
+    supplement: x.supplement,
+    review: "checked",
+    diagnosis: "gap",
+    missingChecks: [{ key: "change", observe: "show change" }],
+    coverageGap: true,
+    sourceReviewKey: key,
+    primaryCoverage: { preserve1: "proved" },
+  };
+  x.observation = {
+    ...x.observation,
+    output: "primary\nSupplemental observations:\nnew",
+  };
+  x.supplement = {
+    runtime: "node",
+    script: "newCheck()",
+    bindings: { change: "newCheck()", preserve1: "primary:1" },
+  };
+  const retained = () =>
+    focusedSources(prev, sourceKey(p, x, "same", {}), x, [])?.priorSourceReview
+      .confirmed;
+  assert.deepEqual(retained(), { preserve1: "proved" });
+  x.supplement.bindings!.change = "primary:1";
+  assert.equal(retained(), undefined);
+  x.supplement.bindings!.change = "newCheck()";
+  x.supplement.bindings!.preserve1 = "newCheck()";
+  assert.equal(retained(), undefined);
+  x.supplement.bindings!.preserve1 = "primary:1";
+  x.observation.output = "other\nSupplemental observations:\nnew";
+  assert.equal(retained(), undefined);
+});
+
+test("the FINAL verifier receives the entire ordered remainder when the first reviewed check has no reusable script", async (t) => {
+  const { s, prepare, assignments, ask, opts } = setup(t, 2);
+  assignments[0].tools = ["cmd:node"];
+  assignments[1].tools = ["node"];
+  const p = await prepare();
+  p.status = "running";
+  const [a, b, f] = p.tasks;
+  const primary = {
+    runtime: "command" as const,
+    script: JSON.stringify([
+      { argv: ["node", "R-001.js"], stdout: "result 1\n" },
+    ]),
+  };
+  f.suite = { isolated: true, check: primary };
+  f.tools = ["cmd:node", "node"];
+  f.acceptance!.procedure = {
+    ...sampleProcedure,
+    repeatCases: [a.id, b.id],
+    replayScripts: [a.id, b.id],
+  };
+  const { linkFinalCases } = await import("./delivery/acceptance.ts");
+  linkFinalCases(p.tasks);
+  let handed = false;
+  await run(s, p, {
+    ...opts,
+    verify: pass,
+    ask: async (role, c: any, signal) => {
+      if (role === "verifier" && c.task.id === a.id) return primary;
+      if (role === "verifier" && c.task.id === f.id) {
+        assert.ok(b.componentStamp);
+        assert.equal(c.freshComponents, undefined);
+        assert.deepEqual(c.remainingReplayOrder, [a.id, b.id]);
+        handed = true;
+      }
+      const r = await ask(role, c, signal);
+      if (role === "reviewer" && c.task.id === f.id)
+        r.coverage.push(...f.acceptance!.linkedCases!.map(() => "fresh"));
+      return r;
+    },
+  });
+  assert.equal(p.status, "complete", JSON.stringify(p.events.slice(-4)));
+  assert.equal(handed, true);
 });

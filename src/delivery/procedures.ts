@@ -106,11 +106,32 @@ export function validateProcedure(p: Procedure, t: Task) {
     (!t.suite?.isolated ||
       !p.supplement.trim() ||
       p.repeatFrom ||
-      p.replayScripts.some((id) => !p.repeatCases?.includes(id)))
+      p.replayScripts.some((id, i) => p.repeatCases?.[i] !== id))
   )
     throw Error(
-      "FINAL replayScripts requires a separate isolated supplement and a subset of repeatCases.",
+      "FINAL replayScripts requires a separate isolated supplement and an ordered subset of repeatCases starting at the first entry without gaps.",
     );
+  // The runner executes selected scripts first and a generated supplement last.
+  // Check explicit ordering statements, without guessing order from a list of IDs.
+  const order = p.repeatCases ?? [];
+  if (order.length > 1) {
+    const sequence =
+      /(?=\b([\w-]+)\b\s*,?\s*(then|before|after|followed by|→|->)\s*\b([\w-]+)\b)/gi;
+    for (const text of [p.timing, p.supplement]) {
+      for (const match of text.matchAll(sequence)) {
+        const [left, right] = [match[1], match[3]].map((id) =>
+          order.findIndex((x) => x.toUpperCase() === id.toUpperCase()),
+        );
+        if (left < 0 || right < 0) continue;
+        if (match[2].toLowerCase() === "after" ? left <= right : left >= right)
+          throw Error(
+            "FINAL replay order conflicts with " +
+              match.slice(1).join(" ") +
+              ". Align repeatCases with the approved sequence before verification.",
+          );
+      }
+    }
+  }
   if (p.originalChecks !== undefined) {
     const keys = p.originalChecks;
     for (const [i, entry] of (t.acceptance?.preserve ?? []).entries()) {
@@ -864,6 +885,7 @@ export function finalComponents(root: string, p: Project, t: Task) {
     return result;
   let budget = 32000;
   for (const id of procedure.replayScripts ?? []) {
+    if (procedure.repeatCases?.[result.length] !== id) break;
     const x = p.tasks.find((x) => x.id === id);
     if (
       !x ||
@@ -901,7 +923,7 @@ export function finalComponents(root: string, p: Project, t: Task) {
       (x.readiness.pythonPath &&
         x.readiness.pythonPath !== t.readiness.pythonPath)
     )
-      continue;
+      break;
     const e = p.evidence.findLast((e) => e.id === id);
     const c = x.suite ? reusableSupplement(p, x) : x.check;
     if (
@@ -925,7 +947,7 @@ export function finalComponents(root: string, p: Project, t: Task) {
       !includesPrimary(t, x) ||
       x.componentStamp !== componentKey(p, x, c)
     )
-      continue;
+      break;
     if (
       retry &&
       !last!.components!.some(
@@ -935,7 +957,7 @@ export function finalComponents(root: string, p: Project, t: Task) {
           previous.digest === hash(c.script),
       )
     )
-      continue;
+      break;
     budget -= c.script.length;
     result.push({
       id,
@@ -960,7 +982,7 @@ export function selectReplays(tasks: Task[]) {
     !localSuitePlan(final)
   )
     return;
-  const ids = proc.repeatCases?.filter((id) => {
+  const eligible = (id: string) => {
     const x = tasks.find((t) => t.id === id);
     if (
       !x ||
@@ -995,7 +1017,93 @@ export function selectReplays(tasks: Task[]) {
           includesPrimary(final, x)
         )
       : !x.permissions.includes("local-server");
-  });
-  if (ids?.length)
-    proc.replayScripts = [...new Set([...(proc.replayScripts ?? []), ...ids])];
+  };
+  // Never run a later component ahead of an earlier generated check.
+  const ids: string[] = [];
+  for (const id of proc.repeatCases ?? []) {
+    if (!eligible(id)) break;
+    ids.push(id);
+  }
+  if (ids.length) proc.replayScripts = ids;
+  else delete proc.replayScripts;
+}
+
+// Transfer the reason for a verified setup correction, never its output,
+// approval, or executable script. An unrelated dependency is not a match.
+export function verifiedCorrections(root: string, p: Project, t: Task) {
+  if (
+    !t.suite?.isolated ||
+    !localSuite(t) ||
+    !t.readiness?.access?.authorized ||
+    t.readiness.missing.length ||
+    t.readiness.access.pending?.length ||
+    t.readiness.access.missing.length
+  )
+    return;
+  const hints = [];
+  let budget = 1800;
+  for (const x of p.tasks) {
+    if (
+      x === t ||
+      x.origin !== "planned" ||
+      x.stage !== "done" ||
+      !x.verdict ||
+      !x.suite?.isolated ||
+      !(t.depends.includes(x.id) || (t.feature && x.feature === t.feature)) ||
+      x.services?.length ||
+      x.runnerSettings?.length ||
+      x.readiness?.missing.length ||
+      !x.snapshot ||
+      !x.approvedSupplement
+    )
+      continue;
+    const records = p.evidence.filter((e) => e.id === x.id);
+    const pass = records.at(-1),
+      prior = records.at(-2);
+    const d = prior?.direction;
+    if (
+      !pass ||
+      !prior?.diagnosis ||
+      !d ||
+      !["timing", "setup", "selector"].includes(d.category) ||
+      !prior.supplement ||
+      !pass.supplement ||
+      prior.supplement.script === pass.supplement.script ||
+      pass.diagnosis ||
+      pass.review !== x.verdict ||
+      !pass.observation.ok ||
+      pass.observation.exit !== 0 ||
+      !pass.observation.output.trim() ||
+      pass.supporting?.length ||
+      ![pass, prior].every(
+        (e) =>
+          e.snapshot === x.snapshot &&
+          e.revision === x.revision &&
+          e.check.script === x.suite!.check.script,
+      ) ||
+      !includesPrimary(t, x) ||
+      x.snapshot !== signature(root, watched(x)) ||
+      JSON.stringify(reusableSupplement(p, x)) !==
+        JSON.stringify(pass.supplement) ||
+      !currentReuse(root, { ...x, observation: pass.observation })
+    )
+      continue;
+    const hint = {
+      from: x.id,
+      target: d.target,
+      expected: d.expected,
+      fix: d.fix,
+    };
+    const text = JSON.stringify(hint);
+    if (
+      text.length > budget ||
+      text.includes("[redacted]") ||
+      !unchangedScript(p, text)
+    )
+      continue;
+    hints.push(hint);
+    budget -= text.length;
+    if (hints.length === 3) break;
+  }
+  return hints.length ? hints : undefined;
 }

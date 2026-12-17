@@ -53,6 +53,53 @@ export function requiresSupplement(a: Acceptance | undefined, key: string) {
   return !!examples?.[Number(row[2]) - 1]?.needsSupplement;
 }
 
+// Bind line numbers to this draft only. Persist a literal so a later repair
+// cannot silently redirect an earlier location to a different assertion.
+export function locationLines(check: Check) {
+  if (!["node", "python"].includes(check.runtime)) return [];
+  const lines = check.script.split("\n").map((line) => line.trim());
+  const seen = new Set<string>(),
+    duplicates = new Set<string>();
+  for (const line of lines) {
+    const fragment = line.slice(0, 200);
+    if (seen.has(fragment)) duplicates.add(fragment);
+    seen.add(fragment);
+  }
+  return lines.flatMap((line, i) => {
+    const fragment = line.slice(0, 200);
+    if (
+      fragment.length < 4 ||
+      duplicates.has(fragment) ||
+      /^(#|\/\/|\/\*|\*|import\s|from\s)/.test(line) ||
+      !/[\w$]/.test(fragment)
+    )
+      return [];
+    return [{ ref: "line:" + (i + 1), fragment }];
+  });
+}
+
+export function resolveLocations(
+  check: Check,
+  keys: string[],
+  lines = locationLines(check),
+) {
+  const bindings = { ...check.bindings };
+  const byRef = new Map(lines.map(({ ref, fragment }) => [ref, fragment]));
+  for (const key of keys) {
+    if (typeof bindings[key] !== "string") continue;
+    const value = bindings[key].trim();
+    if (!value) continue;
+    const literal =
+      byRef.get(value) ?? value.replace(/^`([^`\n]+)`$/, "$1").trim();
+    if (
+      literal !== bindings[key] &&
+      !missingBindings([key], { ...check, bindings: { [key]: literal } }).length
+    )
+      bindings[key] = literal;
+  }
+  return bindings;
+}
+
 export function missingBindings(
   keys: string[],
   check: Check,
@@ -75,6 +122,7 @@ export function missingBindings(
             requiresSupplement(acceptance, key) ||
             Number(pos[2]) > commandCount(primary)
         : Number(pos[2]) > commandCount(check);
+    if (/^(line|command|primary):/.test(value)) return true;
     if (value.startsWith("case:"))
       return !check.caseIds?.includes(value.slice(5));
     if (

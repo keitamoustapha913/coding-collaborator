@@ -34,6 +34,7 @@ import {
   repairTemplate,
   patchProcedure,
   procedureHints,
+  verifiedCorrections,
   expandSetup,
   runnerRetry,
   bindPlanningHashes,
@@ -1621,8 +1622,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 plannedFiles: p.tasks.flatMap((x) => x.writes),
               });
               if (!fresh()) return;
-              if (JSON.stringify(ready) === JSON.stringify(x.readiness))
-                components.push(component);
+              if (JSON.stringify(ready) !== JSON.stringify(x.readiness)) break;
+              components.push(component);
             }
           }
           if (
@@ -1681,6 +1682,13 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                     ),
                   }))
                 : undefined,
+              remainingReplayOrder:
+                t.origin === "integration"
+                  ? t.acceptance?.procedure?.repeatCases?.slice(
+                      components.length,
+                    )
+                  : undefined,
+              verifiedCorrections: verifiedCorrections(root, p, t),
               procedureHints: hints(),
               repairTemplate: template,
             });

@@ -164,6 +164,7 @@ export function sourceKey(
     ...t.supplement,
     script: "",
     caseIds: undefined,
+    bindings: undefined, // recheck each binding against the corrected program below
   });
   // Bind everything except the supplemental program under correction.
   if (stamp)
@@ -185,6 +186,9 @@ export function sourceKey(
         p.items,
         task.linkedEvidence,
         task.knowledge,
+        task.outcome,
+        task.notes,
+        task.preEdit,
       ]),
     );
 }
@@ -279,6 +283,7 @@ export function focusedSources(
       const old = previous.supplement.bindings?.[key];
       if (
         old !== t.supplement.bindings?.[key] ||
+        (previous.supplement.bindings !== undefined && !old) ||
         (old &&
           previous.missingChecks.some(
             (m) => t.supplement?.bindings?.[m.key] === old,

@@ -123,6 +123,13 @@ export function verificationPlan(p: Project) {
         ...(a?.procedure
           ? [
               "Who · " + a.procedure.actors,
+              ...(a.procedure.repeatCases?.length
+                ? [
+                    "After primary commands, replay in order · " +
+                      a.procedure.repeatCases.join(" → "),
+                    "At the first unavailable script, generate the remaining checks together in that order.",
+                  ]
+                : []),
               ...(a.procedure.replayScripts ?? []).map(
                 (id) =>
                   "Run independently in FINAL · " +

@@ -309,7 +309,16 @@ export function correctionDelta(data: any) {
   const fresh = data.observation;
   if (
     data.task?.verificationIssue !== "evidence" ||
-    data.task?.origin !== "planned" ||
+    // FINAL may reference identical lines of its own rejected attempt only.
+    // The full fresh report and all current review obligations stay intact.
+    (data.task?.origin !== "planned" &&
+      !(
+        data.task?.origin === "integration" &&
+        prior?.snapshot &&
+        Number.isInteger(prior.revision) &&
+        !data.priorSourceReview &&
+        !fresh?.reuse
+      )) ||
     !fresh?.ok ||
     fresh.exit !== 0 ||
     !data.supplement ||

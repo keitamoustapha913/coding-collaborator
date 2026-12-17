@@ -120,3 +120,5 @@ See the [twenty-fifth live benchmark](twenty-fifth/README.md) for lower post-app
 See the [twenty-sixth live benchmark](twenty-sixth/README.md) for faster planning, higher verification usage, one planning retry and the independent authorization checks.
 
 See the [twenty-seventh live benchmark](twenty-seventh/README.md) for automatic planning recovery, lower token use and the cost of four final verification attempts.
+
+See the [twenty-eighth live benchmark](twenty-eighth/README.md) for lower final verification cost, automatic recovery and a two-book interaction difference.

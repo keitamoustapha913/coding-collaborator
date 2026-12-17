@@ -1,0 +1,55 @@
+{
+  "R-001.preserve1": [
+    "title",
+    "status",
+    "rowActions"
+  ],
+  "R-002.preserve1": [
+    "emptyText",
+    "atlasId",
+    "birchId",
+    "historyIds",
+    "historyTitles",
+    "historyStatuses"
+  ],
+  "R-003.preserve1": [
+    "catalogueHeading",
+    "memberNavigation",
+    "requestAlignment",
+    "queueHeading",
+    "queueMember",
+    "approveAlignment",
+    "emptyQueueText",
+    "availabilityText"
+  ],
+  "R-005.preserve1": [
+    "formOrder",
+    "invalidStatus",
+    "invalidBody",
+    "invalidAlert",
+    "memberHeading",
+    "memberNavigation",
+    "librarianHeading",
+    "librarianNavigation"
+  ],
+  "R-005.preserve2": [
+    "requestId",
+    "approvedId",
+    "approvedStatus",
+    "approvedActions",
+    "benAvailability",
+    "benActions",
+    "duplicateStatus",
+    "duplicateBody",
+    "afterId",
+    "afterStatus"
+  ],
+  "R-005.preserve3": [
+    "logoutStatus",
+    "logoutBody",
+    "formOrder",
+    "authenticatedNavigation",
+    "meStatus",
+    "meBody"
+  ]
+}

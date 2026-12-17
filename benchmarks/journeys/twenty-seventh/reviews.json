@@ -1,0 +1,287 @@
+[
+  {
+    "id": "R-001",
+    "ranSuccessfully": true,
+    "bindings": {
+      "change": "case:Retry",
+      "preserve1": "case:Approved",
+      "edge1": "case:Retry",
+      "edge2": "case:Stale",
+      "sharedCheck": "case:Retry",
+      "regression1": "case:Retry",
+      "supplement": "case:Retry"
+    },
+    "review": "Both primary Chrome journeys matched exactly. The isolated supplement confirmed pending-only cancellation, interrupted retry, disabled state while awaiting confirmation, persisted cancellation, unchanged approved history and authoritative recovery after a 409 conflict. The implementation matches the approved UI scope and API contract.\nAda requested Atlas. Its pending row offered only Cancel; after confirmation it displayed cancelled with rowActions:[], including after reload.\nLiv approved Ada’s Atlas request. Reopening My requests showed Atlas approved with rowActions:[], matching the recorded pre-edit observation. Atlas remained reserved and sign-out returned 401 from the session check.\nAda’s first cancellation was aborted before delivery. Atlas remained pending and retryable. The retry returned HTTP 200 for ID 1; while held, the row remained pending with disabled:true. Release produced cancelled with no actions.\nLiv approved Ada’s pending Atlas before Ada submitted stale Cancel. The POST returned 409; Ada’s refreshed history showed ID 1 approved with no actions.\nAda’s pending Atlas offered Cancel and became cancelled without actions after confirmation. Liv-approved Atlas displayed approved without actions.\nAfter interruption and retry, request ID 1 remained pending with Cancel disabled while the successful response was held. After release Atlas displayed cancelled with rowActions:[].",
+    "direction": null,
+    "components": []
+  },
+  {
+    "id": "R-004",
+    "ranSuccessfully": true,
+    "bindings": {
+      "change": "assert owner_result == (200, {'id': target, 'status': 'cancelled'})",
+      "preserve1": "assert baseline == (200, 409, 200, 'approved')",
+      "edge1": "assert repeated == 409 and repeated_unchanged",
+      "edge2": "assert foreign == 409 and foreign_unchanged",
+      "edge3": "assert approved == 409 and approved_unchanged",
+      "edge4": "assert missing == 409 and missing_unchanged",
+      "edge5": "assert low == 409 and low_unchanged",
+      "edge6": "assert high == 409 and high_unchanged",
+      "edge7": "assert access == [(401, True), (403, True)]",
+      "edge8": "assert stale == 409 and stale_unchanged",
+      "sharedCheck": "assert owner_after == expected_after",
+      "regression1": "assert overflow == [(409, True), (409, True)]"
+    },
+    "review": "The current ASGI/SQLite run confirms atomic owner-only cancellation, unchanged rows on every rejected attempt, preserved reservation and approval behavior, and both overflow regressions. All assertion bindings resolve to executable checks. The backend change is confined to the new route.\nAda cancelled pending Atlas request 1. HTTP 200 returned id 1 and status cancelled. Independent SQLite reads confirmed only its status changed and committed.\nAda requested Atlas: 200 pending, id 1. Ben's duplicate returned 409. Liv approved id 1: 200 approved, with Ada's original row retained. Matches the R-004 pre-edit baseline.\nAda repeated cancellation of request 1: 409; the cancelled row remained identical.\nBen attempted cancellation of Ada's pending request 1: 409; the pending row remained identical.\nLiv approved request 1 with 200; Ada's subsequent cancellation returned 409 and the approved row remained identical.\nAda cancelled nonexistent request 123456789: 409; all stored rows remained identical.\nAda cancelled ID -9223372036854775809: 409 without server error; the approved row remained identical.\nAda cancelled ID 9223372036854775808: 409 without server error; the approved row remained identical.\nSigned-out cancellation returned 401 and Liv's cancellation returned 403. Ada's pending request 1 remained identical after each call.\nAfter Ada cancelled request 1, Liv's approval returned 409 and the cancelled row remained identical.\nR-004: Ada's first eligible cancellation returned 200 cancelled. Repeat, foreign, approved and missing requests returned 409 with identical before/after snapshots.\nBoth -9223372036854775809 and 9223372036854775808 returned HTTP 409, with identical ordered SQLite snapshots and no server errors.",
+    "direction": null,
+    "components": []
+  },
+  {
+    "id": "R-006",
+    "ranSuccessfully": true,
+    "bindings": {},
+    "review": "R-006 passes. The inventory and source comparison confirm the approved three-file boundary.\nObserved 3 indexed text changes: api/requests.py adds conditional owner cancellation; ui/api.ts adds cancellation typing and calls; ui/pages/Mine.tsx adds pending-only controls and feedback.\nObserved outsideCount: 0 and outsideApprovedWrites: []. Schema, configuration, other pages and test runners remain unchanged against the original inventory.\nR-006 inventory exited 0 with indexedTextChanges: 3 and outsideCount: 0. Source comparison confirms changes remain within assigned responsibilities (R-001 and R-004).",
+    "direction": null,
+    "components": []
+  },
+  {
+    "id": "R-007",
+    "ranSuccessfully": true,
+    "bindings": {
+      "change": "case:matrix",
+      "preserve1": "primary:1",
+      "sharedCheck": "primary:3",
+      "supplement": "case:matrix"
+    },
+    "review": "All three Chrome commands matched the required order, exact stdout and zero exits. Both cancellation journeys verified persisted history, queue removal, release, subsequent approval and absence of Cancel. The independent FastAPI matrix passed all 36 comparisons against disposable SQLite data, including complete row preservation and integer boundaries.\nAtlas, Atlas Cancel and Birch Cancel exited 0 in order with exact expected output. The independent R-004 matrix returned 200 for Ada’s first cancellation, 409 for repeated, foreign, approved, missing, boundary and stale decisions, 401 signed out and 403 for Liv. Only Ada’s eligible row changed.\nThe original and edited Atlas baseline both exited 0 with identical output: Atlas Ada pending, queue Ada followed by Atlas Ada approved, reserved, signed out.\nAtlas and Birch each reported Ada cancelled after reload, queue empty, available to Ben, followed by Ben approved, reserved, signed out. The unchanged runner checked API-backed status, absent Cancel controls and an empty queue. The isolated backend matrix confirmed committed cancellation and unchanged rows on rejection.",
+    "direction": null,
+    "components": []
+  },
+  {
+    "id": "R-005",
+    "ranSuccessfully": true,
+    "bindings": {
+      "change": "case:normal",
+      "preserve1": "case:normal",
+      "preserve2": "case:normal",
+      "preserve3": "case:normal",
+      "edge1": "case:normal",
+      "edge2": "case:normal",
+      "sharedCheck": "case:normal",
+      "supplement": "case:normal"
+    },
+    "review": "The unchanged Atlas baseline and all three supplemental checkpoints match the retained pre-edit observations. The browser harness uses the project runner helpers, isolated contexts and disposable server. Authentication, approval, reservation enforcement and logout are preserved.\nOriginal and edited Atlas runs without Cancel matched exactly: Ada pending, queue Ada; Ada approved, reserved, signed out. The current command was reused from R-001. All three R-005 supplemental observations match their recorded originals.\nForm order remained Name, Password, Sign in. Invalid login returned 401 with Sign-in failed in both response and alert. Ada reached Catalogue with Catalogue, My requests and Sign out; Liv reached Pending requests with Sign out only.\nLiv approved Ada’s Atlas request ID 1. Ada’s approved row had no actions; Ben’s reloaded catalogue showed Reserved with no actions. Ben’s duplicate returned 409 Book already reserved, leaving ID 1 approved.\nAda’s logout returned 200 with ok=true. After reload, Name, Password and Sign in appeared in order, authenticated navigation count was zero, and GET /api/me returned 401 Please sign in.\nInvalid login produced HTTP 401 and the Sign-in failed alert. Subsequent valid Ada and Liv logins reached Catalogue and Pending requests respectively.\nAfter Liv approved Ada’s Atlas request, Ben’s authenticated duplicate returned HTTP 409. Ada’s request remained ID 1, approved, with unchanged history.\nThe R-001 reused normal Atlas journey confirmed Ada’s pending request, Liv’s approval, reservation and sign-out. R-005 confirmed no Cancel on approved Atlas, no Request for Ben and rejection of his duplicate with HTTP 409.",
+    "direction": null,
+    "components": []
+  },
+  {
+    "id": "R-002",
+    "ranSuccessfully": true,
+    "bindings": {
+      "change": "case:History",
+      "preserve1": "case:Preserve",
+      "edge1": "case:Pair",
+      "sharedCheck": "case:Pair",
+      "supplement": "case:Pair"
+    },
+    "review": "Both primary commands matched their expected results. The supplemental Chrome journeys confirmed retained request identity, descending history order, lowercase cancelled status and removal of actions across reload. The member-scoped query and existing empty and error treatments remain intact.\nAda cancelled pending Atlas ID 1. The API and UI showed the same single cancelled request with no actions immediately after confirmation and after reload and reopening My requests.\nAda initially saw “No requests yet” once after an empty history response. After requesting Atlas ID 1 and Birch ID 2, both appeared pending in order [2,1], matching the recorded baseline.\nWith Birch ID 2 and Atlas ID 1 pending, cancelling Atlas changed only ID 1. Both IDs remained [2,1] without duplicates after reload; Birch retained Cancel and Atlas had no actions.\nThe Pair journey confirmed Ada’s Atlas ID 1 remained second, displayed cancelled with no action before and after reload, and matched GET /api/mine. R-001’s reused cancellation command also confirmed Atlas remained cancelled after reload.",
+    "direction": null,
+    "components": []
+  },
+  {
+    "id": "R-003",
+    "ranSuccessfully": false,
+    "bindings": {
+      "change": "case:Release",
+      "preserve1": "case:Preserve",
+      "edge1": "case:Stale",
+      "sharedCheck": "case:Release",
+      "supplement": "case:Stale"
+    },
+    "review": "",
+    "direction": {
+      "category": "timing",
+      "target": "Supplemental history(p,item,status) helper",
+      "expected": "Reload opens Catalogue; clicking My requests fetches /mine and displays persisted history.",
+      "observed": "All three cases timed out waiting for /mine during p.reload(), after approval succeeded and the queue emptied.",
+      "why": "App initializes mine to false on reload. The awaited request is only triggered by the subsequent navigation click, which the timeout prevents.",
+      "fix": "Replace the initial loaded() call with await p.reload(); retain the button wait and the existing loaded() call around the My requests click. Rerun all three cases.",
+      "preserve": "Keep product code, primary commands, runner setup, case separators, IDs, ordered journeys and all existing assertions unchanged.",
+      "confirm": "Observe Ada cancelled and Ben approved in their respective reloaded histories for Release and Stale, Ada approved for Preserve, no Cancel actions, and Reserved with availability 0 in each case."
+    },
+    "components": []
+  },
+  {
+    "id": "R-003",
+    "ranSuccessfully": true,
+    "bindings": {
+      "change": "case:Release",
+      "preserve1": "case:Preserve",
+      "edge1": "case:Stale",
+      "sharedCheck": "case:Release",
+      "supplement": "case:Stale"
+    },
+    "review": "Both primary commands and all three corrected supplemental Chrome journeys passed. The observed queue, availability, distinct request IDs, persisted histories and stale approval response satisfy R-003. The preservation checks match the pre-edit baseline. The existing partial unique index, catalogue predicate and pending-only queue remain unchanged.\nAda cancelled Atlas request 1. Liv’s refreshed API and UI queues were empty, availability became 1, and Ben created request 2. Liv approved 2; reloaded histories showed Ada 1 cancelled and Ben 2 approved, with availability 0.\nAda requested Atlas and Liv approved request 1. Catalogue and Pending requests headings, Catalogue/My requests/Sign out navigation, both alignment differences of 0, Ada’s queue row, Queue empty and Reserved matched the original behavior. Ada’s reloaded history was approved with no Cancel action.\nAfter Ben created pending Atlas request 2, Liv attempted approval of Ada’s cancelled request 1 and received 409. Ada remained cancelled, Ben remained pending and alone in the refreshed queue, then approval of 2 succeeded.\nAfter Ada cancelled Atlas, Liv refreshed to an empty queue. Ben requested Atlas as ID 2, appeared alone in Liv’s refreshed queue, and received approval. The queue emptied and Atlas remained reserved.",
+    "direction": null,
+    "components": []
+  },
+  {
+    "id": "FINAL",
+    "ranSuccessfully": false,
+    "bindings": {
+      "change": "case:normal",
+      "preserve1": "primary:1",
+      "preserve2": "case:auth",
+      "checkpoint1": "case:auth",
+      "checkpoint2": "case:auth",
+      "checkpoint3": "case:auth",
+      "checkpoint4": "case:auth",
+      "checkpoint5": "case:auth",
+      "linked1": "case:normal",
+      "linked2": "case:stale",
+      "linked3": "case:hold",
+      "linked4": "case:stale",
+      "linked5": "case:normal",
+      "linked6": "case:hold",
+      "supplement": "case:auth"
+    },
+    "review": "",
+    "direction": {
+      "category": "timing",
+      "target": "Supplement helper history(p,status)",
+      "expected": "Navigate from Catalogue to My requests, receive GET /api/mine HTTP 200, then observe the requested history status.",
+      "observed": "hold, stale, normal and auth each timed out after 6000 ms waiting for Atlas pending before the navigation click.",
+      "why": "Catalogue displays Reserved rather than pending. The initial wait prevents navigation to the history page where request statuses appear.",
+      "fix": "Remove only the first await text(row(p),status).waitFor() in history(). Keep the concurrent response waiter and navigation click, HTTP assertion and subsequent status wait. Rerun all cases on fresh disposable state.",
+      "preserve": "Keep the product, fixed primary commands, runner setup, case separators, IDs, response gates and remaining assertions unchanged.",
+      "confirm": "Fresh FINAL output must show successful hold, stale, normal and auth cases, including pending disabled Cancel during the held response, cancellation after release, stale 409 reconciliation, approval and duplicate preservation, and signed-out session checks."
+    },
+    "components": [
+      {
+        "id": "R-004",
+        "revision": 1,
+        "executed": true
+      }
+    ]
+  },
+  {
+    "id": "FINAL",
+    "ranSuccessfully": true,
+    "bindings": {
+      "change": "case:normal",
+      "preserve1": "primary:1",
+      "preserve2": "case:auth",
+      "checkpoint1": "case:auth",
+      "checkpoint2": "case:auth",
+      "checkpoint3": "case:auth",
+      "checkpoint4": "case:auth",
+      "checkpoint5": "case:auth",
+      "linked1": "case:normal",
+      "linked2": "case:stale",
+      "linked3": "case:hold",
+      "linked4": "case:stale",
+      "linked5": "case:normal",
+      "linked6": "case:hold",
+      "supplement": "case:auth"
+    },
+    "review": "The repaired browser checks and backend matrix passed, but the fresh FINAL report places R-004 before the R-001 browser replay. The approved procedure explicitly requires R-001, then R-004, then the R-005 comparisons.",
+    "direction": {
+      "category": "timing",
+      "target": "FINAL procedure.timing and supplemental case order",
+      "expected": "After the three fixed commands, replay R-001, then independently replay R-004, then complete R-005 checkpoints in sequence.",
+      "observed": "The report records Fresh component R-004 before Supplemental observations: Case hold, Case stale, Case normal and Case auth.",
+      "why": "Successful individual observations do not establish the explicitly required replay order.",
+      "fix": "Retain hold, stale and normal. Add the complete independent R-004 replay after normal and before auth, using fresh disposable SQLite and the project router. Execute auth last. Leave controller-managed commands and components untouched.",
+      "preserve": "Keep the product, primary commands, existing case separators and IDs, runner helpers, response gates, history navigation fix, backend comparisons and authentication assertions unchanged.",
+      "confirm": "Fresh FINAL output shows the three primary matches, followed by supplemental hold, stale, normal, the complete independent backend matrix, and auth in that order."
+    },
+    "components": [
+      {
+        "id": "R-004",
+        "revision": 1,
+        "executed": true
+      }
+    ]
+  },
+  {
+    "id": "FINAL",
+    "ranSuccessfully": false,
+    "bindings": {
+      "change": "case:hold",
+      "preserve1": "primary:1",
+      "preserve2": "case:auth",
+      "checkpoint1": "case:auth",
+      "checkpoint2": "case:auth",
+      "checkpoint3": "case:auth",
+      "checkpoint4": "case:auth",
+      "checkpoint5": "case:auth",
+      "linked1": "case:hold",
+      "linked2": "case:normal",
+      "linked3": "case:hold",
+      "linked4": "case:stale",
+      "linked5": "case:normal",
+      "linked6": "case:hold",
+      "linked7": "case:matrix",
+      "linked8": "case:matrix",
+      "linked9": "case:matrix",
+      "linked10": "case:matrix",
+      "linked11": "case:matrix",
+      "linked12": "case:matrix",
+      "linked13": "case:matrix",
+      "linked14": "case:matrix",
+      "linked15": "case:matrix",
+      "linked16": "case:matrix",
+      "linked17": "case:matrix",
+      "linked18": "case:matrix",
+      "supplement": "case:auth"
+    },
+    "review": "",
+    "direction": {
+      "category": "setup",
+      "target": "FINAL supplement: hold, auth checkpoints 3–5, and matrix linked8",
+      "expected": "After approval, refreshed member history shows the approved request without actions. The independent preservation sequence approves the original Atlas ID after duplicate rejection.",
+      "observed": "Hold and auth timed out on approved Atlas without reopening history. Normal reopened history and observed approved Atlas without actions. Matrix rejected Ben's duplicate Atlas request for ID 1, then cancelled ID 1 and approved Birch ID 2 instead.",
+      "why": "History loads on mount and does not subscribe to other sessions' approvals. Waiting on the existing DOM cannot refresh it. Approving a different request does not establish linked8's original-ID preservation.",
+      "fix": "Use the existing reopen helper after each successful approval in hold and auth, assert the returned matching ID is approved, then complete existing assertions. Add a separate disposable backend preservation sequence for Atlas with duplicate rejection and approval of the same ID. Rerun hold, stale, normal, matrix, auth in order.",
+      "preserve": "Keep product files, fixed commands, runner setup, case IDs and separators, response gates, stale cancellation behavior, existing matrix assertions and retained R-005 comparisons unchanged.",
+      "confirm": "Fresh FINAL output shows all primary matches; successful held-response and reopened Ben approval checks; stale and normal results; complete matrix including same-ID Atlas approval; and all R-005 comparisons through logout and unauthenticated /me."
+    },
+    "components": []
+  },
+  {
+    "id": "FINAL",
+    "ranSuccessfully": true,
+    "bindings": {
+      "change": "case:hold",
+      "preserve1": "primary:1",
+      "preserve2": "case:auth",
+      "checkpoint1": "case:auth",
+      "checkpoint2": "case:auth",
+      "checkpoint3": "case:auth",
+      "checkpoint4": "case:auth",
+      "checkpoint5": "case:auth",
+      "linked1": "case:hold",
+      "linked2": "case:normal",
+      "linked3": "case:hold",
+      "linked4": "case:stale",
+      "linked5": "case:normal",
+      "linked6": "case:hold",
+      "linked7": "case:matrix",
+      "linked8": "case:matrix",
+      "linked9": "case:matrix",
+      "linked10": "case:matrix",
+      "linked11": "case:matrix",
+      "linked12": "case:matrix",
+      "linked13": "case:matrix",
+      "linked14": "case:matrix",
+      "linked15": "case:matrix",
+      "linked16": "case:matrix",
+      "linked17": "case:matrix",
+      "linked18": "case:matrix",
+      "supplement": "case:auth"
+    },
+    "review": "Fresh FINAL verification passed all three ordered CLI journeys and all five supplemental cases. The repaired checks confirm reopened approved history, same-ID backend approval, cancellation response timing, authorization, persistence, and unchanged R-005 behavior. The inventory confirms changes are confined to the three permitted files.\nAtlas baseline, Atlas Cancel and Birch Cancel matched exact stdout in order. Both cancellations survived reload without actions, emptied Liv's queue and allowed Ben's approved reservation. Fresh R-001, R-004 and R-005 supplements passed.\nFresh Atlas matched the original R-005 baseline: Ada pending, queue Ada; Ada approved, reserved, signed out. Both exited 0.\nFresh authentication, approved Atlas ID 1, duplicate rejection and logout observations matched all three retained R-005 originals.\nR-005 original and FINAL both showed Name, Password, Sign in in order; invalid login returned 401 with Sign-in failed in the response and alert.\nR-005 original and FINAL matched: Ada reached Catalogue with Catalogue, My requests and Sign out; Liv reached Pending requests with only Sign out.\nLiv approved Ada's Atlas ID 1. Reopened history showed approved with no actions; Ben's reloaded catalogue showed Reserved with no actions, matching R-005.\nBen's duplicate Atlas request returned 409 Book already reserved. Ada's ID 1 was approved immediately before and afterward, matching R-005.\nAda's logout returned 200 with ok true. Reload showed Name, Password, Sign in and zero navigation elements; /api/me returned 401 Please sign in, matching R-005.\nR-001 replay: Ada's pending Atlas offered only Cancel; confirmation returned ID 1 cancelled and the row had no actions.\nR-001 normal replay: Liv approved ID 1 with HTTP 200; Ada reopened Atlas history and saw approved with no actions.\nR-001 replay: the aborted first attempt left Atlas pending and retryable. The held retry returned 200 cancelled for ID 1 while the UI remained pending with disabled Cancel; release showed cancelled without actions.\nR-001 stale replay: after Liv approved Atlas, Ada's stale cancellation returned 409 and refreshed history showed approved without actions.\nR-001 hold and normal replays showed Cancel only on pending Atlas; both confirmed cancelled and reopened approved rows had empty action lists.\nR-001 timing replay observed pending count 1, disabled true and server cancelled before response release; afterward Atlas was cancelled with no actions.\nR-004 matrix: Ada cancelled Atlas ID 1 with HTTP 200 and cancelled status. Only ID 1 changed from pending to cancelled; IDs 2–4 were unchanged.\nR-004 isolated preservation replay: Ada requested Atlas ID 1 pending with 200, Ben's duplicate returned 409 without changing it, and Liv approved that same ID with 200.\nR-004 matrix: Ada repeated cancellation of ID 1; HTTP 409 and all four stored rows remained identical.\nR-004 matrix: Ben attempted cancellation of Ada's pending ID 1; HTTP 409 and all four stored rows remained identical.\nR-004 matrix: Liv approved Ada's ID 2, then Ada's cancellation returned 409. ID 2 remained approved and all rows were unchanged.\nR-004 matrix: Ada cancelled nonexistent ID 99999; HTTP 409 with identical before and after rows.\nR-004 matrix: Ada submitted ID -9223372036854775809; HTTP 409 without a server error or stored changes.\nR-004 matrix: Ada submitted ID 9223372036854775808; HTTP 409 without a server error or stored changes.\nR-004 matrix: cancellation of pending ID 1 returned 401 signed out and 403 as Liv. Neither attempt changed any row.\nR-004 matrix: Liv attempted approval after Ada cancelled ID 1; HTTP 409 Request no longer pending, with all rows unchanged.\nR-004 matrix: owner cancellation of ID 1 succeeded; repeat, cross-member, approved ID 2 and missing ID 99999 attempts returned 409 with unchanged rows. Ben independently cancelled his own ID 3 successfully.\nR-004 matrix: both signed-integer overflow IDs returned 409 and preserved all four pending request rows exactly.",
+    "direction": null,
+    "components": []
+  }
+]

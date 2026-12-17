@@ -118,3 +118,5 @@ See the [twenty-fourth live benchmark](twenty-fourth/README.md) for restored pos
 See the [twenty-fifth live benchmark](twenty-fifth/README.md) for lower post-approval execution costs, two unpriced interruptions and the independent cancellation replay.
 
 See the [twenty-sixth live benchmark](twenty-sixth/README.md) for faster planning, higher verification usage, one planning retry and the independent authorization checks.
+
+See the [twenty-seventh live benchmark](twenty-seventh/README.md) for automatic planning recovery, lower token use and the cost of four final verification attempts.

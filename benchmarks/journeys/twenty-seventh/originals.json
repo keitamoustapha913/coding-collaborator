@@ -1,0 +1,94 @@
+{
+  "R-001.preserve1": {
+    "title": "Atlas",
+    "status": "approved",
+    "rowActions": []
+  },
+  "R-002.preserve1": {
+    "emptyText": "No requests yet",
+    "atlasId": 1,
+    "birchId": 2,
+    "historyIds": [
+      2,
+      1
+    ],
+    "historyTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "historyStatuses": [
+      "pending",
+      "pending"
+    ]
+  },
+  "R-003.preserve1": {
+    "catalogueHeading": "Catalogue",
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "requestAlignment": {
+      "centerDifference": 0
+    },
+    "queueHeading": "Pending requests",
+    "queueMember": "Ada",
+    "approveAlignment": {
+      "centerDifference": 0
+    },
+    "emptyQueueText": "Queue empty",
+    "availabilityText": "Reserved"
+  },
+  "R-005.preserve1": {
+    "formOrder": [
+      "Name",
+      "Password",
+      "Sign in"
+    ],
+    "invalidStatus": 401,
+    "invalidBody": {
+      "detail": "Sign-in failed"
+    },
+    "invalidAlert": "Sign-in failed",
+    "memberHeading": "Catalogue",
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "librarianHeading": "Pending requests",
+    "librarianNavigation": [
+      "Sign out"
+    ]
+  },
+  "R-005.preserve2": {
+    "requestId": 1,
+    "approvedId": 1,
+    "approvedStatus": "approved",
+    "approvedActions": [],
+    "benAvailability": "Reserved",
+    "benActions": [],
+    "duplicateStatus": 409,
+    "duplicateBody": {
+      "detail": "Book already reserved"
+    },
+    "afterId": 1,
+    "afterStatus": "approved"
+  },
+  "R-005.preserve3": {
+    "logoutStatus": 200,
+    "logoutBody": {
+      "ok": true
+    },
+    "formOrder": [
+      "Name",
+      "Password",
+      "Sign in"
+    ],
+    "authenticatedNavigation": 0,
+    "meStatus": 401,
+    "meBody": {
+      "detail": "Please sign in"
+    }
+  }
+}

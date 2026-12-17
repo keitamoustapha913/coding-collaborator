@@ -176,15 +176,23 @@ export function verificationPlan(p: Project) {
             ]
           : []),
         ...(a?.preserve ?? []).flatMap((r, i) =>
-          r.before?.requiredFields?.length
+          r.before?.commandEvidence
             ? [
                 t.id +
                   ".preserve" +
                   (i + 1) +
-                  " · Record before editing · " +
-                  r.before.requiredFields.join(", "),
+                  " · Original command must show · " +
+                  JSON.stringify(r.before.commandEvidence),
               ]
-            : [],
+            : r.before?.requiredFields?.length
+              ? [
+                  t.id +
+                    ".preserve" +
+                    (i + 1) +
+                    " · Record before editing · " +
+                    r.before.requiredFields.join(", "),
+                ]
+              : [],
         ),
         ...rows.map(
           (r, i) =>
@@ -195,6 +203,7 @@ export function verificationPlan(p: Project) {
             r.action +
             " → " +
             r.expected +
+            ("scope" in r && r.scope ? " · Second target · " + r.scope : "") +
             ("needsSupplement" in r && r.needsSupplement
               ? " · supplemental evidence required"
               : "") +

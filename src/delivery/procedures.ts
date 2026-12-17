@@ -134,8 +134,43 @@ export function validateProcedure(p: Procedure, t: Task) {
   }
   if (p.originalChecks !== undefined) {
     const keys = p.originalChecks;
+    const cited = new Set<string>();
     for (const [i, entry] of (t.acceptance?.preserve ?? []).entries()) {
       const fields = entry.before?.requiredFields;
+      const key = "preserve" + (i + 1);
+      const captured = Array.isArray(keys) && keys.includes(key);
+      if (entry.before && entry.needsSupplement && !captured)
+        throw Error(
+          "Record the original observation omitted by the command on " +
+            t.id +
+            "." +
+            key,
+        );
+      if (
+        entry.before &&
+        (!captured || entry.before.commandEvidence !== undefined)
+      ) {
+        const quote = entry.before.commandEvidence?.trim();
+        if (
+          captured ||
+          !quote ||
+          cited.has(quote) ||
+          quote.length > 320 ||
+          !t.suite?.before ||
+          !nativeCheck(t.suite.before, t.tools)?.some(
+            (c) =>
+              c.stdout.trim() === quote ||
+              (quote.length >= 8 && c.stdout.includes(quote)),
+          )
+        )
+          throw Error(
+            "Quote distinct original command output (8–320 characters or complete shorter result) or supply captureOriginal and requiredFields for " +
+              t.id +
+              "." +
+              key,
+          );
+        cited.add(quote);
+      }
       if (
         fields !== undefined &&
         (!Array.isArray(fields) ||
@@ -1028,6 +1063,47 @@ export function selectReplays(tasks: Task[]) {
   else delete proc.replayScripts;
 }
 
+// Hints have no execution authority. Match the same commands and expected
+// results with multiplicity but without imposing the replay sequence.
+function matchesAdvice(t: Task, x: Task) {
+  const list =
+    nativeCheck(t.suite!.check, t.tools)?.map((c) => JSON.stringify(c)) ?? [];
+  const required = nativeCheck(x.suite!.check, x.tools);
+  return (
+    required?.length &&
+    required.every((c) => {
+      const i = list.indexOf(JSON.stringify(c));
+      if (i < 0) return false;
+      list.splice(i, 1);
+      return true;
+    })
+  );
+}
+
+// Only carry literal tag names when the reviewed repair replaced a
+// first-match lookup with a collection. No application strings or scripts.
+function selectorChanges(before: string, after: string) {
+  const singles = (body: string) =>
+    new Set(
+      [
+        ...body.matchAll(
+          /\.querySelector\(\s*["']([a-z][a-z0-9-]{0,30})["']\s*\)/gi,
+        ),
+      ].map((m) => m[1]),
+    );
+  const remaining = singles(after);
+  const collections = new Set(
+    [
+      ...after.matchAll(
+        /\.querySelectorAll\(\s*["']([a-z][a-z0-9-]{0,30})["']\s*\)/gi,
+      ),
+    ].map((m) => m[1]),
+  );
+  return [...singles(before)]
+    .filter((tag) => !remaining.has(tag) && collections.has(tag))
+    .slice(0, 4);
+}
+
 // Transfer the reason for a verified setup correction, never its output,
 // approval, or executable script. An unrelated dependency is not a match.
 export function verifiedCorrections(root: string, p: Project, t: Task) {
@@ -1081,14 +1157,19 @@ export function verifiedCorrections(root: string, p: Project, t: Task) {
           e.revision === x.revision &&
           e.check.script === x.suite!.check.script,
       ) ||
-      !includesPrimary(t, x) ||
+      !matchesAdvice(t, x) ||
       x.snapshot !== signature(root, watched(x)) ||
       JSON.stringify(reusableSupplement(p, x)) !==
         JSON.stringify(pass.supplement) ||
       !currentReuse(root, { ...x, observation: pass.observation })
     )
       continue;
+    const tags =
+      d.category === "selector"
+        ? selectorChanges(prior.supplement.script, pass.supplement.script)
+        : [];
     const hint = {
+      ...(tags.length ? { multipleMatches: tags } : {}),
       from: x.id,
       target: d.target,
       expected: d.expected,

@@ -5,13 +5,17 @@ export type Example = {
   action: string;
   expected: string;
   needsSupplement?: boolean;
+  scope?: "independent" | "shared";
 };
 export type Acceptance = {
   id: string;
   change: Example;
   edgeCases?: Example[];
+  relatedEffect?: Example | null;
   preserve: (Example & {
-    before?: (Example & { requiredFields?: string[] }) | null;
+    before?:
+      | (Example & { requiredFields?: string[]; commandEvidence?: string })
+      | null;
   })[];
   procedure?: Procedure;
   blueprint?: Example;
@@ -65,12 +69,18 @@ export function attachRows(
       (!Array.isArray(row.edgeCases) || row.edgeCases.length > 8)
     )
       throw Error("Supply up to eight distinct edge cases for " + t.id);
+    const related = row.relatedEffect;
+    if (
+      related &&
+      (t.origin !== "planned" ||
+        !["independent", "shared"].includes(related.scope ?? ""))
+    )
+      throw Error("Identify the agreed effect on a second target for " + t.id);
+    // Keep the plan response intact for targeted repairs. The extra check
+    // becomes a normal required edge with its own location and verdict.
+    const edges = [...(row.edgeCases ?? []), ...(related ? [related] : [])];
     const seen = new Set<string>();
-    for (const example of [
-      row.change,
-      ...row.preserve,
-      ...(row.edgeCases ?? []),
-    ]) {
+    for (const example of [row.change, ...row.preserve, ...edges]) {
       if (
         example.needsSupplement &&
         (!t.suite ||
@@ -107,7 +117,7 @@ export function attachRows(
     // example when both its action and its expected result match exactly.
     const outcome = outcomes.find((i) => i.id === t.requirement);
     t.acceptance = { id: row.id, change: row.change, preserve: row.preserve };
-    if (row.edgeCases?.length) t.acceptance.edgeCases = row.edgeCases;
+    if (edges.length) t.acceptance.edgeCases = edges;
     if (row.procedure)
       t.acceptance.procedure = validateProcedure(row.procedure, t);
     if (
@@ -167,7 +177,13 @@ export function describeExamples(a?: Acceptance) {
       (x) => "Required regression — " + x.action + " → " + x.expected,
     ),
     ...(a.edgeCases ?? []).map(
-      (x) => "Boundary — " + x.action + " → " + x.expected,
+      (x) =>
+        (x.scope
+          ? "Effect on another target (" + x.scope + ") — "
+          : "Boundary — ") +
+        x.action +
+        " → " +
+        x.expected,
     ),
     ...a.preserve.map((x) => "Keep working — " + x.action + " → " + x.expected),
     ...(a.blueprint

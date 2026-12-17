@@ -92,6 +92,21 @@ export function browserProblem(parts: [number, string][]) {
     }
     if (issue) return "Line " + line(n) + ": " + issue.slice(0, 240);
   }
+  // A DOM collection is not its first element. Select the intended member
+  // explicitly before reading text, properties or invoking an action.
+  const lookups =
+    /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`|\.querySelectorAll\(\s*(?:"[^"\n]*"|'[^'\n]*')\s*\)\s*\??\.(textContent|innerText|innerHTML|value|checked|disabled|click|getAttribute)\b/g;
+  for (const collection of source.matchAll(lookups)) {
+    if (!collection[1]) continue;
+    const n = source.slice(0, collection.index).split("\n").length;
+    return (
+      "Line " +
+      line(n) +
+      ": querySelectorAll returns a collection. Match the intended element within the correct container before using " +
+      collection[1] +
+      ". Keep the original assertion."
+    );
+  }
   // Restrict the hint to the immediately consumed Playwright response.
   // Standard fetch responses really do expose a numeric .status property.
   const response =

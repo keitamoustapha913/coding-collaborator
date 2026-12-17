@@ -10928,11 +10928,19 @@ test("FINAL receives a bounded correction after successful navigation repair and
     permissions: x.permissions,
     approvedPermissions: x.approvedPermissions,
   });
+  const commands = [
+    ...JSON.parse(x.suite!.check.script),
+    { argv: ["node", "fixture.js", "extra"], stdout: "ok\n" },
+  ];
+  x.suite!.check.script = JSON.stringify(commands);
   x.check = x.suite!.check;
   x.stage = "done";
   x.verdict = "approved";
   x.snapshot = signature(root, x.reads);
-  x.supplement = { runtime: "node", script: "console.log('fixed')" };
+  x.supplement = {
+    runtime: "node",
+    script: "document.querySelectorAll('span')",
+  };
   x.observation = await pass();
   const next = {
     id: x.id,
@@ -10945,7 +10953,7 @@ test("FINAL receives a bounded correction after successful navigation repair and
     review: x.verdict,
   };
   const direction = {
-    category: "timing" as const,
+    category: "selector" as const,
     target: "history",
     expected: "open list first",
     observed: "timeout",
@@ -10958,7 +10966,7 @@ test("FINAL receives a bounded correction after successful navigation repair and
     {
       ...next,
       review: undefined,
-      supplement: { runtime: "node", script: "console.log('old')" },
+      supplement: { runtime: "node", script: "document.querySelector('span')" },
       diagnosis: "navigation issue",
       direction,
       observation: { ok: false, exit: 1, output: "private prior output" },
@@ -10972,15 +10980,24 @@ test("FINAL receives a bounded correction after successful navigation repair and
     origin: "integration" as const,
     depends: [x.id],
   };
+  f.suite!.check.script = JSON.stringify([...commands].reverse());
   const hints = () => verifiedCorrections(root, p, f);
   assert.deepEqual(hints(), [
     {
+      multipleMatches: ["span"],
       from: x.id,
       target: "history",
       expected: "open list first",
       fix: "open list after reload",
     },
   ]);
+  f.suite!.check.script = JSON.stringify([
+    commands[1],
+    { ...commands[0], stdout: "changed" },
+  ]);
+  assert.equal(hints(), undefined);
+  f.suite!.check.script = JSON.stringify(commands);
+  assert.equal(hints()?.length, 1);
   f.approvedPermissions = [];
   assert.equal(hints(), undefined);
   f.approvedPermissions = x.approvedPermissions;
@@ -11095,4 +11112,128 @@ test("the FINAL verifier receives the entire ordered remainder when the first re
   });
   assert.equal(p.status, "complete", JSON.stringify(p.events.slice(-4)));
   assert.equal(handed, true);
+});
+
+test("each original comparison requires distinct command evidence or named observations", async (t) => {
+  const { x, p } = await localReviewFixture(t);
+  const { bindOriginalChecks } = await import("./delivery/agents.ts");
+  const { attachRows, exampleKeys, describeExamples } =
+    await import("./delivery/acceptance.ts");
+  x.suite!.before = x.suite!.check;
+  function plan(
+    quote: string,
+    needsSupplement = false,
+    requiredFields: string[] = [],
+    duplicate = false,
+  ) {
+    const before = {
+      action: "open",
+      expected: "works",
+      captureOriginal: false,
+      commandEvidence: quote,
+      requiredFields,
+    };
+    const row = {
+      id: x.id,
+      change: { action: "submit", expected: "pending" },
+      relatedEffect: {
+        scope: "independent" as const,
+        action: "inspect sibling while pending",
+        expected: "remains available",
+        needsSupplement: true,
+      },
+      preserve: [
+        { action: "reload", expected: "works", needsSupplement, before },
+        ...(duplicate
+          ? [
+              {
+                action: "refresh second",
+                expected: "works",
+                before: { ...before },
+              },
+            ]
+          : []),
+      ],
+      procedure: { ...sampleProcedure },
+    };
+    bindOriginalChecks([row], [x.id]);
+    attachRows([x], [row], []);
+    return x.acceptance!;
+  }
+  assert.throws(() => plan("unseen"), /distinct original/);
+  assert.throws(() => plan("o"), /distinct original/);
+  assert.throws(() => plan("ok", false, [], true), /preserve2/);
+  assert.throws(() => plan("ok", true), /requiredFields/);
+  const a = plan("ok");
+  assert.deepEqual(a.procedure!.originalChecks, []);
+  assert.deepEqual(exampleKeys(a), ["change", "preserve1", "edge1"]);
+  assert.match(describeExamples(a).join(" "), /another target.*independent/);
+  const { verificationPlan } = await import("./delivery/verification-plan.ts");
+  const { requiresSupplement } =
+    await import("./delivery/verification-contract.ts");
+  assert.equal(requiresSupplement(a, "edge1"), true);
+  assert.match(
+    verificationPlan(p).join("\n"),
+    /Original command must show · "ok"/,
+  );
+  assert.match(verificationPlan(p).join("\n"), /Second target · independent/);
+  const captured = plan("", true, ["originalState"]);
+  assert.deepEqual(captured.procedure!.originalChecks, ["preserve1"]);
+  assert.equal(captured.preserve[0].before?.commandEvidence, undefined);
+});
+
+test("insertion resolves whole lines despite indentation but never guesses between repeated cases", async () => {
+  const { ensureBindings } = await import("./delivery/agents.ts");
+  const signal = new AbortController().signal;
+  const script = "if ready:\n    value = load()\n    other_value = load()";
+  const make = (script: string) => ({
+    runtime: "python" as const,
+    script,
+    bindings: { change: "" },
+  });
+  const insert = (check: ReturnType<typeof make>, afterLine: string) =>
+    ensureBindings(
+      ["change"],
+      check,
+      undefined,
+      undefined,
+      signal,
+      true,
+      async () => ({
+        locations: { change: "assert value == 42" },
+        additions: [{ afterLine, newLines: "    assert value == 42" }],
+      }),
+    );
+  const check = make(script);
+  await insert(check, "value = load()");
+  assert.equal(
+    check.script,
+    script.replace("    other", "    assert value == 42\n    other"),
+  );
+  for (const anchor of [
+    "value = load()",
+    "__DELIBERATOR_CASE__ id",
+    "missing()",
+  ]) {
+    const bad = make(script + "\nvalue = load()");
+    await assert.rejects(insert(bad, anchor), /insertion/);
+    assert.equal(bad.script, script + "\nvalue = load()");
+  }
+});
+
+test("browser preflight maps collection mistakes to the containing script", async () => {
+  const { browserProblem } = await import("./delivery/browser-preflight.ts");
+  assert.match(
+    browserProblem([
+      [40, "const x=1;\ndocument.querySelectorAll('button').click()"],
+    ])!,
+    /Line 41.*collection.*click/,
+  );
+  for (const s of [
+    "document.querySelectorAll('button')[0].click()",
+    "document.querySelector('button').click()",
+    "// document.querySelectorAll('button').click()",
+    `const note="document.querySelectorAll('button').click()"`,
+  ])
+    assert.equal(browserProblem([[1, s]]), undefined);
 });

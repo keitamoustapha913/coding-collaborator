@@ -197,7 +197,7 @@ export function question(d: Discovery) {
         : "",
       d.step === "change"
         ? "What should change here? You can also say “skip section” or “skip discovery”."
-        : "What must keep working here? Give an action and the result you expect." +
+        : "What must keep working here? Give an action and the result you expect, including any effects on other items." +
           (area.otherPaths ? " Include any other paths that matter." : ""),
     ]
       .filter(Boolean)
@@ -209,7 +209,8 @@ export function question(d: Discovery) {
       ? "One existing test mentions “" + d.example + "”. I haven’t run it.\n"
       : "") +
     "What must keep working after that change? " +
-    (d.preserve ?? "Describe an action and the result you expect.")
+    (d.preserve ?? "Describe an action and the result you expect.") +
+    " Include effects on other items if relevant."
   );
 }
 export const skipArea = /^(?:skip (?:this )?section|next section)[.!]?$/i;

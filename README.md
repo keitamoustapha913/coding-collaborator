@@ -121,7 +121,8 @@ Deliberator checks the models and reasoning levels advertised by the local Codex
 | --- | --- | --- |
 | Confirmations, short straightforward clarifications and setup explanations | GPT-6 Luna | Medium |
 | Longer or ambiguous discussion | GPT-6.3 Astra | Low |
-| Specifications, blueprints, planning, plan review and manager decisions | GPT-6.3 Astra | Medium |
+| Specifications, blueprints, initial planning, plan review and manager decisions | GPT-6.3 Astra | Medium |
+| Targeted planning corrections and acceptance check repairs | GPT-6 Luna | High |
 | Project inventory and investigation | GPT-6 Luna | Medium, high for integration |
 | Unresolved technical decisions | GPT-6.3 Astra | Medium |
 | Apply the source-specific integration brief | GPT-6 Luna | Medium, high for corrections |
@@ -315,6 +316,10 @@ With Node 24.12 or newer and Codex CLI available, run `node --test src/test.ts s
 
 ### Planning and verification recovery
 
+Before independent review, Deliberator checks the draft locally for missing or duplicate tasks, broken dependencies, invalid verification assignments and setup conflicts. Luna receives the named sections to repair. If a structural error recurs, Astra can reconstruct the affected sections from the approved requirements. Planning allows at most five draft attempts. Unresolved findings keep implementation locked.
+
+Astra supplies acceptance checks keyed by requirement, including a separate final journey. If a check fails local validation, Luna gets up to two attempts to repair the affected entries. For a setup helper error, Luna can change only the list of helper names. Where the runner cannot call helpers, Deliberator proposes an empty list locally and sends the original error to Astra. The controller checks the merged result before Astra independently reassesses the corrections, related tasks and final journey against the full plan. Unaffected examples are retained only within that review, and Astra must confirm they still apply. If the repair cannot be isolated, a full review is required. The user still approves implementation and access. Final execution checks remain fresh.
+
 A plan interrupted during review keeps its generated inventory, proposal and pending example corrections in the session database. Retrying planning checks the current documents, planning inputs, available tools and source excerpts before reusing a matching draft. A Codex timeout or disconnect while drafting a specification, blueprint, inventory, plan or plan review triggers one automatic retry of that request. A second interruption leaves the session resumable. Cancelling stops the retry. This mechanism never repeats an edit or grants permission. Review approval and execution permissions are still required. Finishing the plan clears the temporary checkpoint.
 
 For a local static button-driven application, the desktop verifier records page height, viewport height, vertical scroll position, bottom control bounds after scrolling down, and the original top controls after scrolling up. It restores the initial position. It also reports the widest observed output and its internal scroll position. Other drivers may need different checks.
@@ -476,7 +481,7 @@ Two eligible read-only outcomes from an isolated project suite can share one rev
 
 ### Recovering missing evidence during planning
 
-When a plan reviewer identifies a missing source file, Deliberator checks the path against the repository inventory. The planner and independent reviewer receive the same additional text. Each pass can fetch up to six files totaling 24,000 bytes. After the ordinary correction, a final repair is available only if the reviewer identifies additional files that can actually be loaded. A remaining disagreement keeps implementation locked.
+When a plan reviewer identifies a missing source file, Deliberator checks the path against the repository inventory. The planner and independent reviewer receive the same additional text. Each pass can fetch up to six files totaling 24,000 bytes. Additional repairs require a new scoped finding or newly loaded evidence and share the same five-draft limit. A remaining disagreement keeps implementation locked.
 
 ### Project checks that survive a fresh session
 

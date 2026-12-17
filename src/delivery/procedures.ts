@@ -30,6 +30,19 @@ export function canCheckOriginals(t: Task) {
   );
 }
 
+export function allowsSetupCalls(p: Procedure, t: Task) {
+  return !(
+    (t.suite && !p.supplement.trim()) ||
+    t.manualBrowser ||
+    t.tools?.some(
+      (k) => k === "inventory" || k === "browser" || k.startsWith("mcp:"),
+    ) ||
+    !t.tools?.some((k) =>
+      ["python", "node", "cmd:node", "cmd:python3"].includes(k),
+    )
+  );
+}
+
 export function validateProcedure(p: Procedure, t: Task) {
   for (const key of ["actors", "setup", "timing", "supplement"] as const) {
     const value = p[key];
@@ -77,14 +90,7 @@ export function validateProcedure(p: Procedure, t: Task) {
       throw Error(field + " applies only to FINAL.");
     if (
       field === "setupCalls" &&
-      ((t.suite && !p.supplement.trim()) ||
-        t.manualBrowser ||
-        t.tools?.some(
-          (k) => k === "inventory" || k === "browser" || k.startsWith("mcp:"),
-        ) ||
-        !t.tools?.some((k) =>
-          ["python", "node", "cmd:node", "cmd:python3"].includes(k),
-        ) ||
+      (!allowsSetupCalls(p, t) ||
         values.some(
           (v) =>
             !/^[a-zA-Z_]\w{0,79}$/.test(v) || !p.setup.split(/\W+/).includes(v),

@@ -9993,3 +9993,245 @@ test("case findings expire on changed setup, body or output and cannot replace a
   x.acceptance!.preserve[0].needsSupplement = true;
   assert.equal(primaryCoverage(x, keys, gaps, r), undefined);
 });
+
+test("planning preflight collects missing rows and broken links and rebuilds a repeated patch without replaying the plan", async (t) => {
+  const { prepare, assignments, ask } = setup(t, 3);
+  let drafts = 0,
+    reviews = 0;
+  const p = await prepare(async (role, c: any, signal) => {
+    if (role === "planner") {
+      drafts++;
+      const invalid = { ...assignments[1], depends: ["UNKNOWN"] };
+      if (drafts === 1)
+        return { tasks: [invalid, assignments[2]], journey: "run" };
+      assert.deepEqual(
+        c.repair.ids,
+        drafts === 2 ? ["R-001", "R-002"] : ["R-002"],
+      );
+      if (drafts === 2) assert.match(c.correction, /Missing R-001/);
+      assert.match(c.correction, /UNKNOWN/);
+      if (drafts === 2) return { tasks: [assignments[0], invalid] };
+      if (drafts === 3) return { tasks: [invalid] };
+      assert.equal(c.rebuild, true);
+      return { tasks: [assignments[1]] };
+    }
+    if (role === "planReview") reviews++;
+    return ask(role, c, signal);
+  });
+  assert.equal(p.reviewIssue, undefined);
+  assert.deepEqual([drafts, reviews], [4, 1]);
+});
+
+test("Luna repairs only invalid examples and Astra rechecks dependencies and FINAL while retaining unrelated evidence", async (t) => {
+  const { prepare, ask } = setup(t, 3);
+  let repairs = 0,
+    reviews = 0;
+  const p = await prepare(async (role, c: any, signal) => {
+    const data = await ask(role, c, signal);
+    if (role === "planExamples") {
+      assert.deepEqual(c.reviewIds, ["R-001"]);
+      assert.match(c.errors["R-001"], /acceptance/);
+      if (++repairs === 1) return { examples: [{ id: "R-001" }] };
+      assert.match(c.strategy, /Reconstruct/);
+      return {
+        examples: [
+          {
+            id: "R-001",
+            change: { action: "Check one", expected: "one" },
+            preserve: [],
+          },
+        ],
+      };
+    }
+    if (role === "planReview") {
+      if (++reviews === 1) data.examples.shift();
+      else {
+        assert.deepEqual(c.reviewIds, ["R-001", "R-002", "FINAL"]);
+        assert.deepEqual(
+          c.priorReview.retained.map((r: any) => r.id),
+          ["R-003"],
+        );
+        assert.equal(
+          c.priorReview.candidates.find((r: any) => r.id === "R-001").change
+            .expected,
+          "one",
+        );
+        data.examples = data.examples.filter((r: any) =>
+          c.reviewIds.includes(r.id),
+        );
+      }
+    }
+    return data;
+  });
+  assert.equal(p.reviewIssue, undefined);
+  assert.deepEqual([repairs, reviews], [2, 2]);
+  assert.equal(
+    p.tasks.find((r) => r.id === "R-001")?.acceptance?.change.expected,
+    "greeting",
+  );
+  assert.equal(
+    p.tasks.find((r) => r.id === "R-003")?.acceptance?.change.action,
+    "run R-003",
+  );
+});
+
+test("a draft repair cannot approve itself or replace unrelated examples", async (t) => {
+  const { prepare, ask } = setup(t, 2);
+  let reviews = 0;
+  const p = await prepare(async (role, c: any, signal) => {
+    const data = await ask(role, c, signal);
+    if (role === "planExamples")
+      return { approved: true, examples: [{ id: "R-001" }] };
+    if (role === "planReview") {
+      if (++reviews === 1) data.examples.pop();
+      else {
+        assert.equal(c.reviewIds, undefined);
+        return {
+          approved: false,
+          reason: "Unresolved gap",
+          correction: "Missing coverage",
+        };
+      }
+    }
+    return data;
+  });
+  assert.ok(p.reviewIssue);
+  assert.equal(p.status, "proposed");
+  assert.deepEqual(p.approved, []);
+});
+
+test("structured approval requires each ID and only original-capable rows can request captures", async () => {
+  const { exampleShape } = await import("./delivery/agents.ts");
+  const { profile } = await import("./routing.ts");
+  const shape: any = exampleShape(["A", "B"], ["B"], ["A", "B", "FINAL"]);
+  const rows = shape.examples.anyOf[0];
+  assert.deepEqual(rows.required, ["A", "B", "FINAL"]);
+  assert.equal(rows.additionalProperties, false);
+  assert.equal(rows.properties.A.$ref, "#/$defs/ordinary");
+  assert.equal(rows.properties.B.$ref, "#/$defs/original");
+  assert.equal(rows.properties.FINAL.$ref, "#/$defs/journey");
+  assert.doesNotMatch(JSON.stringify(shape.$defs.ordinary), /captureOriginal/);
+  assert.match(JSON.stringify(shape.$defs.original), /captureOriginal/);
+  assert.match(profile("planner", '{"repair":{}}').model, /luna/);
+  assert.match(profile("planExamples", "{}").model, /luna/);
+  assert.match(
+    profile("planner", '{"repair":{},"rebuild":true}').model,
+    /astra/,
+  );
+  assert.match(profile("planReview", '{"reviewIds":["FINAL"]}').model, /astra/);
+});
+
+test("setup-only planning repairs cannot rewrite original checks or expected results", async (t) => {
+  const { prepare, ask } = setup(t, 2);
+  let reviews = 0,
+    repairs = 0;
+  const p = await prepare(async (role, c: any, signal) => {
+    if (role === "planExamples") {
+      repairs++;
+      assert.equal(c.helpersOnly, true);
+      assert.equal(c.documents, undefined);
+      assert.deepEqual(c.reviewIds, ["FINAL"]);
+      assert.deepEqual(c.procedures[0].procedure.setupCalls, ["invalid()"]);
+      return {
+        helpers: { FINAL: [] },
+        examples: [{ id: "FINAL", change: { expected: "weakened" } }],
+      };
+    }
+    const data = await ask(role, c, signal);
+    if (role === "planner") data.journeyTools = ["node"];
+    if (role === "planReview") {
+      if (++reviews === 1)
+        data.examples.at(-1).procedure = {
+          ...sampleProcedure,
+          supplement: "",
+          setupCalls: ["invalid()"],
+        };
+      else {
+        assert.deepEqual(c.reviewIds, ["FINAL"]);
+        assert.equal(c.priorReview.retained.length, 2);
+        const row = c.priorReview.candidates[0];
+        assert.deepEqual(row.procedure.setupCalls, []);
+        assert.equal(row.change.expected, "greeting");
+        assert.equal(row.procedure.timing, sampleProcedure.timing);
+        data.examples = [row];
+      }
+    }
+    return data;
+  });
+  assert.equal(p.reviewIssue, undefined);
+  assert.deepEqual([repairs, reviews], [1, 2]);
+});
+
+test("non-script setup names are corrected locally and require independent confirmation", async (t) => {
+  const { prepare, ask } = setup(t, 1);
+  let reviews = 0;
+  const p = await prepare(async (role, c: any, signal) => {
+    if (role === "planExamples")
+      assert.fail("no script can call a helper here");
+    const data = await ask(role, c, signal);
+    if (role === "planner") data.journeyTools = ["cmd:go"];
+    if (role === "planReview") {
+      if (++reviews === 1)
+        data.examples.at(-1).procedure = {
+          ...sampleProcedure,
+          supplement: "",
+          setupCalls: ["invalid()"],
+        };
+      else {
+        assert.deepEqual(c.reviewIds, ["FINAL"]);
+        assert.deepEqual(c.priorReview.originalErrors, [
+          { id: "FINAL", setupCalls: ["invalid()"] },
+        ]);
+        assert.deepEqual(c.priorReview.candidates[0].procedure.setupCalls, []);
+        data.examples = c.priorReview.candidates;
+      }
+    }
+    return data;
+  });
+  assert.equal(p.reviewIssue, undefined);
+  assert.equal(reviews, 2);
+});
+
+test("planning rechecks follow shared features, file consumers, verification dependencies and command suites", async () => {
+  const { affectedChecks } = await import("./delivery/plan-examples.ts");
+  const task = (id: string, fields: object = {}) =>
+    ({
+      id,
+      title: id,
+      reads: [],
+      writes: [],
+      depends: [],
+      ...fields,
+    }) as unknown as import("./delivery/graph.ts").Task;
+  const suite = { check: { script: "shared" } };
+  const tasks = [
+    task("A", { feature: "login" }),
+    task("E", { suite }),
+    task("D", { verifyAfter: ["C"], suite }),
+    task("C", { reads: ["state"] }),
+    task("B", { feature: "login", writes: ["state"] }),
+    task("Independent"),
+    task("FINAL"),
+  ];
+  assert.deepEqual(affectedChecks(tasks, ["A"]).sort(), [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "FINAL",
+  ]);
+  assert.deepEqual(affectedChecks(tasks, ["FINAL"]), ["FINAL"]);
+});
+test("duplicate assignments require a single replacement and unknown owners require a complete draft", async () => {
+  const { assignmentGaps, mergeRepair } =
+    await import("./delivery/plan-repair.ts");
+  const a = { id: "A", title: "A", depends: [], writes: [], reads: [] };
+  const tasks = [a, a];
+  const gaps = assignmentGaps(tasks, ["A"])!;
+  assert.deepEqual(gaps.scope, { ids: ["A"], fields: [] });
+  assert.deepEqual(mergeRepair({ tasks }, gaps.scope!, { tasks: [a] }).tasks, [
+    a,
+  ]);
+  assert.equal(assignmentGaps(tasks, ["B"])!.scope, undefined);
+});

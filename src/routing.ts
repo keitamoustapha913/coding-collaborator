@@ -180,15 +180,24 @@ export function profile(role: string, input: string): Profile {
       return { model: luna, effort: "medium", reason: "Short clarification" };
     return { model: astra, effort: "low", reason: "Interactive discussion" };
   }
+  let data;
+  try {
+    data = JSON.parse(input);
+  } catch {}
+  if (
+    role === "planExamples" ||
+    (role === "planner" && data?.repair && !data.rebuild)
+  )
+    return {
+      model: luna,
+      effort: "high",
+      reason: "Bounded planning correction",
+    };
   if (
     /^(Writing|Repairing) /.test(role) ||
     ["planner", "planReview", "manager", "architect"].includes(role)
   )
     return { model: astra, effort: "medium", reason: "Project-wide decisions" };
-  let data;
-  try {
-    data = JSON.parse(input);
-  } catch {}
   const task = data?.task;
   if (
     role === "reviewer" &&

@@ -73,9 +73,18 @@ export function mergeRepair(plan: any, scope: PlanRepair, patch: any) {
   return {
     ...plan,
     ...patch,
-    tasks: plan.tasks.map(
-      (t: Assignment) => changed.find((x) => x.id === t.id) ?? t,
-    ),
+    tasks: [
+      ...plan.tasks.flatMap((t: Assignment, index: number) => {
+        const replacement = changed.find((x) => x.id === t.id);
+        if (!replacement) return [t];
+        return plan.tasks.findIndex((x: Assignment) => x.id === t.id) === index
+          ? [replacement]
+          : [];
+      }),
+      ...changed.filter(
+        (x) => !plan.tasks.some((t: Assignment) => t.id === x.id),
+      ),
+    ],
   };
 }
 
@@ -155,4 +164,32 @@ export class AuditConflict extends Error {
     );
     this.scope = scope;
   }
+}
+
+// Collect all ownership errors in one pass so a missing row doesn't hide
+// the next broken dependency. Unknown owners need a fresh complete draft.
+export function assignmentGaps(tasks: Assignment[], ids: string[]) {
+  const bad = new Set<string>(),
+    errors: string[] = [];
+  const unknown = tasks.filter((t) => !ids.includes(t.id)).map((t) => t.id);
+  if (unknown.length) errors.push("Unknown assignments " + unknown.join(", "));
+  for (const id of ids) {
+    const rows = tasks.filter((t) => t.id === id);
+    if (rows.length !== 1) {
+      bad.add(id);
+      errors.push((rows.length ? "Duplicate " : "Missing ") + id);
+    }
+    for (const row of rows)
+      for (const ref of [...(row.depends ?? []), ...(row.verifyAfter ?? [])])
+        if (!ids.includes(ref) || ref === id) {
+          bad.add(id);
+          errors.push(id + " references invalid prerequisite " + ref);
+        }
+  }
+  if (errors.length)
+    return {
+      scope: unknown.length ? undefined : { ids: [...bad], fields: [] },
+      reason:
+        "Task IDs must cover the exact requirement set. " + errors.join(". "),
+    };
 }

@@ -37,7 +37,7 @@ export function exampleKeys(a?: Acceptance) {
     : [];
 }
 
-export function attachExamples(
+export function attachRows(
   tasks: Task[],
   examples: Acceptance[],
   existing: string[],
@@ -128,6 +128,14 @@ export function attachExamples(
         t.acceptance.blueprint = { action, expected };
     }
   }
+}
+export function attachExamples(
+  tasks: Task[],
+  examples: Acceptance[],
+  existing: string[],
+  outcomes: Project["items"] = [],
+) {
+  attachRows(tasks, examples, existing, outcomes);
   for (const t of tasks) {
     const procedure = t.acceptance?.procedure;
     if (!procedure?.repeatFrom) continue;

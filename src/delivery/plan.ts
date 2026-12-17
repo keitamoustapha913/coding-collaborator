@@ -1,3 +1,4 @@
+import { repairExamples } from "./plan-examples.ts";
 import { featureReportLines } from "./features.ts";
 import { retryGeneration } from "../retry-generation.ts";
 import { canCheckOriginals, selectReplays } from "./procedures.ts";
@@ -17,6 +18,7 @@ import {
   verificationPlan,
 } from "./verification-plan.ts";
 import {
+  assignmentGaps,
   auditAssignments,
   AuditConflict,
   mergeRepair,
@@ -762,9 +764,12 @@ export async function plan(
       ? prior?.rejectedProposal
       : undefined;
   let lastAudit: string | undefined;
-  // One normal correction plus one bounded attempt for new facts or a
-  // changed finding with named owners. Never loop on an unchanged rejection.
-  for (let i = 0; i < 3; i++) {
+  let rebuild = false;
+  const failures = new Map<string, number>();
+  // Share one hard ceiling between local and semantic corrections. A bad
+  // draft shouldn't consume the first independent review correction.
+  let rejections = 0;
+  for (let i = 0; i < 5; i++) {
     notify("Planner · mapping outcomes and dependencies");
     let proposal: any = previousProposal;
     const patch =
@@ -776,15 +781,24 @@ export async function plan(
     const draft = await progress.call(
       "planner",
       patch
-        ? { ...context, correction, repair: patch }
+        ? {
+            ...context,
+            prior: undefined,
+            correction,
+            repair: patch,
+            ...(rebuild ? { rebuild: true } : {}),
+          }
         : { ...context, correction, previousProposal },
       signal,
     );
     let checkingDraft = true;
+    let gaps: ReturnType<typeof assignmentGaps>;
     try {
       proposal =
         patch && scope ? mergeRepair(previousProposal, scope, draft) : draft;
       previousProposal = proposal;
+      gaps = assignmentGaps(proposal.tasks, ids);
+      if (gaps) throw Error(gaps.reason);
       validate(s.project, proposal.tasks, ids);
       for (const a of proposal.tasks)
         if (a.tools?.includes("inventory")) required(a.permissions);
@@ -999,7 +1013,35 @@ export async function plan(
       });
       const reviewKey = hash(JSON.stringify(reviewInput()));
       priorReview = progress.feedback(reviewKey) ?? priorReview;
-      const reviewPlan = () => ask("planReview", reviewInput(), signal);
+      let focused: Awaited<ReturnType<typeof repairExamples>>;
+      const reviewPlan = async () => {
+        if (!focused) return ask("planReview", reviewInput(), signal);
+        const { reviewIds, retained, candidates } = focused;
+        const result = await ask(
+          "planReview",
+          {
+            ...reviewInput(),
+            reviewIds,
+            priorReview: {
+              ...priorReview,
+              examples: undefined,
+              retained,
+              candidates,
+              originalErrors: focused.originalErrors,
+            },
+          },
+          signal,
+        );
+        if (result.approved !== true) return result;
+        const rows = result.examples;
+        if (
+          !Array.isArray(rows) ||
+          rows.length !== reviewIds.length ||
+          !reviewIds.every((id) => rows.some((r) => r.id === id))
+        )
+          return { ...result, examples: [] };
+        return { ...result, examples: [...retained, ...rows] };
+      };
       const reviewWithRetry = () =>
         retryGeneration(signal, reviewPlan, () =>
           notify(
@@ -1039,7 +1081,12 @@ export async function plan(
       let exampleIssue: string | undefined;
       for (let attempt = 0; review.approved === true; attempt++) {
         try {
-          attachExamples(tasks, review.examples, existingWrites, items);
+          attachExamples(
+            tasks,
+            structuredClone(review.examples),
+            existingWrites,
+            items,
+          );
           for (const t of tasks) delete t.replacements;
           applyCases(tasks, regressions, review.superseded);
           linkFinalCases(tasks);
@@ -1057,7 +1104,7 @@ export async function plan(
         } catch (error) {
           signal.throwIfAborted();
           const reason = error instanceof Error ? error.message : String(error);
-          if (attempt) {
+          if (attempt >= 2 || (attempt && !focused)) {
             exampleIssue = reason;
             break;
           }
@@ -1066,8 +1113,23 @@ export async function plan(
             correction: reason,
             examples: review.examples,
           };
-          notify("Reviewer · correcting incomplete acceptance examples");
           progress.correct(reviewKey, priorReview);
+          focused = attempt
+            ? undefined
+            : await repairExamples(
+                ask,
+                signal,
+                reviewInput(),
+                tasks,
+                review.examples,
+                items,
+                notify,
+              );
+          notify(
+            focused
+              ? "Reviewer · checking corrections, dependencies and final journey"
+              : "Reviewer · correcting incomplete acceptance examples",
+          );
           review = await reviewWithRetry();
         }
       }
@@ -1102,7 +1164,7 @@ export async function plan(
             review.reason?.trim() ||
             "The reviewer could not confirm the plan.");
       const added =
-        issue && !exampleIssue && i < 2
+        issue && !exampleIssue && i < 4 && rejections < 2
           ? recoverSources(s.project, inventory, sources, review)
           : [];
       if (added.length) progress.remember(planningFiles());
@@ -1110,7 +1172,7 @@ export async function plan(
         repairScope(review, ids) ??
         (issue ? libraryScope(missingLibraries(tasks), issue) : undefined);
       const changedFinding =
-        i === 1 &&
+        i < 4 &&
         nextScope &&
         priorReview &&
         issue !== priorReview.correction &&
@@ -1118,8 +1180,11 @@ export async function plan(
       if (
         issue &&
         !exampleIssue &&
-        (i === 0 || added.length || changedFinding)
+        i < 4 &&
+        (rejections === 0 || added.length || changedFinding)
       ) {
+        rejections++;
+        rebuild = false;
         correction = issue;
         if (added.length) {
           context.repository = repo.focus(sources.map((x) => x.path));
@@ -1196,17 +1261,32 @@ export async function plan(
       if (signal.aborted || !checkingDraft) throw e;
       correction = e instanceof Error ? e.message : String(e);
       const targetedAudit =
-        e instanceof AuditConflict && i < 2 && correction !== lastAudit;
+        e instanceof AuditConflict && i < 4 && correction !== lastAudit;
       if (targetedAudit) {
         scope = e.scope;
         lastAudit = correction;
-      } else if (i === 0 && !scope) {
+      } else if (!(e instanceof AuditConflict)) {
         const affected = ids.filter((id) =>
           correction.split(/[^A-Za-z0-9-]+/).includes(id),
         );
         if (affected.length) scope = { ids: affected, fields: [] };
       }
-      if (i >= 1 && !targetedAudit) {
+      if (gaps) scope = gaps.scope;
+      const count = (failures.get(correction) ?? 0) + 1;
+      failures.set(correction, count);
+      rebuild = count === 2;
+      const structural =
+        !(e instanceof AuditConflict) &&
+        (!!scope || !!gaps) &&
+        count <= 2 &&
+        i < 4;
+      if (rebuild && structural && !scope)
+        correction +=
+          " Reconstruct the task list from the approved requirement IDs, omitting unknown assignments.";
+      else if (rebuild && structural)
+        correction +=
+          " Rebuild only the flagged sections from approved requirements and valid graph IDs. Discard the failed draft for these sections instead of repeating its patch.";
+      if (i >= 1 && !targetedAudit && !structural) {
         const held: Project = {
           session: id,
           planningFiles: planningFiles(),

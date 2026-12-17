@@ -1,0 +1,100 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "emptyText",
+    "initialRowCount",
+    "requestId",
+    "title",
+    "status",
+    "rowCount"
+  ],
+  "R-001.preserve2": [
+    "responseStatus",
+    "responseDetail",
+    "alertText",
+    "emptyText"
+  ],
+  "R-002.preserve1": [
+    "emptyText",
+    "atlasId",
+    "birchId",
+    "historyIds",
+    "historyTitles",
+    "historyStatuses",
+    "benHistoryIds",
+    "benEmptyText"
+  ],
+  "R-003.preserve1": [
+    "heading",
+    "atlasId",
+    "birchId",
+    "queueIds",
+    "queueTitles",
+    "queueMembers",
+    "approvalControls",
+    "approvalStatus",
+    "remainingIds",
+    "remainingTitles"
+  ],
+  "R-003.preserve2": [
+    "heading",
+    "waitingText",
+    "failureStatus",
+    "failureDetail",
+    "alertText",
+    "memberStatus",
+    "memberDetail"
+  ],
+  "R-004.preserve2": [
+    "heading",
+    "waitingRowCount",
+    "emptyRowCount",
+    "emptyText",
+    "failureStatus",
+    "failureDetail",
+    "alertText"
+  ],
+  "R-007.preserve2": [
+    "bookId",
+    "requestId",
+    "approvalId",
+    "approvalStatus",
+    "historyId",
+    "historyStatus",
+    "cancelCount",
+    "benCatalogueText",
+    "benRequestCount",
+    "competingStatus",
+    "competingDetail",
+    "finalHistoryId",
+    "finalHistoryStatus",
+    "queueRows"
+  ],
+  "R-008.preserve1": [
+    "loginStatuses",
+    "identityNames",
+    "identityRoles",
+    "memberNavigation",
+    "librarianNavigation",
+    "adaHistoryIds",
+    "livQueueIds",
+    "benHistoryIds",
+    "logoutStatuses",
+    "logoutBodies",
+    "signedOutHeadings",
+    "signedOutMeStatuses",
+    "signedOutProtectedStatuses"
+  ],
+  "R-008.preserve2": [
+    "fieldLabels",
+    "fieldDimensions",
+    "buttonDimensions",
+    "failedStatus",
+    "failedDetail",
+    "alertText",
+    "signedOutStatus",
+    "recoveryStatus",
+    "recoveryRole",
+    "recoveryHeading"
+  ]
+}

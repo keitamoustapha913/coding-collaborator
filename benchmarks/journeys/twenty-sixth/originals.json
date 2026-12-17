@@ -1,0 +1,185 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "initialRowCount": 0,
+    "requestId": 1,
+    "title": "Atlas",
+    "status": "pending",
+    "rowCount": 1
+  },
+  "R-001.preserve2": {
+    "responseStatus": 503,
+    "responseDetail": "History temporarily unavailable",
+    "alertText": "History temporarily unavailable",
+    "emptyText": "No requests yet"
+  },
+  "R-002.preserve1": {
+    "emptyText": "No requests yet",
+    "atlasId": 1,
+    "birchId": 2,
+    "historyIds": [
+      2,
+      1
+    ],
+    "historyTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "historyStatuses": [
+      "pending",
+      "pending"
+    ],
+    "benHistoryIds": [],
+    "benEmptyText": "No requests yet"
+  },
+  "R-003.preserve1": {
+    "heading": "Pending requests",
+    "atlasId": 1,
+    "birchId": 2,
+    "queueIds": [
+      1,
+      2
+    ],
+    "queueTitles": [
+      "Atlas",
+      "Birch"
+    ],
+    "queueMembers": [
+      "Ada",
+      "Ben"
+    ],
+    "approvalControls": 2,
+    "approvalStatus": "approved",
+    "remainingIds": [
+      2
+    ],
+    "remainingTitles": [
+      "Birch"
+    ]
+  },
+  "R-003.preserve2": {
+    "heading": "Pending requests",
+    "waitingText": "Queue empty",
+    "failureStatus": 503,
+    "failureDetail": "Queue temporarily unavailable",
+    "alertText": "Queue temporarily unavailable",
+    "memberStatus": 403,
+    "memberDetail": "Librarians only"
+  },
+  "R-004.preserve2": {
+    "heading": "Catalogue",
+    "waitingRowCount": 0,
+    "emptyRowCount": 0,
+    "emptyText": "Catalogue",
+    "failureStatus": 503,
+    "failureDetail": "Catalogue temporarily unavailable",
+    "alertText": "Catalogue temporarily unavailable"
+  },
+  "R-007.preserve2": {
+    "bookId": 1,
+    "requestId": 1,
+    "approvalId": 1,
+    "approvalStatus": "approved",
+    "historyId": 1,
+    "historyStatus": "approved",
+    "cancelCount": 0,
+    "benCatalogueText": "Atlas\nM. Turner\nReserved",
+    "benRequestCount": 0,
+    "competingStatus": 409,
+    "competingDetail": "Book already reserved",
+    "finalHistoryId": 1,
+    "finalHistoryStatus": "approved",
+    "queueRows": 0
+  },
+  "R-008.preserve1": {
+    "loginStatuses": [
+      200,
+      200,
+      200
+    ],
+    "identityNames": [
+      "Ada",
+      "Liv",
+      "Ben"
+    ],
+    "identityRoles": [
+      "member",
+      "librarian",
+      "member"
+    ],
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "librarianNavigation": [
+      "Sign out"
+    ],
+    "adaHistoryIds": [
+      1
+    ],
+    "livQueueIds": [
+      1
+    ],
+    "benHistoryIds": [],
+    "logoutStatuses": [
+      200,
+      200,
+      200
+    ],
+    "logoutBodies": [
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      }
+    ],
+    "signedOutHeadings": [
+      "Member and librarian sign in",
+      "Member and librarian sign in",
+      "Member and librarian sign in"
+    ],
+    "signedOutMeStatuses": [
+      401,
+      401,
+      401
+    ],
+    "signedOutProtectedStatuses": [
+      401,
+      401,
+      401
+    ]
+  },
+  "R-008.preserve2": {
+    "fieldLabels": [
+      "Name",
+      "Password"
+    ],
+    "fieldDimensions": [
+      {
+        "width": 247,
+        "height": 43
+      },
+      {
+        "width": 247,
+        "height": 43
+      }
+    ],
+    "buttonDimensions": {
+      "width": 83.40625,
+      "height": 43
+    },
+    "failedStatus": 401,
+    "failedDetail": "Sign-in failed",
+    "alertText": "Sign-in failed",
+    "signedOutStatus": 401,
+    "recoveryStatus": 200,
+    "recoveryRole": "member",
+    "recoveryHeading": "Catalogue"
+  }
+}

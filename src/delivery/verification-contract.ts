@@ -39,6 +39,20 @@ function commandCount(c?: Check) {
   return Array.isArray(commands) ? commands.length : 1;
 }
 
+export function requiresSupplement(a: Acceptance | undefined, key: string) {
+  if (key === "change") return !!a?.change.needsSupplement;
+  if (key === "blueprint") return !!a?.blueprint?.needsSupplement;
+  const row = /^(preserve|edge|regression)([1-9]\d*)$/.exec(key);
+  if (!row) return false;
+  const examples =
+    row[1] === "preserve"
+      ? a?.preserve
+      : row[1] === "edge"
+        ? a?.edgeCases
+        : a?.regressions;
+  return !!examples?.[Number(row[2]) - 1]?.needsSupplement;
+}
+
 export function missingBindings(
   keys: string[],
   check: Check,
@@ -54,19 +68,11 @@ export function missingBindings(
     const value = map?.[key];
     if (typeof value !== "string" || !value.trim() || value.length > 200)
       return true;
-    const planned =
-      key === "change"
-        ? acceptance?.change
-        : key.startsWith("preserve")
-          ? acceptance?.preserve[Number(key.slice(8)) - 1]
-          : key.startsWith("edge")
-            ? acceptance?.edgeCases?.[Number(key.slice(4)) - 1]
-            : undefined;
     const pos = /^(primary|command):([1-9]\d*)$/.exec(value);
     if (pos)
       return pos[1] === "primary"
         ? key === "supplement" ||
-            !!planned?.needsSupplement ||
+            requiresSupplement(acceptance, key) ||
             Number(pos[2]) > commandCount(primary)
         : Number(pos[2]) > commandCount(check);
     if (value.startsWith("case:"))

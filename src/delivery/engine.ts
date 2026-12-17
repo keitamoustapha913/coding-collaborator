@@ -1336,7 +1336,12 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               : ((t.check?.runtime !== "codex" ? t.check : undefined) ??
                 (await call("verifier", {
                   procedureHints:
-                    t.origin === "integration" || t.verificationIssue
+                    t.origin === "integration" ||
+                    t.verificationIssue ||
+                    (t.feature &&
+                      !t.suite &&
+                      !t.depends.length &&
+                      !p.baseline?.[t.id]?.exampleScript)
                       ? procedureHints(root, p, t)
                       : undefined,
                   setupExample:

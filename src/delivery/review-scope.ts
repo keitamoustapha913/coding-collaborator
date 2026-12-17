@@ -1,3 +1,4 @@
+import { requiresSupplement } from "./verification-contract.ts";
 import { commandProof } from "./review-sharing.ts";
 import { evidenceTask, specialistReview } from "../routing.ts";
 import { hash } from "./workspace.ts";
@@ -82,17 +83,81 @@ export function sourceKey(
 ) {
   if (
     t.origin !== "planned" ||
-    !t.supplement ||
-    !t.suite?.isolated ||
-    !localSuite(t) ||
     t.escalations ||
     t.extraChecks?.length ||
-    t.check?.script !== t.suite.check.script ||
     t.snapshot !== snapshot ||
     !t.observation?.ok ||
     t.observation.exit !== 0 ||
     (t.observation.reuse && (!root || !currentReuse(root, t))) ||
     sensitiveScope(t, task)
+  )
+    return;
+  if (!t.suite) {
+    // A standalone program has no independent primary result to carry.
+    // Bind only the source review. Reassess the entire changed check.
+    if (
+      !t.check ||
+      !["node", "python"].includes(t.check.runtime) ||
+      t.supplement ||
+      t.manualBrowser ||
+      t.services?.length ||
+      t.runnerSettings?.length ||
+      t.permissions?.some(
+        (k) => k !== "workspace-write" || !t.approvedPermissions?.includes(k),
+      ) ||
+      t.tools?.some(
+        (k) => k === "browser" || k.startsWith("mcp:") || k.startsWith("env:"),
+      ) ||
+      !t.readiness?.access?.authorized ||
+      t.readiness.access.pending?.length ||
+      t.readiness.access.missing.length ||
+      t.readiness.missing.length ||
+      t.observation.reuse ||
+      !t.observation.output.trim()
+    )
+      return;
+    return hash(
+      JSON.stringify([
+        "standalone",
+        p.contract,
+        t.id,
+        t.revision,
+        snapshot,
+        t.title,
+        t.instructions,
+        t.action,
+        t.expected,
+        t.acceptance,
+        t.depends,
+        t.verifyAfter,
+        t.reads,
+        t.writes,
+        t.imported,
+        t.clarification,
+        t.tools,
+        t.permissions,
+        t.approvedPermissions,
+        t.readiness,
+        t.changes,
+        t.patches,
+        p.notes,
+        p.items,
+        p.baseline?.[t.id],
+        task.preEdit,
+        task.outcome,
+        task.notes,
+        task.knowledge,
+        task.linkedEvidence,
+        t.check.runtime,
+        t.check.permissions,
+      ]),
+    );
+  }
+  if (
+    !t.supplement ||
+    !t.suite.isolated ||
+    !localSuite(t) ||
+    t.check?.script !== t.suite.check.script
   )
     return;
   const stamp = repairStamp(p, t, {
@@ -106,6 +171,8 @@ export function sourceKey(
       JSON.stringify([
         stamp,
         t.revision,
+        t.verifyAfter,
+        t.imported,
         snapshot,
         t.readiness,
         t.check,
@@ -169,7 +236,13 @@ export function focusedSources(
     !previous ||
     previous.sourceReviewKey !== key ||
     previous.id !== t.id ||
-    JSON.stringify(previous.check) !== JSON.stringify(t.check) ||
+    (t.suite
+      ? JSON.stringify(previous.check) !== JSON.stringify(t.check)
+      : !t.check ||
+        previous.check.runtime !== t.check.runtime ||
+        previous.check.script === t.check.script ||
+        !!previous.supplement ||
+        !!t.supplement) ||
     !previous.review ||
     !previous.diagnosis ||
     !previous.coverageGap ||
@@ -178,10 +251,11 @@ export function focusedSources(
     previous.snapshot !== t.snapshot ||
     !previous.observation.ok ||
     previous.observation.exit !== 0 ||
-    !previous.supplement ||
-    !t.supplement ||
-    previous.supplement.runtime !== t.supplement.runtime ||
-    previous.supplement.script === t.supplement.script ||
+    (t.suite &&
+      (!previous.supplement ||
+        !t.supplement ||
+        previous.supplement.runtime !== t.supplement.runtime ||
+        previous.supplement.script === t.supplement.script)) ||
     t.verificationIssue !== "evidence"
   )
     return;
@@ -194,15 +268,35 @@ export function focusedSources(
   const omitted = sources.filter((x) => !keep.includes(x));
   const primary = primaryOutput(t.observation?.output);
   let confirmed: Record<string, string> | undefined;
-  if (primary && primary === primaryOutput(previous.observation.output)) {
-    confirmed = previous.primaryCoverage;
+  if (
+    t.suite &&
+    previous.supplement &&
+    t.supplement &&
+    primary &&
+    primary === primaryOutput(previous.observation.output)
+  ) {
+    for (const [key, value] of Object.entries(previous.primaryCoverage ?? {})) {
+      const old = previous.supplement.bindings?.[key];
+      if (
+        old !== t.supplement.bindings?.[key] ||
+        (old &&
+          previous.missingChecks.some(
+            (m) => t.supplement?.bindings?.[m.key] === old,
+          ))
+      )
+        continue;
+      confirmed = { ...confirmed, [key]: value };
+    }
     for (const [key, value] of Object.entries(
       previous.isolatedCoverage ?? {},
     )) {
       const location: string | undefined = previous.supplement.bindings?.[key];
       if (
         !location?.startsWith("case:") ||
-        t.supplement.bindings?.[key] !== location
+        t.supplement.bindings?.[key] !== location ||
+        previous.missingChecks.some(
+          (m) => t.supplement?.bindings?.[m.key] === location,
+        )
       )
         continue;
       const id = location.slice(5),
@@ -259,11 +353,18 @@ export function primaryCoverage(
     if (
       i < 0 ||
       missing.some((m) => m.key === key) ||
-      (t.supplement?.bindings &&
-        !t.supplement.bindings[key]?.startsWith("primary:")) ||
-      (key.startsWith("preserve") &&
-        t.acceptance?.preserve[Number(key.slice(8)) - 1]?.needsSupplement) ||
-      !/^preserve\d+$|^sharedCheck$/.test(key) ||
+      requiresSupplement(t.acceptance, key) ||
+      (t.supplement?.bindings
+        ? !/^primary:[1-9]\d*$/.test(t.supplement.bindings[key] ?? "")
+        : !/^(preserve\d+|sharedCheck)$/.test(key)) ||
+      !/^(preserve\d+|sharedCheck|change|edge\d+|blueprint|regression\d+)$/.test(
+        key,
+      ) ||
+      (!!t.supplement?.bindings?.[key] &&
+        missing.some(
+          (m) =>
+            t.supplement?.bindings?.[m.key] === t.supplement?.bindings?.[key],
+        )) ||
       typeof value !== "string" ||
       !value.trim() ||
       value.length > 480

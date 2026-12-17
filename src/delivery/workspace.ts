@@ -254,6 +254,21 @@ export function importCandidates(from: string, body: string) {
     }
   }
   if (from.endsWith(".py")) {
+    // Relative sibling modules can be listed together, including aliases.
+    for (const [, list] of body.matchAll(
+      /^[ \t]*from[ \t]+\.[ \t]+import[ \t]+(\([^)]{1,4096}\)|[^#\n]+)/gm,
+    )) {
+      for (const item of list
+        .replace(/#[^\n]*/g, "")
+        .replace(/[()]/g, "")
+        .split(",")) {
+        const name = item.trim().match(/^(\w+)(?:\s+as\s+\w+)?$/)?.[1];
+        if (name) {
+          const base = join(dirname(from), name);
+          groups.push([base + ".py", join(base, "__init__.py")]);
+        }
+      }
+    }
     for (const [, name] of body.matchAll(/^\s*(?:from|import)\s+([\w.]+)/gm)) {
       if (name.startsWith("..")) continue;
       const path = name.replace(/^\./, "").replaceAll(".", "/");

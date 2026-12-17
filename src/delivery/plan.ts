@@ -863,6 +863,24 @@ export async function plan(
       sharePreservation(tasks);
       validateAssignments(tasks);
       bindVerification(tasks);
+      // A disposable copy needs the modules imported by its entry points.
+      // Stay within the proposed paths and show additions to the reviewer.
+      const allowed = new Set(tasks.flatMap((t) => [...t.reads, ...t.writes]));
+      const linked = new Map<string, string[]>();
+      for (const t of tasks) {
+        if (
+          t.origin !== "planned" ||
+          t.suite ||
+          t.permissions?.length !== 1 ||
+          t.permissions[0] !== "workspace-write" ||
+          !t.tools?.some((k) => k === "node" || k === "python")
+        )
+          continue;
+        const inputs = repo.linkedInputs([...t.reads, ...t.writes], allowed);
+        if (!inputs.length) continue;
+        linked.set(t.id, inputs);
+        t.reads = [...t.reads, ...inputs];
+      }
       const inspectTask = async (t: Task) => {
         t.readiness = await manager.inspect(t.tools!, {
           previewEntry: t.previewEntry,
@@ -1004,6 +1022,7 @@ export async function plan(
           const { id, tools, readiness, permissions, verifyAfter, suite } =
             task;
           return {
+            linkedInputs: linked.get(id),
             canCheckOriginals: canCheckOriginals(task),
             sharedAfter: suite?.sharedAfter,
             verifyAfter,

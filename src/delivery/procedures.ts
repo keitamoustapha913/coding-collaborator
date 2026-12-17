@@ -316,6 +316,53 @@ function featurePeer(t: Task, x: Task) {
     watched(x).every((path) => watched(t).includes(path))
   );
 }
+// Share setup conventions only. Each verifier must issue its own checks
+// against the current files, with independent data, output and review.
+function localPeer(t: Task, x: Task) {
+  return (
+    t !== x &&
+    t.origin === "planned" &&
+    x.origin === "planned" &&
+    !!t.feature &&
+    t.feature === x.feature &&
+    !t.suite &&
+    !x.suite &&
+    [t, x].every(
+      (a) =>
+        !a.manualBrowser &&
+        !a.escalations &&
+        !a.finding &&
+        !a.failures &&
+        !a.services?.length &&
+        !a.runnerSettings?.length &&
+        !a.specialistReview &&
+        !a.clarification &&
+        !a.extraChecks?.length &&
+        a.readiness?.access?.authorized &&
+        !a.readiness.missing.length &&
+        !a.readiness.access.missing.length &&
+        !a.readiness.access.pending?.length &&
+        a.permissions?.every((k) => k === "workspace-write") !== false &&
+        a.permissions?.every((k) => a.approvedPermissions?.includes(k)) !==
+          false &&
+        a.tools?.every(
+          (k) =>
+            k === "python" ||
+            k === "node" ||
+            k.startsWith("py:") ||
+            k.startsWith("package:") ||
+            k.startsWith("pyroot:"),
+        ),
+    ) &&
+    runnerKey(t) === runnerKey(x) &&
+    watched(x).length > 0 &&
+    watched(x).every((path) => watched(t).includes(path)) &&
+    !!t.acceptance?.procedure?.setup &&
+    t.acceptance.procedure.setup === x.acceptance?.procedure?.setup &&
+    JSON.stringify(t.acceptance.procedure.setupCalls) ===
+      JSON.stringify(x.acceptance?.procedure?.setupCalls)
+  );
+}
 export function featureProcedure(root: string, p: Project, t: Task) {
   const access = t.readiness?.access;
   if (
@@ -383,9 +430,10 @@ export function procedureHints(
   const services = p.tasks.flatMap((x) => x.services ?? []);
   const seen = new Set<string>();
   for (const x of p.tasks) {
+    const peer = localPeer(t, x);
     if (
       omit.includes(x.id) ||
-      (!t.depends.includes(x.id) && !featurePeer(t, x)) ||
+      (!t.depends.includes(x.id) && !featurePeer(t, x) && !peer) ||
       x.stage !== "done" ||
       !x.verdict ||
       !x.snapshot ||
@@ -406,6 +454,8 @@ export function procedureHints(
     )
       continue;
     const c = e.supplement ?? e.check;
+    if (peer && (e.supplement || JSON.stringify(x.check) !== JSON.stringify(c)))
+      continue;
     if (!["python", "node"].includes(c.runtime) || seen.has(c.script)) continue;
     const script = redact(c.script, services);
     const compatible =
@@ -436,7 +486,7 @@ export function procedureHints(
       prelude.length >= 300 &&
       prelude.length <= limit &&
       prelude.length < script.length;
-    if (!t.depends.includes(x.id) && !reusable) continue;
+    if (!t.depends.includes(x.id) && !reusable && !peer) continue;
     seen.add(c.script);
     const sample = reusable
       ? prelude

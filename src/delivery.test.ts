@@ -7583,51 +7583,63 @@ test("a local checked review goes to Luna and uncertainty restores full Astra re
   assert.deepEqual(models, ["gpt-6-luna", "gpt-6.3-astra", "gpt-6.3-astra"]);
 });
 
-test("specialist sees corrected supplemental evidence without resending reviewed files and can restore all sources", async (t) => {
-  const { s, p, x, opts, ask } = await localReviewFixture(t);
-  x.specialistReview = true;
-  const sizes: number[] = [];
-  let writes = 0;
-  await run(s, p, {
-    ...opts,
-    ask: async (role, c: any, signal) => {
-      if (role === "verifier" && c.task.id === x.id) {
-        if (!writes++)
-          return { runtime: "node", script: "console.log('first')" };
-        return { edits: [{ before: "'first'", after: "'second'" }] };
+for (const kind of ["supplemental", "standalone"])
+  test(
+    "specialist sees corrected " +
+      kind +
+      " evidence without resending reviewed files and can restore all sources",
+    async (t) => {
+      const { s, p, x, opts, ask } = await localReviewFixture(t);
+      if (kind === "standalone") {
+        delete x.suite;
+        x.tools = ["node"];
       }
-      if (role === "reviewer" && c.task.id === x.id) {
-        sizes.push(c.sources.length);
-        if (sizes.length === 1)
-          return {
-            approved: false,
-            sourceComplete: true,
-            reason: "Missing additional reading",
-            failure: "evidence",
-            correction: "Add another observation",
-            missingChecks: [
-              { key: "change", observe: "Show the second value" },
-            ],
-          };
-        if (sizes.length === 2) {
-          assert.deepEqual(c.priorSourceReview.unchanged, ["fixture.js"]);
-          assert.match(c.observation.output, /second/);
-          return {
-            approved: false,
-            uncertain: true,
-            reason: "Show the full file",
-            failure: "unclear",
-          };
-        }
-        assert.equal(c.priorSourceReview, undefined);
-      }
-      return ask(role, c, signal);
+      x.specialistReview = true;
+      const sizes: number[] = [];
+      let writes = 0;
+      await run(s, p, {
+        ...opts,
+        ask: async (role, c: any, signal) => {
+          if (role === "verifier" && c.task.id === x.id) {
+            if (!writes++)
+              return { runtime: "node", script: "console.log('first')" };
+            if (kind === "standalone" && !c.repairTemplate)
+              return { runtime: "node", script: "console.log('second')" };
+            return { edits: [{ before: "'first'", after: "'second'" }] };
+          }
+          if (role === "reviewer" && c.task.id === x.id) {
+            sizes.push(c.sources.length);
+            if (sizes.length === 1)
+              return {
+                approved: false,
+                sourceComplete: true,
+                reason: "Missing additional reading",
+                failure: "evidence",
+                correction: "Add another observation",
+                missingChecks: [
+                  { key: "change", observe: "Show the second value" },
+                ],
+              };
+            if (sizes.length === 2) {
+              assert.deepEqual(c.priorSourceReview.unchanged, ["fixture.js"]);
+              assert.match(c.observation.output, /second/);
+              return {
+                approved: false,
+                uncertain: true,
+                reason: "Show the full file",
+                failure: "unclear",
+              };
+            }
+            assert.equal(c.priorSourceReview, undefined);
+          }
+          return ask(role, c, signal);
+        },
+      });
+      assert.equal(p.status, "complete", x.finding);
+      assert.deepEqual(sizes, [1, 0, 1]);
+      assert.equal(writes, 2);
     },
-  });
-  assert.equal(p.status, "complete", x.finding);
-  assert.deepEqual(sizes, [1, 0, 1]);
-  assert.equal(writes, 2);
-});
+  );
 
 test("approved setup can be referenced without copying a previous case or result, and stale references fail", async (t) => {
   const { s, p, x, opts, ask, root } = await localReviewFixture(t);
@@ -10445,4 +10457,311 @@ test("replay repair falls back to full review when checkpoints cannot fit", asyn
   assert.match(p.reviewIssue!, /Narrow repeatCases/);
   assert.equal(p.status, "proposed");
   assert.deepEqual(p.approved, []);
+});
+
+test("one planning patch fixes every consumer of a non-writing verification producer", async (t) => {
+  const { prepare, assignments, ask } = setup(t, 4);
+  let drafts = 0,
+    reviews = 0;
+  const p = await prepare(async (role, c: any, signal) => {
+    if (role === "planner") {
+      if (++drafts === 1)
+        return {
+          tasks: assignments.map((a, i) =>
+            i === 3
+              ? { ...a, writes: [], reads: ["R-001.js"] }
+              : { ...a, verifyAfter: ["R-004"] },
+          ),
+          journey: "run",
+        };
+      assert.deepEqual(
+        c.repair.ids,
+        assignments.slice(0, 3).map((a) => a.id),
+      );
+      assert.match(c.correction, /R-004/);
+      return { tasks: assignments.slice(0, 3) };
+    }
+    if (role === "planReview") reviews++;
+    return ask(role, c, signal);
+  });
+  assert.equal(p.reviewIssue, undefined);
+  assert.deepEqual([drafts, reviews], [2, 1]);
+});
+
+test("disposable Python originals follow planned sibling imports, repair setup and hold only affected writes", async (t) => {
+  const { root, prepare, assignments, opts, ask } = setup(t, 3);
+  mkdirSync(join(root, "pkg"));
+  writeFileSync(
+    join(root, "pkg/main.py"),
+    "from . import (first,\n second as other)\nvalue = first.x + other.x\n",
+  );
+  for (const name of ["first", "second", "outside"])
+    writeFileSync(join(root, "pkg/" + name + ".py"), "x=21\n");
+  Object.assign(assignments[0], {
+    writes: ["pkg/main.py"],
+    tools: ["python"],
+    permissions: ["workspace-write"],
+  });
+  Object.assign(assignments[1], {
+    depends: [],
+    writes: ["pkg/first.py"],
+    reads: ["pkg/second.py"],
+  });
+  const p = await prepare(async (role, c: any, signal) => {
+    const data = await ask(role, c, signal);
+    if (role === "planReview") {
+      assert.deepEqual(c.verificationPlan[0].linkedInputs, [
+        "pkg/first.py",
+        "pkg/second.py",
+      ]);
+      data.examples[0].preserve[0].before = {
+        action: "print value",
+        expected: "42",
+      };
+    }
+    return data;
+  });
+  assert.equal(p.reviewIssue, undefined);
+  const [a, b, d] = p.tasks;
+  p.mode = "autonomous";
+  p.status = "running";
+  a.approvedPermissions = ["workspace-write"];
+  const { captureBaselines } = await import("./delivery/baseline.ts");
+  const { baselineGate } = await import("./delivery/original-checks.ts");
+  const record = p.baseline![a.id];
+  assert.ok(!record.files.includes("pkg/outside.py"));
+  let attempts = 0;
+  const agent: Agent = async (_, c: any) => {
+    if (c.task.id !== a.id)
+      return { runtime: "node", script: "console.log(42)" };
+    attempts++;
+    if (attempts === 2) {
+      assert.match(c.correction, /ModuleNotFoundError/);
+      assert.equal(c.failedBaseline, "import absent_module");
+    }
+    return {
+      runtime: "python",
+      script: [
+        "import absent_module",
+        "assert False",
+        "from pkg.main import value\nprint(value)",
+      ][attempts - 1],
+    };
+  };
+  const capture = () =>
+    captureBaselines(root, p, agent, opts.signal, noop, noop);
+  await capture();
+  assert.equal(attempts, 2, record.evidence);
+  assert.deepEqual(baselineGate(p)(b), [a.id]);
+  assert.deepEqual(baselineGate(p)(d), []);
+  d.changes = d.writes;
+  await capture();
+  assert.equal(record.status, "observed", record.evidence);
+  assert.match(record.evidence!, /42/);
+  assert.deepEqual(baselineGate(p)(b), []);
+});
+
+test("matching local feature originals share evidence and verifier design but keep independent approvals", async (t) => {
+  const { root, prepare, opts } = setup(t, 3);
+  const p = await prepare();
+  p.mode = "autonomous";
+  p.status = "running";
+  writeFileSync(join(root, "existing.js"), "console.log(1)");
+  const { baselinePlan, captureBaselines, baselineReport } =
+    await import("./delivery/baseline.ts");
+  const { groupFor } = await import("./delivery/groups.ts");
+  const { environment } = await import("./delivery/environment.ts");
+  const tasks = p.tasks.slice(0, 3);
+  for (const x of tasks) {
+    Object.assign(x, {
+      stage: "verify",
+      feature: "printing",
+      instructions: "Print the value",
+      tools: ["node"],
+      depends: [],
+      reads: ["existing.js"],
+      writes: [],
+      permissions: ["workspace-write"],
+      approvedPermissions: ["workspace-write"],
+    });
+    x.acceptance!.preserve[0].before = {
+      action: "print",
+      expected: x === tasks[2] ? "two" : "one",
+    };
+    x.readiness = await environment(root, opts.signal).inspect(x.tools!, {
+      permissions: x.permissions,
+      approvedPermissions: x.approvedPermissions,
+    });
+  }
+  p.baseline = baselinePlan(root, tasks, ["existing.js"]);
+  let calls = 0;
+  await captureBaselines(
+    root,
+    p,
+    async () => ({ runtime: "node", script: "console.log(1)" }),
+    opts.signal,
+    noop,
+    noop,
+    async () => {
+      calls++;
+      return pass();
+    },
+  );
+  assert.equal(calls, 2, baselineReport(p).join("\n"));
+  const [a, b, d] = tasks;
+  assert.equal(p.baseline[b.id].sharedFrom, a.id);
+  assert.equal(p.baseline[d.id].sharedFrom, undefined);
+  assert.deepEqual(groupFor(a, tasks), tasks);
+  b.approvedPermissions = [];
+  assert.deepEqual(groupFor(a, tasks), [a, d]);
+});
+
+test("corrected standalone check can reuse only unchanged source findings with explicit undisputed primary bindings", async (t) => {
+  const { p, x, root, opts } = await localReviewFixture(t);
+  const { environment } = await import("./delivery/environment.ts");
+  const { sourceKey, focusedSources, primaryCoverage } =
+    await import("./delivery/review-scope.ts");
+  delete x.suite;
+  x.tools = ["node"];
+  x.readiness = await environment(root, opts.signal).inspect(x.tools, {
+    permissions: x.permissions,
+    approvedPermissions: x.approvedPermissions,
+  });
+  x.check = { runtime: "node", script: "console.log(1)" };
+  x.snapshot = "current";
+  x.observation = await pass();
+  x.verificationIssue = "evidence";
+  const key = sourceKey(p, x, "current", {});
+  assert.ok(key);
+  const previous = {
+    id: x.id,
+    revision: x.revision,
+    snapshot: x.snapshot,
+    time: "before",
+    observation: await pass(),
+    check: x.check,
+    review: "source checked",
+    diagnosis: "missing observation",
+    missingChecks: [{ key: "change", observe: "show change" }],
+    sourceReviewKey: key,
+    coverageGap: true,
+  };
+  const files = [{ path: "unchanged.js", content: "x".repeat(3000) }];
+  assert.equal(focusedSources(previous, key, x, files), undefined);
+  x.check = { runtime: "node", script: "console.log(2)" };
+  assert.equal(sourceKey(p, x, "current", {}), key);
+  assert.ok(focusedSources(previous, key, x, files));
+  assert.equal(
+    sourceKey(p, { ...x, title: "authentication" }, "current", {}),
+    undefined,
+  );
+  assert.equal(
+    sourceKey(p, { ...x, origin: "integration" }, "current", {}),
+    undefined,
+  );
+  x.supplement = {
+    runtime: "node",
+    script: "console.log(3)",
+    bindings: { change: "primary:1", preserve1: "primary:2" },
+  };
+  const rows = () =>
+    primaryCoverage(x, ["change", "preserve1"], [{ key: "preserve1" }], {
+      confirmedPrimary: ["change"],
+      coverage: ["printed", "missing"],
+    });
+  x.acceptance!.change.needsSupplement = true;
+  assert.equal(rows(), undefined);
+  delete x.acceptance!.change.needsSupplement;
+  x.supplement.bindings!.change = "primary:unknown";
+  assert.equal(rows(), undefined);
+  x.supplement.bindings!.change = "primary:1";
+  assert.deepEqual(rows(), { change: "printed" });
+  x.supplement.bindings!.preserve1 = "primary:1";
+  assert.equal(rows(), undefined);
+});
+test("local setup hints require a matching reviewed script, current files and the same setup", async (t) => {
+  const { root, p, x, opts } = await localReviewFixture(t);
+  const { signature } = await import("./delivery/workspace.ts");
+  const { procedureHints } = await import("./delivery/procedures.ts");
+  const { environment } = await import("./delivery/environment.ts");
+  delete x.suite;
+  x.tools = ["node"];
+  x.feature = "display";
+  x.stage = "done";
+  x.verdict = "approved";
+  x.readiness = await environment(root, opts.signal).inspect(x.tools, {
+    permissions: x.permissions,
+    approvedPermissions: x.approvedPermissions,
+  });
+  x.snapshot = signature(root, x.reads);
+  x.check = { runtime: "node", script: "console.log('first')" };
+  p.evidence.push({
+    id: x.id,
+    time: "now",
+    revision: x.revision,
+    snapshot: x.snapshot,
+    check: x.check,
+    review: x.verdict,
+    observation: await pass(),
+  });
+  const peer = structuredClone(x);
+  peer.id = "R-002";
+  peer.stage = "verify";
+  delete peer.check;
+  assert.equal(procedureHints(root, p, peer)?.[0].setup, x.check.script);
+  peer.acceptance!.procedure!.setup = "different";
+  assert.equal(procedureHints(root, p, peer), undefined);
+  peer.acceptance!.procedure!.setup = sampleProcedure.setup;
+  const previous = x.check;
+  x.check = { ...previous, script: "console.log('changed')" };
+  assert.equal(procedureHints(root, p, peer), undefined);
+  x.check = previous;
+  writeFileSync(join(root, "fixture.js"), "changed");
+  assert.equal(procedureHints(root, p, peer), undefined);
+});
+
+test("failed local original holds a related writer while independent work finishes and resumes through FINAL", async (t) => {
+  const { s, root, prepare, assignments, ask, opts } = setup(t, 3);
+  writeFileSync(join(root, "R-002.js"), "console.log('old')");
+  assignments[0].reads = ["R-002.js"];
+  assignments[0].tools = ["node"];
+  assignments[1].depends = [];
+  const p = await prepare();
+  p.status = "running";
+  p.mode = "autonomous";
+  const [owner, writer, independent] = p.tasks;
+  owner.acceptance!.preserve[0].before = {
+    action: "read original",
+    expected: "old",
+  };
+  let retry = false;
+  const options = {
+    ...opts,
+    ask: async (role: Parameters<Agent>[0], c: any, signal: AbortSignal) => {
+      if (role === "verifier" && c.task?.action === "read original")
+        return {
+          runtime: "node",
+          script: retry
+            ? "require('./R-002.js')"
+            : "throw new Error('assertion failed')",
+        };
+      return ask(role, c, signal);
+    },
+  };
+  await run(s, p, options);
+  assert.equal(p.status, "blocked", owner.finding);
+  assert.equal(independent.stage, "done");
+  assert.equal(
+    readFileSync(join(root, "R-002.js"), "utf8"),
+    "console.log('old')",
+  );
+  assert.equal(existsSync(join(root, "R-001.js")), false);
+  assert.equal(p.baseline![owner.id].status, "failed check");
+  retry = true;
+  p.status = "running";
+  await run(s, p, options);
+  assert.equal(p.baseline![owner.id].status, "observed");
+  assert.equal(writer.stage, "done", writer.finding);
+  assert.equal(p.status, "complete", owner.finding);
+  assert.equal(p.evidence.at(-1)?.id, "FINAL");
 });

@@ -97,6 +97,29 @@ export function completeOriginal(
   return !!value?.trim() && !missingFields(c, value).length;
 }
 
+// Explicit local before examples need evidence even without a browser suite.
+// Legacy implied examples and manual checks retain their own approval flow.
+export function requiredLocalOriginal(t: Task) {
+  return (
+    t.origin === "planned" &&
+    !t.suite &&
+    !t.manualBrowser &&
+    !!t.acceptance?.preserve.some((e) => !!e.before) &&
+    !!t.tools?.some(
+      (x) => x === "python" || x === "node" || x.startsWith("cmd:"),
+    ) &&
+    (!t.permissions?.length ||
+      t.tools.some((x) => x === "node" || x === "python")) &&
+    !t.tools.some(
+      (x) => x === "browser" || x.startsWith("env:") || x.startsWith("mcp:"),
+    ) &&
+    !(t.permissions ?? []).some((x) => x !== "workspace-write") &&
+    !t.services?.some(
+      (s) => s.remote || s.credentials.length || s.settings.length,
+    )
+  );
+}
+
 // An explicit before example protects its own task and the writers of its
 // inputs. Recompute on dispatch because a manager can insert prerequisites.
 export function baselineGate(p: Project) {
@@ -105,9 +128,10 @@ export function baselineGate(p: Project) {
     if (
       !b ||
       t.origin !== "planned" ||
-      !t.suite?.isolated ||
-      !t.suite.before ||
-      !localSuitePlan(t)
+      !(
+        requiredLocalOriginal(t) ||
+        (t.suite?.isolated && t.suite.before && localSuitePlan(t))
+      )
     )
       return [];
     const ids = originalCases(t)

@@ -1,4 +1,4 @@
-import type { Assignment } from "./graph.ts";
+import { dependencyIssues, type Assignment } from "./graph.ts";
 
 // Only named sections may be replaced. A broad rejection still needs a full draft.
 export const sections = [
@@ -179,12 +179,10 @@ export function assignmentGaps(tasks: Assignment[], ids: string[]) {
       bad.add(id);
       errors.push((rows.length ? "Duplicate " : "Missing ") + id);
     }
-    for (const row of rows)
-      for (const ref of [...(row.depends ?? []), ...(row.verifyAfter ?? [])])
-        if (!ids.includes(ref) || ref === id) {
-          bad.add(id);
-          errors.push(id + " references invalid prerequisite " + ref);
-        }
+  }
+  for (const { owners, reason } of dependencyIssues(tasks, ids)) {
+    for (const id of owners) bad.add(id);
+    errors.push(reason);
   }
   if (errors.length)
     return {

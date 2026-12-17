@@ -239,33 +239,74 @@ export function validate(root: string, tasks: Assignment[], ids: string[]) {
 
 // A check waits for its own edit and the edits it exercises. Each edit
 // waits for the full verdicts in depends. Two checks can need both edits.
-export function validateVerification(tasks: Assignment[]) {
+export function dependencyIssues(
+  tasks: Assignment[],
+  expected = tasks.map((t) => t.id),
+) {
   const map = new Map(tasks.map((t) => [t.id, t]));
+  const issues: { owners: string[]; reason: string }[] = [];
+  const invalid = new Map<string, Set<string>>();
   const active = new Set<string>(),
     done = new Set<string>();
   function visit(t: Assignment) {
     if (done.has(t.id)) return;
-    if (active.has(t.id))
-      throw Error("Circular verification dependency at " + t.id);
-    active.add(t.id);
-    if (t.verifyAfter !== undefined && !Array.isArray(t.verifyAfter))
-      throw Error("Invalid verifyAfter on " + t.id);
-    const before = new Set(t.depends);
-    for (const id of t.verifyAfter ?? []) {
-      const writer = map.get(id);
-      if (!writer || writer === t || !writer.writes.length)
-        throw Error("Invalid verification producer " + id + " for " + t.id);
-      for (const parent of writer.depends) before.add(parent);
+    if (active.has(t.id)) {
+      const path = [...active];
+      const owners = path.slice(path.indexOf(t.id));
+      issues.push({
+        owners,
+        reason:
+          "Circular verification dependency at " +
+          [...owners, t.id].join(" → "),
+      });
+      return;
     }
+    active.add(t.id);
+    const before = new Set(t.depends);
+    if (t.verifyAfter !== undefined && !Array.isArray(t.verifyAfter)) {
+      issues.push({ owners: [t.id], reason: "Invalid verifyAfter on " + t.id });
+    } else
+      for (const id of t.verifyAfter ?? []) {
+        const writer = map.get(id);
+        if (!writer && expected.includes(id)) continue; // the missing assignment is repaired separately
+        if (!writer || writer === t || !writer.writes?.length) {
+          if (!invalid.has(id)) invalid.set(id, new Set());
+          invalid.get(id)!.add(t.id);
+          continue;
+        }
+        for (const parent of writer.depends)
+          if (map.has(parent)) before.add(parent);
+      }
     for (const id of before) {
       const parent = map.get(id);
-      if (!parent) throw Error("Missing dependency " + id + " for " + t.id);
-      visit(parent);
+      if (parent) visit(parent);
+      else if (!expected.includes(id))
+        issues.push({
+          owners: [t.id],
+          reason: "Missing dependency " + id + " for " + t.id,
+        });
     }
     active.delete(t.id);
     done.add(t.id);
   }
   tasks.forEach(visit);
+  for (const [id, consumers] of invalid) {
+    const owners = [...consumers];
+    issues.push({
+      owners,
+      reason:
+        "Invalid verification producer " +
+        id +
+        " for " +
+        owners.join(", ") +
+        ". verifyAfter must name a different assignment with writes. Use depends only when its reviewed result is required.",
+    });
+  }
+  return issues;
+}
+export function validateVerification(tasks: Assignment[]) {
+  const issues = dependencyIssues(tasks);
+  if (issues.length) throw Error(issues.map((x) => x.reason).join("\n"));
 }
 
 export function linkVerification(tasks: Task[], t: Task, writer: Task) {

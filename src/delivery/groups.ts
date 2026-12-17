@@ -4,6 +4,36 @@ import { handoff } from "./agents.ts";
 import type { Agent, Role } from "./agents.ts";
 import { usage } from "../usage.ts";
 
+// A shared request designs separate checks. Only the local temporary-write
+// grant is eligible and every member must independently hold that grant.
+function localDesign(t: Task) {
+  return (
+    t.stage === "verify" &&
+    !t.suite &&
+    t.permissions?.length === 1 &&
+    t.permissions[0] === "workspace-write" &&
+    t.approvedPermissions?.includes("workspace-write") &&
+    t.readiness?.access?.authorized &&
+    !t.readiness.access.pending?.length &&
+    !t.readiness.access.missing.length &&
+    !t.readiness.missing.length &&
+    !t.runnerSettings?.length &&
+    !t.verificationIssue &&
+    t.tools?.some((k) => k === "node" || k === "python")
+  );
+}
+function designKey(t: Task) {
+  return JSON.stringify([
+    t.depends,
+    t.tools,
+    t.permissions ?? [],
+    t.approvedPermissions,
+    ...(t.permissions?.length
+      ? [t.verifyAfter, t.readiness?.access, t.readiness?.pythonPath]
+      : []),
+  ]);
+}
+
 // Do not merge tasks. Share the request only for ready siblings with
 // compatible execution contracts and no read/write or write/write races.
 function featureBatch(first: Task, ready: Task[], max: number) {
@@ -19,7 +49,8 @@ function featureBatch(first: Task, ready: Task[], max: number) {
     !t.clarification &&
     !t.failures &&
     !t.escalations &&
-    !t.specialistReview &&
+    (!t.specialistReview || localDesign(t)) &&
+    !!t.specialistReview === !!first.specialistReview &&
     !t.manualBrowser &&
     !t.integration &&
     !t.tickets?.length &&
@@ -28,12 +59,11 @@ function featureBatch(first: Task, ready: Task[], max: number) {
     !t.extraChecks?.length &&
     t.depends.length < 2 &&
     !t.services?.length &&
-    !t.permissions?.length &&
+    (!t.permissions?.length || localDesign(t)) &&
     !t.tools?.some(
       (k) => k === "browser" || k.startsWith("env:") || k.startsWith("mcp:"),
     ) &&
-    JSON.stringify([t.depends, t.tools, t.approvedPermissions]) ===
-      JSON.stringify([first.depends, first.tools, first.approvedPermissions]) &&
+    designKey(t) === designKey(first) &&
     (["analyze", "edit"].includes(t.stage)
       ? t.revision === 0 && t.writes.length > 0
       : t.stage === "verify" &&
@@ -189,6 +219,8 @@ export function rendezvous(group: Task[], ask: Agent, signal: AbortSignal) {
           (first.role === "reviewer" && group[0].suite
             ? !beneficial
             : bytes > 56000 && !largeSharedVerification) ||
+          (localDesign(group[0]) &&
+            (!beneficial || first.role !== "verifier")) ||
           new Set(jobs.map((j: any) => !!j.evidenceOnly)).size > 1 ||
           jobs.some((j: any) => j.incremental || j.proof || j.specialistReview)
         ) {

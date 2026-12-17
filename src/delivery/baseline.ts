@@ -1,6 +1,7 @@
 import { customAsgi } from "./asgi.ts";
 import { preflight } from "./check-preflight.ts";
 import {
+  requiredLocalOriginal,
   collectOriginals,
   originalCases,
   completeOriginal,
@@ -45,6 +46,7 @@ export type Baseline = {
   status:
     "after edits only" | "pending" | "observed" | "failed check" | "unverified";
   evidence?: string;
+  sharedFrom?: string;
   originals?: Record<string, string>;
   originalIssue?: string;
   invocation?: Observation["invocation"];
@@ -91,6 +93,9 @@ export function baselineReport(p: Project) {
     lines.push(
       "## " + t.id + " · " + t.title,
       b.files.join(", ") + " · " + b.snapshot,
+      ...(b.sharedFrom
+        ? ["Identical original check shared from " + b.sharedFrom]
+        : []),
       ...(b.impact
         ? [
             "Possible downstream files · " +
@@ -195,22 +200,34 @@ export async function captureBaselines(
   const originals = suiteRunner(root, signal);
   const extra = new Map<Task, import("./environment.ts").Readiness>();
   const walks = new Map<string, Observation>();
+  // Only successful disposable observations can be shared during this pass.
+  const peers = new Map<
+    string,
+    {
+      owner: string;
+      observation: Observation;
+      script?: Baseline["exampleScript"];
+    }
+  >();
   for (const t of p.tasks) {
     const b = p.baseline?.[t.id];
     const isolatedBefore =
       b && t.suite?.isolated && t.suite.before && localSuitePlan(t);
-    const touched = isolatedBefore
-      ? p.tasks.some((x) =>
-          x.changes?.some(
-            (path) =>
-              b.files.includes(path) ||
-              t.reads.includes(path) ||
-              t.writes.includes(path),
-          ),
-        )
-      : p.tasks.some((x) => x.changes?.length);
+    const protectedBefore = isolatedBefore || requiredLocalOriginal(t);
+    const touched =
+      protectedBefore && b
+        ? p.tasks.some((x) =>
+            x.changes?.some(
+              (path) =>
+                b.files.includes(path) ||
+                t.reads.includes(path) ||
+                t.writes.includes(path),
+            ),
+          )
+        : p.tasks.some((x) => x.changes?.length);
     if (
-      isolatedBefore &&
+      b &&
+      protectedBefore &&
       !touched &&
       (b.status === "failed check" || b.status === "unverified")
     )
@@ -233,6 +250,8 @@ export async function captureBaselines(
       continue;
     signal.throwIfAborted();
     if (b.status === "pending") {
+      delete b.sharedFrom;
+      delete b.exampleScript;
       delete b.originals;
       delete b.originalIssue;
     }
@@ -399,6 +418,34 @@ export async function captureBaselines(
             )
           )
             throw Error("No suitable local runtime.");
+          const peerKey =
+            temporary &&
+            t.feature &&
+            requiredLocalOriginal(t) &&
+            !t.specialistReview &&
+            !t.services?.length &&
+            !t.runnerSettings?.length
+              ? JSON.stringify([
+                  t.feature,
+                  b.files,
+                  b.snapshot,
+                  preserve,
+                  t.acceptance?.procedure,
+                  t.tools,
+                  t.permissions,
+                  t.approvedPermissions,
+                  r,
+                ])
+              : undefined;
+          const peer = peerKey ? peers.get(peerKey) : undefined;
+          if (peer) {
+            notify(
+              t.id + " · Reused matching original check from " + peer.owner,
+            );
+            b.sharedFrom = peer.owner;
+            b.exampleScript = peer.script;
+            return structuredClone(peer.observation);
+          }
           const sources = packet(root, b.files);
           const request = (correction?: string): Promise<Check> =>
             ask(
@@ -406,6 +453,12 @@ export async function captureBaselines(
               {
                 task: { ...task, preEdit: priorEvidence(root, p, b.files) },
                 sources,
+                ...(correction &&
+                check &&
+                unchangedScript(p, check.script) &&
+                check.script.length <= 16000
+                  ? { failedBaseline: check.script }
+                  : {}),
                 correction,
               },
               signal,
@@ -432,7 +485,7 @@ export async function captureBaselines(
             );
           };
           let check: Check | undefined;
-          let malformed = false;
+
           const attempt = async (correction?: string) => {
             const prepare = async (
               cwd: string,
@@ -445,8 +498,7 @@ export async function captureBaselines(
               )
                 throw Error("No eligible replacement baseline script.");
               check = candidate;
-              malformed = !eligible(check);
-              if (malformed) {
+              if (!eligible(check)) {
                 signal.throwIfAborted();
                 check = await request(
                   temporary
@@ -492,22 +544,35 @@ export async function captureBaselines(
             });
           };
           let result = await attempt();
-          if (
-            temporary &&
-            !result.ok &&
-            !malformed &&
-            (result.exit === 1 ||
-              (result.exit === null &&
-                /ModuleNotFoundError: No module named/.test(result.output))) &&
-            /SyntaxError|IndentationError|ModuleNotFoundError|ImportError/.test(
-              result.output,
-            ) &&
-            !/AssertionError/.test(result.output)
+          for (
+            let retry = 0;
+            retry < (requiredLocalOriginal(t) ? 2 : 1);
+            retry++
           ) {
+            if (
+              result.ok ||
+              (!temporary && !requiredLocalOriginal(t)) ||
+              /AssertionError|assertion failed/i.test(result.output) ||
+              !(
+                result.exit === 124 ||
+                /SyntaxError|IndentationError|ModuleNotFoundError|ImportError|Cannot find module|ERR_MODULE_NOT_FOUND|NameError/.test(
+                  result.output,
+                )
+              )
+            )
+              break;
             signal.throwIfAborted();
+            if (signature(root, b.files) !== b.snapshot)
+              throw Error("Files changed during original check.");
+            notify(t.id + " · Repairing original verification setup");
             result = await attempt(
-              "Fix only verifier setup, retaining every assertion. " +
-                redact(result.output, t.services ?? []).slice(-600),
+              [
+                retry
+                  ? "Rebuild the fixture setup using a different approach from the failed script."
+                  : "Repair only the verification setup.",
+                "Retain every original assertion. Use only supplied sources. Include all required local imports in any disposable copy before loading the application. Do not edit the project or install anything.",
+                redact(result.output, t.services ?? []).slice(-900),
+              ].join(" "),
             );
           }
           if (
@@ -520,6 +585,18 @@ export async function captureBaselines(
             unchangedScript(p, check.script)
           )
             b.exampleScript = { runtime: check.runtime, script: check.script };
+          if (
+            peerKey &&
+            result.ok &&
+            result.exit === 0 &&
+            result.output.trim() &&
+            signature(root, b.files) === b.snapshot
+          )
+            peers.set(peerKey, {
+              owner: t.id,
+              observation: result,
+              script: b.exampleScript,
+            });
           return result;
         },
       );

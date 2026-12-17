@@ -17,7 +17,9 @@ export function repository(
   goal: string,
   extensions: readonly Adapter[] = adapters,
 ) {
-  const version = hash(JSON.stringify(extensions.map((a) => a.id)));
+  const version = hash(
+    JSON.stringify(["relative-imports-v2", ...extensions.map((a) => a.id)]),
+  );
   const db = s.db;
   db.exec(
     "CREATE TABLE IF NOT EXISTS repo_facts_v5(project TEXT,path TEXT,digest TEXT,facts TEXT,PRIMARY KEY(project,path))",
@@ -325,6 +327,23 @@ export function repository(
   return {
     profile,
     graph,
+    linkedInputs(entries: string[], allowed: Set<string>) {
+      const paths = new Set(entries);
+      const added: string[] = [];
+      for (const path of paths) {
+        for (const next of byPath.get(path)?.imports ?? []) {
+          if (
+            paths.has(next) ||
+            !allowed.has(next) ||
+            !byPath.get(next)?.digest
+          )
+            continue;
+          paths.add(next);
+          added.push(next);
+        }
+      }
+      return added;
+    },
     featureIndex,
     samples: ranking
       .filter(

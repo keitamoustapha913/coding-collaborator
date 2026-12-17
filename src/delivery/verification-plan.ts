@@ -1,4 +1,4 @@
-import { exampleKeys } from "./acceptance.ts";
+import { exampleKeys, replayLimits } from "./acceptance.ts";
 import type { Task, Project } from "./graph.ts";
 import type { JourneyStep } from "./workspace.ts";
 
@@ -100,6 +100,38 @@ export function verificationPlan(p: Project) {
         "## " + t.id + " · " + t.title,
         ...(t.feature ? ["Feature · " + t.feature] : []),
         "Prerequisites · " + (t.depends.join(", ") || "none"),
+        ...(t.origin === "integration" && a
+          ? [
+              "Final replay · " +
+                (a.linkedCases?.length ?? 0) +
+                "/" +
+                replayLimits.maxChecks +
+                " linked examples · " +
+                JSON.stringify(a.linkedCases ?? []).length +
+                "/" +
+                replayLimits.maxCharacters +
+                " characters · " +
+                (a.procedure?.checkpoints?.length ?? 0) +
+                "/" +
+                replayLimits.maxCheckpoints +
+                " checkpoints",
+            ]
+          : []),
+        ...(t.baselineInputs?.length
+          ? ["Observe before edits · " + t.baselineInputs.join(", ")]
+          : []),
+        ...(t.verifyAfter?.length
+          ? ["Verify after edits · " + t.verifyAfter.join(", ")]
+          : []),
+        ...(t.journeys ?? []).map(
+          (j) =>
+            "Shared journey " +
+            j.id +
+            " · command " +
+            j.command +
+            " · also used by " +
+            j.peers.join(", "),
+        ),
         ...(t.suite?.sharedAfter ?? []).map(
           (x) =>
             "Post-edit preservation · " +

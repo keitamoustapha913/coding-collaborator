@@ -1664,6 +1664,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               requiredApproach: t.repairStrategy?.approach,
               ...(guidanceNeeded ? { guidanceNeeded } : {}),
               supplementFor: checkScript,
+              sharedJourneys: t.journeys,
               isolateScenarios:
                 !template &&
                 t.suite?.isolated &&

@@ -146,10 +146,16 @@ export function baselineGate(p: Project) {
       },
     ];
   });
-  return (t: Task) =>
-    missing.flatMap((g) =>
-      t.id === g.id || t.writes.some((path) => g.files.has(path)) ? g.ids : [],
-    );
+  return (t: Task) => [
+    ...(t.baselineInputs ?? []).filter((id) => !p.baseline?.[id]),
+    ...missing.flatMap((g) =>
+      t.id === g.id ||
+      t.baselineInputs?.includes(g.id) ||
+      t.writes.some((path) => g.files.has(path))
+        ? g.ids
+        : [],
+    ),
+  ];
 }
 
 // Supervised approval of a writer may require observing a dependent task

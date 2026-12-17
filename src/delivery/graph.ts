@@ -17,6 +17,7 @@ export type Assignment = {
   title: string;
   depends: string[];
   verifyAfter?: string[];
+  baselineInputs?: string[];
   reads: string[];
   writes: string[];
   services?: Service[];
@@ -24,6 +25,7 @@ export type Assignment = {
   permissions?: Permission[];
 };
 export type Task = Assignment & {
+  journeys?: { id: string; command: number; peers: string[] }[];
   repairStrategy?: { key: string; failures: number; approach?: string };
   verificationAttempts?: string[];
   verificationRepair?: {

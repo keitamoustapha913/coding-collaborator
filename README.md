@@ -583,14 +583,17 @@ Project-owned runners keep their isolation rules. Within a disposable Python che
 
 ### Coordinating implementation and verification
 
-An implementation plan can express two kinds of dependencies.
+An implementation plan distinguishes three kinds of dependencies.
 
 | Plan field | What the scheduler waits for |
 |---|---|
 | `depends` | Each listed requirement must pass review before dependent edits can begin. |
+| `baselineInputs` | Capture the named original observations before editing. The full preservation review waits for the related edits. |
 | `verifyAfter` | The listed tasks must finish their edits before the current check can run. Their own checks may still be in progress. |
 
 For example, the interface and a service can be built independently. A browser check that uses both needs both edits. During planning Deliberator also looks for planned writers of files used by browser checks and project browser commands. The plan diagram shows these links as dotted arrows. A circular wait is rejected during planning. The manager can link an unfinished writer already in the plan if a missing prerequisite surfaces during verification.
+
+For example, to preserve a sign-in flow while changing two screens, capture its original behaviour first. Both writers can then proceed as their other dependencies allow. The preservation check runs against the combined result. A writer that needs a reviewed prerequisite keeps its `depends` entry. The retry monitor accounts for grouped baseline calls separately from implementation retries.
 
 The controller runs approved primary commands first. The verifier can edit the supplemental script only. If a sequence needs its own starting state, the verifier must perform and observe that entire sequence in order. A failure before the supplemental script starts goes to diagnosis. For an eligible isolated suite, an unchanged retry can retain the unexecuted script while the controller runs the command again. Two primary failures on the same inputs prevent another identical manager retry. A genuine unresolved problem can still require a decision. A separate import recovery attempt is available once per task revision, even after an unrelated escalation.
 
@@ -636,7 +639,13 @@ The reviewer can also add individual `procedure.checkpoints` for timing or bound
 
 When the full final replay would exceed the plan limits, Luna can replace a group with several explicit checkpoints and adjust the order described in the procedure. The original checkpoints stay in place. If Astra rejects that replacement alone, Luna gets one more revision using the exact feedback and the same selected groups. Astra must independently accept the revised plan. Unresolved gaps remain open, and implementation still requires approval.
 
+Deliberator computes replay sizes after expanding the selected examples, including regressions and removing exact duplicates. The verification plan displays the counts. The limits are four complete groups, 24 linked examples, 12,000 serialized characters and 12 checkpoints. When a group is omitted, the response format reserves a checkpoint for it before allocating any extra slots. The reviewer checks that the proposed coverage still matches the approved behaviour.
+
+If the usual planning corrections run out on a journey-only finding, the project manager can give Luna one more focused rewrite. An independent reviewer checks the new plan. The manager cannot change assignments, request broader permissions or approve execution. A remaining disagreement goes back to the user.
+
 ### Sharing checks while keeping final evidence fresh
+
+The verification plan numbers shared journeys within each feature. Matching requires the same isolated command, expected result and planned environment. Compatible tasks can design supplemental checks together when only part of their journeys overlaps. Each task keeps its own complete command sequence, assertions and review. Execution checks current access, files and results again before sharing any observation.
 
 Before plan review, Deliberator looks for an original browser command that also runs after editing in a compatible task and in FINAL. The command arguments and expected result must agree. For isolated local suites it adds that preservation check to the relevant post-edit command lists. The verification plan identifies the matching task. The normal sharing rules still require matching files, environment and access. An unchanged successful observation can serve several independent reviews. Repairs rerun the primary commands. FINAL runs fresh checks.
 

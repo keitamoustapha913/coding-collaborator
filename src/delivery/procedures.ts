@@ -6,6 +6,13 @@ import { nativeCheck } from "./environment.ts";
 import { currentReuse, localSuite, localSuitePlan } from "./suite-runner.ts";
 import { redact } from "./services.ts";
 
+export const replayLimits = {
+  maxMatrices: 4,
+  maxChecks: 24,
+  maxCharacters: 12000,
+  maxCheckpoints: 12,
+};
+
 export type Procedure = {
   actors: string;
   setup: string;
@@ -74,7 +81,12 @@ export function validateProcedure(p: Procedure, t: Task) {
     if (values === undefined) continue;
     if (
       !Array.isArray(values) ||
-      values.length > (field === "checkpoints" ? 12 : 4) ||
+      values.length >
+        (field === "checkpoints"
+          ? replayLimits.maxCheckpoints
+          : field === "setupCalls"
+            ? 4
+            : replayLimits.maxMatrices) ||
       values.some(
         (v) =>
           typeof v !== "string" ||

@@ -1,5 +1,6 @@
 import { dirname, basename, join } from "node:path";
 import { existsSync } from "node:fs";
+import { localSuitePlan } from "./suite-runner.ts";
 import type { Task, Project } from "./graph.ts";
 import type { ManualStep } from "./briefing.ts";
 import { required, type Permission } from "./permissions.ts";
@@ -451,6 +452,84 @@ export function validateAssignments(tasks: Task[]) {
             ". Reconcile the post-edit assignments.",
         );
       seen.set(key, { id: t.id, stdout, exit });
+    }
+  }
+}
+
+// The before observation already gates every writer of a watched input.
+// Keep real reviewed dependencies intact, including transitive ones.
+export function checkBaselineInputs(tasks: Task[]) {
+  for (const writer of tasks) {
+    for (const id of writer.baselineInputs ?? []) {
+      const source = tasks.find((t) => t.id === id);
+      if (
+        !writer.writes.length ||
+        !source ||
+        source.origin !== "planned" ||
+        source.writes.length ||
+        !source.suite?.isolated ||
+        !source.suite.before ||
+        !localSuitePlan(source) ||
+        (!source.verifyAfter?.includes(writer.id) &&
+          !source.depends.includes(writer.id)) ||
+        !source.reads.some((path) => writer.writes.includes(path))
+      )
+        throw Error(
+          writer.id +
+            " baselineInputs needs an independent read-only original check watching its edits: " +
+            id +
+            ". Keep real dependencies in depends.",
+        );
+    }
+  }
+}
+
+// Use measured command identity rather than guessing from similar titles.
+// An offer is only a planning hint. Execution still checks live grants,
+// workspace contents, program identity and results separately.
+export function planJourneys(tasks: Task[]) {
+  const groups = new Map<string, { t: Task; command: number }[]>();
+  for (const t of tasks) {
+    delete t.journeys;
+    if (
+      !t.feature ||
+      t.origin !== "planned" ||
+      !t.suite?.isolated ||
+      !localSuitePlan(t) ||
+      t.services?.length
+    )
+      continue;
+    const seen = new Set<string>();
+    for (const [i, cmd] of (
+      nativeCheck(t.suite.check, t.tools) ?? []
+    ).entries()) {
+      const key = JSON.stringify([
+        t.feature,
+        t.tools,
+        t.permissions,
+        t.runnerSettings,
+        cmd,
+      ]);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const group = groups.get(key) ?? [];
+      group.push({ t, command: i + 1 });
+      groups.set(key, group);
+    }
+  }
+  let n = 0;
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const id = "J" + ++n;
+    for (const { t, command } of group) {
+      (t.journeys ??= []).push({
+        id,
+        command,
+        peers: group
+          .filter((x) => x.t !== t)
+          .slice(0, 8)
+          .map((x) => x.t.id),
+      });
     }
   }
 }

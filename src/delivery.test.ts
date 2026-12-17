@@ -10381,6 +10381,11 @@ test("oversized final replay gets a bounded selection repair and a fresh indepen
     if (role === "planReplay") {
       repairs++;
       assert.ok(c.choices.every((o: any) => o.repeatCases.length < 3));
+      for (const row of c.choices) {
+        assert.ok(row.characters <= 12000);
+        assert.equal(row.slots, 11);
+        assert.ok(row.checks <= 24);
+      }
       if (repairs === 1) return { repeatCases: [], replacements: [] };
       const choice = c.choices.find((o: any) => o.repeatCases.length === 2);
       return {
@@ -10412,6 +10417,8 @@ test("oversized final replay gets a bounded selection repair and a fresh indepen
         assert.deepEqual(c.reviewIds, ["FINAL"]);
         assert.equal(c.priorReview.retained.length, 3);
         assert.equal(c.priorReview.replayReplacements.length, 1);
+        assert.equal(c.priorReview.replayBudget.checks, 19);
+        assert.equal(c.priorReview.replayBudget.sources.length, 19);
         result.examples = c.priorReview.candidates;
       }
     }
@@ -11490,4 +11497,158 @@ test("paired feature setup copies only literal matching cases and keeps separate
   assert.equal(b.firstCase.body, "observe()");
   assert.deepEqual(b.bindings, { preserve1: "case:same" });
   assert.equal(b.otherCases[0].body, "check()");
+});
+
+test("the planning manager can delegate one exhausted journey repair without authorizing edits", async (t) => {
+  for (const decision of ["retry", "ask", "failed"]) {
+    const { prepare, ask } = setup(t, 1);
+    let managers = 0,
+      reviews = 0;
+    const p = await prepare(async (role, c: any, signal) => {
+      if (role === "planManager") {
+        managers++;
+        assert.equal(c.finding, "split the checks");
+        assert.equal(c.limits.maxChecks, 24);
+        return {
+          action: decision === "ask" ? "ask" : "retry",
+          guidance: "Separate the two observations",
+        };
+      }
+      if (role === "planner" && c.repair) {
+        assert.deepEqual(c.repair.fields, ["journey"]);
+        if (managers) assert.match(c.correction, /Separate the two/);
+        return { journey: managers ? "Run and observe both" : "Run all" };
+      }
+      if (role === "planReview") {
+        reviews++;
+        if (!managers || decision === "failed")
+          return {
+            approved: false,
+            reason: "missing evidence",
+            correction: "split the checks",
+            affectedTasks: [],
+            affectedSections: ["journey"],
+          };
+        assert.equal(c.proposal.journey, "Run and observe both");
+      }
+      return ask(role, c, signal);
+    });
+    assert.equal(managers, 1);
+    assert.equal(reviews, decision === "ask" ? 2 : 3);
+    assert.equal(!!p.reviewIssue, decision !== "retry");
+    assert.deepEqual(p.approved, []);
+    assert.equal(p.status, "proposed");
+  }
+});
+test("baseline gates edits separately from post-edit verification and avoids false retry alerts", async (t) => {
+  const { p, x } = await localReviewFixture(t);
+  const { checkBaselineInputs } = await import("./delivery/browser-plan.ts");
+  const { bindVerification, ready } = await import("./delivery/graph.ts");
+  const { baselineGate } = await import("./delivery/original-checks.ts");
+  const { retryAlert, repeatedWork } = await import("./delivery/efficiency.ts");
+  x.suite!.before = x.suite!.check;
+  const writer: typeof x = {
+    ...structuredClone(x),
+    id: "R-002",
+    reads: [],
+    writes: ["fixture.js"],
+    baselineInputs: [x.id],
+    stage: "edit" as const,
+  };
+  const other = {
+    ...structuredClone(x),
+    id: "R-003",
+    reads: [],
+    writes: ["other.js"],
+    stage: "edit" as const,
+  };
+  p.tasks = [writer, x, other];
+  bindVerification(p.tasks);
+  checkBaselineInputs(p.tasks);
+  assert.deepEqual(x.verifyAfter, [writer.id]);
+  assert.deepEqual(baselineGate(p)(writer), [x.id]);
+  p.baseline = {
+    [x.id]: { files: x.reads, status: "pending", snapshot: "original" },
+  };
+  assert.deepEqual(baselineGate(p)(writer), [x.id]);
+  assert.deepEqual(baselineGate(p)(other), []);
+  p.baseline[x.id].status = "observed";
+  assert.deepEqual(baselineGate(p)(writer), []);
+  assert.ok(!ready(p.tasks, new Set()).includes(x));
+  writer.stage = "verify";
+  assert.ok(ready(p.tasks, new Set()).includes(x));
+  const row: any = {
+    role: "verifier",
+    revision: x.revision,
+    task: "baseline R-009, " + x.id,
+    ms: 100,
+  };
+  const task = { ...x, stage: "verify" as const, check: undefined };
+  assert.equal(retryAlert(task, [row, row]), undefined);
+  assert.deepEqual(repeatedWork(task, [row, row]), []);
+  assert.ok(
+    retryAlert(task, [
+      { ...row, task: x.id },
+      { ...row, task: x.id },
+    ]),
+  );
+  delete x.suite!.before;
+  assert.throws(() => checkBaselineInputs(p.tasks), /baselineInputs/);
+});
+test("planning maps common feature journeys and groups partial overlaps without merging expected results", async (t) => {
+  const { root, opts, x } = await localReviewFixture(t);
+  const { planJourneys } = await import("./delivery/browser-plan.ts");
+  const { groupFor } = await import("./delivery/groups.ts");
+  const { environment } = await import("./delivery/environment.ts");
+  x.feature = "borrowing";
+  x.readiness = await environment(root, opts.signal).inspect(x.tools!, {
+    permissions: x.permissions,
+    approvedPermissions: x.approvedPermissions,
+  });
+  const y = structuredClone(x);
+  y.id = "R-002";
+  const z = structuredClone(x);
+  z.id = "R-003";
+  const commands = JSON.parse(x.suite!.check.script);
+  y.suite!.check.script = JSON.stringify([
+    { argv: ["node", "extra.js"], stdout: "more" },
+    ...commands,
+  ]);
+  z.suite!.check.script = JSON.stringify([{ ...commands[0], stdout: "other" }]);
+  planJourneys([x, y, z]);
+  assert.deepEqual(x.journeys, [{ id: "J1", command: 1, peers: [y.id] }]);
+  assert.equal(y.journeys![0].command, 2);
+  assert.equal(z.journeys, undefined);
+  assert.deepEqual(
+    groupFor(x, [x, z, y]).map((t) => t.id),
+    [x.id, y.id],
+  );
+  y.feature = "different";
+  planJourneys([x, y, z]);
+  assert.equal(x.journeys, undefined);
+});
+test("replay response reserves one checkpoint per omitted group and caps the combined extras", async () => {
+  const { replayShape, replayAnswer } = await import("./delivery/agents.ts");
+  const choices = [
+    { replace: ["A", "B"], repeatCases: ["C"], slots: 3 },
+    { replace: ["A", "B", "C"], repeatCases: [], slots: 3 },
+  ];
+  const schema: any = replayShape(choices, false);
+  const [one, none] = schema.properties.choice.anyOf;
+  assert.equal(one.properties.extra.maxItems, 1);
+  assert.deepEqual(one.properties.extra.items.properties.id.enum, ["A", "B"]);
+  assert.equal(none.properties.extra, undefined);
+  assert.deepEqual(none.properties.supplement.enum, [""]);
+  const answer = replayAnswer(choices, {
+    index: 0,
+    timing: "then check",
+    supplement: "",
+    checkpoints: { A: "first", B: "second" },
+    extra: [{ id: "A", checkpoint: "third" }],
+  });
+  assert.deepEqual(answer.repeatCases, ["C"]);
+  assert.deepEqual(
+    answer.replacements.map((x) => x.checkpoint),
+    ["first", "second", "third"],
+  );
 });

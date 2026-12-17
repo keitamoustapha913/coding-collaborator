@@ -1,6 +1,11 @@
-import { validateProcedure, type Procedure } from "./procedures.ts";
+import {
+  replayLimits,
+  validateProcedure,
+  type Procedure,
+} from "./procedures.ts";
 import type { Project, Task } from "./graph.ts";
 
+export { replayLimits };
 export type Example = {
   action: string;
   expected: string;
@@ -197,6 +202,8 @@ export function describeExamples(a?: Acceptance) {
   ];
 }
 
+// Planning and execution use the very same expansion, including the
+// approved regression examples and exact duplicate elimination.
 export function linkFinalCases(tasks: Task[]) {
   for (const t of tasks) {
     if (t.origin !== "integration" || !t.acceptance) continue;
@@ -223,10 +230,23 @@ export function linkFinalCases(tasks: Task[]) {
       if (a.blueprint) add("blueprint", a.blueprint);
       if (a.sharedCheck) add("sharedCheck", source);
       a.regressions?.forEach((v, i) => add("regression" + (i + 1), v));
-      if (linked.length > 24 || JSON.stringify(linked).length > 12000)
-        throw Error(
-          "Narrow repeatCases to the required full matrices. Use checkpoints for individual examples.",
-        );
     }
+    const linked = acceptance.linkedCases ?? [];
+    const size = JSON.stringify(linked).length;
+    if (
+      linked.length > replayLimits.maxChecks ||
+      size > replayLimits.maxCharacters
+    )
+      throw Error(
+        "Narrow repeatCases to the required full matrices. Use checkpoints for individual examples. Expanded " +
+          linked.length +
+          "/" +
+          replayLimits.maxChecks +
+          " examples and " +
+          size +
+          "/" +
+          replayLimits.maxCharacters +
+          " characters.",
+      );
   }
 }

@@ -149,6 +149,7 @@ export function retryAlert(t: Task, rows: ReturnType<typeof readings>) {
   rows = rows.slice(
     rows.findLastIndex((r) => r.role === "planReview" && !r.task) + 1,
   );
+  rows = rows.filter((r) => !r.task?.startsWith("baseline "));
   const own = rows.filter((r) => r.task?.split(", ").includes(t.id));
   const attempts = own
     .slice(own.findLastIndex((r) => r.role === "manager") + 1)
@@ -223,6 +224,7 @@ export function repeatedWork(t: Task, rows: ReturnType<typeof readings>) {
   )) {
     if (
       r.revision !== t.revision ||
+      r.task?.startsWith("baseline ") ||
       r.role === "manager" ||
       !r.task?.split(", ").includes(t.id)
     )

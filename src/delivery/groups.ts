@@ -100,14 +100,22 @@ export function groupFor(first: Task, ready: Task[], max = 4) {
       !t.approvedSupplement &&
       !!t.acceptance?.procedure?.supplement &&
       suitePeers(first, t) &&
-      t.suite?.check.script === first.suite?.check.script &&
+      (t.suite?.check.script === first.suite?.check.script ||
+        !!first.journeys?.some((j) =>
+          t.journeys?.some((x) => x.id === j.id),
+        )) &&
       !t.verificationIssue &&
       t.readiness?.access?.authorized &&
       !t.readiness.access.pending?.length &&
       !t.readiness.access.missing.length &&
       !t.readiness.missing.length;
     if (suiteDesign(first)) {
-      const peer = ready.find((t) => t !== first && suiteDesign(t));
+      const overlap = (t: Task) =>
+        first.journeys?.filter((j) => t.journeys?.some((x) => x.id === j.id))
+          .length ?? 0;
+      const peer = ready
+        .filter((t) => t !== first && suiteDesign(t))
+        .sort((a, b) => overlap(b) - overlap(a))[0];
       if (peer && max > 1) return [first, peer];
     }
     const siblings = featureBatch(first, ready, max);

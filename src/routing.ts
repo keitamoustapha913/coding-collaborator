@@ -196,7 +196,9 @@ export function profile(role: string, input: string): Profile {
     };
   if (
     /^(Writing|Repairing) /.test(role) ||
-    ["planner", "planReview", "manager", "architect"].includes(role)
+    ["planner", "planReview", "planManager", "manager", "architect"].includes(
+      role,
+    )
   )
     return { model: astra, effort: "medium", reason: "Project-wide decisions" };
   const task = data?.task;

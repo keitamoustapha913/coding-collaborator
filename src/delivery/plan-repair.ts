@@ -33,12 +33,22 @@ export function repairInput(plan: any, scope: PlanRepair) {
     ...scope,
     tasks: tasks.filter((t) => scope.ids.includes(t.id)),
     graph: tasks.map(
-      ({ id, title, feature, depends, verifyAfter, reads, writes }) => ({
+      ({
+        id,
+        title,
+        feature,
+        depends,
+        verifyAfter,
+        baselineInputs,
+        reads,
+        writes,
+      }) => ({
         feature,
         id,
         title,
         depends,
         verifyAfter,
+        baselineInputs,
         reads,
         writes,
       }),

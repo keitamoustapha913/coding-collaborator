@@ -1,8 +1,13 @@
+import { replayLimits } from "./acceptance.ts";
 import { repairExamples, repairSelection } from "./plan-examples.ts";
 import { featureReportLines } from "./features.ts";
 import { retryGeneration } from "../retry-generation.ts";
 import { canCheckOriginals, selectReplays } from "./procedures.ts";
-import { validateAssignments } from "./browser-plan.ts";
+import {
+  checkBaselineInputs,
+  planJourneys,
+  validateAssignments,
+} from "./browser-plan.ts";
 import { capabilities, environmentPlan, setupGaps } from "./records.ts";
 import { attachWalks, eligible } from "./walkthrough.ts";
 import { featureMemory, featureHints, featureReport } from "../features.ts";
@@ -713,6 +718,7 @@ export async function plan(
   progress.remember(planningFiles());
   notify("Verification · checking required permissions and project tools");
   const context = {
+    replayLimits,
     projectChecks: requiredCases.length ? requiredCases : undefined,
     repository: repo.focus(sources.map((x) => x.path)),
     discoveryClues,
@@ -770,7 +776,8 @@ export async function plan(
   // Share one hard ceiling between local and semantic corrections. A bad
   // draft shouldn't consume the first independent review correction.
   let rejections = 0;
-  for (let i = 0; i < 5; i++) {
+  let delegated = false;
+  for (let i = 0; i < (delegated ? 6 : 5); i++) {
     notify("Planner · mapping outcomes and dependencies");
     let proposal: any = previousProposal;
     let checkingDraft = false;
@@ -967,6 +974,8 @@ export async function plan(
             .filter((path) => inventory.includes(path)),
         ),
       ];
+      checkBaselineInputs(tasks);
+      planJourneys(tasks);
       checkingDraft = false;
       notify("Reviewer · checking the plan");
       const regressions = relevantCases(s, tasks, requiredCases);
@@ -1022,6 +1031,8 @@ export async function plan(
           const { id, tools, readiness, permissions, verifyAfter, suite } =
             task;
           return {
+            sharedJourneys: task.journeys,
+            baselineInputs: task.baselineInputs,
             linkedInputs: linked.get(id),
             canCheckOriginals: canCheckOriginals(task),
             sharedAfter: suite?.sharedAfter,
@@ -1053,6 +1064,7 @@ export async function plan(
               candidates,
               originalErrors: focused.originalErrors,
               replayReplacements: focused.replayReplacements,
+              replayBudget: focused.replayBudget,
             },
           },
           signal,
@@ -1100,6 +1112,7 @@ export async function plan(
           notify(
             "Rechecking runner-provided settings against the source and effective readiness",
           );
+          planJourneys(tasks);
           review = await reviewWithRetry();
         }
       }
@@ -1251,6 +1264,7 @@ export async function plan(
         (nextScope.ids.length < ids.length || nextScope.fields.length > 0);
       if (
         issue &&
+        !delegated &&
         !exampleIssue &&
         i < 4 &&
         (rejections === 0 || added.length || changedFinding)
@@ -1276,6 +1290,60 @@ export async function plan(
           "The reviewer found a gap. I’ll revise the draft and check it again.",
         );
         continue;
+      }
+      // One exception-only handoff. The manager may direct a journey
+      // rewrite, never change assignments, access or acceptance criteria.
+      if (
+        issue &&
+        !delegated &&
+        !exampleIssue &&
+        review.approved === false &&
+        rejections &&
+        nextScope?.fields.length === 1 &&
+        nextScope.fields[0] === "journey" &&
+        !nextScope.ids.length &&
+        !review.runnerSettings?.length &&
+        !review.missingFiles?.length &&
+        review.correction?.trim()
+      ) {
+        notify("Project manager · investigating the final verification plan");
+        const decision = await retryGeneration(signal, () =>
+          ask(
+            "planManager",
+            {
+              journey: proposal.journey,
+              finding: issue,
+              previous: priorReview?.correction,
+              requirements: items.map(({ id, action, expected }) => ({
+                id,
+                action,
+                expected,
+              })),
+              limits: replayLimits,
+              ...(focused?.replayBudget
+                ? { replayBudget: focused.replayBudget }
+                : {}),
+            },
+            signal,
+          ),
+        );
+        if (
+          decision?.action === "retry" &&
+          decision.guidance?.trim() &&
+          decision.guidance.length <= 1600
+        ) {
+          delegated = true;
+          rebuild = false;
+          scope = nextScope;
+          correction = issue + "\nManager guidance: " + decision.guidance;
+          priorReview = {
+            reason: review.reason,
+            correction: issue,
+            examples: review.examples,
+          };
+          notify("Project manager · delegating one journey correction to Luna");
+          continue;
+        }
       }
       signal.throwIfAborted();
       const p: Project = {

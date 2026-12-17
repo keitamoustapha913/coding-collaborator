@@ -2,6 +2,7 @@ import { allowsSetupCalls, validateProcedure } from "./procedures.ts";
 import { retryGeneration } from "../retry-generation.ts";
 import {
   linkFinalCases,
+  replayLimits,
   attachRows,
   attachExamples,
   type Acceptance,
@@ -174,6 +175,7 @@ export async function repairExamples(
       );
       return {
         replayReplacements: undefined,
+        replayBudget: undefined,
         reviewIds,
         retained,
         originalErrors: helpersOnly
@@ -215,8 +217,16 @@ export async function repairSelection(
   // At most four complete matrices are permitted. Price every subset with
   // the actual expansion logic including deduplication and regression cases.
   const ids = procedure.repeatCases;
-  if (ids.length > 4) return;
-  const choices: { repeatCases: string[]; replace: string[] }[] = [];
+  if (ids.length > replayLimits.maxMatrices) return;
+  const choices: {
+    repeatCases: string[];
+    replace: string[];
+    checks: number;
+    characters: number;
+    slots: number;
+  }[] = [];
+  const slots =
+    replayLimits.maxCheckpoints - (procedure.checkpoints?.length ?? 0);
   const trial = structuredClone(tasks);
   const target = trial.find((t) => t.id === final.id)!;
   for (let mask = (1 << ids.length) - 2; mask >= 0; mask--) {
@@ -228,14 +238,21 @@ export async function repairSelection(
     )
       continue;
     const replace = ids.filter((id) => !repeatCases.includes(id));
-    if (replace.length + (procedure.checkpoints?.length ?? 0) > 12) continue;
+    if (replace.length > slots) continue;
     target.acceptance!.procedure!.repeatCases = repeatCases;
     try {
       linkFinalCases(trial);
     } catch {
       continue;
     }
-    choices.push({ repeatCases, replace });
+    const linked = target.acceptance!.linkedCases ?? [];
+    choices.push({
+      repeatCases,
+      replace,
+      checks: linked.length,
+      characters: JSON.stringify(linked).length,
+      slots,
+    });
   }
   if (!choices.length) return;
   const matrices = tasks
@@ -255,16 +272,11 @@ export async function repairSelection(
           journey: final.action,
           reviewerFeedback: revision?.feedback,
           rejectedCandidate: revision?.candidate.procedure,
-          availableCheckpoints: 12 - (procedure.checkpoints?.length ?? 0),
+          availableCheckpoints: slots,
           original,
           matrices,
           choices,
-          limits: {
-            maxMatrices: 4,
-            maxChecks: 24,
-            maxCharacters: 12000,
-            maxCheckpoints: 12,
-          },
+          limits: replayLimits,
           ...(attempt
             ? {
                 strategy:
@@ -287,7 +299,7 @@ export async function repairSelection(
       !choices.some(
         (c) => JSON.stringify(c.repeatCases) === JSON.stringify(selected),
       ) ||
-      replacements.length > 12 ||
+      replacements.length > slots ||
       replacements.some((r) => !removed.includes(r.id)) ||
       (answer.supplement !== undefined &&
         (typeof answer.supplement !== "string" ||
@@ -326,9 +338,22 @@ export async function repairSelection(
         candidates: [{ ...original, procedure: next }],
         originalErrors: [original],
         replayReplacements: replacements,
+        replayBudget: replayBudget(trial),
       };
     } catch (e) {
       error = String(e);
     }
   }
+}
+
+export function replayBudget(tasks: Task[]) {
+  const a = tasks.find((t) => t.origin === "integration")?.acceptance;
+  const linked = a?.linkedCases ?? [];
+  return {
+    limits: replayLimits,
+    checks: linked.length,
+    characters: JSON.stringify(linked).length,
+    checkpoints: a?.procedure?.checkpoints?.length ?? 0,
+    sources: linked.map((c) => c.source),
+  };
 }

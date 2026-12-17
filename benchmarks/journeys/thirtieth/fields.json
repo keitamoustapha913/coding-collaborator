@@ -1,0 +1,130 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "emptyText",
+    "articleCount",
+    "navigation",
+    "signOutVisible"
+  ],
+  "R-001.preserve2": [
+    "heading",
+    "rowIds",
+    "rowTitles",
+    "rowStatuses",
+    "rowOrder"
+  ],
+  "R-001.preserve3": [
+    "historyTitle",
+    "historyStatus",
+    "cancelCount",
+    "catalogueState"
+  ],
+  "R-001.preserve4": [
+    "historyResponseStatus",
+    "heading",
+    "alertText",
+    "emptyText",
+    "articleCount"
+  ],
+  "R-001.preserve5": [
+    "initialHeading",
+    "historyHeading",
+    "returnHeading",
+    "navigation",
+    "signedOutHeading"
+  ],
+  "R-002.preserve1": [
+    "heading",
+    "rowIds",
+    "rowTitles",
+    "rowStatuses",
+    "rowOrder"
+  ],
+  "R-004.preserve2": [
+    "pendingConflictStatus",
+    "pendingConflictDetail",
+    "approvalStatus",
+    "approvalId",
+    "approvedConflictStatus",
+    "approvedConflictDetail",
+    "repeatApprovalStatus",
+    "repeatApprovalDetail",
+    "historyRows",
+    "availability"
+  ],
+  "R-004.preserve3": [
+    "catalogueHeading",
+    "catalogueTitles",
+    "catalogueAuthors",
+    "requestControls",
+    "queueHeading",
+    "emptyQueueText",
+    "queueTitle",
+    "queueMember",
+    "approveControl"
+  ],
+  "R-004.preserve4": [
+    "requestErrorStatus",
+    "requestAlert",
+    "catalogueState",
+    "approvalErrorStatus",
+    "approvalAlert",
+    "queueState"
+  ],
+  "R-005.preserve1": [
+    "signedOutHeading",
+    "formLabels",
+    "failureStatus",
+    "failureMessage",
+    "loginStatus",
+    "memberName",
+    "catalogueHeading",
+    "navigation"
+  ],
+  "R-005.preserve3": [
+    "requestStatus",
+    "requestBody",
+    "requestId",
+    "approvalStatus",
+    "approvalBody",
+    "approvalId",
+    "historyId",
+    "historyOwner",
+    "historyStatus",
+    "queueRows",
+    "atlasAvailable"
+  ],
+  "R-005.preserve4": [
+    "historyTitle",
+    "historyStatus",
+    "cancelCount",
+    "catalogueState"
+  ],
+  "R-005.preserve6": [
+    "logoutStatus",
+    "logoutBody",
+    "signInVisible",
+    "memberNavigationCount",
+    "sessionStatus",
+    "sessionDetail"
+  ],
+  "R-007.preserve3": [
+    "requestStatus",
+    "requestBody",
+    "requestId",
+    "approvalStatus",
+    "approvalBody",
+    "approvalId",
+    "historyId",
+    "historyOwner",
+    "historyStatus",
+    "queueRows",
+    "atlasAvailable"
+  ],
+  "R-007.preserve4": [
+    "historyTitle",
+    "historyStatus",
+    "cancelCount",
+    "catalogueState"
+  ]
+}

@@ -124,3 +124,5 @@ See the [twenty-seventh live benchmark](twenty-seventh/README.md) for automatic 
 See the [twenty-eighth live benchmark](twenty-eighth/README.md) for lower final verification cost, automatic recovery and a two-book interaction difference.
 
 See the [twenty-ninth live benchmark](twenty-ninth/README.md) for restored second-button independence, higher verification costs and a manual planning retry.
+
+See the [thirtieth live benchmark](thirtieth/README.md) for lower execution costs, shared baseline readings and the remaining planning retry.

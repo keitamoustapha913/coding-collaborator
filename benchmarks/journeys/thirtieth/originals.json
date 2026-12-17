@@ -1,0 +1,205 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "articleCount": 0,
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "signOutVisible": true
+  },
+  "R-001.preserve2": {
+    "heading": "My requests",
+    "rowIds": [
+      2,
+      1
+    ],
+    "rowTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "rowStatuses": [
+      "pending",
+      "pending"
+    ],
+    "rowOrder": [
+      "Birch",
+      "Atlas"
+    ]
+  },
+  "R-001.preserve4": {
+    "historyResponseStatus": 401,
+    "heading": "My requests",
+    "alertText": "Please sign in",
+    "emptyText": "No requests yet",
+    "articleCount": 0
+  },
+  "R-001.preserve5": {
+    "initialHeading": "Catalogue",
+    "historyHeading": "My requests",
+    "returnHeading": "Catalogue",
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "signedOutHeading": "Member and librarian sign in"
+  },
+  "R-001.preserve3": {
+    "historyTitle": "Atlas",
+    "historyStatus": "approved",
+    "cancelCount": 0,
+    "catalogueState": "Reserved"
+  },
+  "R-002.preserve1": {
+    "heading": "My requests",
+    "rowIds": [
+      2,
+      1
+    ],
+    "rowTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "rowStatuses": [
+      "pending",
+      "pending"
+    ],
+    "rowOrder": [
+      "Birch",
+      "Atlas"
+    ]
+  },
+  "R-004.preserve2": {
+    "pendingConflictStatus": 409,
+    "pendingConflictDetail": "Book already reserved",
+    "approvalStatus": 200,
+    "approvalId": 1,
+    "approvedConflictStatus": 409,
+    "approvedConflictDetail": "Book already reserved",
+    "repeatApprovalStatus": 409,
+    "repeatApprovalDetail": "Request no longer pending",
+    "historyRows": [
+      {
+        "id": 1,
+        "title": "Atlas",
+        "member": "Ada",
+        "status": "approved"
+      }
+    ],
+    "availability": 0
+  },
+  "R-004.preserve3": {
+    "catalogueHeading": "Catalogue",
+    "catalogueTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "catalogueAuthors": [
+      "M. Turner",
+      "L. Day",
+      "E. Cole",
+      "V. Shaw"
+    ],
+    "requestControls": [
+      "Request",
+      "Request",
+      "Request",
+      "Request"
+    ],
+    "queueHeading": "Pending requests",
+    "emptyQueueText": "Queue empty",
+    "queueTitle": "Atlas",
+    "queueMember": "Ada",
+    "approveControl": "Approve"
+  },
+  "R-004.preserve4": {
+    "requestErrorStatus": 409,
+    "requestAlert": "Book already reserved",
+    "catalogueState": "Reserved",
+    "approvalErrorStatus": 409,
+    "approvalAlert": "Request no longer pending",
+    "queueState": "Queue empty"
+  },
+  "R-005.preserve3": {
+    "requestStatus": 200,
+    "requestBody": {
+      "id": 1,
+      "status": "pending"
+    },
+    "requestId": 1,
+    "approvalStatus": 200,
+    "approvalBody": {
+      "id": 1,
+      "status": "approved"
+    },
+    "approvalId": 1,
+    "historyId": 1,
+    "historyOwner": "Ada",
+    "historyStatus": "approved",
+    "queueRows": [],
+    "atlasAvailable": 0
+  },
+  "R-005.preserve6": {
+    "logoutStatus": 200,
+    "logoutBody": {
+      "ok": true
+    },
+    "signInVisible": true,
+    "memberNavigationCount": 0,
+    "sessionStatus": 401,
+    "sessionDetail": "Please sign in"
+  },
+  "R-005.preserve4": {
+    "historyTitle": "Atlas",
+    "historyStatus": "approved",
+    "cancelCount": 0,
+    "catalogueState": "Reserved"
+  },
+  "R-005.preserve1": {
+    "signedOutHeading": "Member and librarian sign in",
+    "formLabels": [
+      "Name",
+      "Password"
+    ],
+    "failureStatus": 401,
+    "failureMessage": "Sign-in failed",
+    "loginStatus": 200,
+    "memberName": "Ada",
+    "catalogueHeading": "Catalogue",
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ]
+  },
+  "R-007.preserve3": {
+    "requestStatus": 200,
+    "requestBody": {
+      "id": 1,
+      "status": "pending"
+    },
+    "requestId": 1,
+    "approvalStatus": 200,
+    "approvalBody": {
+      "id": 1,
+      "status": "approved"
+    },
+    "approvalId": 1,
+    "historyId": 1,
+    "historyOwner": "Ada",
+    "historyStatus": "approved",
+    "queueRows": [],
+    "atlasAvailable": 0
+  },
+  "R-007.preserve4": {
+    "historyTitle": "Atlas",
+    "historyStatus": "approved",
+    "cancelCount": 0,
+    "catalogueState": "Reserved"
+  }
+}

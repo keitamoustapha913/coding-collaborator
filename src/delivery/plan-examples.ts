@@ -199,11 +199,18 @@ export async function repairSelection(
   rows: Acceptance[],
   reason: string,
   notify: (message: string) => void,
+  revision?: { feedback: string; candidate: Acceptance },
 ) {
   const final = tasks.find((t) => t.origin === "integration");
   const original = rows.find((r) => r.id === "FINAL");
   const procedure = original?.procedure;
-  if (!final || !procedure?.repeatCases?.length || !final.acceptance) return;
+  if (
+    !final ||
+    !original ||
+    !procedure?.repeatCases?.length ||
+    !final.acceptance
+  )
+    return;
   const retained = rows.filter((r) => r.id !== "FINAL");
   // At most four complete matrices are permitted. Price every subset with
   // the actual expansion logic including deduplication and regression cases.
@@ -214,6 +221,12 @@ export async function repairSelection(
   const target = trial.find((t) => t.id === final.id)!;
   for (let mask = (1 << ids.length) - 2; mask >= 0; mask--) {
     const repeatCases = ids.filter((_, i) => mask & (1 << i));
+    if (
+      revision &&
+      JSON.stringify(repeatCases) !==
+        JSON.stringify(revision.candidate.procedure?.repeatCases)
+    )
+      continue;
     const replace = ids.filter((id) => !repeatCases.includes(id));
     if (replace.length + (procedure.checkpoints?.length ?? 0) > 12) continue;
     target.acceptance!.procedure!.repeatCases = repeatCases;
@@ -240,6 +253,9 @@ export async function repairSelection(
         {
           error,
           journey: final.action,
+          reviewerFeedback: revision?.feedback,
+          rejectedCandidate: revision?.candidate.procedure,
+          availableCheckpoints: 12 - (procedure.checkpoints?.length ?? 0),
           original,
           matrices,
           choices,
@@ -271,17 +287,23 @@ export async function repairSelection(
       !choices.some(
         (c) => JSON.stringify(c.repeatCases) === JSON.stringify(selected),
       ) ||
-      replacements.length !== removed.length ||
+      replacements.length > 12 ||
+      replacements.some((r) => !removed.includes(r.id)) ||
+      (answer.supplement !== undefined &&
+        (typeof answer.supplement !== "string" ||
+          !!answer.supplement.trim() !== !!procedure.supplement.trim())) ||
       removed.some(
         (id) => !replacements.some((r) => r.id === id && r.checkpoint?.trim()),
       )
     ) {
       error =
-        "Use a subset of the original selection and one concrete replacement checkpoint per omitted ID.";
+        "Use a subset of the original selection and one or more distinct concrete replacement checkpoints per omitted ID.";
       continue;
     }
     const next = {
       ...procedure,
+      timing: answer.timing ?? procedure.timing,
+      supplement: answer.supplement ?? procedure.supplement,
       repeatCases: selected,
       checkpoints: [
         ...(procedure.checkpoints ?? []),
@@ -293,9 +315,7 @@ export async function repairSelection(
       const target = trial.find((t) => t.id === final.id)!;
       target.acceptance!.procedure = validateProcedure(
         {
-          ...target.acceptance!.procedure!,
-          repeatCases: selected,
-          checkpoints: next.checkpoints,
+          ...next,
         },
         target,
       );

@@ -1,6 +1,7 @@
 import { requiresSupplement } from "./verification-contract.ts";
 import { commandProof } from "./review-sharing.ts";
 import { evidenceTask, specialistReview } from "../routing.ts";
+import { splitCases } from "./isolated.ts";
 import { hash } from "./workspace.ts";
 import { currentReuse, localSuite } from "./suite-runner.ts";
 import { repairStamp } from "./procedures.ts";
@@ -259,7 +260,9 @@ export function focusedSources(
       (!previous.supplement ||
         !t.supplement ||
         previous.supplement.runtime !== t.supplement.runtime ||
-        previous.supplement.script === t.supplement.script)) ||
+        (previous.supplement.script === t.supplement.script &&
+          JSON.stringify(previous.supplement.bindings) ===
+            JSON.stringify(t.supplement.bindings)))) ||
     t.verificationIssue !== "evidence"
   )
     return;
@@ -319,11 +322,49 @@ export function focusedSources(
     omitted.reduce((n, x) => n + (x.content?.length ?? 0), 0) < 2400
   )
     return;
+  // Only elide whole isolated bodies whose every binding has a fresh,
+  // identical proof and explicit approval. Keep setup and all observations.
+  const check = t.supplement;
+  let compact;
+  const omittedCases: string[] = [];
+  if (
+    confirmed &&
+    check?.caseIds &&
+    check.bindings &&
+    previous.supplement?.caseIds
+  ) {
+    const bindings = Object.entries(check.bindings);
+    const old = Object.entries(previous.supplement.bindings ?? {});
+    const parts = splitCases(check)!;
+    const bodies = check.script.split(
+      /\n(?:#|\/\/) __DELIBERATOR_CASE__ [-.\w]+\n/,
+    );
+    const marker = check.runtime === "python" ? "#" : "//";
+    const script = parts.reduce((s, { id }, i) => {
+      const location = "case:" + id;
+      const keys = [...bindings, ...old]
+        .filter(([, v]) => v === location)
+        .map(([k]) => k);
+      let body = bodies[i + 1];
+      if (
+        body.length > 240 &&
+        keys.length &&
+        keys.every((k) => Object.hasOwn(confirmed!, k))
+      ) {
+        body = marker + " Unchanged isolated case, see confirmed findings";
+        omittedCases.push(id);
+      }
+      return s + "\n" + marker + " __DELIBERATOR_CASE__ " + id + "\n" + body;
+    }, bodies[0]);
+    if (omittedCases.length) compact = { ...check, script };
+  }
   return {
+    ...(compact ? { supplement: compact } : {}),
     sources: keep,
     specialistReview: true,
     priorSourceReview: {
       confirmed,
+      ...(compact ? { omittedCases } : {}),
       unchanged: omitted.map((x) => x.path),
       finding: previous.diagnosis,
       missing: previous.missingChecks,

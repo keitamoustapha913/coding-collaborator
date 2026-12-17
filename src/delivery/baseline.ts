@@ -48,6 +48,7 @@ export type Baseline = {
   evidence?: string;
   sharedFrom?: string;
   originals?: Record<string, string>;
+  originalSources?: Record<string, string>;
   originalIssue?: string;
   invocation?: Observation["invocation"];
   exampleScript?: { runtime: string; script: string };
@@ -111,6 +112,9 @@ export function baselineReport(p: Project) {
       ...originalCases(t).map(
         (c) =>
           c.id +
+          (b.originalSources?.[c.id] && completeOriginal(c, b.originals)
+            ? " (shared from " + b.originalSources[c.id] + ")"
+            : "") +
           " · " +
           ((completeOriginal(c, b.originals)
             ? b.originals?.[c.id]
@@ -253,6 +257,7 @@ export async function captureBaselines(
       delete b.sharedFrom;
       delete b.exampleScript;
       delete b.originals;
+      delete b.originalSources;
       delete b.originalIssue;
     }
     const preserve = t.acceptance!.preserve.flatMap((e) =>

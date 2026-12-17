@@ -57,6 +57,7 @@ import {
   localSuite,
   currentReuse,
   suiteRunner,
+  featureCaseRunner,
 } from "./suite-runner.ts";
 import { playWalk, eligible, compactWalk } from "./walkthrough.ts";
 import { fixtureEvidence, recordedActivity } from "./records.ts";
@@ -556,6 +557,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
   const runSuite = suiteRunner(root, stop);
   const pool = new VerificationEnvironment(stop);
   const runCases = isolatedRunner();
+  const featureCases = featureCaseRunner(root, stop);
   function waitForTools(t: Task, reason: string) {
     t.previous = t.stage;
     t.failedAt = t.stage;
@@ -2180,14 +2182,25 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                   t.runnerSettings,
                 ])
               : undefined;
+            const runFeature = featureCases(
+              t,
+              fix ||
+                direct ||
+                p.evidence.some((e) => e.id === t.id && e.revision === version)
+                ? undefined
+                : state,
+              observed,
+              label,
+            );
             const part = await runCases(
               t.supplement,
-              (c) => {
-                if (!fresh()) throw Error("Verification inputs changed");
-                return opts.verify
-                  ? opts.verify(root, c, stop)
-                  : execute(root, c, stop, t.readiness!.access, t.tools);
-              },
+              (c) =>
+                runFeature(c, () => {
+                  if (!fresh()) throw Error("Verification inputs changed");
+                  return opts.verify
+                    ? opts.verify(root, c, stop)
+                    : execute(root, c, stop, t.readiness!.access, t.tools);
+                }),
               stop,
               key,
             );
@@ -2956,6 +2969,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           );
         if (first)
           label("Independent local review · specialist on uncertainty");
+        let fullReview = !narrow;
         let result = await call("reviewer", {
           ...reviewInput,
           ...narrow,
@@ -3001,6 +3015,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             result.correction?.trim())
         ) {
           label("Escalating disputed or incomplete evidence with full sources");
+          fullReview = true;
           result = await ask(
             "reviewer",
             {
@@ -3098,6 +3113,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                   : ""),
             );
             if (expanded) records = requestedEvidence;
+            fullReview = true;
             result = await ask(
               "reviewer",
               {
@@ -3182,7 +3198,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             if (
               binding &&
               records === reviewInput.task.linkedEvidence &&
-              !narrow &&
+              fullReview &&
               result.sourceComplete === true &&
               result.approved === false &&
               !uncertain(result) &&

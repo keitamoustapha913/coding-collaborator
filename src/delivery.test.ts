@@ -9937,7 +9937,10 @@ test("isolated review reuses only explicitly confirmed unchanged cases and keeps
   const check = {
     ...packCases({ runtime: "node", script: "" }, [
       { id: "correct", body: "console.log('old')" },
-      { id: "stable", body: "console.log('kept')" },
+      {
+        id: "stable",
+        body: "//" + "unchanged".repeat(55) + "\nconsole.log('kept')",
+      },
     ]),
     bindings: {
       change: "case:correct",
@@ -9969,6 +9972,9 @@ test("isolated review reuses only explicitly confirmed unchanged cases and keeps
             missingChecks: [{ key: "change", observe: "new" }],
           };
         assert.deepEqual(c.priorSourceReview.confirmed, { preserve1: "kept" });
+        assert.deepEqual(c.priorSourceReview.omittedCases, ["stable"]);
+        assert.doesNotMatch(c.supplement.script, /unchangedunchanged/);
+        assert.match(c.supplement.script, /console.log\('new'\)/);
         assert.match(c.observation.output, /new/);
         return {
           approved: true,
@@ -11236,4 +11242,252 @@ test("browser preflight maps collection mistakes to the containing script", asyn
     `const note="document.querySelectorAll('button').click()"`,
   ])
     assert.equal(browserProblem([[1, s]]), undefined);
+});
+
+test("rejected FINAL replacements get a scoped multi-checkpoint repair and an independent vote", async (t) => {
+  const { prepare, ask } = setup(t, 3);
+  let repairs = 0,
+    reviews = 0;
+  const p = await prepare(async (role, c: any, signal) => {
+    if (role === "planReplay") {
+      repairs++;
+      const choice = c.choices.find((v: any) => v.replace.length === 1);
+      const id = choice.replace[0];
+      if (repairs === 2) {
+        assert.equal(c.choices.length, 1);
+        assert.match(c.reviewerFeedback, /split/);
+        assert.equal(c.availableCheckpoints, 11);
+      }
+      return {
+        repeatCases: choice.repeatCases,
+        replacements: (repairs === 1
+          ? ["partial"]
+          : ["observe in progress", "observe after failure"]
+        ).map((checkpoint) => ({ id, checkpoint })),
+        timing: "Inspect both cases after replay",
+        supplement: "",
+      };
+    }
+    const result = await ask(role, c, signal);
+    if (role === "planReview") {
+      reviews++;
+      if (reviews === 1) {
+        for (const row of result.examples)
+          if (row.id === "FINAL")
+            row.procedure = {
+              ...sampleProcedure,
+              supplement: "",
+              checkpoints: ["Sign out"],
+              repeatCases: ["R-001", "R-002", "R-003"],
+            };
+          else
+            row.edgeCases = Array.from({ length: 8 }, (_, i) => ({
+              action: row.id + " boundary " + i,
+              expected: "checked",
+            }));
+      } else if (reviews === 2)
+        return {
+          approved: false,
+          correction: "split the partial check",
+          affectedTasks: [],
+          affectedSections: [],
+        };
+      else {
+        assert.deepEqual(c.reviewIds, ["FINAL"]);
+        assert.equal(c.priorReview.retained.length, 3);
+        result.examples = c.priorReview.candidates;
+      }
+    }
+    return result;
+  });
+  assert.deepEqual([reviews, repairs], [3, 2]);
+  assert.equal(p.reviewIssue, undefined);
+  assert.deepEqual(p.tasks.at(-1)?.acceptance?.procedure?.checkpoints, [
+    "Sign out",
+    "observe in progress",
+    "observe after failure",
+  ]);
+  assert.deepEqual(p.approved, []);
+});
+
+test("identical structured original cases run once and retain each owner's provenance", async (t) => {
+  const { root, p, x, opts } = await localReviewFixture(t);
+  const { collectOriginals, groupOriginals, originalCases } =
+    await import("./delivery/original-checks.ts");
+  const { environment } = await import("./delivery/environment.ts");
+  const { baselinePlan, baselineReport } =
+    await import("./delivery/baseline.ts");
+  x.suite!.before = x.suite!.check;
+  x.acceptance!.procedure = {
+    ...sampleProcedure,
+    originalChecks: ["preserve1"],
+  };
+  x.acceptance!.preserve[0].before = {
+    action: "open overview",
+    expected: "two entries",
+    requiredFields: ["count", "title"],
+  };
+  const y = structuredClone(x);
+  y.id = "R-002";
+  y.acceptance!.id = y.id;
+  y.acceptance!.preserve[0].before!.requiredFields = ["title", "count"];
+  const [first] = originalCases(x);
+  assert.equal(
+    groupOriginals([
+      first,
+      { ...first, id: x.id + ".preserve2" },
+      ...originalCases(y),
+    ]).length,
+    2,
+  );
+  p.tasks = [x, y];
+  p.baseline = baselinePlan(root, p.tasks, ["fixture.js"]);
+  for (const entry of Object.values(p.baseline)) entry.status = "observed";
+  const readiness = await environment(root, opts.signal).inspect(x.tools!, {
+    permissions: x.permissions,
+    approvedPermissions: x.approvedPermissions,
+  });
+  let ran = 0;
+  await collectOriginals(
+    root,
+    p,
+    new Map([
+      [x, readiness],
+      [y, readiness],
+    ]),
+    async (_, c: any) => {
+      assert.deepEqual(
+        c.originalCases.map((e: any) => e.id),
+        ["R-001.preserve1"],
+      );
+      return { runtime: "node", script: "console.log('observe')" };
+    },
+    opts.signal,
+    noop,
+    noop,
+    async () => {
+      ran++;
+      return {
+        ok: true,
+        exit: 0,
+        output: JSON.stringify({
+          "R-001.preserve1": { count: 2, title: "overview" },
+        }),
+      };
+    },
+  );
+  assert.equal(ran, 1);
+  assert.equal(
+    p.baseline[y.id].originals?.["R-002.preserve1"],
+    '{"count":2,"title":"overview"}',
+  );
+  assert.match(baselineReport(p).join("\n"), /shared from R-001.preserve1/);
+  for (const value of [
+    { action: "other actor" },
+    { requiredFields: ["different"] },
+    { expected: "empty" },
+  ]) {
+    const other = structuredClone(y);
+    Object.assign(other.acceptance!.preserve[0].before!, value);
+    assert.equal(
+      groupOriginals([...originalCases(x), ...originalCases(other)]).length,
+      2,
+    );
+  }
+});
+
+test("feature cases share exact successful programs only across fresh compatible consumers", async (t) => {
+  const { root, x, opts } = await localReviewFixture(t);
+  const { featureCaseRunner, fingerprint, currentReuse } =
+    await import("./delivery/suite-runner.ts");
+  const { environment } = await import("./delivery/environment.ts");
+  x.readiness = await environment(root, opts.signal).inspect(x.tools!, {
+    permissions: x.permissions,
+    approvedPermissions: x.approvedPermissions,
+  });
+  x.feature = "collection";
+  x.check = x.suite!.check;
+  const y = structuredClone(x);
+  y.id = "R-002";
+  const runner = featureCaseRunner(root, opts.signal),
+    state = fingerprint(root);
+  const start = (
+    task: typeof x,
+    primary: any = { ok: true, exit: 0, output: "ok" },
+  ) => runner(task, state, primary, noop);
+  let calls = 0;
+  const exec = async () => {
+    calls++;
+    return { ok: true, exit: 0, output: "observed" };
+  };
+  const part = { runtime: "node" as const, script: "console.log('actual')" };
+  const primary = await pass();
+  const next = start(y, primary);
+  const values = await Promise.all([
+    start(x)(part, exec),
+    next({ ...part, bindings: { change: "different" } }, exec),
+  ]);
+  assert.equal(calls, 1);
+  assert.match(values[1].output, /from R-001/);
+  y.observation = primary;
+  assert.equal(currentReuse(root, y), true);
+  await next(part, exec);
+  await start({ ...y, feature: "other" })(part, exec);
+  await start({ ...y, origin: "integration" })(part, exec);
+  await start({ ...y, failures: 1 })(part, exec);
+  await start(y)({ ...part, script: "console.log('other')" }, exec);
+  assert.equal(calls, 6);
+  const failing = { ...part, script: "failed()" };
+  await start(x)(failing, async () => ({
+    ok: false,
+    exit: 1,
+    output: "fault",
+  }));
+  assert.equal((await start(y)(failing, exec)).output, "observed");
+  await start({ ...y, revision: y.revision + 1 })(part, exec);
+  await start({ ...y, approvedPermissions: [] })(part, exec);
+  assert.equal(calls, 9);
+  writeFileSync(join(root, "fixture.js"), "changed");
+  assert.equal(currentReuse(root, y), false);
+  await start({ ...y, id: "R-003" })(part, exec);
+  assert.equal(calls, 10);
+});
+
+test("paired feature setup copies only literal matching cases and keeps separate bindings", async () => {
+  const { expandFeatureDraft } = await import("./delivery/agents.ts");
+  const a = {
+    runtime: "python" as const,
+    permissions: [],
+    sharedSetup: "start()",
+    firstCase: { id: "same", body: "observe()" },
+    bindings: { change: "case:same" },
+  };
+  const b = {
+    ...a,
+    sharedSetup: "__FIRST_SETUP__",
+    firstCase: { id: "same", body: "__FIRST_CASE__" },
+    otherCases: [{ id: "extra", body: "check()" }],
+    bindings: { preserve1: "case:same" },
+  };
+  assert.throws(
+    () => expandFeatureDraft(a, { ...b, runtime: "node" }),
+    /runtime/,
+  );
+  assert.throws(
+    () =>
+      expandFeatureDraft(a, {
+        ...b,
+        firstCase: { ...b.firstCase, id: "missing" },
+      }),
+    /unique/,
+  );
+  assert.throws(
+    () => expandFeatureDraft({ ...a, sharedSetup: "__PLAN_HASH_1__" }, b),
+    /literal/,
+  );
+  expandFeatureDraft(a, b);
+  assert.equal(b.sharedSetup, "start()");
+  assert.equal(b.firstCase.body, "observe()");
+  assert.deepEqual(b.bindings, { preserve1: "case:same" });
+  assert.equal(b.otherCases[0].body, "check()");
 });

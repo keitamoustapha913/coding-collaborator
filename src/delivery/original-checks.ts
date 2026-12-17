@@ -189,6 +189,32 @@ export function baselineWait(p: Project) {
 
 // Tasks already passed their approved before commands. Combine only
 // identical local environments, keeping separate observations by case.
+// Only identical pre-edit contracts in the same live, authorized batch
+// can share a reading. Keep each requirement's post-edit checks independent.
+export function groupOriginals(cases: OriginalCase[]) {
+  // A repeated check within one requirement still means another run.
+  const occurrences = new Map<string, number>();
+  const groups = new Map<string, OriginalCase[]>();
+  for (const c of cases) {
+    const before = c.original;
+    const key = before?.requiredFields?.length
+      ? JSON.stringify([
+          before.action,
+          before.expected,
+          [...before.requiredFields].sort(),
+        ])
+      : c.id;
+    const owner = JSON.stringify([c.id.replace(/\.preserve\d+$/, ""), key]);
+    const n = occurrences.get(owner) ?? 0;
+    occurrences.set(owner, n + 1);
+    const group = JSON.stringify([key, n]);
+    const members = groups.get(group) ?? [];
+    members.push(c);
+    groups.set(group, members);
+  }
+  return [...groups.values()];
+}
+
 export async function collectOriginals(
   root: string,
   p: Project,
@@ -253,7 +279,10 @@ export async function collectOriginals(
       const current = () => {
         signal.throwIfAborted();
         if (entries.some(({ b }) => signature(root, b.files) !== b.snapshot)) {
-          for (const { b } of entries) delete b.originals;
+          for (const { b } of entries) {
+            delete b.originals;
+            delete b.originalSources;
+          }
           throw Error("Original files changed");
         }
       };
@@ -264,11 +293,19 @@ export async function collectOriginals(
       try {
         for (let attempt = 0; attempt < 3 && missing().length; attempt++) {
           current();
-          const cases = missing();
+          const outstanding = missing();
+          const groups = groupOriginals(outstanding);
+          const cases = groups.map(([first]) => first);
+          if (outstanding.length > cases.length)
+            notify(
+              "Sharing " +
+                (outstanding.length - cases.length) +
+                " identical original observations",
+            );
           const sources = packet(
             root,
             entries
-              .filter((e) => e.cases.some((c) => cases.includes(c)))
+              .filter((e) => e.cases.some((c) => outstanding.includes(c)))
               .flatMap((e) => e.b.files),
             120000,
           );
@@ -394,6 +431,16 @@ export async function collectOriginals(
                   continue;
                 }
                 (b.originals ??= {})[id] = clean;
+                if (b.originalSources) delete b.originalSources[id];
+                for (const other of groups
+                  .find((g) => g[0] === original)!
+                  .slice(1)) {
+                  const target = entries.find((e) =>
+                    e.cases.includes(other),
+                  )!.b;
+                  (target.originals ??= {})[other.id] = clean;
+                  (target.originalSources ??= {})[other.id] = id;
+                }
               }
             } catch (error) {
               problems.push(part.id + " " + reason(error));

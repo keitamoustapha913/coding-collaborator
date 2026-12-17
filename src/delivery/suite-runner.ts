@@ -214,3 +214,95 @@ export function suiteRunner(root: string, signal: AbortSignal) {
     };
   };
 }
+
+// A feature can have several independently reviewed requirements. Coalesce
+// identical isolated programs, never their bindings, assertions or verdicts.
+// The cache lives only for the current delivery run.
+export function featureCaseRunner(root: string, signal: AbortSignal) {
+  const cache = new Map<
+    string,
+    { owner: string; result: Promise<Observation> }
+  >();
+  return (
+    task: Task,
+    state: string | undefined,
+    primary: Observation,
+    log: (msg: string) => void,
+  ) => {
+    const access = task.readiness?.access;
+    const context =
+      state &&
+      task.feature &&
+      task.origin === "planned" &&
+      task.suite?.isolated &&
+      localSuite(task) &&
+      access?.authorized &&
+      !access.pending?.length &&
+      !access.missing.length &&
+      !task.readiness?.missing.length &&
+      !task.finding &&
+      !task.failures &&
+      !task.escalations &&
+      !task.failedAt &&
+      !task.retryKey &&
+      !task.tickets?.length &&
+      !task.specialistReview &&
+      !task.verificationIssue &&
+      !task.extraChecks?.length &&
+      !task.clarification &&
+      !task.services?.length &&
+      !task.runnerSettings?.length &&
+      primary.ok &&
+      primary.exit === 0 &&
+      primary.output.trim() &&
+      hash(
+        JSON.stringify([
+          state,
+          task.feature,
+          task.revision,
+          suiteContext(task),
+          task.approvedPermissions,
+          task.suite.check,
+        ]),
+      );
+    const seen = new Set<string>();
+    return async (part: Check, execute: () => Promise<Observation>) => {
+      signal.throwIfAborted();
+      if (!context || !state || !task.suite) return execute();
+      const key = hash(
+        JSON.stringify([context, part.runtime, part.permissions, part.script]),
+      );
+      if (seen.has(key)) return execute();
+      seen.add(key);
+      const prior = cache.get(key);
+      if (prior && prior.owner !== task.id) {
+        const value = await prior.result.catch(() => undefined);
+        signal.throwIfAborted();
+        if (
+          value?.ok &&
+          value.exit === 0 &&
+          value.output.trim() &&
+          fingerprint(root) === state
+        ) {
+          // Use the same full-workspace freshness check as shared primary output.
+          primary.reuse ??= {
+            commands: [],
+            stamp: stamp(task, task.suite.check, state, []),
+          };
+          log("Shared isolated feature check from " + prior.owner);
+          return {
+            ...value,
+            output:
+              "Shared isolated feature check from " +
+              prior.owner +
+              "\n" +
+              value.output,
+          };
+        }
+      }
+      const result = execute();
+      if (cache.size < 128) cache.set(key, { owner: task.id, result });
+      return result;
+    };
+  };
+}

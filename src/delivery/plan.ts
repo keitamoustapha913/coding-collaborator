@@ -1173,7 +1173,36 @@ export async function plan(
               ? "Reviewer · checking corrections, dependencies and final journey"
               : "Reviewer · correcting incomplete acceptance examples",
           );
+          const originalRows = review.examples;
           review = await reviewWithRetry();
+          // A rejected replacement may need several checks. Keep every other
+          // task and the selected replay fixed. Never self-approve a repair.
+          if (
+            repairReplay &&
+            focused?.replayReplacements &&
+            review.approved === false &&
+            review.correction?.trim() &&
+            !review.missingFiles?.length &&
+            !review.runnerSettings?.length &&
+            !review.affectedSections?.length &&
+            !review.affectedTasks?.some((id: string) => id !== "FINAL")
+          ) {
+            const revised = await repairSelection(
+              ask,
+              signal,
+              tasks,
+              originalRows,
+              reason,
+              notify,
+              { feedback: review.correction, candidate: focused.candidates[0] },
+            );
+            if (revised) {
+              focused = revised;
+              priorReview = { ...priorReview, correction: review.correction };
+              notify("Reviewer · checking revised final scenarios");
+              review = await reviewWithRetry();
+            }
+          }
         }
       }
       const missingBefore =

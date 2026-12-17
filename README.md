@@ -571,7 +571,9 @@ The planner groups related requirements under one capability from the approved d
 
 For example, searching a catalog and filtering the results may share a data reader. Deliberator can send the reader once with both instructions. If both changes need to edit that reader, the planner assigns the shared change to one task and orders the other work around it. Compatible first attempts can share an investigation, edit or verification request. Each requirement keeps its own acceptance examples, results and review. A correction reopens affected work through watched files and both dependency types. The feature name alone never reopens an outcome or grants approval.
 
-Compatible local Python and Node checks with approved workspace writes can share one request to design their tests when this saves at least 10% of the request size. Each check runs separately. A verified sibling can also provide a short setup example when its files, runtime, permissions and setup agree. Each task still needs its own post-edit evidence and review.
+Compatible local Python and Node checks with approved workspace writes can share one request to design their tests when this saves at least 10% of the request size. A paired verifier can write identical setup and matching cases once. Deliberator expands the code before validation, keeping each task’s bindings. A verified sibling can also provide a short setup example when its files, runtime, permissions and setup agree. Each task still needs its own post-edit evidence and review.
+
+Within one delivery run, two first attempts in the same feature can share a successful isolated check when the executable setup and case, workspace fingerprint, revision, primary suite, runtime and approved access match. Deliberator records the owner in the output. Different scenarios still run independently. Repeated cases within one task, failures, repairs, external services and FINAL cannot use this shortcut.
 
 **PROCEDURES.md** lists the available verification methods and their review status. For matching read-only tasks, the controller can run a previously reviewed supplemental script again when the inputs, expected behavior, tools and access still match. The receiving task gets its own evidence.
 
@@ -602,6 +604,8 @@ Before plan review, Deliberator identifies isolated suites that have an original
 
 For those suites, each original example in a new plan needs a distinct excerpt from the approved original command's expected output or a separate observation with named fields. Deliberator checks the excerpt against the command during planning. The actual command must still run successfully before editing. An example marked as needing extra verification automatically requires a separate original observation when it has a before example. A new action with no equivalent in the original app stays in the post-edit checks. The reviewer checks whether the evidence covers the agreed behaviour.
 
+Within a compatible group, Deliberator collects identical original examples once across requirements. The original action, expected result and set of required fields must match. Each requirement keeps its own reading and the baseline report names its source. Deliberator retries incomplete readings and checks the files again. Post-edit evidence and verdicts stay separate.
+
 For newly planned extra comparisons, the reviewer lists the values needed before editing in `before.requiredFields`. For example, a comparison of a submission and its receipt might need `requestId`, `receiptId`, `status` and `responseBody`. The verification plan displays these fields. A successful command that returns only a status still leaves the comparison open. Deliberator reports the missing fields to Luna, retries just the incomplete examples and checks saved observations again on resume. It accepts actual zero and false readings. Writers that depend on the missing comparison wait while unrelated work continues.
 
 This guard checks the fields that the plan declares. Review still checks their meaning and whether the script observed them. Older approved examples without a field list keep their original validation until replanned.
@@ -629,6 +633,8 @@ During planning, a reviewer can name mandatory project helpers in `procedure.set
 For FINAL, `procedure.repeatCases` selects prerequisites whose approved examples must be checked again. Deliberator includes their actions and expected results after applying regression cases. Each distinct example has a separate review entry. Only the examples travel through this link. Prior verdicts cannot satisfy FINAL.
 
 The reviewer can also add individual `procedure.checkpoints` for timing or boundary cases. For example, when a service saves a change before the screen updates, hold the response after the save, inspect the screen while it waits and check it again after release. For each checkpoint a newly generated final script must first specify the trigger, when to inspect and what to observe. The reviewer must then account for the actual result separately. These additions appear in VERIFICATION_PLAN.md before approval. Existing approved plans keep their original scope.
+
+When the full final replay would exceed the plan limits, Luna can replace a group with several explicit checkpoints and adjust the order described in the procedure. The original checkpoints stay in place. If Astra rejects that replacement alone, Luna gets one more revision using the exact feedback and the same selected groups. Astra must independently accept the revised plan. Unresolved gaps remain open, and implementation still requires approval.
 
 ### Sharing checks while keeping final evidence fresh
 
@@ -683,7 +689,7 @@ To shorten review requests, Deliberator can reference a matching command by numb
 
 When a reviewer explicitly finishes checking the product code and identifies a specific missing observation, Astra can review a corrected supplement without receiving large unchanged reference files again. The request keeps edited files, named files, the previous finding, the agreement, the full updated check and fresh evidence. Changed inputs invalidate this shortcut. Any disagreement or uncertainty restores full sources. FINAL always needs its own review.
 
-An independent reviewer can also confirm individual observations from isolated cases when the only problem is missing evidence elsewhere. The controller checks the source and approval record, main command output, case assignment, shared setup, executable body and fresh case output. A disputed case cannot supply prior credit. The next reviewer receives the updated script and fresh results, examines corrections and must explicitly reconfirm that the retained findings still apply. Sensitive reviews, changed inputs and FINAL keep full review.
+An independent reviewer can also confirm individual observations from isolated cases when the only problem is missing evidence elsewhere. The controller checks the source and approval record, main command output, case assignment, shared setup, executable body and fresh case output. A disputed case cannot supply prior credit. The next reviewer receives the shared setup, corrected cases and fresh results. Deliberator can omit a long unchanged case body only when all its bindings have confirmed findings and matching proof. The reviewer must explicitly reconfirm those findings. If the reviewer raises a doubt, Deliberator restores the full script and sources. Sensitive reviews, changed inputs and FINAL keep full review.
 
 ### Repairing generated checks
 

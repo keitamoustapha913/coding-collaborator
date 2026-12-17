@@ -29,6 +29,7 @@ export async function appServer<T>(
   run: (request: Request) => Promise<T>,
   notify?: (method: string, params: any) => void,
   approve?: (params: any) => boolean,
+  deadlineMs?: number,
 ): Promise<T> {
   signal.throwIfAborted();
   const child = spawn("codex", ["app-server", ...flags], {
@@ -53,10 +54,14 @@ export async function appServer<T>(
     child.kill("SIGKILL");
   };
   signal.addEventListener("abort", stop);
-  const timer = setTimeout(() => {
-    error = "Codex timed out";
+  let timedOut = false;
+  const expire = () => {
+    timedOut = true;
     stop();
-  }, 120000);
+  };
+  const timer = setTimeout(expire, 120000);
+  // Streaming refreshes inactivity only. Never replay a workspace command.
+  const deadline = deadlineMs ? setTimeout(expire, deadlineMs) : undefined;
   function send(packet: object) {
     child.stdin.write(JSON.stringify(packet) + "\n");
   }
@@ -67,6 +72,10 @@ export async function appServer<T>(
     send({ id, method, params });
     while (true) {
       const line = await stream.next();
+      if (timedOut) {
+        signal.throwIfAborted();
+        throw Error("Codex timed out");
+      }
       if (line.done) {
         signal.throwIfAborted();
         throw Error(error || "Codex disconnected");
@@ -120,6 +129,7 @@ export async function appServer<T>(
     return await run(request);
   } finally {
     clearTimeout(timer);
+    clearTimeout(deadline);
     signal.removeEventListener("abort", stop);
     lines.close();
     child.stdin.end();
@@ -240,5 +250,16 @@ export async function exchange(
         raw = p.item.text;
     },
     workspace?.approve,
+    workspace ? undefined : generationDeadline(role, input),
   ).finally(() => measure.finish(ok));
+}
+
+export function generationDeadline(role: string, input: string) {
+  if (role === "planner") {
+    const data = JSON.parse(input);
+    if (data.repair && !data.rebuild) return 120000;
+  }
+  return role === "planReplay" || role === "planExamples" || role === "readback"
+    ? 120000
+    : 240000;
 }

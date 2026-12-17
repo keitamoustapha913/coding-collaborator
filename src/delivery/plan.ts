@@ -1,4 +1,4 @@
-import { repairExamples } from "./plan-examples.ts";
+import { repairExamples, repairSelection } from "./plan-examples.ts";
 import { featureReportLines } from "./features.ts";
 import { retryGeneration } from "../retry-generation.ts";
 import { canCheckOriginals, selectReplays } from "./procedures.ts";
@@ -24,7 +24,8 @@ import {
   mergeRepair,
   missingLibraries,
   libraryScope,
-  repairInput,
+  repairGroups,
+  repairPacket,
   repairScope,
   type PlanRepair,
 } from "./plan-repair.ts";
@@ -772,30 +773,32 @@ export async function plan(
   for (let i = 0; i < 5; i++) {
     notify("Planner · mapping outcomes and dependencies");
     let proposal: any = previousProposal;
-    const patch =
-      scope && previousProposal
-        ? repairInput(previousProposal, scope)
-        : undefined;
-    if (patch)
-      notify("Updating only " + [...patch.ids, ...patch.fields].join(", "));
-    const draft = await progress.call(
-      "planner",
-      patch
-        ? {
-            ...context,
-            prior: undefined,
-            correction,
-            repair: patch,
-            ...(rebuild ? { rebuild: true } : {}),
-          }
-        : { ...context, correction, previousProposal },
-      signal,
-    );
-    let checkingDraft = true;
+    let checkingDraft = false;
     let gaps: ReturnType<typeof assignmentGaps>;
     try {
-      proposal =
-        patch && scope ? mergeRepair(previousProposal, scope, draft) : draft;
+      if (scope && previousProposal) {
+        for (const group of repairGroups(previousProposal, scope)) {
+          notify("Updating only " + [...group.ids, ...group.fields].join(", "));
+          checkingDraft = false;
+          const draft = await progress.call(
+            "planner",
+            {
+              ...repairPacket(context, proposal, group, correction),
+              ...(rebuild ? { rebuild: true } : {}),
+            },
+            signal,
+          );
+          checkingDraft = true;
+          proposal = mergeRepair(proposal, group, draft);
+        }
+      } else {
+        proposal = await progress.call(
+          "planner",
+          { ...context, correction, previousProposal },
+          signal,
+        );
+        checkingDraft = true;
+      }
       previousProposal = proposal;
       gaps = assignmentGaps(proposal.tasks, ids);
       if (gaps) throw Error(gaps.reason);
@@ -1013,7 +1016,9 @@ export async function plan(
       });
       const reviewKey = hash(JSON.stringify(reviewInput()));
       priorReview = progress.feedback(reviewKey) ?? priorReview;
-      let focused: Awaited<ReturnType<typeof repairExamples>>;
+      let focused: Awaited<
+        ReturnType<typeof repairExamples | typeof repairSelection>
+      >;
       const reviewPlan = async () => {
         if (!focused) return ask("planReview", reviewInput(), signal);
         const { reviewIds, retained, candidates } = focused;
@@ -1028,6 +1033,7 @@ export async function plan(
               retained,
               candidates,
               originalErrors: focused.originalErrors,
+              replayReplacements: focused.replayReplacements,
             },
           },
           signal,
@@ -1079,7 +1085,9 @@ export async function plan(
         }
       }
       let exampleIssue: string | undefined;
+      let selectionTried = false;
       for (let attempt = 0; review.approved === true; attempt++) {
+        let selecting = false;
         try {
           attachExamples(
             tasks,
@@ -1089,7 +1097,9 @@ export async function plan(
           );
           for (const t of tasks) delete t.replacements;
           applyCases(tasks, regressions, review.superseded);
+          selecting = true;
           linkFinalCases(tasks);
+          selecting = false;
           selectReplays(tasks);
           for (const task of tasks) delete task.walk;
           if (environmentInfo.preview && review.walks)
@@ -1104,7 +1114,10 @@ export async function plan(
         } catch (error) {
           signal.throwIfAborted();
           const reason = error instanceof Error ? error.message : String(error);
-          if (attempt >= 2 || (attempt && !focused)) {
+          if (
+            attempt >= 2 ||
+            (attempt && !focused && (!selecting || selectionTried))
+          ) {
             exampleIssue = reason;
             break;
           }
@@ -1114,17 +1127,28 @@ export async function plan(
             examples: review.examples,
           };
           progress.correct(reviewKey, priorReview);
-          focused = attempt
-            ? undefined
-            : await repairExamples(
+          const repairReplay = selecting && !selectionTried;
+          selectionTried ||= selecting;
+          focused = repairReplay
+            ? await repairSelection(
                 ask,
                 signal,
-                reviewInput(),
                 tasks,
                 review.examples,
-                items,
+                reason,
                 notify,
-              );
+              )
+            : attempt
+              ? undefined
+              : await repairExamples(
+                  ask,
+                  signal,
+                  reviewInput(),
+                  tasks,
+                  review.examples,
+                  items,
+                  notify,
+                );
           notify(
             focused
               ? "Reviewer · checking corrections, dependencies and final journey"

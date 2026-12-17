@@ -1,6 +1,11 @@
-import { allowsSetupCalls } from "./procedures.ts";
+import { allowsSetupCalls, validateProcedure } from "./procedures.ts";
 import { retryGeneration } from "../retry-generation.ts";
-import { attachRows, attachExamples, type Acceptance } from "./acceptance.ts";
+import {
+  linkFinalCases,
+  attachRows,
+  attachExamples,
+  type Acceptance,
+} from "./acceptance.ts";
 import type { Task, Project } from "./graph.ts";
 import type { Agent } from "./agents.ts";
 
@@ -168,6 +173,7 @@ export async function repairExamples(
         items,
       );
       return {
+        replayReplacements: undefined,
         reviewIds,
         retained,
         originalErrors: helpersOnly
@@ -180,6 +186,129 @@ export async function repairExamples(
       };
     } catch (e) {
       priorAttempt = { reason: String(e), replacements };
+    }
+  }
+}
+
+// A successful assignment review can still exceed the controller's bound
+// when complete matrices are expanded together with project regressions.
+export async function repairSelection(
+  ask: Agent,
+  signal: AbortSignal,
+  tasks: Task[],
+  rows: Acceptance[],
+  reason: string,
+  notify: (message: string) => void,
+) {
+  const final = tasks.find((t) => t.origin === "integration");
+  const original = rows.find((r) => r.id === "FINAL");
+  const procedure = original?.procedure;
+  if (!final || !procedure?.repeatCases?.length || !final.acceptance) return;
+  const retained = rows.filter((r) => r.id !== "FINAL");
+  // At most four complete matrices are permitted. Price every subset with
+  // the actual expansion logic including deduplication and regression cases.
+  const ids = procedure.repeatCases;
+  if (ids.length > 4) return;
+  const choices: { repeatCases: string[]; replace: string[] }[] = [];
+  const trial = structuredClone(tasks);
+  const target = trial.find((t) => t.id === final.id)!;
+  for (let mask = (1 << ids.length) - 2; mask >= 0; mask--) {
+    const repeatCases = ids.filter((_, i) => mask & (1 << i));
+    const replace = ids.filter((id) => !repeatCases.includes(id));
+    if (replace.length + (procedure.checkpoints?.length ?? 0) > 12) continue;
+    target.acceptance!.procedure!.repeatCases = repeatCases;
+    try {
+      linkFinalCases(trial);
+    } catch {
+      continue;
+    }
+    choices.push({ repeatCases, replace });
+  }
+  if (!choices.length) return;
+  const matrices = tasks
+    .filter((t) => t.origin === "planned" && ids.includes(t.id))
+    .map((t) => {
+      const { procedure: unused, ...checks } = t.acceptance!;
+      return { id: t.id, checks };
+    });
+  let error = reason;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    notify("Repairing final replay selection");
+    const answer = await retryGeneration(signal, () =>
+      ask(
+        "planReplay",
+        {
+          error,
+          journey: final.action,
+          original,
+          matrices,
+          choices,
+          limits: {
+            maxMatrices: 4,
+            maxChecks: 24,
+            maxCharacters: 12000,
+            maxCheckpoints: 12,
+          },
+          ...(attempt
+            ? {
+                strategy:
+                  "Start from the indispensable full matrices and account for each remaining selection individually.",
+              }
+            : {}),
+        },
+        signal,
+      ),
+    );
+    const selected: string[] = answer?.repeatCases;
+    const replacements: { id: string; checkpoint: string }[] =
+      answer?.replacements;
+    const removed = [...new Set(procedure.repeatCases)].filter(
+      (id) => !selected?.includes(id),
+    );
+    if (
+      !Array.isArray(selected) ||
+      !Array.isArray(replacements) ||
+      !choices.some(
+        (c) => JSON.stringify(c.repeatCases) === JSON.stringify(selected),
+      ) ||
+      replacements.length !== removed.length ||
+      removed.some(
+        (id) => !replacements.some((r) => r.id === id && r.checkpoint?.trim()),
+      )
+    ) {
+      error =
+        "Use a subset of the original selection and one concrete replacement checkpoint per omitted ID.";
+      continue;
+    }
+    const next = {
+      ...procedure,
+      repeatCases: selected,
+      checkpoints: [
+        ...(procedure.checkpoints ?? []),
+        ...replacements.map((r) => r.checkpoint),
+      ],
+    };
+    try {
+      const trial = structuredClone(tasks);
+      const target = trial.find((t) => t.id === final.id)!;
+      target.acceptance!.procedure = validateProcedure(
+        {
+          ...target.acceptance!.procedure!,
+          repeatCases: selected,
+          checkpoints: next.checkpoints,
+        },
+        target,
+      );
+      linkFinalCases(trial);
+      return {
+        reviewIds: ["FINAL"],
+        retained,
+        candidates: [{ ...original, procedure: next }],
+        originalErrors: [original],
+        replayReplacements: replacements,
+      };
+    } catch (e) {
+      error = String(e);
     }
   }
 }

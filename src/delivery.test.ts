@@ -10104,7 +10104,7 @@ test("structured approval requires each ID and only original-capable rows can re
   const { exampleShape } = await import("./delivery/agents.ts");
   const { profile } = await import("./routing.ts");
   const shape: any = exampleShape(["A", "B"], ["B"], ["A", "B", "FINAL"]);
-  const rows = shape.examples.anyOf[0];
+  const rows = shape.examples;
   assert.deepEqual(rows.required, ["A", "B", "FINAL"]);
   assert.equal(rows.additionalProperties, false);
   assert.equal(rows.properties.A.$ref, "#/$defs/ordinary");
@@ -10234,4 +10234,215 @@ test("duplicate assignments require a single replacement and unknown owners requ
     a,
   ]);
   assert.equal(assignmentGaps(tasks, ["B"])!.scope, undefined);
+});
+
+test("approval and rejection have mutually exclusive evidence requirements", async () => {
+  const { exampleShape, verdictShape } = await import("./delivery/agents.ts");
+  const { examples } = exampleShape(["A"], [], ["A", "FINAL"]);
+  const schema: any = verdictShape(examples);
+  const [pass, fail] = schema.properties.verdict.anyOf;
+  assert.deepEqual(pass.properties.approved.enum, [true]);
+  assert.ok(pass.required.includes("examples"));
+  assert.deepEqual(pass.properties.examples.required, ["A", "FINAL"]);
+  assert.equal(pass.properties.examples.type, "object");
+  assert.deepEqual(fail.properties.approved.enum, [false]);
+  assert.ok(fail.required.includes("correction"));
+  assert.equal(fail.properties.correction.minLength, 1);
+  assert.equal(fail.properties.examples, undefined);
+});
+
+test("independent repair packets preserve linked work, citations and scope while excluding unrelated source bodies", async () => {
+  const { repairGroups, repairPacket } =
+    await import("./delivery/plan-repair.ts");
+  const tasks = ["A", "B", "C", "D"].map((id) => ({
+    id,
+    depends: [],
+    writes: [id + ".ts"],
+    reads: [],
+  }));
+  const plan = {
+    tasks,
+    sharedDecisions: [{ decision: "keep transaction", tasks: ["A", "B"] }],
+  };
+  const groups = repairGroups(plan, {
+    ids: ["A", "B", "C"],
+    fields: ["browserPlan"],
+  });
+  assert.deepEqual(groups, [
+    { ids: ["A", "B"], fields: [] },
+    { ids: ["C"], fields: [] },
+    { ids: [], fields: ["browserPlan"] },
+  ]);
+  const context = {
+    project: { outcomes: tasks },
+    notes: ["no migration"],
+    reviewedSources: ["keep ordering"],
+    sources: tasks.map((t) => ({
+      path: t.writes[0],
+      content: "x".repeat(9000),
+    })),
+  };
+  const packet = repairPacket(context, plan, groups[0], "check C.ts");
+  assert.deepEqual(
+    packet.sources.map((s: any) => s.path),
+    ["A.ts", "B.ts", "C.ts"],
+  );
+  assert.deepEqual(packet.omittedSources, ["D.ts"]);
+  assert.deepEqual(packet.project, context.project);
+  assert.deepEqual(packet.notes, context.notes);
+  assert.deepEqual(packet.reviewedSources, context.reviewedSources);
+  assert.ok(JSON.stringify(packet).length < JSON.stringify(context).length);
+});
+
+test("timed out Luna planning patches retry under Astra with the same scope before independent review", async (t) => {
+  const { prepare, ask } = setup(t, 2);
+  const { profile } = await import("./routing.ts");
+  const routes: string[] = [];
+  let reviews = 0;
+  const p = await prepare(async (role, c: any, signal) => {
+    if (role === "planner" && c.repair) {
+      routes.push(profile(role, JSON.stringify(c)).model);
+      assert.deepEqual(c.repair.ids, ["R-001"]);
+      if (routes.length === 1) throw Error("Codex timed out");
+      return { tasks: c.repair.tasks };
+    }
+    if (role === "planReview" && ++reviews === 1)
+      return {
+        approved: false,
+        affectedTasks: ["R-001"],
+        correction: "inspect the greeting",
+      };
+    return ask(role, c, signal);
+  });
+  assert.deepEqual(routes, ["gpt-6-luna", "gpt-6.3-astra"]);
+  assert.equal(reviews, 2);
+  assert.equal(p.status, "proposed");
+  assert.equal(p.reviewIssue, undefined);
+});
+
+test("oversized final replay gets a bounded selection repair and a fresh independent verdict", async (t) => {
+  const { prepare, ask } = setup(t, 3);
+  let reviews = 0,
+    repairs = 0;
+  const p = await prepare(async (role, c: any, signal) => {
+    if (role === "planReplay") {
+      repairs++;
+      assert.ok(c.choices.every((o: any) => o.repeatCases.length < 3));
+      if (repairs === 1) return { repeatCases: [], replacements: [] };
+      const choice = c.choices.find((o: any) => o.repeatCases.length === 2);
+      return {
+        repeatCases: choice.repeatCases,
+        replacements: choice.replace.map((id: string) => ({
+          id,
+          checkpoint: "Confirm result " + id,
+        })),
+      };
+    }
+    const result = await ask(role, c, signal);
+    if (role === "planReview") {
+      if (++reviews === 1) {
+        for (const row of result.examples) {
+          if (row.id === "FINAL")
+            row.procedure = {
+              ...sampleProcedure,
+              supplement: "",
+              checkpoints: ["Sign out"],
+              repeatCases: ["R-001", "R-002", "R-003"],
+            };
+          else
+            row.edgeCases = Array.from({ length: 8 }, (_, n) => ({
+              action: row.id + " boundary " + n,
+              expected: "checked",
+            }));
+        }
+      } else {
+        assert.deepEqual(c.reviewIds, ["FINAL"]);
+        assert.equal(c.priorReview.retained.length, 3);
+        assert.equal(c.priorReview.replayReplacements.length, 1);
+        result.examples = c.priorReview.candidates;
+      }
+    }
+    return result;
+  });
+  assert.equal(p.reviewIssue, undefined);
+  assert.deepEqual([reviews, repairs], [2, 2]);
+  assert.equal(
+    p.tasks.at(-1)?.acceptance?.procedure?.checkpoints?.[0],
+    "Sign out",
+  );
+  assert.equal(p.tasks.at(-1)?.acceptance?.linkedCases?.length, 19);
+  assert.deepEqual(p.approved, []);
+});
+
+test("split corrections merge before review and never grant execution", async (t) => {
+  const { prepare, ask } = setup(t, 3);
+  let reviews = 0;
+  const batches: string[][] = [];
+  const p = await prepare(async (role, c: any, signal) => {
+    if (role === "planner" && c.repair) {
+      batches.push([...c.repair.ids, ...c.repair.fields]);
+      if (c.repair.fields.length) {
+        assert.equal(c.verificationAssignments.length, 3);
+        assert.equal(c.repair.graph[0].title, "updated R-001");
+        assert.equal(c.repair.graph[2].title, "updated R-003");
+        return { journey: "run both commands" };
+      }
+      return {
+        tasks: c.repair.tasks.map((r: Assignment) => ({
+          ...r,
+          title: "updated " + r.id,
+        })),
+      };
+    }
+    if (role === "planReview") {
+      if (++reviews === 1)
+        return {
+          approved: false,
+          affectedTasks: ["R-001", "R-003"],
+          affectedSections: ["journey"],
+          correction: "Update two titles and their combined check",
+        };
+      assert.equal(c.proposal.tasks[1].title, "Print 2");
+      assert.equal(c.proposal.journey, "run both commands");
+    }
+    return ask(role, c, signal);
+  });
+  assert.deepEqual(batches, [["R-001"], ["R-003"], ["journey"]]);
+  assert.equal(reviews, 2);
+  assert.equal(p.status, "proposed");
+  assert.equal(p.reviewIssue, undefined);
+  assert.deepEqual(p.approved, []);
+});
+
+test("replay repair falls back to full review when checkpoints cannot fit", async (t) => {
+  const { prepare, ask } = setup(t, 3);
+  let reviews = 0;
+  const p = await prepare(async (role, c: any, signal) => {
+    if (role === "planReplay")
+      assert.fail("no valid subset can retain checkpoints");
+    const result = await ask(role, c, signal);
+    if (role === "planReview") {
+      reviews++;
+      assert.equal(c.reviewIds, undefined);
+      for (const row of result.examples) {
+        if (row.id === "FINAL")
+          row.procedure = {
+            ...sampleProcedure,
+            supplement: "",
+            checkpoints: Array.from({ length: 12 }, (_, i) => "check " + i),
+            repeatCases: ["R-001", "R-002", "R-003"],
+          };
+        else
+          row.edgeCases = Array.from({ length: 8 }, (_, n) => ({
+            action: row.id + " boundary " + n,
+            expected: "checked",
+          }));
+      }
+    }
+    return result;
+  });
+  assert.equal(reviews, 2);
+  assert.match(p.reviewIssue!, /Narrow repeatCases/);
+  assert.equal(p.status, "proposed");
+  assert.deepEqual(p.approved, []);
 });

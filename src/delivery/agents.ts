@@ -243,7 +243,6 @@ export function exampleShape(
   ids: string[],
   eligible: string[],
   targets: string[],
-  draft = false,
 ) {
   const variants = acceptanceSchema(ids, eligible).items as {
     anyOf: { properties: Record<string, object> }[];
@@ -267,10 +266,49 @@ export function exampleShape(
   );
   return {
     $defs: defs,
-    examples: draft ? rows : { anyOf: [rows, { type: "null" }] },
+    examples: rows,
   };
 }
+export function verdictShape(examples: object, extra: object = {}) {
+  const {
+    integrations,
+    runnerSettings,
+    missingFiles,
+    affectedTasks,
+    affectedSections,
+  } = roles.planReview[0].properties as any;
+  return record({
+    verdict: {
+      anyOf: [
+        record({
+          approved: { type: "boolean", enum: [true] },
+          reason: text,
+          examples,
+          integrations,
+          ...extra,
+        }),
+        record({
+          approved: { type: "boolean", enum: [false] },
+          reason: text,
+          correction: { ...text, minLength: 1 },
+          runnerSettings,
+          missingFiles,
+          affectedTasks,
+          affectedSections,
+        }),
+      ],
+    },
+  });
+}
+
 const roles = {
+  planReplay: [
+    record({
+      repeatCases: list(text),
+      replacements: list(record({ id: text, checkpoint: text })),
+    }),
+    "Correct FINAL replay selection only. Pick one locally valid choices entry by zero-based index. Fill its replacement checkpoints with at most 300 characters each. Retain the smallest necessary full matrices from original.procedure.repeatCases within limits. Never drop required coverage. For every omitted ID supply one concrete replacement checkpoint stating the action and observable expected result needed during the journey. Keep every original checkpoint. The independent reviewer must confirm equivalence.",
+  ],
   planExamples: [
     record({}),
     "Repair only the requested acceptance rows using the local diagnostics. For helpersOnly return only corrected setupCalls arrays by ID. Leave all setup instructions and observations intact. Preserve every required observation, actor, comparison, boundary and original check. Never weaken a test to pass validation. Provide bare helper identifiers only for generated scripts and only when explicitly named in setup. Use [] for command-only runs. The independent reviewer decides approval. ",
@@ -377,7 +415,7 @@ const roles = {
       affectedSections: list(options(...sections)),
       examples: acceptanceSchema([]),
     }),
-    "Check feature boundaries, shared writers, dependency order and independent acceptance for every requirement. Reject missing setup, state isolation or coverage. When relevant evidence is missing from sources, return approved=false and list the exact repository-relative text paths in missingFiles. Otherwise return missingFiles=[]. For changed input handling include a meaningful boundary case among your acceptance examples where relevant. Check inventory only proves scoped indexed text changes and reject its use for runtime behavior. Reject isolated=true unless the runner proves each invocation starts from independent disposable state with no shared or external inputs. For browserPlan.suites review the actual test source, task assignments, commands, expected stdout and permissions. These are native commands using real browsers, separate from preview coverage. Reject circular verification dependencies. Check that every approved action, including shared checks, can run with only its own edits and its prerequisites. On approval give one concise integration contract per integrationIds entry, no others. Identify actual callable interfaces, input conversion boundaries (including out-of-range values) and which layer handles invalid inputs. Specify a combined boundary example when applicable. Identify specific changes by file and symbol, state and error transitions, preserved behavior including existing formatting, and an observable combined test. Set fitLabels true only when visible button labels are required to fit within their controls. For a local button-driven page with an output element, quick is a short continuous smoke check from a fresh page using exact visible labels and literal output text, respecting Unicode signs. Exercise a boundary crossing components including existing output formatting or error recovery. Use at most 12 checkpoints and 64 clicks total. Use [] for quick when uncertain or unsupported, never invent controls. On rejection use integrations=[]. For rejection, list only task IDs whose assignments need changing in affectedTasks and global proposal fields needing changes in affectedSections. Use both empty only for broad redesign or approval. Give precise corrections. On a revised plan, use priorReview to check the correction and check global consistency and affected dependencies. Retain valid original examples, including regressions. Before implementation independently derive examples from the original sources and approved outcomes. Return examples=null on rejection. For approval fill all requested examples keys. When reviewIds is present, independently reassess those rows and FINAL against the entire plan, including dependencies and priorReview.candidates. Approval also confirms retained examples remain valid. Reject if any retained row needs a change. change is a concrete action with observable expected result. preserve lists distinct input sequences and results for unchanged behavior, mandatory for every task touching existing files. For similar states with different causes, pair the new behavior with the closest existing path through the same handler. Trace original recovery on the next input when required. Do not invent failure injection requirements for ordinary behavior or demand changes outside the approved inputs. Separate tests of the original implementation from new functionality. Only use original behavior in the before walk. Every example must have a feasible observation method within the planned tools and permissions. Never assume browser controls can inject faults, delay traffic or modify a live service. For required failure or timing cases identify a safe test fixture, supported project check or a separate later observation during planning. Reject plans missing the means to exercise required examples. Do not invent extra acceptance obligations from hypothetical risks. When extending formatted output, include an example where the existing representation differs from raw output and specify the exact expected text. Limit new rules to the triggers explicitly in scope. Use [] where nothing is preserved. Reject contradictions and missing decisions. Require specialistReview on sensitive, high-impact or ambiguous work. Review sharedDecisions for scope, accuracy, consistency and task links. Check that any repeatBrowserTask covers every final journey requirement. Verify instructions give the editor a complete unambiguous contract, including edge cases. Verify standalone tasks require no additional analysis of the codebase. Use the latest user clarification when interpreting earlier feedback. Only require sequencing for actual prerequisites or explicitly requested execution order. Numbering and display order alone do not imply execution order. Browser interaction performed and reported by the user with their own tools counts as human-reported verification. Do not require a separate automated browser assignment unless requested. When responsiveCheck is present, responsive=true covers mobile checks in a desktop browser with touch emulation. Do not require physical phones for those checks. Review the effective proposal including browserCoverage and the generated manual assignments. Built-in Node HTTP preview is a concrete server startup method. Do not require a separate command or installed preview for that method. User browser checks require setup confirmation, not Playwright. Respect explicit manual-only requirements. Reject future verification presented as pre-start setup. Prefer automatic checks, flag unavoidable later human input separately. Independently check for missing manual prerequisites, account setup, system installs and administrator approvals. Review this plan against every requirement, architecture decision and outcome. Check coverage of external dependencies and credential names from documents, manifests and repository hints. Reject omitted services, incorrect requirement links and optional dependencies blocking unrelated work. Check permission requirements and verification tool coverage for every outcome including the journey, accept explicit missing environment requirements pending setup. Check dependencies, overlapping files and observable end-to-end coverage. Reject concrete omissions only. Give a precise correction when rejecting.",
+    "Check feature boundaries, shared writers, dependency order and independent acceptance for every requirement. Reject missing setup, state isolation or coverage. When relevant evidence is missing from sources, return approved=false and list the exact repository-relative text paths in missingFiles. Otherwise return missingFiles=[]. For changed input handling include a meaningful boundary case among your acceptance examples where relevant. Check inventory only proves scoped indexed text changes and reject its use for runtime behavior. Reject isolated=true unless the runner proves each invocation starts from independent disposable state with no shared or external inputs. For browserPlan.suites review the actual test source, task assignments, commands, expected stdout and permissions. These are native commands using real browsers, separate from preview coverage. Reject circular verification dependencies. Check that every approved action, including shared checks, can run with only its own edits and its prerequisites. On approval give one concise integration contract per integrationIds entry, no others. Identify actual callable interfaces, input conversion boundaries (including out-of-range values) and which layer handles invalid inputs. Specify a combined boundary example when applicable. Identify specific changes by file and symbol, state and error transitions, preserved behavior including existing formatting, and an observable combined test. Set fitLabels true only when visible button labels are required to fit within their controls. For a local button-driven page with an output element, quick is a short continuous smoke check from a fresh page using exact visible labels and literal output text, respecting Unicode signs. Exercise a boundary crossing components including existing output formatting or error recovery. Use at most 12 checkpoints and 64 clicks total. Use [] for quick when uncertain or unsupported, never invent controls. For rejection, list only task IDs whose assignments need changing in affectedTasks and global proposal fields needing changes in affectedSections. Use both empty only for broad redesign or approval. Give precise corrections. On a revised plan, use priorReview to check the correction and check global consistency and affected dependencies. Retain valid original examples, including regressions. Before implementation independently derive examples from the original sources and approved outcomes. Choose the rejecting verdict and give actionable corrections if anything is unresolved. The approving verdict requires all requested examples keys. When reviewIds is present, independently reassess those rows and FINAL against the entire plan, including dependencies and priorReview.candidates. Approval also confirms retained examples remain valid. For replayReplacements compare every omitted matrix from retained examples against originalErrors, the revised FINAL candidate and the agreed journey. Only confirm unchanged candidate if all required coverage survives. Otherwise reject and identify the gap. Expanded repeatCases including regressions must fit 24 distinct examples and 12000 serialized characters. Reject if any retained row needs a change. change is a concrete action with observable expected result. preserve lists distinct input sequences and results for unchanged behavior, mandatory for every task touching existing files. For similar states with different causes, pair the new behavior with the closest existing path through the same handler. Trace original recovery on the next input when required. Do not invent failure injection requirements for ordinary behavior or demand changes outside the approved inputs. Separate tests of the original implementation from new functionality. Only use original behavior in the before walk. Every example must have a feasible observation method within the planned tools and permissions. Never assume browser controls can inject faults, delay traffic or modify a live service. For required failure or timing cases identify a safe test fixture, supported project check or a separate later observation during planning. Reject plans missing the means to exercise required examples. Do not invent extra acceptance obligations from hypothetical risks. When extending formatted output, include an example where the existing representation differs from raw output and specify the exact expected text. Limit new rules to the triggers explicitly in scope. Use [] where nothing is preserved. Reject contradictions and missing decisions. Require specialistReview on sensitive, high-impact or ambiguous work. Review sharedDecisions for scope, accuracy, consistency and task links. Check that any repeatBrowserTask covers every final journey requirement. Verify instructions give the editor a complete unambiguous contract, including edge cases. Verify standalone tasks require no additional analysis of the codebase. Use the latest user clarification when interpreting earlier feedback. Only require sequencing for actual prerequisites or explicitly requested execution order. Numbering and display order alone do not imply execution order. Browser interaction performed and reported by the user with their own tools counts as human-reported verification. Do not require a separate automated browser assignment unless requested. When responsiveCheck is present, responsive=true covers mobile checks in a desktop browser with touch emulation. Do not require physical phones for those checks. Review the effective proposal including browserCoverage and the generated manual assignments. Built-in Node HTTP preview is a concrete server startup method. Do not require a separate command or installed preview for that method. User browser checks require setup confirmation, not Playwright. Respect explicit manual-only requirements. Reject future verification presented as pre-start setup. Prefer automatic checks, flag unavoidable later human input separately. Independently check for missing manual prerequisites, account setup, system installs and administrator approvals. Review this plan against every requirement, architecture decision and outcome. Check coverage of external dependencies and credential names from documents, manifests and repository hints. Reject omitted services, incorrect requirement links and optional dependencies blocking unrelated work. Check permission requirements and verification tool coverage for every outcome including the journey, accept explicit missing environment requirements pending setup. Check dependencies, overlapping files and observable end-to-end coverage. Reject concrete omissions only. Give a precise correction when rejecting.",
   ],
   implementer: [
     record({
@@ -1120,7 +1158,30 @@ export const codexAgent: Agent = async (role, context, signal) => {
       : undefined;
   const editGuide =
     "Edit only the rejected check. first and last are inclusive original line numbers in numberedScript. Return complete replacement lines without number prefixes, keeping indentation. For insertion replace an adjacent line including its original text. Do not edit omitted lines or case separators. suggestedLines are hints. Preserve all setup, assertions, access, cleanup and unrelated checks. Return 1–16 edits. If insufficient context return edits=[]. ";
+  const confirmingReplay =
+    role === "planReview" &&
+    data.reviewIds?.length === 1 &&
+    data.reviewIds[0] === "FINAL" &&
+    Array.isArray(data.priorReview?.replayReplacements);
   const outputFor = (job: any) => {
+    if (role === "planReplay")
+      return record({
+        choice: {
+          anyOf: data.choices.map((choice: any, index: number) =>
+            record({
+              index: { type: "integer", enum: [index] },
+              checkpoints: record(
+                Object.fromEntries(
+                  choice.replace.map((id: string) => [
+                    id,
+                    { ...text, minLength: 1, maxLength: 300 },
+                  ]),
+                ),
+              ),
+            }),
+          ),
+        },
+      });
     const keys =
       role === "reviewer" && !job.diagnosisOnly ? coverageKeys(job.task) : [];
     if (
@@ -1159,35 +1220,37 @@ export const codexAgent: Agent = async (role, context, signal) => {
         ids,
         originalIds,
         data.reviewIds ?? [...ids, "FINAL"],
-        role === "planExamples",
       );
       if (role === "planExamples") return { ...record({ examples }), $defs };
       return {
-        $defs,
-        ...record({
-          ...roles.planReview[0].properties,
-          examples,
-          ...(data.replayIds?.length
-            ? {
-                walks: list(
-                  record({
-                    id: text,
-                    steps,
-                    before: steps,
-                    setup: steps,
-                    actor: text,
-                  }),
-                ),
-              }
-            : {}),
-          ...(data.regressions?.length
-            ? {
-                superseded: list(
-                  record({ key: text, requirement: text, reason: text }),
-                ),
-              }
-            : {}),
-        }),
+        ...(confirmingReplay ? {} : { $defs }),
+        ...verdictShape(
+          confirmingReplay
+            ? record({ FINAL: options("confirm unchanged candidate") })
+            : examples,
+          {
+            ...(data.replayIds?.length
+              ? {
+                  walks: list(
+                    record({
+                      id: text,
+                      steps,
+                      before: steps,
+                      setup: steps,
+                      actor: text,
+                    }),
+                  ),
+                }
+              : {}),
+            ...(data.regressions?.length
+              ? {
+                  superseded: list(
+                    record({ key: text, requirement: text, reason: text }),
+                  ),
+                }
+              : {}),
+          },
+        ),
       };
     }
     const isolated =
@@ -1365,7 +1428,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
             : [],
       };
     }
-    const response = await exchange(
+    const answer = await exchange(
       input,
       "Act only as the assigned " +
         role +
@@ -1631,6 +1694,26 @@ export const codexAgent: Agent = async (role, context, signal) => {
       undefined,
       role,
     );
+    if (role === "planReplay") {
+      const { index, checkpoints } = answer.choice;
+      const choice = data.choices[index];
+      return {
+        repeatCases: choice.repeatCases,
+        replacements: choice.replace.map((id: string) => ({
+          id,
+          checkpoint: checkpoints[id],
+        })),
+      };
+    }
+    const response = role === "planReview" ? answer.verdict : answer;
+    if (confirmingReplay && response.approved === true) {
+      if (response.examples?.FINAL !== "confirm unchanged candidate")
+        throw Error("Missing independent confirmation of the final replay.");
+      return {
+        ...response,
+        examples: structuredClone(data.priorReview.candidates),
+      };
+    }
     if (role === "planReview" || role === "planExamples") {
       response.examples = Object.entries(response.examples ?? {}).map(
         ([id, row]) => ({ ...(row as object), id }),

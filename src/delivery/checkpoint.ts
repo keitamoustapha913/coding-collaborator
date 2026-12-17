@@ -46,15 +46,24 @@ export function planningCheckpoint(
     }
     if (role === "analyst") delete progress.planner;
     delete progress.feedback;
+    let request = data;
     const value = await retryGeneration(
       signal,
-      () => ask(role, data, signal),
-      () =>
+      () => ask(role, request, signal),
+      () => {
+        if (role === "planner" && "repair" in data && !("rebuild" in data)) {
+          request = { ...data, rebuild: true };
+          notify(
+            "Planning repair interrupted. Rebuilding the same sections with independent guidance.",
+          );
+          return;
+        }
         notify(
           "Connection interrupted. Retrying the same " +
             (role === "analyst" ? "inventory" : "plan") +
             " request once.",
-        ),
+        );
+      },
     );
     progress[role] = { key, value: structuredClone(value) };
     save();

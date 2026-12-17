@@ -185,6 +185,7 @@ export function profile(role: string, input: string): Profile {
     data = JSON.parse(input);
   } catch {}
   if (
+    role === "planReplay" ||
     role === "planExamples" ||
     (role === "planner" && data?.repair && !data.rebuild)
   )

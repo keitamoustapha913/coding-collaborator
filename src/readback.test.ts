@@ -141,3 +141,22 @@ test("a negative correction cannot be turned into confirmation of the excluded c
   assert.equal(pendingReadback(s, id), undefined);
   assert.equal(s.notes(id).length, 0);
 });
+
+test("a timed out discovery readback retries the same interpretation without accepting it", async (t) => {
+  const { s, id } = example(t);
+  let calls = 0;
+  const result = await readback(
+    s,
+    id,
+    "Make the timer quiet",
+    signal,
+    async () => {
+      if (++calls === 1) throw Error("Codex timed out");
+      return { summary: "Silence the timer.", question: "" };
+    },
+  );
+  assert.equal(calls, 2);
+  assert.ok("reply" in result && result.reply.includes("Silence the timer."));
+  assert.equal(s.history(id).length, 0);
+  assert.ok(pendingReadback(s, id));
+});

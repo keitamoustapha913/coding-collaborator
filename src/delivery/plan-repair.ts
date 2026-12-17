@@ -193,3 +193,97 @@ export function assignmentGaps(tasks: Assignment[], ids: string[]) {
         "Task IDs must cover the exact requirement set. " + errors.join(". "),
     };
 }
+
+// Keep connected edits together. Split at most twice, then reconcile global
+// sections using the updated graph. Never publish a partial replacement.
+export function repairGroups(plan: any, scope: PlanRepair): PlanRepair[] {
+  const tasks: Assignment[] = plan.tasks;
+  const named = tasks.filter((t) => scope.ids.includes(t.id));
+  if (
+    scope.ids.length < 2 ||
+    named.length !== scope.ids.length ||
+    new Set(named.map((t) => t.id)).size !== named.length
+  )
+    return [scope];
+  const first = relatedTasks(plan, [named[0].id]);
+  const ids = scope.ids.filter((id) => first.has(id));
+  const rest = scope.ids.filter((id) => !first.has(id));
+  if (!rest.length && !scope.fields.length) return [scope];
+  const groups: PlanRepair[] = [{ ids, fields: [] }];
+  if (rest.length) groups.push({ ids: rest, fields: [] });
+  if (scope.fields.length) groups.push({ ids: [], fields: scope.fields });
+  return groups;
+}
+
+export function repairPacket(
+  context: any,
+  plan: any,
+  scope: PlanRepair,
+  correction: string,
+) {
+  const repair = repairInput(plan, scope);
+  const packet = { ...context, prior: undefined, correction, repair };
+  if (scope.fields.length)
+    return {
+      ...packet,
+      verificationAssignments: plan.tasks.map(
+        ({ id, tools, permissions, services }: Assignment) => ({
+          id,
+          tools,
+          permissions,
+          services,
+        }),
+      ),
+    };
+  if (!repair.tasks.length || !context.project) return packet;
+  // Keep every agreement, note and cited exchange. Exclude only files owned
+  // exclusively by other assignments, never unassigned or newly cited sources.
+  const related = relatedTasks(plan, scope.ids);
+  const sources = context.sources.filter(({ path }: { path: string }) => {
+    const owners = repair.graph.filter(
+      (t) => t.reads.includes(path) || t.writes.includes(path),
+    );
+    return (
+      !owners.length ||
+      owners.some((t) => related.has(t.id)) ||
+      correction.includes(path)
+    );
+  });
+  return {
+    ...packet,
+    sources,
+    omittedSources: context.sources
+      .filter((s: any) => !sources.includes(s))
+      .map((s: any) => s.path),
+    repository: undefined,
+    analysis: undefined,
+  };
+}
+
+function relatedTasks(plan: any, ids: string[]) {
+  const tasks: Assignment[] = plan.tasks;
+  const links: string[][] = [
+    ...(plan.sharedDecisions ?? []).map((d: any) => d.tasks),
+    ...(plan.browserPlan?.suites ?? []).map((s: any) => s.tasks),
+  ];
+  const first = new Set(ids);
+  for (const id of first) {
+    const a = tasks.find((t) => t.id === id);
+    if (!a) continue;
+    for (const x of tasks) {
+      if (first.has(x.id)) continue;
+      if (
+        a.depends.includes(x.id) ||
+        x.depends.includes(id) ||
+        a.verifyAfter?.includes(x.id) ||
+        x.verifyAfter?.includes(id) ||
+        (a.feature && a.feature === x.feature) ||
+        a.writes.some((p) => x.reads.includes(p) || x.writes.includes(p)) ||
+        x.writes.some((p) => a.reads.includes(p)) ||
+        links.some((group) => group?.includes(id) && group.includes(x.id))
+      )
+        first.add(x.id);
+    }
+  }
+  return first;
+}

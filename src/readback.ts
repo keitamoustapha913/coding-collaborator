@@ -1,3 +1,4 @@
+import { retryGeneration } from "./retry-generation.ts";
 import {
   question as discoveryQuestion,
   skipDiscovery,
@@ -334,7 +335,7 @@ export async function readback(
   };
   const result = summary
     ? { summary, question: "" }
-    : await interpret(input, signal);
+    : await retryGeneration(signal, () => interpret(input, signal));
   const meaning = result.summary?.trim();
   const followup = result.question?.trim();
   if (!meaning && !followup)

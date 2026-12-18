@@ -1,0 +1,9 @@
+Circulation true 0 1050
+Overlap true 0 718
+Retry true 0 1090
+Conflict true 0 613
+Failure true 0 603
+Normal true 0 1522
+Backend true 0 6354
+Audit true 0 307
+Eight proofs with single dispatch

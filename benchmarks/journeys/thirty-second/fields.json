@@ -1,0 +1,167 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "emptyText",
+    "articleCount"
+  ],
+  "R-001.preserve2": [
+    "atlasId",
+    "birchId",
+    "initialTitles",
+    "initialStatuses",
+    "initialOwners",
+    "approvedId",
+    "reloadedIds",
+    "reloadedTitles",
+    "reloadedStatuses"
+  ],
+  "R-001.preserve3": [
+    "initialHeading",
+    "navigationOrder",
+    "historyHeading",
+    "returnedHeading",
+    "navigationAboveContent"
+  ],
+  "R-002.preserve1": [
+    "heading",
+    "emptyText",
+    "approvalCount",
+    "headingAboveContent"
+  ],
+  "R-002.preserve2": [
+    "atlasId",
+    "birchId",
+    "queueIds",
+    "queueTitles",
+    "queueMembers",
+    "approvalControls",
+    "approvedId",
+    "remainingIds",
+    "remainingStatuses",
+    "atlasAvailability",
+    "atlasDisplay"
+  ],
+  "R-006.preserve1": [
+    "heading",
+    "emptyText",
+    "articleCount"
+  ],
+  "R-006.preserve2": [
+    "atlasId",
+    "birchId",
+    "initialTitles",
+    "initialStatuses",
+    "initialOwners",
+    "approvedId",
+    "reloadedIds",
+    "reloadedTitles",
+    "reloadedStatuses"
+  ],
+  "R-006.preserve3": [
+    "heading",
+    "headingAboveRows",
+    "articleCount",
+    "rowTitles",
+    "rowStatuses",
+    "titleStatusPairs"
+  ],
+  "R-006.preserve4": [
+    "heading",
+    "alertVisible",
+    "alertText",
+    "articleCount"
+  ],
+  "R-007.preserve1": [
+    "heading",
+    "fieldOrder",
+    "passwordInputType",
+    "submitLabel"
+  ],
+  "R-007.preserve2": [
+    "failureStatus",
+    "failureDetail",
+    "alertText",
+    "successStatus",
+    "accountName",
+    "navigationOrder",
+    "heading",
+    "alertAfterSuccess"
+  ],
+  "R-007.preserve3": [
+    "accountName",
+    "navigationOrder",
+    "heading",
+    "memberControls"
+  ],
+  "R-007.preserve4": [
+    "heading",
+    "emptyText",
+    "articleCount"
+  ],
+  "R-007.preserve5": [
+    "initialHeading",
+    "navigationOrder",
+    "historyHeading",
+    "returnedHeading",
+    "navigationAboveContent"
+  ],
+  "R-007.preserve7": [
+    "title",
+    "author",
+    "initialAction",
+    "actionInArticle",
+    "requestStatus",
+    "requestId",
+    "requestBodyStatus",
+    "refreshedDisplay"
+  ],
+  "R-007.preserve8": [
+    "heading",
+    "emptyText",
+    "approvalCount",
+    "headingAboveContent"
+  ],
+  "R-007.preserve9": [
+    "atlasId",
+    "birchId",
+    "queueIds",
+    "queueTitles",
+    "queueMembers",
+    "approvalControls",
+    "approvedId",
+    "remainingIds",
+    "remainingStatuses",
+    "atlasAvailability",
+    "atlasDisplay"
+  ],
+  "R-007.preserve10": [
+    "requestId",
+    "approvedId",
+    "historyId",
+    "historyStatus",
+    "visibleStatus",
+    "cancelCount"
+  ],
+  "R-007.preserve11": [
+    "display",
+    "requestCount",
+    "responseStatus",
+    "responseDetail",
+    "ownerBefore",
+    "ownerAfter",
+    "idBefore",
+    "idAfter",
+    "statusBefore",
+    "statusAfter",
+    "benHistory"
+  ],
+  "R-007.preserve12": [
+    "logoutStatus",
+    "logoutOk",
+    "formVisible",
+    "accountControls",
+    "reloadHeading",
+    "meStatus",
+    "meDetail"
+  ]
+}

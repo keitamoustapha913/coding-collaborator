@@ -1,3 +1,4 @@
+import { preparation } from "./behaviour.ts";
 import { caseLayout } from "./case-layout.ts";
 import { guardRepair } from "./verification-contract.ts";
 import { InvalidRepair } from "./repair-lines.ts";
@@ -21,6 +22,7 @@ export async function scriptProblem(
   t: Task,
   signal: AbortSignal,
   calls: string[] = [],
+  controls: string[] = [],
 ) {
   if (check.runtime !== "python" && check.runtime !== "node")
     return calls.length
@@ -46,7 +48,7 @@ export async function scriptProblem(
     );
     if (missing.length)
       return "Missing required setup calls: " + missing.join(", ");
-    return browserProblem([[1, check.script]]);
+    return browserProblem([[1, check.script]], controls);
   }
   if (check.runtime !== "python") return;
   const script = `import ast
@@ -104,7 +106,7 @@ ${embeddedScripts}
   const lines = result.output.trim().split("\n");
   for (const row of lines) {
     if (row.startsWith("node-input ")) {
-      const issue = browserProblem(JSON.parse(row.slice(11)));
+      const issue = browserProblem(JSON.parse(row.slice(11)), controls);
       if (issue) return issue;
     } else if (row !== "parsed")
       return row.slice(0, 420) || "Python preflight produced no result";
@@ -128,7 +130,20 @@ export async function preflight(
 ) {
   const procedure = requireSetup ? t.acceptance?.procedure : undefined;
   const calls = procedure?.setupCalls ?? [];
-  async function inspect(input: Check) {
+  const routes =
+    project.baseline?.[t.id]?.status === "observed"
+      ? (preparation(root, project, t)?.afterReloadClick ?? [])
+      : [];
+  const controls = [
+    ...new Set(
+      routes
+        .filter((r) =>
+          routes.some((other) => other !== r && other.control === r.control),
+        )
+        .map((r) => r.control),
+    ),
+  ];
+  async function inspect(input: Check, hints = controls) {
     try {
       input = bindPlanningHashes(input, hashes);
     } catch (error) {
@@ -142,7 +157,7 @@ export async function preflight(
       );
     }
     const cases = splitCases(input);
-    if (!cases) return scriptProblem(root, input, t, signal, calls);
+    if (!cases) return scriptProblem(root, input, t, signal, calls, hints);
     const layout = caseLayout(input);
     if (layout) return layout.issue;
     // Each isolated case runs as setup + body. Map its parser locations
@@ -152,7 +167,14 @@ export async function preflight(
       /^(#|\/\/) __DELIBERATOR_CASE__ /.test(line) ? [index + 1] : [],
     );
     for (const [i, part] of cases.entries()) {
-      const issue = await scriptProblem(root, part.check, t, signal, calls);
+      const issue = await scriptProblem(
+        root,
+        part.check,
+        t,
+        signal,
+        calls,
+        hints,
+      );
       if (issue)
         return (
           "Case " +
@@ -171,6 +193,12 @@ export async function preflight(
   if (!unchangedScript(project, check.script))
     throw Error("Generated check requires redaction before repair.");
   signal.throwIfAborted();
+  // Test examples describe the original application. A changed landing
+  // view can legitimately disagree. Never waive a mandatory check.
+  const advisory =
+    !runtimeProblem &&
+    /Line \d+: Reload alone waits for /.test(problem) &&
+    !(await inspect(check, []));
   let previousFailure: string | undefined;
   for (let attempt = specialist ? 1 : 0; ; attempt++) {
     signal.throwIfAborted();
@@ -181,7 +209,10 @@ export async function preflight(
         {
           task: { id: t.id, tools: t.tools, permissions: t.permissions },
           repairTemplate: check,
-          preflight: problem,
+          preflight: advisory
+            ? problem +
+              " This is advisory. Return empty edits if the original wait is intentional or uncertain."
+            : problem,
           ...(attempt === 2 ? { guidanceNeeded: true } : {}),
           ...(specialist || previousFailure
             ? { specialistRepair: true, previousFailure }
@@ -219,6 +250,7 @@ export async function preflight(
     } catch (error) {
       signal.throwIfAborted();
       if (!received && !(error instanceof InvalidRepair)) throw error;
+      if (advisory) return bindPlanningHashes(check, hashes);
       if (attempt >= 2)
         throw Error(
           "Original check problem: " +

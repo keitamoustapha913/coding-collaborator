@@ -1,3 +1,4 @@
+import { prepareBehaviour, behaviourReport } from "./behaviour.ts";
 import { replayLimits } from "./acceptance.ts";
 import { repairExamples, repairSelection } from "./plan-examples.ts";
 import { featureReportLines } from "./features.ts";
@@ -296,7 +297,8 @@ function reports(p: Project, s: Store) {
     sources,
     ...(p.baseline
       ? [
-          "[Repository map](REPOSITORY.json) · [Behaviour baseline](BASELINE.md)",
+          "[Repository map](REPOSITORY.json) · [Behaviour baseline](BASELINE.md)" +
+            (p.behaviour ? " · [Shared behaviour](BEHAVIOUR.md)" : ""),
         ]
       : []),
     summary(p).replaceAll("\n", "  \n"),
@@ -533,6 +535,7 @@ function reports(p: Project, s: Store) {
     ),
   ];
   return {
+    ...(p.behaviour ? { BEHAVIOUR: behaviourReport(p) } : {}),
     KNOWLEDGE: [
       ...register(p, s.flow(p.session).spec?.overview ?? ""),
       ...featureReport(p),
@@ -1377,6 +1380,7 @@ export async function plan(
       if (!issue) {
         setup.manual.push(...setupGaps(tasks, setup.manual));
         p.baseline = baselinePlan(s.project, tasks, inventory);
+        p.behaviour = prepareBehaviour(s.project, p);
         for (const t of tasks) {
           const record = p.baseline[t.id];
           if (record) record.impact = repo.impact([...new Set(t.writes)]);

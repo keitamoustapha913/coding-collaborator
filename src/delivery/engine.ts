@@ -1,3 +1,4 @@
+import { behaviourChannel, prepareBehaviour } from "./behaviour.ts";
 import { routeCompilerFailure } from "./compiler.ts";
 import { caseRepairScope } from "./case-layout.ts";
 import { VerificationEnvironment } from "./verification-environment.ts";
@@ -538,7 +539,7 @@ export function isolatedCreation(root: string, t: Task) {
 }
 
 export async function run(s: Store, p: Project, opts: RunOptions) {
-  const { signal, ask } = opts;
+  const { signal } = opts;
   if (p.status !== "running" || p.reviewIssue)
     throw Error("The plan must be approved before running.");
   const root = s.project;
@@ -551,6 +552,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
     event(p, msg);
     opts.notify?.(msg);
   };
+  const channel = behaviourChannel(root, p, opts.ask, say);
+  const ask = channel.ask;
   const diagnoses = new Diagnoses();
   const monitor = costMonitor(say);
   const save = () => persist(s, p);
@@ -712,6 +715,14 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         redact(JSON.stringify(result.direction), t.services ?? []),
       );
       entry.direction = checkDirection(clean);
+      if (
+        result.failure === "verification" &&
+        result.approved === false &&
+        !result.uncertain &&
+        entry.snapshot === start &&
+        !entry.observation.ok
+      )
+        channel.publish(t, entry.direction);
       return entry.direction;
     }
     function prepareRepair(result: any) {
@@ -3376,6 +3387,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         t.finding = undefined;
         t.failures = 0;
         t.escalations = 0;
+        channel.clear(t);
         label("Verified and reviewed");
       }
     } catch (error) {
@@ -3404,6 +3416,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
       }
     }
     refresh(s, p);
+    if (!p.behaviour) p.behaviour = prepareBehaviour(root, p);
     if (
       p.tasks.some((t) => t.walk) &&
       p.environmentPlan?.preview !==

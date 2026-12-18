@@ -12134,3 +12134,191 @@ test("a primary compilation error goes through the owning editor and fresh check
   assert.deepEqual(editors, [owner.id]);
   assert.equal(checks, 2);
 });
+
+test("shared preparation catches a repeated navigation contradiction and ignores unrelated and stale evidence", async (t) => {
+  const { root, p, x, opts } = await localReviewFixture(t);
+  const { prepareBehaviour, preparation, behaviourReport } =
+    await import("./delivery/behaviour.ts");
+  const { preflight } = await import("./delivery/check-preflight.ts");
+  const { reloadConflict } = await import("./delivery/browser-preflight.ts");
+  const runner = join(root, "fixture.js");
+  writeFileSync(
+    runner,
+    `await shopper.reload()
+await button(shopper, "Receipts").click()
+await other.reload()
+await other.getByRole("button",{name:"Receipts"}).click()
+await page.reload()
+await button(page,"Secret token").click()`,
+  );
+  x.feature = "Orders";
+  x.journeys = [{ id: "J1", command: 1, peers: ["S"] }];
+  const peer = structuredClone(x);
+  peer.id = "S";
+  peer.journeys![0].peers = [x.id];
+  p.tasks.push(peer);
+  for (const task of [x, peer])
+    task.acceptance!.procedure = {
+      ...sampleProcedure,
+      setup: "Call init(Path(tempdir)), then launch(env)",
+      setupCalls: [],
+    };
+  const independent = structuredClone(peer);
+  independent.id = "T";
+  independent.acceptance!.procedure!.setup = "Use the standalone check";
+  p.tasks.push(independent);
+  p.behaviour = prepareBehaviour(root, p);
+  assert.deepEqual(preparation(root, p, x)?.sharedSetup, ["init", "launch"]);
+  assert.deepEqual(preparation(root, p, independent)?.sharedSetup, []);
+  assert.equal(p.behaviour?.groups.length, 1);
+  assert.equal(preparation(root, p, x)?.afterReloadClick.length, 2);
+  assert.doesNotMatch(behaviourReport(p).join("\n"), /Secret token/);
+  p.baseline = {
+    [x.id]: { snapshot: "original", files: x.reads, status: "observed" },
+  };
+  const problem = `async function refresh(tab,path){
+ const pending=tab.waitForResponse(r=>r.path===path)
+ await tab.reload()
+ await pending
+}
+async function go(tab,label,path){await button(tab,label).click()}
+async function flow(){
+ await go(user,"Receipts","/history")
+ await refresh(user,"/history")
+}`;
+  const correct = problem.replace(
+    'refresh(user,"/history")',
+    'refresh(user,"/home");await go(user,"Receipts","/history")',
+  );
+  assert.match(
+    reloadConflict(problem, ["Receipts"])!,
+    /Line 9.*history.*Receipts/,
+  );
+  assert.equal(
+    reloadConflict(problem.replace("refresh(user", "refresh(admin"), [
+      "Receipts",
+    ]),
+    undefined,
+  );
+  assert.equal(reloadConflict(correct, ["Receipts"]), undefined);
+  let calls = 0;
+  const fixed = await preflight(
+    root,
+    x,
+    { runtime: "node", script: problem },
+    opts.signal,
+    async (role, c: any) => {
+      assert.equal(role, "verifier");
+      calls++;
+      assert.match(c.preflight, /Line 9/);
+      return { edits: [{ before: problem, after: correct }] };
+    },
+    p,
+  );
+  assert.equal(fixed.script, correct);
+  assert.equal(calls, 1);
+  const intentional = await preflight(
+    root,
+    x,
+    { runtime: "node", script: problem },
+    opts.signal,
+    async () => ({ edits: [] }),
+    p,
+  );
+  assert.equal(intentional.script, problem);
+  const { behaviourChannel } = await import("./delivery/behaviour.ts");
+  await behaviourChannel(
+    root,
+    p,
+    async (_role, data: any) => {
+      assert.equal(data.sharedBehaviour.afterReloadClick.length, 2);
+      assert.ok(data.jobs.every((job: any) => !job.behaviour));
+      return {};
+    },
+    noop,
+  ).ask(
+    "verifier",
+    { jobs: [x, peer].map((t) => ({ task: { id: t.id } })) },
+    opts.signal,
+  );
+  writeFileSync(runner, "different");
+  assert.deepEqual(preparation(root, p, x)?.afterReloadClick ?? [], []);
+  assert.equal(
+    (
+      await preflight(
+        root,
+        x,
+        { runtime: "node", script: problem },
+        opts.signal,
+        async () => assert.fail("no stale repair"),
+        p,
+      )
+    ).script,
+    problem,
+  );
+});
+
+test("parallel verifier warnings are scoped, bounded and delivered during generation without copying results", async (t) => {
+  const { root, p, x, opts } = await localReviewFixture(t);
+  const { signature } = await import("./delivery/workspace.ts");
+  const { behaviourChannel } = await import("./delivery/behaviour.ts");
+  const { turnUpdates } = await import("./turn-updates.ts");
+  x.feature = "Orders";
+  x.journeys = [{ id: "J1", command: 1, peers: ["S"] }];
+  const peer = structuredClone(x);
+  peer.id = "S";
+  peer.journeys![0].peers = [x.id];
+  p.tasks.push(peer);
+  x.snapshot = signature(root, x.reads);
+  const sent: string[] = [];
+  const packets: any[] = [];
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const channel = behaviourChannel(
+    root,
+    p,
+    async (_role, data) => {
+      packets.push(data);
+      const off = turnUpdates.getStore()?.((s) => {
+        sent.push(s);
+      });
+      await promise;
+      off?.();
+      return {};
+    },
+    noop,
+  );
+  const direction = {
+    category: "timing" as const,
+    target: "History",
+    fix: "Visit history after loading home",
+    why: "wrong view",
+    observed: "private body",
+    expected: "list",
+    preserve: "normal",
+    confirm: "run",
+  };
+  const running = channel.ask(
+    "verifier",
+    { task: { id: peer.id } },
+    opts.signal,
+  );
+  channel.publish(x, { ...direction, fix: "secret token" });
+  channel.publish(x, { ...direction, category: "product" });
+  assert.equal(sent.length, 0);
+  channel.publish(x, direction);
+  channel.publish(x, direction);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0], /Visit history/);
+  assert.doesNotMatch(sent[0], /private body/);
+  resolve();
+  await running;
+  await channel.ask("verifier", { task: { id: peer.id } }, opts.signal);
+  assert.equal(packets[1].peerWarnings.length, 1);
+  peer.feature = "Other";
+  await channel.ask("verifier", { task: { id: peer.id } }, opts.signal);
+  assert.equal(packets[2].peerWarnings, undefined);
+  peer.feature = x.feature;
+  writeFileSync(join(root, "fixture.js"), "different");
+  await channel.ask("verifier", { task: { id: peer.id } }, opts.signal);
+  assert.equal(packets[3].peerWarnings, undefined);
+});

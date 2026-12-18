@@ -32,6 +32,7 @@ export const embeddedScripts = String.raw`
             and isinstance(call.args[0],(ast.List,ast.Tuple))): continue
         argv=call.args[0].elts
         if len(argv)<2 or getattr(argv[0],'value',None)!='node': continue
+        if getattr(argv[1],'value',None) in ('--input-type=module','--input-type=commonjs') and len(argv)>=3: argv=[argv[0],*argv[2:]]
         flag=getattr(argv[1],'value',None)
         if flag in ('-e','--eval') and len(argv)>2: expr=argv[2]
         elif flag=='-': expr=next((k.value for k in call.keywords if k.arg=='input'),None)
@@ -55,7 +56,10 @@ export const embeddedScripts = String.raw`
             except ValueError: pass
 `;
 
-export function browserProblem(parts: [number, string][]) {
+export function browserProblem(
+  parts: [number, string][],
+  controls: string[] = [],
+) {
   const source = parts.map(([, text]) => text).join("");
   const line = (n: number) => {
     for (const [i, [start, text]] of parts.entries()) {
@@ -127,5 +131,73 @@ export function browserProblem(parts: [number, string][]) {
         name +
         ".status() to obtain its HTTP status."
       );
+  }
+  return reloadConflict(source, controls, line);
+}
+
+// A repeated source example can flag a likely wait on the wrong page.
+// Match only a literal URL path used by the same page in a click helper
+// and in a reload-only helper which waits for a response.
+export function reloadConflict(
+  source: string,
+  controls: readonly string[],
+  line = (n: number) => n,
+) {
+  if (
+    !controls.length ||
+    !source.includes(".reload(") ||
+    !source.includes(".waitForResponse(")
+  )
+    return;
+  const reload = new Set<string>(),
+    click = new Set<string>();
+  for (const match of source.matchAll(
+    /\basync\s+function\s+(\w+)\s*\(([^)]{1,130})\)\s*\{/g,
+  )) {
+    const args = match[2].split(",").map((a) => a.trim());
+    const code = source
+      .slice(match.index + match[0].length, match.index + 1000)
+      .split(/\n\s*(?:async\s+)?function\s|\}\s*(?:\n|$)/, 1)[0];
+    if (
+      args.length === 2 &&
+      code.includes(args[0] + ".reload(") &&
+      !code.includes(".click(") &&
+      (code.includes(".waitForResponse(") || /\bresponse\s*\(/.test(code))
+    )
+      reload.add(match[1]);
+    if (
+      args.length >= 3 &&
+      code.includes(".click(") &&
+      !code.includes(".reload(")
+    )
+      click.add(match[1]);
+  }
+  if (!click.size || !reload.size) return;
+  const pathByAction = new Map<string, Set<string>>();
+  for (const m of source.matchAll(
+    /\bawait\s+(\w+)\(\s*(\w+)\s*,\s*["']([^"'\n]{1,80})["']\s*,\s*["'](\/[\w./-]+)["']/g,
+  )) {
+    if (!click.has(m[1]) || !controls.includes(m[3])) continue;
+    const key = m[2] + ":" + m[4];
+    const actions = pathByAction.get(key) ?? new Set<string>();
+    actions.add(m[3]);
+    pathByAction.set(key, actions);
+  }
+  for (const m of source.matchAll(
+    /\bawait\s+(\w+)\(\s*(\w+)\s*,\s*["'](\/[\w./-]+)["']\s*\)/g,
+  )) {
+    if (!reload.has(m[1])) continue;
+    const actions = pathByAction.get(m[2] + ":" + m[3]);
+    if (actions?.size !== 1) continue;
+    const number = source.slice(0, m.index).split("\n").length;
+    return (
+      "Line " +
+      line(number) +
+      ": Reload alone waits for " +
+      m[3] +
+      " but the same page uses a click for that response. Existing journeys reload then select " +
+      JSON.stringify([...actions][0]) +
+      ". Check the actual landing view, wait for its response first and navigate before waiting for the target. Preserve all assertions."
+    );
   }
 }

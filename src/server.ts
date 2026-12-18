@@ -1,3 +1,4 @@
+import { turnUpdates } from "./turn-updates.ts";
 import { selection } from "./routing.ts";
 import { meter } from "./usage.ts";
 import { spawn } from "node:child_process";
@@ -30,6 +31,7 @@ export async function appServer<T>(
   notify?: (method: string, params: any) => void,
   approve?: (params: any) => boolean,
   deadlineMs?: number,
+  updates?: ReturnType<typeof turnUpdates.getStore>,
 ): Promise<T> {
   signal.throwIfAborted();
   const child = spawn("codex", ["app-server", ...flags], {
@@ -65,6 +67,7 @@ export async function appServer<T>(
   function send(packet: object) {
     child.stdin.write(JSON.stringify(packet) + "\n");
   }
+  let unsubscribe: (() => void) | undefined;
   const request: Request = async (method, params, listen = false) => {
     signal.throwIfAborted();
     timer.refresh();
@@ -81,6 +84,30 @@ export async function appServer<T>(
         throw Error(error || "Codex disconnected");
       }
       const m = JSON.parse(line.value);
+      // Steer only this active structured turn. The existing stream owns
+      // all reads. A late or unsupported update never retries the turn.
+      if (updates && listen && method === "turn/start" && !unsubscribe) {
+        const threadId = (params as { threadId: string }).threadId;
+        const expectedTurnId =
+          m.id === id
+            ? m.result?.turn?.id
+            : m.method === "turn/started" && m.params?.threadId === threadId
+              ? m.params.turn?.id
+              : undefined;
+        if (expectedTurnId)
+          unsubscribe = updates((text) => {
+            if (!signal.aborted && child.stdin.writable)
+              send({
+                id: ++seq,
+                method: "turn/steer",
+                params: {
+                  threadId,
+                  expectedTurnId,
+                  input: [{ type: "text", text }],
+                },
+              });
+          });
+      }
       if (m.method && m.id != null) {
         if (
           m.method === "mcpServer/elicitation/request" &&
@@ -128,6 +155,7 @@ export async function appServer<T>(
     send({ method: "initialized" });
     return await run(request);
   } finally {
+    unsubscribe?.();
     clearTimeout(timer);
     clearTimeout(deadline);
     signal.removeEventListener("abort", stop);
@@ -251,6 +279,7 @@ export async function exchange(
     },
     workspace?.approve,
     workspace ? undefined : generationDeadline(role, input),
+    role === "verifier" && !workspace ? turnUpdates.getStore() : undefined,
   ).finally(() => measure.finish(ok));
 }
 

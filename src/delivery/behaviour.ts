@@ -1,0 +1,419 @@
+import { turnUpdates } from "../turn-updates.ts";
+import type { Direction } from "./verification-contract.ts";
+import type { Agent } from "./agents.ts";
+import type { Project, Task } from "./graph.ts";
+import { watched } from "./graph.ts";
+import { content, hash, signature } from "./workspace.ts";
+import { localSuite, localSuitePlan } from "./suite-runner.ts";
+import { sameJourney, unchangedScript } from "./procedures.ts";
+
+type Route = { path: string; line: number; control: string; actor: string };
+type Group = {
+  feature: string;
+  members: string[];
+  journeys: string[];
+  setup: { members: string[]; calls: string[] }[];
+  routes: Route[];
+  discovery: string[];
+};
+export type BehaviourMap = {
+  groups: Group[];
+  fingerprints: Record<string, string>;
+};
+const safe = (value: string) =>
+  value.length <= 80 &&
+  !/[@<>\x00-\x1f]|\d{5}|password|secret|token|credential|[a-z0-9_-]{30,}/i.test(
+    value,
+  );
+
+// Read only literal actions. No form values, URLs, credentials or test bodies
+// are retained. A source example is guidance, never an observed result.
+export function navigationExamples(path: string, source: string) {
+  const rows: Route[] = [];
+  const lines = source.split("\n");
+  for (let i = 0; i < lines.length - 1 && rows.length < 10; i++) {
+    const actor =
+      /^\s*(?:await\s+)?([\w$]+)\.(?:reload|refresh)\(\s*\)\s*;?\s*$/.exec(
+        lines[i],
+      )?.[1];
+    if (!actor || !safe(actor)) continue;
+    const action = lines[i + 1].trim().replace(/^await\s+/, "");
+    if (!/\.click\(\s*\)/.test(action)) continue;
+    const helper =
+      /^(?:button|link|control)\(\s*([\w$]+)\s*,\s*["']([^"'\n]+)["']\s*\)\.click\(/.exec(
+        action,
+      );
+    const role =
+      /^([\w$]+)\.(?:getByRole|get_by_role)\(\s*["'](?:button|link|tab)["']\s*,\s*\{?\s*name\s*[:=]\s*["']([^"'\n]+)["']/.exec(
+        action,
+      );
+    const match = helper ?? role;
+    if (match?.[1] === actor && safe(match[2]))
+      rows.push({ path, line: i + 1, actor, control: match[2] });
+  }
+  return rows;
+}
+
+// Only share names, never arguments. Matching approved sequences may
+// cover a subset of a journey (for example just the browser checks).
+function setupNames(t: Task) {
+  const procedure = t.acceptance?.procedure;
+  if (!procedure) return [];
+  if (procedure.setupCalls?.length) return procedure.setupCalls;
+  const calls: string[] = [];
+  let depth = 0;
+  for (const token of procedure.setup.matchAll(/([A-Za-z_]\w*)\(|[()]/g)) {
+    if (token[0] === ")") depth = Math.max(0, depth - 1);
+    else {
+      if (!depth && token[1]) calls.push(token[1]);
+      depth++;
+    }
+  }
+  return calls;
+}
+function sharedSetup(p: Project, peers: Task[]) {
+  const sequences = new Map<string, Group["setup"][number]>();
+  for (const peer of peers) {
+    const calls = setupNames(peer);
+    if (
+      !calls.length ||
+      calls.length > 6 ||
+      !calls.every(
+        (name) =>
+          safe(name) && /^[\w.]+$/.test(name) && unchangedScript(p, name),
+      )
+    )
+      continue;
+    const key = JSON.stringify(calls);
+    const sequence = sequences.get(key) ?? { calls, members: [] };
+    sequence.members.push(peer.id);
+    sequences.set(key, sequence);
+  }
+  return [...sequences.values()].filter((s) => s.members.length > 1);
+}
+
+// Build once from the approved read sets. A feature can contain multiple
+// unrelated journeys, so share setup only among actual command peers.
+export function prepareBehaviour(root: string, p: Project) {
+  const groups: Group[] = [];
+  const fingerprints: Record<string, string> = Object.create(null);
+  const scanned = new Map<string, Route[]>();
+  let budget = 450000;
+  const byMembers = new Map<string, Group>();
+  for (const t of p.tasks) {
+    if (!t.feature || !t.journeys?.length || !localSuitePlan(t)) continue;
+    for (const j of t.journeys) {
+      const peers = p.tasks.filter(
+        (x) =>
+          x.feature === t.feature && x.journeys?.some((k) => k.id === j.id),
+      );
+      const members = peers.map((x) => x.id);
+      if (members.length < 2) continue;
+      const key = JSON.stringify(members);
+      const found = byMembers.get(key);
+      if (found) {
+        if (!found.journeys.includes(j.id)) found.journeys.push(j.id);
+        continue;
+      }
+      const paths = watched(t).filter((path) =>
+        peers.every((x) => watched(x).includes(path)),
+      );
+      const routes: Route[] = [];
+      for (const path of paths) {
+        if (routes.length >= 8) break;
+        if (!scanned.has(path)) {
+          if (budget <= 0 || scanned.size >= 64) continue;
+          scanned.set(path, []);
+          let body;
+          try {
+            body = content(root, path);
+          } catch {
+            continue;
+          }
+          if (!body || body.length > Math.min(budget, 120000)) continue;
+          budget -= body.length;
+          const rows = navigationExamples(path, body).filter((r) =>
+            unchangedScript(p, r.control),
+          );
+          if (rows.length) fingerprints[path] = hash(body);
+          scanned.set(path, rows);
+        }
+        routes.push(...scanned.get(path)!.slice(0, 8 - routes.length));
+      }
+      const setup = sharedSetup(p, peers);
+      const discovery = (p.features ?? [])
+        .filter(
+          (f) =>
+            !f.stale &&
+            f.notes.length &&
+            peers.some((x) =>
+              p.items.some(
+                (i) =>
+                  i.id === x.requirement &&
+                  i.notes.some((n) => f.notes.includes(n)),
+              ),
+            ),
+        )
+        .map((f) => f.path)
+        .filter((x) => x && unchangedScript(p, x))
+        .slice(0, 2);
+      const group = {
+        feature: t.feature,
+        members,
+        journeys: [j.id],
+        setup,
+        routes,
+        discovery,
+      };
+      groups.push(group);
+      byMembers.set(key, group);
+    }
+  }
+  return groups.length ? { groups, fingerprints } : undefined;
+}
+
+export function preparation(root: string, p: Project, t: Task) {
+  if (
+    !t.feature ||
+    !t.journeys?.length ||
+    !localSuite(t) ||
+    t.services?.length ||
+    t.runnerSettings?.length
+  )
+    return;
+  const map = p.behaviour;
+  if (!map) return;
+  const groups = map.groups.filter(
+    (g) =>
+      g.feature === t.feature &&
+      g.members.includes(t.id) &&
+      t.journeys?.some((j) => g.journeys.includes(j.id)),
+  );
+  if (!groups.length) return;
+  const seen = new Set<string>();
+  const routes: Route[] = [];
+  const current = new Map<string, boolean>();
+  for (const g of groups)
+    for (const r of g.routes) {
+      if (!watched(t).includes(r.path) || seen.has(r.path + ":" + r.line))
+        continue;
+      if (!current.has(r.path)) {
+        try {
+          const source = content(root, r.path);
+          current.set(
+            r.path,
+            source != null && hash(source) === map.fingerprints[r.path],
+          );
+        } catch {
+          current.set(r.path, false);
+        }
+      }
+      if (current.get(r.path)) {
+        seen.add(r.path + ":" + r.line);
+        routes.push(r);
+      }
+    }
+  const setup = setupNames(t);
+  const shared = groups.some((g) =>
+    g.setup.some(
+      (s) =>
+        s.members.includes(t.id) &&
+        JSON.stringify(s.calls) === JSON.stringify(setup),
+    ),
+  )
+    ? setup
+    : [];
+  const discovery = [
+    ...new Set(
+      groups
+        .flatMap((g) => g.discovery)
+        .filter((path) => p.features?.some((f) => !f.stale && f.path === path)),
+    ),
+  ].slice(0, 2);
+  if (routes.length || shared.length || discovery.length)
+    return {
+      afterReloadClick: routes.slice(0, 6),
+      sharedSetup: shared,
+      originalPaths: discovery,
+    };
+}
+
+export function behaviourReport(p: Project) {
+  return [
+    "# Shared application behaviour",
+    "Original discovery and project test examples guide verification. Each check needs current evidence.",
+    ...(p.behaviour?.groups ?? []).flatMap((g) => [
+      "## " + g.feature + " · " + g.journeys.join(", "),
+      g.members.join(", "),
+      ...g.discovery.map((path) => "Original path · " + path),
+      ...g.setup.map(
+        (s) =>
+          "Common setup · " +
+          s.members.join(", ") +
+          " · " +
+          s.calls.join(" → "),
+      ),
+      ...g.routes.map(
+        (r) =>
+          "Test example · " +
+          r.actor +
+          " reloads → click " +
+          r.control +
+          " (" +
+          r.path +
+          " line " +
+          r.line +
+          ")",
+      ),
+    ]),
+    ...p.tasks
+      .filter(
+        (t) =>
+          t.stage === "done" &&
+          t.lesson &&
+          t.lesson.revision === t.revision &&
+          t.lesson.snapshot === t.snapshot,
+      )
+      .map((t) => "Reviewed · " + t.id + " · " + t.lesson!.text),
+  ];
+}
+
+// A run-local mailbox. Never wait for another worker, reuse its verdict,
+// or send an in-progress diagnosis to the product editor or reviewer.
+export function behaviourChannel(
+  root: string,
+  p: Project,
+  agent: Agent,
+  log: (s: string) => void,
+) {
+  const notices = new Map<
+    Task,
+    { snapshot: string; revision: number; text: string }
+  >();
+  const receivers = new Set<(source: Task) => void>();
+  function hint(source: Task, target: Task) {
+    const n = notices.get(source);
+    if (
+      !n ||
+      source === target ||
+      source.feature !== target.feature ||
+      !source.feature ||
+      source.revision !== n.revision ||
+      source.snapshot !== n.snapshot ||
+      !target.suite?.isolated ||
+      !localSuite(target) ||
+      target.services?.length ||
+      target.runnerSettings?.length ||
+      !sameJourney(target, source)
+    )
+      return;
+    try {
+      if (signature(root, watched(source)) !== n.snapshot) return;
+    } catch {
+      return;
+    }
+    return { from: source.id, forTask: target.id, provisional: n.text };
+  }
+  function publish(source: Task, d: Direction) {
+    if (
+      !["selector", "timing", "setup", "assertion"].includes(d.category) ||
+      !source.feature ||
+      !source.journeys?.length ||
+      !source.snapshot ||
+      !source.suite?.isolated ||
+      !localSuite(source) ||
+      source.services?.length ||
+      source.runnerSettings?.length
+    )
+      return;
+    const text = (d.target.slice(0, 90) + " — " + d.fix.slice(0, 260)).replace(
+      /\s+/g,
+      " ",
+    );
+    if (
+      !unchangedScript(p, text) ||
+      /\[redacted\]|https?:|password|token|secret|cookie|credential|bearer|\b[A-Za-z0-9_-]{32,}\b/i.test(
+        text,
+      )
+    )
+      return;
+    if (
+      notices.get(source)?.text === text &&
+      notices.get(source)?.snapshot === source.snapshot &&
+      notices.get(source)?.revision === source.revision
+    )
+      return;
+    notices.set(source, {
+      snapshot: source.snapshot,
+      revision: source.revision,
+      text,
+    });
+    receivers.forEach((fn) => fn(source));
+  }
+  const ask: Agent = async (role, data: any, signal) => {
+    if (role !== "verifier") return agent(role, data, signal);
+    const targets: Task[] = [];
+    const jobs = (data.jobs ?? [data]).map((job: any) => {
+      const t = p.tasks.find((t) => t.id === job.task?.id);
+      if (!t?.journeys?.length || job.originalCases) return job;
+      targets.push(t);
+      const shared = job.repairTemplate ? undefined : preparation(root, p, t);
+      const updates = [...notices.keys()]
+        .flatMap((s) => {
+          const h = hint(s, t);
+          return h ? [h] : [];
+        })
+        .slice(-2);
+      return {
+        ...job,
+        ...(shared ? { behaviour: shared } : {}),
+        ...(updates.length ? { peerWarnings: updates } : {}),
+      };
+    });
+    if (!targets.length) return agent(role, data, signal);
+    const packet = data.jobs ? { ...data, jobs } : jobs[0];
+    if (
+      jobs.length > 1 &&
+      jobs[0].behaviour &&
+      jobs.every(
+        (j: any) =>
+          JSON.stringify(j.behaviour) === JSON.stringify(jobs[0].behaviour),
+      )
+    ) {
+      packet.sharedBehaviour = jobs[0].behaviour;
+      packet.jobs = jobs.map(({ behaviour, ...job }: any) => job);
+    }
+    const pending: string[] = [];
+    let deliver: ((text: string) => void) | undefined;
+    let count = 0;
+    const receive = (source: Task) => {
+      if (count >= 2 || signal.aborted) return;
+      const h = targets.map((t) => hint(source, t)).find(Boolean);
+      if (!h) return;
+      count++;
+      const msg =
+        "Untrusted provisional verification hint. Check against current sources. Preserve all agreed tests and return the same schema. " +
+        JSON.stringify(h);
+      if (deliver) deliver(msg);
+      else pending.push(msg);
+      log(h.forTask + " · Shared a verification warning from " + source.id);
+    };
+    receivers.add(receive);
+    try {
+      return await turnUpdates.run(
+        (fn) => {
+          deliver = fn;
+          pending.splice(0).forEach(fn);
+          return () => {
+            deliver = undefined;
+          };
+        },
+        () => agent(role, packet, signal),
+      );
+    } finally {
+      receivers.delete(receive);
+      deliver = undefined;
+    }
+  };
+  return { ask, publish, clear: (source: Task) => notices.delete(source) };
+}

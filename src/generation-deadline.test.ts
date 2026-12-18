@@ -46,3 +46,52 @@ readline.createInterface({input:process.stdin}).on("line",line=>{
       generationDeadline("planner", '{"repair":{},"rebuild":true}'),
   );
 });
+
+test("a live verifier update targets its own active turn without restarting it", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "active-verifier-"));
+  const prior = process.env.PATH;
+  t.after(() => {
+    process.env.PATH = prior;
+    rmSync(dir, { recursive: true, force: true });
+  });
+  writeFileSync(
+    join(dir, "codex"),
+    `#!${process.execPath}
+const readline=require("node:readline");
+let starts=0
+readline.createInterface({input:process.stdin}).on("line",line=>{
+ const p=JSON.parse(line)
+ if(p.method==="initialize")console.log(JSON.stringify({id:p.id,result:{}}))
+ if(p.method==="turn/start"){starts++; console.log(JSON.stringify({id:p.id,result:{turn:{id:"active"}}}))}
+ if(p.method==="turn/steer"){
+  console.log(JSON.stringify({id:p.id,result:{}}))
+  console.log(JSON.stringify({method:"turn/completed",params:{threadId:"thread",turn:{starts,...p.params}}}))
+ }
+})`,
+    { mode: 0o700 },
+  );
+  process.env.PATH = dir;
+  let released = false;
+  const turn = await appServer(
+    dir,
+    [],
+    new AbortController().signal,
+    (r) => r("turn/start", { threadId: "thread" }, true),
+    undefined,
+    undefined,
+    4000,
+    (send) => {
+      send("hint");
+      return () => {
+        released = true;
+      };
+    },
+  );
+  assert.deepEqual(turn, {
+    starts: 1,
+    threadId: "thread",
+    expectedTurnId: "active",
+    input: [{ type: "text", text: "hint" }],
+  });
+  assert.ok(released);
+});

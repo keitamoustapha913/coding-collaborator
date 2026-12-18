@@ -183,7 +183,11 @@ A change reopens the affected tasks and downstream tasks. Local HTML script and 
 
 A standalone writer can wait for another planned edit to a file it watches before running verification. Deliberator checks for dependency cycles before adding that wait. When the exact edited files are known, their watchers and downstream requirements reopen. A task waiting only for an edit can keep its result when its producer is merely rechecked. Unknown changes still trigger the broader dependency checks.
 
-For related local journeys in the same feature, a verifier can receive up to two short observations from completed, reviewed tasks. For example, reloading may open the catalogue and require a navigation step to return to a user's history. The controller checks the command, file snapshot and review before sharing. Tasks already running in parallel may discover the same behavior independently. Every task must collect its own required evidence.
+For related local journeys in the same feature, a verifier can receive up to two short observations from completed, reviewed tasks. For example, reloading may open the catalogue and require a navigation step to return to a user's history. The controller checks the command, file snapshot and review before sharing. Related checks still start in parallel.
+
+When local tasks share a planned journey, the verification plan links to `BEHAVIOUR.md`. Deliberator prepares common setup, linked discovery paths and examples from shared test files once. Matching jobs receive one compact copy. Changed files lose their hints. Before execution, a check that waits on reload for a response normally triggered by a click can receive a targeted correction request. This catches specific browser helper patterns. An intentional change can keep its original check.
+
+A verifier can receive up to two short, provisional warnings during a turn through Codex live steering. Delivery is best effort. A warning can arrive too late, and checks never wait for another agent. Warnings cannot approve a result or replace final verification. Every task must collect its own required evidence.
 
 If a fixed primary check fails and independent diagnosis identifies a product error, autonomous execution can route a compiler diagnostic directly to the approved writer. This requires an exact project-relative file location, a single current owner and an existing dependency or edit gate. The original task waits for the correction and runs verification again. Ambiguous results follow the usual diagnosis and escalation process.
 

@@ -1201,7 +1201,7 @@ export function verifiedCorrections(root: string, p: Project, t: Task) {
   return hints.length ? hints : undefined;
 }
 
-function sameJourney(t: Task, peer: Task) {
+export function sameJourney(t: Task, peer: Task) {
   // Recheck the command behind each identifier in case a plan was revised.
   try {
     const current = nativeCheck(t.suite!.check, t.tools);

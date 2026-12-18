@@ -11886,3 +11886,251 @@ test("preflight gives Luna the exact transfer before running isolated cases", as
   ]);
   assert.match(caseLayout(swapped)!.issue, /Swapped/);
 });
+
+test("explicit check labels bind locally and ambiguous or absent assertions still require mapping", async () => {
+  const { ensureBindings } = await import("./delivery/agents.ts");
+  const { resolveLocations, missingBindings } =
+    await import("./delivery/verification-contract.ts");
+  const c = {
+    runtime: "python" as const,
+    script: [
+      "assert status == 200 # @checks change, preserve1",
+      "await verify(user, 'edge1')",
+      "await edge2()",
+      "assert saved, ('edge3', saved)",
+    ].join("\n"),
+    bindings: {},
+  };
+  const keys = ["change", "preserve1", "edge1", "edge2", "edge3"];
+  await ensureBindings(
+    keys,
+    c,
+    undefined,
+    undefined,
+    new AbortController().signal,
+    false,
+    async () => assert.fail("local binding expected"),
+  );
+  assert.deepEqual(missingBindings(keys, c), []);
+  assert.deepEqual(
+    missingBindings(keys, {
+      ...c,
+      script: c.script.replace("await edge2()", ""),
+    }),
+    ["edge2"],
+  );
+  const node = {
+    runtime: "node" as const,
+    script:
+      "assert.ok(ok) // @checks change\nassert.ok(a) // @checks edge1\nassert.ok(b) // @checks edge1\n// @checks edge2",
+  };
+  assert.deepEqual(resolveLocations(node, keys), {
+    change: "assert.ok(ok) // @checks change",
+  });
+});
+
+test("compiler errors route to one current writer and preserve unrelated approvals", async (t) => {
+  const { root, prepare, assignments } = setup(t, 3);
+  assignments[1].depends = [];
+  const p = await prepare();
+  p.mode = "autonomous";
+  const { signature } = await import("./delivery/workspace.ts");
+  const { routeCompilerFailure } = await import("./delivery/compiler.ts");
+  const [reporter, owner, other] = p.tasks;
+  const path = owner.writes[0];
+  writeFileSync(join(root, path), "first");
+  owner.stage = "done";
+  owner.changes = [path];
+  owner.snapshot = signature(root, [path]);
+  reporter.suite = {
+    isolated: true,
+    check: { runtime: "command", script: "[]" },
+  };
+  reporter.verifyAfter = [owner.id];
+  reporter.reads = [path];
+  reporter.stage = "verify";
+  other.stage = "done";
+  const diagnostic = path + "(32,5): error TS2367: incompatible types";
+  const call = (output: string, busy = false) =>
+    routeCompilerFailure(
+      root,
+      p,
+      reporter,
+      output,
+      "Fix incompatible comparison",
+      () => busy,
+      noop,
+    );
+  assert.equal(call("Expected output · " + JSON.stringify(diagnostic)), false);
+  assert.equal(
+    call(diagnostic + "\nelsewhere.c:14:2: error: another error"),
+    false,
+  );
+  assert.equal(call(diagnostic, true), false);
+  other.writes.push(path);
+  assert.equal(call(diagnostic), false);
+  other.writes.pop();
+  writeFileSync(join(root, path), "new");
+  assert.equal(call(diagnostic), false);
+  writeFileSync(join(root, path), "first");
+  assert.equal(
+    call("Observed output · " + JSON.stringify(diagnostic + "\n")),
+    true,
+  );
+  assert.equal(owner.stage, "edit");
+  assert.match(owner.finding!, /TS2367/);
+  assert.equal(other.stage, "done");
+  assert.equal(reporter.stage, "verify");
+  assert.equal(call(diagnostic), false);
+});
+
+test("standalone checks wait for watched writers without transitive edit-only reopening or dependency cycles", async (t) => {
+  const { prepare, assignments } = setup(t, 3);
+  assignments[1].depends = [];
+  const p = await prepare();
+  const { bindVerification, invalidate, ready } =
+    await import("./delivery/graph.ts");
+  const [a, b, c, final] = p.tasks;
+  a.reads = [b.writes[0], c.writes[0]];
+  c.depends = [a.id];
+  b.reads = [c.writes[0]];
+  a.stage = "verify";
+  b.stage = "edit";
+  bindVerification(p.tasks);
+  assert.deepEqual(a.verifyAfter, [b.id]);
+  assert.deepEqual(b.verifyAfter, [c.id]);
+  a.reads = [b.writes[0]];
+  assert.ok(!ready(p.tasks, new Set()).includes(a));
+  b.stage = "verify";
+  assert.ok(ready(p.tasks, new Set()).includes(a));
+  for (const item of p.tasks) item.stage = "done";
+  invalidate(p, [c.id, b.id], noop, c.id);
+  assert.equal(a.stage, "done");
+  assert.equal(final.stage, "verify");
+  invalidate(p, [b.id], noop, b.id);
+  assert.equal(a.stage, "verify");
+});
+
+test("shared journeys transfer only current approved peer observations", async (t) => {
+  const { p, x, root, opts } = await localReviewFixture(t);
+  const { environment } = await import("./delivery/environment.ts");
+  const { signature } = await import("./delivery/workspace.ts");
+  const { peerLessons } = await import("./delivery/procedures.ts");
+  x.readiness = await environment(root, opts.signal).inspect(x.tools!, {
+    permissions: x.permissions,
+    approvedPermissions: x.approvedPermissions,
+  });
+  x.feature = "Browse";
+  x.journeys = [{ id: "J1", command: 1, peers: ["S"] }];
+  const peer = structuredClone(x);
+  peer.id = "S";
+  peer.journeys![0].peers = [x.id];
+  peer.verdict = "approved";
+  peer.stage = "done";
+  peer.check = peer.suite!.check;
+  peer.snapshot = signature(root, peer.reads);
+  peer.observation = await pass();
+  peer.lesson = {
+    revision: peer.revision,
+    snapshot: peer.snapshot,
+    text: "Reload returns to the list.",
+  };
+  p.tasks.push(peer);
+  const hints = () => peerLessons(root, p, x);
+  assert.equal(hints(), undefined);
+  p.evidence.push({
+    id: peer.id,
+    time: "now",
+    revision: peer.revision,
+    snapshot: peer.snapshot,
+    check: peer.check,
+    review: peer.verdict,
+    observation: peer.observation,
+  });
+  assert.deepEqual(hints(), [{ from: "S", fact: peer.lesson.text }]);
+  const original = x.suite!.check.script;
+  x.suite!.check.script = original.replace("fixture.js", "other.js");
+  assert.equal(hints(), undefined);
+  x.suite!.check.script = original;
+  peer.feature = "Other";
+  assert.equal(hints(), undefined);
+  peer.feature = x.feature;
+  peer.revision++;
+  assert.equal(hints(), undefined);
+  peer.revision--;
+  writeFileSync(join(root, "fixture.js"), "different");
+  assert.equal(hints(), undefined);
+});
+
+test("a primary compilation error goes through the owning editor and fresh checks without a manager loop", async (t) => {
+  const { root, s, prepare, assignments, opts, ask } = setup(t, 2);
+  assignments[1].depends = [];
+  const p = await prepare();
+  delete p.baseline;
+  p.status = "running";
+  const [reporter, owner] = p.tasks;
+  const path = owner.writes[0];
+  writeFileSync(join(root, path), "broken");
+  owner.stage = "verify";
+  owner.changes = [path];
+  const { signature } = await import("./delivery/workspace.ts");
+  owner.snapshot = signature(root, [path]);
+  reporter.stage = "verify";
+  reporter.verifyAfter = [owner.id];
+  reporter.reads = [path];
+  reporter.tools = ["cmd:node"];
+  reporter.suite = {
+    isolated: true,
+    check: {
+      runtime: "command",
+      script: JSON.stringify([
+        { argv: ["node", "run.js"], stdout: "ready", exit: 0 },
+      ]),
+    },
+  };
+  reporter.acceptance!.procedure = sampleProcedure;
+  let checks = 0;
+  const editors: string[] = [];
+  await run(s, p, {
+    ...opts,
+    concurrency: 1,
+    verify: async (_, check) => {
+      if (check.runtime === "command") {
+        checks++;
+        if (readFileSync(join(root, path), "utf8") === "broken")
+          return {
+            ok: false,
+            exit: 1,
+            output: path + ":2:7: error: incompatible types",
+          };
+      }
+      return pass();
+    },
+    ask: async (role, c: any, signal) => {
+      if (role === "reviewer" && c.diagnosisOnly)
+        return {
+          approved: false,
+          reason: "Compilation error",
+          failure: "product",
+          correction: "Fix incompatible types in " + path,
+        };
+      if (role === "implementer") {
+        editors.push(c.task.id);
+        return {
+          status: "edited",
+          edits: [{ path, before: "broken", after: "console.log('fixed')" }],
+        };
+      }
+      if (role === "verifier" && c.task.id === reporter.id)
+        return {
+          runtime: "node",
+          script: "console.log('extra')",
+          permissions: [],
+        };
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete", p.tasks.map((x) => x.finding).join(" "));
+  assert.deepEqual(editors, [owner.id]);
+  assert.equal(checks, 2);
+});

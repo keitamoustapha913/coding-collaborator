@@ -86,17 +86,55 @@ export function resolveLocations(
 ) {
   const bindings = { ...check.bindings };
   const byRef = new Map(lines.map(({ ref, fragment }) => [ref, fragment]));
+  // A location identifies evidence for independent review, never a verdict.
+  // Infer only explicit labels on a single executable assertion or call.
   for (const key of keys) {
-    if (typeof bindings[key] !== "string") continue;
-    const value = bindings[key].trim();
-    if (!value) continue;
+    const value = typeof bindings[key] === "string" ? bindings[key].trim() : "";
     const literal =
       byRef.get(value) ?? value.replace(/^`([^`\n]+)`$/, "$1").trim();
     if (
-      literal !== bindings[key] &&
+      literal &&
       !missingBindings([key], { ...check, bindings: { [key]: literal } }).length
-    )
+    ) {
       bindings[key] = literal;
+      continue;
+    }
+    if (check.caseIds?.includes(key)) {
+      bindings[key] = "case:" + key;
+      continue;
+    }
+    if (!/^[a-zA-Z]\w*$/.test(key)) continue;
+    const tagged: string[] = [],
+      observed: string[] = [],
+      helpers: string[] = [];
+    for (const { fragment } of lines) {
+      if (!/^(?:assert\b|(?:await\s+)?[\w$.]+\s*\()/.test(fragment)) continue;
+      const tag = fragment.match(/\s+(?:#|\/\/)\s*@checks?\s+([\w, ]+)$/);
+      if (tag) {
+        if (tag[1].split(/[ ,]+/).includes(key)) tagged.push(fragment);
+        continue;
+      }
+      // A labelled observation takes priority over a call to its wrapper.
+      // Ignore comments, arbitrary string values and generic log messages.
+      const code = fragment.split(/\s+(?:#|\/\/)/, 1)[0];
+      if (/^(?:await\s+)?([\w$]+)\s*\(/.exec(code)?.[1] === key)
+        helpers.push(fragment);
+      else if (
+        /^(?:assert\b|(?:await\s+)?(?:observe|check|expect|verify)\s*\(|await\s+[\w$.]+\s*\()/.test(
+          code,
+        ) &&
+        [...code.matchAll(/[(,]\s*(['"])(\w+)\1(?=\s*[,)]|$)/g)].some(
+          (m) => m[2] === key,
+        )
+      )
+        observed.push(fragment);
+    }
+    const candidates = tagged.length
+      ? tagged
+      : observed.length
+        ? observed
+        : helpers;
+    if (candidates.length === 1) bindings[key] = candidates[0];
   }
   return bindings;
 }

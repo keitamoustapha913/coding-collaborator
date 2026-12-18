@@ -1,3 +1,4 @@
+import { routeCompilerFailure } from "./compiler.ts";
 import { caseRepairScope } from "./case-layout.ts";
 import { VerificationEnvironment } from "./verification-environment.ts";
 import { setupProblem } from "./runner-environment.ts";
@@ -36,6 +37,7 @@ import {
   patchProcedure,
   procedureHints,
   verifiedCorrections,
+  peerLessons,
   expandSetup,
   runnerRetry,
   bindPlanningHashes,
@@ -573,6 +575,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
 
   let stopReason = "";
   const edits = new Map<string, number>();
+  const compilerRedirects = new Set<string>();
   const repairs = new Map<
     Task,
     {
@@ -1223,6 +1226,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           p,
           direct.map((x) => x.id),
           say,
+          t.id,
         );
         t.snapshot = signature(root, scope(p, t));
         t.stage = "verify";
@@ -1697,6 +1701,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                     )
                   : undefined,
               verifiedCorrections: verifiedCorrections(root, p, t),
+              peerLessons: !template ? peerLessons(root, p, t) : undefined,
               procedureHints: hints(),
               repairTemplate: template,
             });
@@ -2848,6 +2853,30 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                   .join(" "),
                 t.services ?? [],
               );
+            if (
+              primaryFailed &&
+              !compilerRedirects.has(t.id) &&
+              !fix &&
+              !direct &&
+              !incremental &&
+              !observed.combinedFailure &&
+              diagnosis.failure === "product" &&
+              diagnosis.approved === false &&
+              !diagnosis.uncertain &&
+              failed?.diagnosis &&
+              routeCompilerFailure(
+                root,
+                p,
+                t,
+                redact(observed.output, t.services ?? []),
+                failed.diagnosis,
+                (id) => active.has(id),
+                say,
+              )
+            ) {
+              compilerRedirects.add(t.id);
+              return;
+            }
             classifyFailure(
               t,
               diagnosis.failure,

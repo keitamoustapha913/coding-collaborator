@@ -347,6 +347,36 @@ export function bindVerification(tasks: Task[]) {
       ];
     }
   }
+  // A standalone check can read files owned by another independent writer.
+  // Wait for that edit once instead of approving a known interim snapshot.
+  // Do not add read access or make an optional optimization a planning error.
+  for (const t of tasks) {
+    if (
+      t.origin !== "planned" ||
+      t.suite ||
+      t.tools?.includes("browser") ||
+      !t.writes.length
+    )
+      continue;
+    const inputs = new Set(watched(t));
+    for (const writer of tasks) {
+      if (
+        writer === t ||
+        writer.origin !== "planned" ||
+        t.depends.includes(writer.id) ||
+        t.verifyAfter?.includes(writer.id) ||
+        !writer.writes.some((path) => inputs.has(path))
+      )
+        continue;
+      const after = [...(t.verifyAfter ?? []), writer.id];
+      if (
+        !dependencyIssues(
+          tasks.map((x) => (x === t ? { ...x, verifyAfter: after } : x)),
+        ).length
+      )
+        t.verifyAfter = after;
+    }
+  }
   validateVerification(tasks);
 }
 
@@ -373,15 +403,20 @@ export function invalidate(
   p: Project,
   ids: string[],
   event: (msg: string) => void,
+  editedBy?: string,
 ) {
-  // An edit gate is a verification dependency, even though its producer
-  // need not have completed review. Do not reopen unrelated feature peers.
+  // A concrete edit already lists every watcher in ids. A gate depends
+  // on the producer's files, not a later recheck of that producer. For
+  // unknown changes and explicit invalidations keep the full closure.
   const affected = new Set(ids);
   for (let n = -1; n !== affected.size;) {
     n = affected.size;
     for (const t of p.tasks)
       if (
-        [...t.depends, ...(t.verifyAfter ?? [])].some((id) => affected.has(id))
+        t.depends.some((id) => affected.has(id)) ||
+        t.verifyAfter?.some(
+          (id) => affected.has(id) && (!editedBy || id === editedBy),
+        )
       )
         affected.add(t.id);
   }

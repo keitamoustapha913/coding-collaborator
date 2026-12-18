@@ -1200,3 +1200,99 @@ export function verifiedCorrections(root: string, p: Project, t: Task) {
   }
   return hints.length ? hints : undefined;
 }
+
+function sameJourney(t: Task, peer: Task) {
+  // Recheck the command behind each identifier in case a plan was revised.
+  try {
+    const current = nativeCheck(t.suite!.check, t.tools);
+    const reviewed = nativeCheck(peer.suite!.check, peer.tools);
+    return t.journeys?.some(
+      (j) =>
+        j.peers.includes(peer.id) &&
+        current?.[j.command - 1] &&
+        peer.journeys?.some(
+          (k) =>
+            k.id === j.id &&
+            JSON.stringify(current[j.command - 1]) ===
+              JSON.stringify(reviewed?.[k.command - 1]),
+        ),
+    );
+  } catch {
+    return false;
+  }
+}
+
+// A peer can offer navigation hints, never evidence or approval. Require
+// the same local journey and the exact reviewed revision of the source.
+export function peerLessons(root: string, p: Project, t: Task) {
+  if (
+    !t.feature ||
+    !t.journeys?.length ||
+    !t.suite?.isolated ||
+    !localSuite(t) ||
+    t.services?.length ||
+    t.runnerSettings?.length ||
+    !t.readiness?.access?.authorized ||
+    t.readiness.access.pending?.length ||
+    t.readiness.access.missing.length ||
+    t.readiness.missing.length
+  )
+    return;
+  const hints: { from: string; fact: string }[] = [];
+  const seen = new Set<string>();
+  for (const peer of p.tasks) {
+    const lesson = peer.lesson;
+    if (
+      !lesson ||
+      peer === t ||
+      peer.origin !== "planned" ||
+      peer.feature !== t.feature ||
+      t.depends.includes(peer.id) ||
+      !peer.suite?.isolated ||
+      !localSuite(peer) ||
+      peer.services?.length ||
+      peer.runnerSettings?.length ||
+      !peer.verdict ||
+      !peer.readiness?.access?.authorized ||
+      peer.readiness.access.pending?.length ||
+      peer.readiness.access.missing.length ||
+      peer.readiness.missing.length ||
+      !peer.observation?.output.trim() ||
+      peer.stage !== "done" ||
+      !peer.observation?.ok ||
+      peer.observation.exit !== 0 ||
+      peer.revision !== lesson.revision ||
+      peer.snapshot !== lesson.snapshot ||
+      !sameJourney(t, peer) ||
+      peer.snapshot !== signature(root, watched(peer))
+    )
+      continue;
+    const entry = p.evidence.findLast((e) => e.id === peer.id);
+    if (
+      !entry ||
+      entry.snapshot !== peer.snapshot ||
+      entry.revision !== peer.revision ||
+      entry.review !== peer.verdict ||
+      entry.check.script !== peer.suite.check.script ||
+      entry.observation.output !== peer.observation.output ||
+      entry.diagnosis ||
+      !entry.observation.ok ||
+      entry.observation.exit !== 0 ||
+      !currentReuse(root, peer)
+    )
+      continue;
+    const fact = lesson.text.trim();
+    if (
+      !fact ||
+      fact.length > 600 ||
+      fact.includes("[redacted]") ||
+      seen.has(fact) ||
+      !unchangedScript(p, fact)
+    )
+      continue;
+    seen.add(fact);
+    hints.push({ from: peer.id, fact });
+    if (hints.length === 2) break;
+  }
+  return hints.length ? hints : undefined;
+}

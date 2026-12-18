@@ -1,3 +1,4 @@
+import { caseLayout } from "./case-layout.ts";
 import { splitCases } from "./isolated.ts";
 import { exampleKeys, type Acceptance } from "./acceptance.ts";
 import type { Check } from "./workspace.ts";
@@ -274,6 +275,27 @@ export function guardRepair(
   )
     throw Error("Keep the approved runtime, permissions and case boundaries.");
   const parts = splitCases(after);
+  const layout = caseLayout(after);
+  const original = caseLayout(before);
+  if (layout)
+    throw new Error(
+      original?.move
+        ? "Duplicate or incomplete move. " + original.issue
+        : "Rejected proposal (line numbers refer to the proposed version). " +
+            layout.issue +
+            " Start again from the original numbered script.",
+    );
+  if (original?.move) {
+    // The entire proposed script must be the exact one-call transfer.
+    // No other change, even to shared setup, may ride along with it.
+    if (
+      (!failed?.length || failed.includes(original.move.id)) &&
+      original.move.script === after.script &&
+      JSON.stringify(before.bindings) === JSON.stringify(after.bindings)
+    )
+      return;
+    throw new RepairConflict("passing-case", original.issue);
+  }
   if (failed?.length && parts) {
     const bodies = (c: Check) =>
       c.script.split(/\n(?:#|\/\/) __DELIBERATOR_CASE__ [-.\w]+\n/).slice(1);

@@ -316,7 +316,7 @@ export function correctionDelta(data: any) {
         data.task?.origin === "integration" &&
         prior?.snapshot &&
         Number.isInteger(prior.revision) &&
-        !data.priorSourceReview &&
+        (!data.priorSourceReview || data.priorSourceReview.confirmed) &&
         !fresh?.reuse
       )) ||
     !fresh?.ok ||

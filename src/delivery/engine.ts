@@ -1,3 +1,4 @@
+import { caseRepairScope } from "./case-layout.ts";
 import { VerificationEnvironment } from "./verification-environment.ts";
 import { setupProblem } from "./runner-environment.ts";
 import {
@@ -1644,6 +1645,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               t,
               components.map((x) => x.id),
             );
+          const caseRepair = template
+            ? caseRepairScope(template, previous?.observation.failedCases)
+            : undefined;
           const fullRequest = (
             specialistRepair = false,
             repairFeedback?: string,
@@ -1661,6 +1665,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               sources: packet(root, scope(p, t), 120000),
               ...(specialistRepair ? { specialistRepair: true } : {}),
               repairFeedback,
+              caseRepair,
               requiredApproach: t.repairStrategy?.approach,
               ...(guidanceNeeded ? { guidanceNeeded } : {}),
               supplementFor: checkScript,
@@ -1779,6 +1784,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                   clarification: t.clarification,
                 },
                 focusedRepair: true,
+                caseRepair,
                 missingChecks: last.missingChecks,
                 supplementFor: checkScript,
                 repairTemplate: structuredClone(template),
@@ -2915,7 +2921,13 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         const first =
           routine || (!fix && !opts.verify && localFirst(t, reviewTask));
         const binding =
-          !fix && !first && !opts.verify
+          !fix &&
+          !first &&
+          !opts.verify &&
+          !(
+            t.origin === "integration" &&
+            p.evidence.findLast((e) => e.id === t.id)?.components?.length
+          )
             ? sourceKey(p, t, start, reviewTask, root)
             : undefined;
         const reviewInput = {

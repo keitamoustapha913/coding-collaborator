@@ -9193,6 +9193,25 @@ test("correction review references only identical readings and retains changed a
     old,
   );
   assert.equal(final.priorSourceReview, undefined);
+  const confirmed = { preserve1: "previously verified" };
+  const corrected = handoff({
+    ...request,
+    priorSourceReview: { confirmed },
+    task: {
+      ...request.task,
+      id: "FINAL",
+      origin: "integration",
+      partialEvidence: {
+        ...request.task.partialEvidence,
+        snapshot: "current",
+        revision: 1,
+      },
+    },
+  });
+  assert.equal(corrected.correctionDelta, true);
+  assert.deepEqual(corrected.task.partialEvidence.output, delta);
+  assert.equal(corrected.observation.output, current);
+  assert.deepEqual(corrected.priorSourceReview.confirmed, confirmed);
   assert.equal(request.task.partialEvidence.output, old);
   assert.equal(
     handoff({ ...request, openIssue: "restore" }).correctionDelta,
@@ -11651,4 +11670,219 @@ test("replay response reserves one checkpoint per omitted group and caps the com
     answer.replacements.map((x) => x.checkpoint),
     ["first", "second", "third"],
   );
+});
+
+test("isolated dispatch preflight rejects duplicate, misplaced and empty cases before execution", async () => {
+  const { packCases, isolatedRunner } = await import("./delivery/isolated.ts");
+  const { caseLayout } = await import("./delivery/case-layout.ts");
+  const { guardRepair } = await import("./delivery/verification-contract.ts");
+  const { repairLines } = await import("./delivery/repair-lines.ts");
+  for (const runtime of ["python", "node"] as const) {
+    const invoke = (id: string) =>
+      runtime === "python"
+        ? "visit('" + id + "')"
+        : 'await visit("' + id + '");';
+    const make = (body: string, extra = true) =>
+      packCases({ runtime, script: "" }, [
+        { id: "Next", body },
+        {
+          id: "Prior",
+          body: invoke("Prior") + (extra ? "\n" + invoke("Next") : ""),
+        },
+      ]);
+    const before = make(runtime === "python" ? "pass" : ";");
+    const fixed = make(invoke("Next"), false);
+    const problem = caseLayout(before)!;
+    assert.match(problem.issue, /Line 6.*Next.*Line 3/);
+    assert.equal(problem.move!.script, fixed.script);
+    const { resolve } = repairLines(before.script, problem.issue, true);
+    assert.equal(
+      resolve([
+        { first: 3, last: 3, replacement: invoke("Next") },
+        { first: 6, last: 6, replacement: "" },
+      ])[0].after,
+      fixed.script,
+    );
+    assert.doesNotThrow(() => guardRepair(before, fixed, false, ["Next"]));
+    assert.throws(
+      () => guardRepair(before, fixed, false, ["Prior"]),
+      /Misplaced/,
+    );
+    assert.throws(
+      () =>
+        guardRepair(
+          before,
+          { ...fixed, script: "extra()\n" + fixed.script },
+          true,
+          ["Next"],
+        ),
+      /Misplaced/,
+    );
+    assert.throws(
+      () => guardRepair(before, make(invoke("Next")), false, ["Next"]),
+      /Duplicate/,
+    );
+    assert.match(
+      caseLayout(make(runtime === "python" ? "# todo" : "// todo", false))!
+        .issue,
+      /Empty case/,
+    );
+    let calls = 0;
+    const run = isolatedRunner();
+    await assert.rejects(
+      run(
+        make(invoke("Next")),
+        async () => {
+          calls++;
+          return pass();
+        },
+        new AbortController().signal,
+      ),
+      /Duplicate/,
+    );
+    assert.equal(calls, 0);
+    await run(
+      fixed,
+      async () => {
+        calls++;
+        return pass();
+      },
+      new AbortController().signal,
+    );
+    assert.equal(calls, 2);
+  }
+});
+
+test("FINAL only carries explicit findings on matching fresh proofs and keeps product sources", async (t) => {
+  const { root, p, x, opts } = await localReviewFixture(t);
+  const { environment } = await import("./delivery/environment.ts");
+  const { sourceKey, focusedSources, isolatedCoverage } =
+    await import("./delivery/review-scope.ts");
+  const { packCases } = await import("./delivery/isolated.ts");
+  x.readiness = await environment(root, opts.signal).inspect(x.tools!, {
+    permissions: x.permissions,
+    approvedPermissions: x.approvedPermissions,
+  });
+  x.origin = "integration";
+  x.id = "FINAL";
+  x.check = x.suite!.check;
+  x.snapshot = "current";
+  x.verificationIssue = "evidence";
+  const script = (line: string) =>
+    packCases(
+      {
+        runtime: "node",
+        script: "",
+        bindings: { change: "case:Update", preserve1: "case:Keep" },
+      },
+      [
+        { id: "Update", body: line },
+        { id: "Keep", body: "console.log('kept')" + " ".repeat(260) },
+      ],
+    );
+  const output = "primary\nSupplemental observations:\n";
+  x.observation = {
+    ok: true,
+    exit: 0,
+    output: output + "before",
+    caseProofs: { Update: "old", Keep: "fresh" },
+  };
+  x.supplement = script("first()");
+  const key = () => sourceKey(p, x, "current", { notes: ["authentication"] });
+  const stamp = key();
+  assert.ok(stamp);
+  const missing = [{ key: "change", observe: "show update" }];
+  const prev = {
+    id: x.id,
+    revision: x.revision,
+    snapshot: x.snapshot,
+    time: "before",
+    observation: x.observation,
+    check: x.check,
+    supplement: x.supplement,
+    review: "checked",
+    diagnosis: "gap",
+    missingChecks: missing,
+    coverageGap: true,
+    sourceReviewKey: stamp,
+    isolatedCoverage: isolatedCoverage(x, ["change", "preserve1"], missing, {
+      confirmedIsolated: ["change", "preserve1"],
+      coverage: ["bad", "kept"],
+    }),
+  };
+  x.supplement = script("second()");
+  x.observation = {
+    ok: true,
+    exit: 0,
+    output: output + "after",
+    caseProofs: { Update: "new", Keep: "fresh" },
+  };
+  const files = [{ path: "app.js", content: "x".repeat(3000) }];
+  const narrow = () => focusedSources(prev, key(), x, files);
+  assert.deepEqual(narrow()?.priorSourceReview.confirmed, {
+    preserve1: "kept",
+  });
+  assert.deepEqual(narrow()?.priorSourceReview.omittedCases, ["Keep"]);
+  assert.deepEqual(narrow()?.sources, files);
+  assert.match(narrow()!.supplement!.script, /second/);
+  x.observation.caseProofs!.Keep = "changed";
+  assert.equal(narrow(), undefined);
+  x.observation.caseProofs!.Keep = "fresh";
+  x.supplement.bindings!.change = "case:Keep";
+  assert.equal(narrow(), undefined);
+  x.supplement = script("second()");
+  delete x.observation.caseProofs;
+  assert.equal(key(), undefined);
+});
+
+test("preflight gives Luna the exact transfer before running isolated cases", async (t) => {
+  const { root, opts, prepare } = setup(t, 1),
+    p = await prepare();
+  const { preflight } = await import("./delivery/check-preflight.ts");
+  const { caseLayout, caseRepairScope } =
+    await import("./delivery/case-layout.ts");
+  const { packCases } = await import("./delivery/isolated.ts");
+  const check = packCases(
+    { runtime: "node", script: "function run(name){console.log(name)}" },
+    [
+      { id: "Alpha", body: ";" },
+      { id: "Beta", body: 'run("Beta")\nrun("Alpha")' },
+    ],
+  );
+  const scope = caseRepairScope(check, ["Alpha"]);
+  let repairs = 0;
+  const fixed = await preflight(
+    root,
+    p.tasks.at(-1)!,
+    check,
+    opts.signal,
+    async (role, c: any) => {
+      repairs++;
+      assert.equal(role, "verifier");
+      assert.equal(c.preflight, scope?.exactMove);
+      assert.match(c.preflight, /Line 6.*Alpha.*Line 3/);
+      return {
+        edits: [
+          {
+            before: check.script,
+            after: check.script
+              .replace("\n;\n", '\nrun("Alpha")\n')
+              .replace('run("Beta")\nrun("Alpha")', 'run("Beta")'),
+          },
+        ],
+      };
+    },
+    p,
+  );
+  assert.equal(repairs, 1);
+  assert.equal(caseLayout(fixed), undefined);
+  assert.deepEqual(caseRepairScope(fixed, ["Beta"]), {
+    failedBodies: [{ id: "Beta", first: 5, last: 5 }],
+    keepVerbatim: ["Alpha"],
+  });
+  const swapped = packCases({ runtime: "node", script: "" }, [
+    { id: "Alpha", body: 'run("Beta")' },
+    { id: "Beta", body: 'run("Alpha")' },
+  ]);
+  assert.match(caseLayout(swapped)!.issue, /Swapped/);
 });

@@ -1,3 +1,4 @@
+import { caseLayout } from "./case-layout.ts";
 import { hash, type Check, type Observation } from "./workspace.ts";
 
 // Keep a single editable source for literal repairs. The controller creates
@@ -79,6 +80,8 @@ export function isolatedRunner() {
   ): Promise<Observation> => {
     const cases = splitCases(script);
     if (!cases) return run(script);
+    const layout = caseLayout(script);
+    if (layout) throw Error(layout.issue);
     const previous = key ? pending.get(key) : undefined;
     if (key) pending.delete(key);
     const successes = new Map<string, Observation>(),

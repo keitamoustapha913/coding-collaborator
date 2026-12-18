@@ -82,15 +82,33 @@ export function sourceKey(
   task: ReviewTask,
   root?: string,
 ) {
+  // FINAL may carry individual findings only with fresh, fully bound
+  // isolated proofs. Product sources and observations remain in view.
+  const final = t.origin === "integration" && t.id === "FINAL";
   if (
-    t.origin !== "planned" ||
+    final &&
+    (!t.suite ||
+      !t.supplement?.bindings ||
+      !t.supplement.caseIds?.length ||
+      !t.supplement.caseIds.every((id) => t.observation?.caseProofs?.[id]) ||
+      !primaryOutput(t.observation?.output) ||
+      t.observation?.reuse ||
+      t.runnerSettings?.length ||
+      t.services?.length ||
+      t.readiness?.missing.length ||
+      !t.observation?.ok ||
+      t.observation.failedCases?.length)
+  )
+    return;
+  if (
+    (!final && t.origin !== "planned") ||
     t.escalations ||
     t.extraChecks?.length ||
     t.snapshot !== snapshot ||
     !t.observation?.ok ||
     t.observation.exit !== 0 ||
     (t.observation.reuse && (!root || !currentReuse(root, t))) ||
-    sensitiveScope(t, task)
+    (!final && sensitiveScope(t, task))
   )
     return;
   if (!t.suite) {
@@ -172,6 +190,15 @@ export function sourceKey(
     return hash(
       JSON.stringify([
         stamp,
+        ...(final
+          ? [
+              t.origin,
+              t.title,
+              t.supplement.caseIds,
+              t.supplement.bindings,
+              p.inventoryHash,
+            ]
+          : []),
         t.revision,
         t.verifyAfter,
         t.imported,
@@ -268,10 +295,14 @@ export function focusedSources(
     return;
   // Retain every product edit and every source explicitly named in the gap.
   const issue = JSON.stringify([previous.diagnosis, previous.missingChecks]);
-  const keep = sources.filter(
-    (x) =>
-      t.writes.includes(x.path) || issue.includes(x.path.split("/").at(-1)!),
-  );
+  const final = t.origin === "integration";
+  const keep = final
+    ? sources
+    : sources.filter(
+        (x) =>
+          t.writes.includes(x.path) ||
+          issue.includes(x.path.split("/").at(-1)!),
+      );
   const omitted = sources.filter((x) => !keep.includes(x));
   const primary = primaryOutput(t.observation?.output);
   let confirmed: Record<string, string> | undefined;
@@ -317,6 +348,7 @@ export function focusedSources(
         confirmed = { ...confirmed, [key]: value };
     }
   }
+  if (final && !confirmed) return;
   if (
     !confirmed &&
     omitted.reduce((n, x) => n + (x.content?.length ?? 0), 0) < 2400

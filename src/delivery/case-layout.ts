@@ -1,0 +1,134 @@
+import type { Check } from "./workspace.ts";
+
+// Inspect only standalone literal calls in isolated dispatch tables. An
+// arbitrary program, including a helper definition, is not a dispatch table.
+export function caseLayout(check: Check) {
+  if (!check.caseIds?.length) return;
+  const lines = check.script.split("\n");
+  const bodies = new Map<string, number[]>();
+  let body: number[] | undefined;
+  const python = check.runtime === "python";
+  lines.forEach((line, i) => {
+    const id = /^(?:#|\/\/) __DELIBERATOR_CASE__ ([-.\w]+)$/.exec(line)?.[1];
+    if (id) {
+      body = [];
+      bodies.set(id, body);
+    } else if (
+      line.trim() &&
+      !line.trimStart().startsWith(python ? "#" : "//")
+    ) {
+      body?.push(i);
+    }
+  });
+  const noop = (i: number) =>
+    (python ? /^(?:pass|\.\.\.);?\s*(?:#.*)?$/ : /^;+\s*(?:\/\/.*)?$/).test(
+      lines[i].trim(),
+    );
+  const call = (i: number) => {
+    const m =
+      /^((?:await )?[a-zA-Z_$][\w$]*)\(\s*(['"])([-.\w]+)\2\s*\);?\s*$/.exec(
+        lines[i],
+      );
+    if (m && bodies.has(m[3]) && m[1] !== "print")
+      return { name: m[1], id: m[3], i };
+  };
+  for (const [owner, indices] of bodies) {
+    const calls = indices.map(call);
+    if (!calls.every((c) => !!c)) continue;
+    for (const c of calls) {
+      const own = calls.find((k) => k.id === owner && k.name === c.name);
+      const target = bodies.get(c.id)!;
+      const duplicate = target.find(
+        (i) => i !== c.i && call(i)?.id === c.id && call(i)?.name === c.name,
+      );
+      if (duplicate !== undefined && (own || indices.length === 1)) {
+        const remove = owner === c.id ? Math.max(c.i, duplicate) : c.i;
+        const keep = remove === c.i ? duplicate : c.i;
+        return {
+          issue:
+            "Duplicate dispatch for " +
+            c.id +
+            ". Line " +
+            (keep + 1) +
+            " already runs it. Line " +
+            (remove + 1) +
+            " repeats it. Keep one call in its own case and retain all other checks. Preserve separators and setup.",
+        };
+      }
+      if (c.id === owner) continue;
+      if (!own && indices.length === 1 && target.length === 1) {
+        const other = call(target[0]);
+        if (other?.id === owner && other.name === c.name)
+          return {
+            issue:
+              "Swapped dispatches. Line " +
+              (c.i + 1) +
+              " belongs to " +
+              c.id +
+              " and Line " +
+              (other.i + 1) +
+              " belongs to " +
+              owner +
+              ". Swap these calls only, leaving both separators in place.",
+          };
+      }
+      if (!own) continue;
+      if (indices.length === 2 && target.length === 1 && noop(target[0])) {
+        const moved = lines.slice();
+        moved[target[0]] = lines[c.i];
+        moved.splice(c.i, 1);
+        return {
+          issue:
+            "Misplaced dispatch in " +
+            owner +
+            ". Line " +
+            (c.i + 1) +
+            " belongs to " +
+            c.id +
+            ". Move it verbatim to Line " +
+            (target[0] + 1) +
+            " replacing the placeholder, then delete the original call. Keep Line " +
+            (own.i + 1) +
+            " and all other lines unchanged. Never move separators.",
+          move: { id: c.id, script: moved.join("\n") },
+        };
+      }
+    }
+  }
+  for (const [id, indices] of bodies) {
+    if (indices.every(noop)) {
+      const start =
+        indices[0] ??
+        lines.findIndex((l) => l.endsWith("__DELIBERATOR_CASE__ " + id)) + 1;
+      return {
+        issue:
+          "Empty case " +
+          id +
+          ". Line " +
+          (start + 1) +
+          " needs a real check and observed output. Preserve setup, separators and other cases.",
+      };
+    }
+  }
+}
+
+// Describe the immutable draft, never offsets from a rejected proposal.
+export function caseRepairScope(check: Check, failed?: string[]) {
+  if (!check.caseIds?.length || !failed?.length) return;
+  const layout = caseLayout(check);
+  if (layout?.move && failed.includes(layout.move.id))
+    return { exactMove: layout.issue };
+  const lines = check.script.split("\n");
+  const markers = lines.flatMap((line, i) => {
+    const id = /^(?:#|\/\/) __DELIBERATOR_CASE__ ([-.\w]+)$/.exec(line)?.[1];
+    return id ? [{ id, i }] : [];
+  });
+  return {
+    failedBodies: markers.flatMap(({ id, i }, index) =>
+      failed.includes(id)
+        ? [{ id, first: i + 2, last: markers[index + 1]?.i ?? lines.length }]
+        : [],
+    ),
+    keepVerbatim: check.caseIds.filter((id) => !failed.includes(id)),
+  };
+}

@@ -1358,6 +1358,10 @@ export const codexAgent: Agent = async (role, context, signal) => {
           data.repairTemplate.script,
           [
             data.preflight,
+            data.caseRepair?.exactMove,
+            data.caseRepair?.failedBodies?.map((row: any) => row.id).join(" "),
+            data.repairFeedback,
+            data.previousFailure,
             data.task?.correction,
             JSON.stringify(data.missingChecks),
           ].join(" "),
@@ -1769,7 +1773,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
         (data.jobs ?? [data]).some(
           (j: any) => j.repairTemplate?.caseIds || j.supplement?.caseIds,
         )
-          ? "Each __DELIBERATOR_CASE__ line starts a separate body executed with the common prefix in a new process. Preserve separators, IDs and all required assertions. "
+          ? "Each __DELIBERATOR_CASE__ line starts a separate body executed with the common prefix in a new process. Preserve separators, IDs and all required assertions. Keep each named scenario invocation in its own case exactly once. Move a misplaced call by replacing its destination placeholder and deleting the source line in the same edit set. No empty or pass-only bodies. caseRepair refers to original lines. Follow exactMove alone when present. Otherwise preserve the bodies listed in keepVerbatim. "
           : "") +
         (role === "verifier" &&
         (data.jobs ?? [data]).some(

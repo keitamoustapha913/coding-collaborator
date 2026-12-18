@@ -1,3 +1,4 @@
+import { caseLayout } from "./case-layout.ts";
 import { guardRepair } from "./verification-contract.ts";
 import { InvalidRepair } from "./repair-lines.ts";
 import { splitCases } from "./isolated.ts";
@@ -142,6 +143,8 @@ export async function preflight(
     }
     const cases = splitCases(input);
     if (!cases) return scriptProblem(root, input, t, signal, calls);
+    const layout = caseLayout(input);
+    if (layout) return layout.issue;
     // Each isolated case runs as setup + body. Map its parser locations
     // back to the immutable combined script the editor actually receives.
     const lines = input.script.split("\n");

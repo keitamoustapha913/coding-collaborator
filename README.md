@@ -157,6 +157,10 @@ Luna reads the current files and receives the verified findings of direct prereq
 
 A separate reviewer checks actual verification evidence. Planning can flag a task for specialist review in any language. Routine checks use Luna. Sensitive work, complex integrations, failed checks and the final journey go to Astra. An uncertain routine review requests a second assessment. Agents cannot expand permissions or accept a missing observation. If a specialist is still unsure, the manager must resolve the issue before completion.
 
+Before running isolated Python and Node scenarios, Deliberator checks for empty bodies and simple dispatch mistakes such as repeating a named scenario under another case. Luna receives the affected lines and the cases to preserve. When a call was placed beside a passing check and its own case contains a placeholder, the controller permits the exact move into that placeholder. Any additional edits require separate review. Complex code still needs execution and review.
+
+Every final check runs again. For local isolated corrections, Astra can carry forward an explicitly confirmed finding when its binding, project context and fresh proof still match. The reviewer sees the product sources, corrected checks and fresh results, and must confirm that earlier findings still hold. A disputed finding restores full review.
+
 The project register is regenerated from saved state. Approved decisions last for that plan. A finding from a completed task is reused only while its revision and file fingerprints still match. Changes reopen affected checks. The register is local to one project and plan.
 
 ### Reusing the approved project description

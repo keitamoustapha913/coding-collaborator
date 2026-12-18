@@ -22,7 +22,7 @@ export function repairLines(script: string, finding: string, focused: boolean) {
     const where = lines.flatMap((l, i) => (l.includes(m[1]) ? [i] : []));
     if (where.length === 1) hits.add(where[0]);
   }
-  for (const match of finding.matchAll(/\bLine (\d+)\b/g)) {
+  for (const match of finding.matchAll(/\b(?:original line|Line) (\d+)\b/g)) {
     const line = Number(match[1]);
     if (line > 0 && line <= lines.length) hits.add(line - 1);
   }

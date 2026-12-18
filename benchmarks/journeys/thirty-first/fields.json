@@ -1,0 +1,132 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "emptyText",
+    "articleCount"
+  ],
+  "R-001.preserve3": [
+    "adaTitles",
+    "adaStatuses",
+    "adaRequestIds",
+    "benTitles",
+    "benEmptyText"
+  ],
+  "R-001.preserve4": [
+    "historyHeading",
+    "catalogueHeading",
+    "atlasAvailability",
+    "reopenedTitle",
+    "reopenedStatus"
+  ],
+  "R-002.preserve2": [
+    "heading",
+    "title",
+    "author",
+    "requestPlacement",
+    "navigationPlacement",
+    "busyControls",
+    "settledAvailability"
+  ],
+  "R-002.preserve3": [
+    "loadingHeading",
+    "loadingText",
+    "emptyText",
+    "queueTitle",
+    "queueMember",
+    "approvePlacement"
+  ],
+  "R-002.preserve4": [
+    "failureAlert",
+    "failureEmptyText",
+    "reloadedTitles",
+    "reloadedAlertCount"
+  ],
+  "R-002.preserve5": [
+    "initialTitles",
+    "busyApprovals",
+    "remainingTitles",
+    "remainingMembers",
+    "approveEnabled"
+  ],
+  "R-002.preserve6": [
+    "requestStatus",
+    "requestDetail",
+    "visibleAlert",
+    "refreshedAvailability"
+  ],
+  "R-002.preserve7": [
+    "staleApprovalStatus",
+    "staleApprovalDetail",
+    "visibleAlert",
+    "queueEmptyText"
+  ],
+  "R-005.preserve1": [
+    "appHeading",
+    "signInHeading",
+    "fieldLabels",
+    "signInVisible",
+    "signedInNavigationCount"
+  ],
+  "R-005.preserve2": [
+    "failedLoginStatus",
+    "failureDetail",
+    "failureAlert",
+    "anonymousMeStatus",
+    "successfulLoginStatus",
+    "memberName",
+    "navigationLabels",
+    "remainingAlertCount"
+  ],
+  "R-005.preserve3": [
+    "accountName",
+    "queueHeading",
+    "navigationLabels",
+    "memberButtonCount"
+  ],
+  "R-005.preserve6": [
+    "adaRequestId",
+    "approvedStatus",
+    "cancelCount",
+    "benAvailability",
+    "requestCount",
+    "rejectionStatus",
+    "rejectionDetail",
+    "adaStatusAfter",
+    "adaRequestIdAfter",
+    "benHistory",
+    "queueAfter"
+  ],
+  "R-005.preserve7": [
+    "logoutStatus",
+    "logoutOk",
+    "meStatus",
+    "meDetail",
+    "reloadedSignInVisible",
+    "reloadedSignOutCount"
+  ],
+  "R-007.preserve1": [
+    "heading",
+    "emptyText",
+    "articleCount"
+  ],
+  "R-007.preserve2": [
+    "adaTitles",
+    "adaStatuses",
+    "adaRequestIds",
+    "benTitles",
+    "benEmptyText"
+  ],
+  "R-007.preserve3": [
+    "heading",
+    "loadAlert",
+    "emptyText",
+    "restoredTitles",
+    "restoredStatuses",
+    "restoredAlertCount"
+  ],
+  "R-007.preserve4": [
+    "title",
+    "statusText",
+    "cancelCount"
+  ]
+}

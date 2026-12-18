@@ -1,0 +1,13 @@
+# __DELIBERATOR_CASE__ Circulation
+browser('Circulation')
+# __DELIBERATOR_CASE__ Overlap
+browser('Overlap')
+# __DELIBERATOR_CASE__ Retry
+browser('Retry')
+# __DELIBERATOR_CASE__ Conflict
+browser('Conflict')
+# __DELIBERATOR_CASE__ Failure
+browser('Failure')
+browser('Circulation')
+# __DELIBERATOR_CASE__ Normal
+browser('Normal')

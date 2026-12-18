@@ -1,0 +1,80 @@
+diff --git a/api/requests.py b/api/requests.py
+index 5af56da..3d6f9d0 100644
+--- a/api/requests.py
++++ b/api/requests.py
+@@ -34,3 +34,13 @@ def approve(item:int, name=Depends(staff)):
+         if not row.rowcount:
+             raise HTTPException(409,"Request no longer pending")
+         return {"id":item,"status":"approved"}
++
++@router.post("/requests/{item}/cancel")
++def cancel(item:int, name=Depends(member)):
++    if not -(2**63) <= item < 2**63:
++        raise HTTPException(409,"Request cannot be cancelled")
++    with db() as c:
++        row=c.execute("UPDATE requests SET status='cancelled' WHERE id=? AND member=? AND status='pending'", (item,name))
++        if row.rowcount != 1:
++            raise HTTPException(409,"Request cannot be cancelled")
++    return {"id":item,"status":"cancelled"}
+diff --git a/ui/api.ts b/ui/api.ts
+index a2516e9..880687a 100644
+--- a/ui/api.ts
++++ b/ui/api.ts
+@@ -1,9 +1,12 @@
+ export interface User {name:string;role:"member"|"librarian"}
+ export interface Book {id:number;title:string;author:string;available:number}
+-export interface Loan {id:number;book:number;member:string;title:string;status:"pending"|"approved"}
++export interface Loan {id:number;book:number;member:string;title:string;status:"pending"|"approved"|"cancelled"}
+ export async function api<T>(url:string, body?:object):Promise<T>{
+  const res=await fetch("/api"+url,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})
+  const data=await res.json()
+  if(!res.ok)throw Error(data.detail)
+  return data
+ }
++export function cancelRequest(item:number){
++ return api<{id:number;status:"cancelled"}>(`/requests/${item}/cancel`,{})
++}
+diff --git a/ui/pages/Mine.tsx b/ui/pages/Mine.tsx
+index 3a6f3da..ee2677a 100644
+--- a/ui/pages/Mine.tsx
++++ b/ui/pages/Mine.tsx
+@@ -1,9 +1,37 @@
+-import {Loan} from "../api"
++import {useRef,useState} from "react"
++import {cancelRequest,Loan} from "../api"
+ import {useList} from "../list"
++
++type Cancellation={busy?:boolean;cancelled?:boolean;error?:string}
+ export function Mine(){
+  const {rows,error}=useList<Loan>("/mine")
++ const [cancellations,setCancellations]=useState<Record<number,Cancellation>>({})
++ const inFlight=useRef(new Set<number>())
++ async function cancel(r:Loan){
++  if(inFlight.current.has(r.id)||r.status!=="pending"||cancellations[r.id]?.cancelled)return
++  inFlight.current.add(r.id)
++  setCancellations(prev=>({...prev,[r.id]:{busy:true}}))
++  try{
++   const result=await cancelRequest(r.id)
++   if(result.id!==r.id||result.status!=="cancelled")throw Error("Cancellation not confirmed")
++   setCancellations(prev=>({...prev,[r.id]:{cancelled:true}}))
++  }catch{
++   setCancellations(prev=>({...prev,[r.id]:{error:`Could not cancel ${r.title}.`}}))
++  }finally{
++   inFlight.current.delete(r.id)
++  }
++ }
+  return <><h2>My requests</h2>
+  {error&&<p role="alert">{error}</p>}
+- {rows.map(r=><article key={r.id}><strong>{r.title}</strong><span>{r.status}</span></article>)}
++ {rows.map(r=>{
++  const state=cancellations[r.id]
++  const status=state?.cancelled?"cancelled":r.status
++  return <article key={r.id}>
++   <strong style={{marginRight:0}}>{r.title}</strong><span>{status}</span>
++   {status==="pending"&&<button style={{marginLeft:"auto",padding:"6px 12px"}}
++    disabled={!!state?.busy} aria-busy={!!state?.busy} onClick={()=>cancel(r)}>Cancel</button>}
++   {state?.error&&<p role="alert" style={{flexBasis:"100%",margin:0}}>{state.error}</p>}
++  </article>
++ })}
+  {!rows.length&&<p>No requests yet</p>}</>
+ }

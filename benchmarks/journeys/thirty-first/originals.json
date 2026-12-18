@@ -1,0 +1,180 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "articleCount": 0
+  },
+  "R-001.preserve3": {
+    "adaTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "adaStatuses": [
+      "pending",
+      "pending"
+    ],
+    "adaRequestIds": [
+      2,
+      1
+    ],
+    "benTitles": [],
+    "benEmptyText": "No requests yet"
+  },
+  "R-001.preserve4": {
+    "historyHeading": "My requests",
+    "catalogueHeading": "Catalogue",
+    "atlasAvailability": "Reserved",
+    "reopenedTitle": "Atlas",
+    "reopenedStatus": "pending"
+  },
+  "R-002.preserve2": {
+    "heading": "Catalogue",
+    "title": "Atlas",
+    "author": "M. Turner",
+    "requestPlacement": "right of author",
+    "navigationPlacement": "above catalogue",
+    "busyControls": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "settledAvailability": "Reserved"
+  },
+  "R-002.preserve3": {
+    "loadingHeading": "Pending requests",
+    "loadingText": "Queue empty",
+    "emptyText": "Queue empty",
+    "queueTitle": "Atlas",
+    "queueMember": "Ada",
+    "approvePlacement": "right of member"
+  },
+  "R-002.preserve4": {
+    "failureAlert": "Failed to fetch",
+    "failureEmptyText": "Queue empty",
+    "reloadedTitles": [
+      "Atlas"
+    ],
+    "reloadedAlertCount": 0
+  },
+  "R-002.preserve5": {
+    "initialTitles": [
+      "Atlas",
+      "Birch"
+    ],
+    "busyApprovals": [
+      true,
+      true
+    ],
+    "remainingTitles": [
+      "Birch"
+    ],
+    "remainingMembers": [
+      "Ada"
+    ],
+    "approveEnabled": true
+  },
+  "R-002.preserve6": {
+    "requestStatus": 409,
+    "requestDetail": "Book already reserved",
+    "visibleAlert": "Book already reserved",
+    "refreshedAvailability": "Reserved"
+  },
+  "R-002.preserve7": {
+    "staleApprovalStatus": 409,
+    "staleApprovalDetail": "Request no longer pending",
+    "visibleAlert": "Request no longer pending",
+    "queueEmptyText": "Queue empty"
+  },
+  "R-005.preserve1": {
+    "appHeading": "Chapter House",
+    "signInHeading": "Member and librarian sign in",
+    "fieldLabels": [
+      "Name",
+      "Password"
+    ],
+    "signInVisible": true,
+    "signedInNavigationCount": 0
+  },
+  "R-005.preserve2": {
+    "failedLoginStatus": 401,
+    "failureDetail": "Sign-in failed",
+    "failureAlert": "Sign-in failed",
+    "anonymousMeStatus": 401,
+    "successfulLoginStatus": 200,
+    "memberName": "Ada",
+    "navigationLabels": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "remainingAlertCount": 0
+  },
+  "R-005.preserve3": {
+    "accountName": "Liv",
+    "queueHeading": "Pending requests",
+    "navigationLabels": [
+      "Sign out"
+    ],
+    "memberButtonCount": 0
+  },
+  "R-005.preserve6": {
+    "adaRequestId": 1,
+    "approvedStatus": "approved",
+    "cancelCount": 0,
+    "benAvailability": "Reserved",
+    "requestCount": 0,
+    "rejectionStatus": 409,
+    "rejectionDetail": "Book already reserved",
+    "adaStatusAfter": "approved",
+    "adaRequestIdAfter": 1,
+    "benHistory": [],
+    "queueAfter": []
+  },
+  "R-005.preserve7": {
+    "logoutStatus": 200,
+    "logoutOk": true,
+    "meStatus": 401,
+    "meDetail": "Please sign in",
+    "reloadedSignInVisible": true,
+    "reloadedSignOutCount": 0
+  },
+  "R-007.preserve1": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "articleCount": 0
+  },
+  "R-007.preserve2": {
+    "adaTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "adaStatuses": [
+      "pending",
+      "pending"
+    ],
+    "adaRequestIds": [
+      2,
+      1
+    ],
+    "benTitles": [],
+    "benEmptyText": "No requests yet"
+  },
+  "R-007.preserve3": {
+    "heading": "My requests",
+    "loadAlert": "Failed to fetch",
+    "emptyText": "No requests yet",
+    "restoredTitles": [
+      "Atlas"
+    ],
+    "restoredStatuses": [
+      "pending"
+    ],
+    "restoredAlertCount": 0
+  },
+  "R-007.preserve4": {
+    "title": "Atlas",
+    "statusText": "approved",
+    "cancelCount": 0
+  }
+}

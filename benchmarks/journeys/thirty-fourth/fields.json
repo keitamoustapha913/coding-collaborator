@@ -1,0 +1,139 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "sessionNavigation",
+    "bookTitles",
+    "requestIds",
+    "requestStatuses",
+    "historyOrder"
+  ],
+  "R-001.preserve2": [
+    "coralId",
+    "coralTitle",
+    "coralStatus",
+    "coralActions"
+  ],
+  "R-002.preserve1": [
+    "coralRequestId",
+    "coralStatus",
+    "coralAvailability",
+    "coralControls",
+    "deltaAvailability",
+    "deltaControls"
+  ],
+  "R-004.preserve1": [
+    "heading",
+    "emptyMessage",
+    "sessionNavigation",
+    "historyRows"
+  ],
+  "R-004.preserve2": [
+    "heading",
+    "failedPath",
+    "alertRole",
+    "alertText",
+    "historyRows"
+  ],
+  "R-004.preserve3": [
+    "coralId",
+    "coralTitle",
+    "coralStatus",
+    "coralActions"
+  ],
+  "R-005.preserve1": [
+    "heading",
+    "controlOrder",
+    "inputTypes",
+    "signedOutView"
+  ],
+  "R-005.preserve2": [
+    "loginStatus",
+    "loginDetail",
+    "alertText",
+    "signedOutView",
+    "navigationVisible"
+  ],
+  "R-005.preserve3": [
+    "adaStatus",
+    "adaUser",
+    "adaNavigation",
+    "adaHeading",
+    "benStatus",
+    "benUser",
+    "benNavigation",
+    "benHeading",
+    "livStatus",
+    "livUser",
+    "livNavigation",
+    "livHeading",
+    "emptyQueue"
+  ],
+  "R-005.preserve5": [
+    "atlasStatus",
+    "atlasBody",
+    "atlasId",
+    "birchStatus",
+    "birchBody",
+    "birchId",
+    "catalogueRows",
+    "historyRows",
+    "historyIds",
+    "navigation",
+    "unrelatedBooks",
+    "alerts"
+  ],
+  "R-005.preserve6": [
+    "responseStatus",
+    "responseDetail",
+    "alertText",
+    "refreshedRows",
+    "benHistory",
+    "adaHistory",
+    "unrelatedBooks"
+  ],
+  "R-005.preserve7": [
+    "queueBefore",
+    "approvalId",
+    "responseStatus",
+    "responseBody",
+    "queueAfter",
+    "historyRows",
+    "catalogueRows",
+    "unrelatedBooks",
+    "alerts"
+  ],
+  "R-005.preserve8": [
+    "responseStatus",
+    "responseDetail",
+    "alertText",
+    "refreshedQueue",
+    "historyRows",
+    "catalogueRows",
+    "unrelatedBooks"
+  ],
+  "R-005.preserve9": [
+    "atlasId",
+    "atlasStatus",
+    "atlasActions",
+    "birchId",
+    "birchStatus",
+    "catalogueAvailability",
+    "historyOrder"
+  ],
+  "R-005.preserve10": [
+    "logoutStatus",
+    "logoutBody",
+    "signedOutView",
+    "meStatus",
+    "meDetail"
+  ],
+  "R-007.preserve3": [
+    "atlasId",
+    "atlasStatus",
+    "atlasActions",
+    "birchId",
+    "birchStatus",
+    "catalogueAvailability",
+    "historyOrder"
+  ]
+}

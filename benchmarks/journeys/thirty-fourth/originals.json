@@ -1,0 +1,431 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "sessionNavigation": {
+      "user": "Ada",
+      "buttons": [
+        "Catalogue",
+        "My requests",
+        "Sign out"
+      ]
+    },
+    "bookTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "requestIds": [
+      2,
+      1
+    ],
+    "requestStatuses": [
+      "pending",
+      "pending"
+    ],
+    "historyOrder": [
+      "Birch",
+      "Atlas"
+    ]
+  },
+  "R-001.preserve2": {
+    "coralId": 1,
+    "coralTitle": "Coral",
+    "coralStatus": "approved",
+    "coralActions": []
+  },
+  "R-002.preserve1": {
+    "coralRequestId": 1,
+    "coralStatus": "approved",
+    "coralAvailability": 0,
+    "coralControls": [],
+    "deltaAvailability": 1,
+    "deltaControls": [
+      "Request"
+    ]
+  },
+  "R-004.preserve1": {
+    "heading": "My requests",
+    "emptyMessage": "No requests yet",
+    "sessionNavigation": {
+      "user": "Ada",
+      "buttons": [
+        "Catalogue",
+        "My requests",
+        "Sign out"
+      ]
+    },
+    "historyRows": 0
+  },
+  "R-004.preserve2": {
+    "heading": "My requests",
+    "failedPath": "/api/mine",
+    "alertRole": "alert",
+    "alertText": "Failed to fetch",
+    "historyRows": 0
+  },
+  "R-004.preserve3": {
+    "coralId": 1,
+    "coralTitle": "Coral",
+    "coralStatus": "approved",
+    "coralActions": []
+  },
+  "R-005.preserve1": {
+    "heading": "Member and librarian sign in",
+    "controlOrder": [
+      "Name",
+      "Password",
+      "Sign in"
+    ],
+    "inputTypes": [
+      "text",
+      "password"
+    ],
+    "signedOutView": true
+  },
+  "R-005.preserve2": {
+    "loginStatus": 401,
+    "loginDetail": "Sign-in failed",
+    "alertText": "Sign-in failed",
+    "signedOutView": true,
+    "navigationVisible": false
+  },
+  "R-005.preserve3": {
+    "adaStatus": 200,
+    "adaUser": {
+      "name": "Ada",
+      "role": "member"
+    },
+    "adaNavigation": {
+      "user": "Ada",
+      "buttons": [
+        "Catalogue",
+        "My requests",
+        "Sign out"
+      ]
+    },
+    "adaHeading": "Catalogue",
+    "benStatus": 200,
+    "benUser": {
+      "name": "Ben",
+      "role": "member"
+    },
+    "benNavigation": {
+      "user": "Ben",
+      "buttons": [
+        "Catalogue",
+        "My requests",
+        "Sign out"
+      ]
+    },
+    "benHeading": "Catalogue",
+    "livStatus": 200,
+    "livUser": {
+      "name": "Liv",
+      "role": "librarian"
+    },
+    "livNavigation": {
+      "user": "Liv",
+      "buttons": [
+        "Sign out"
+      ]
+    },
+    "livHeading": "Pending requests",
+    "emptyQueue": "Queue empty"
+  },
+  "R-005.preserve5": {
+    "atlasStatus": 200,
+    "atlasBody": {
+      "id": 1,
+      "status": "pending"
+    },
+    "atlasId": 1,
+    "birchStatus": 200,
+    "birchBody": {
+      "id": 2,
+      "status": "pending"
+    },
+    "birchId": 2,
+    "catalogueRows": [
+      {
+        "title": "Atlas",
+        "state": "Reserved"
+      },
+      {
+        "title": "Birch",
+        "state": "Reserved"
+      },
+      {
+        "title": "Coral",
+        "state": "Request"
+      },
+      {
+        "title": "Delta",
+        "state": "Request"
+      }
+    ],
+    "historyRows": [
+      {
+        "id": 2,
+        "title": "Birch",
+        "status": "pending"
+      },
+      {
+        "id": 1,
+        "title": "Atlas",
+        "status": "pending"
+      }
+    ],
+    "historyIds": [
+      2,
+      1
+    ],
+    "navigation": {
+      "user": "Ada",
+      "buttons": [
+        "Catalogue",
+        "My requests",
+        "Sign out"
+      ]
+    },
+    "unrelatedBooks": [
+      {
+        "id": 3,
+        "title": "Coral",
+        "author": "E. Cole",
+        "available": 1
+      },
+      {
+        "id": 4,
+        "title": "Delta",
+        "author": "V. Shaw",
+        "available": 1
+      }
+    ],
+    "alerts": []
+  },
+  "R-005.preserve6": {
+    "responseStatus": 409,
+    "responseDetail": "Book already reserved",
+    "alertText": "Book already reserved",
+    "refreshedRows": [
+      {
+        "title": "Atlas",
+        "state": "Reserved"
+      },
+      {
+        "title": "Birch",
+        "state": "Reserved"
+      },
+      {
+        "title": "Coral",
+        "state": "Request"
+      },
+      {
+        "title": "Delta",
+        "state": "Request"
+      }
+    ],
+    "benHistory": [],
+    "adaHistory": [
+      {
+        "id": 2,
+        "title": "Birch",
+        "status": "pending"
+      },
+      {
+        "id": 1,
+        "title": "Atlas",
+        "status": "pending"
+      }
+    ],
+    "unrelatedBooks": [
+      {
+        "id": 3,
+        "title": "Coral",
+        "author": "E. Cole",
+        "available": 1
+      },
+      {
+        "id": 4,
+        "title": "Delta",
+        "author": "V. Shaw",
+        "available": 1
+      }
+    ]
+  },
+  "R-005.preserve7": {
+    "queueBefore": [
+      {
+        "id": 1,
+        "title": "Atlas",
+        "status": "pending"
+      },
+      {
+        "id": 2,
+        "title": "Birch",
+        "status": "pending"
+      }
+    ],
+    "approvalId": 1,
+    "responseStatus": 200,
+    "responseBody": {
+      "id": 1,
+      "status": "approved"
+    },
+    "queueAfter": [
+      {
+        "id": 2,
+        "title": "Birch",
+        "status": "pending"
+      }
+    ],
+    "historyRows": [
+      {
+        "id": 2,
+        "title": "Birch",
+        "status": "pending"
+      },
+      {
+        "id": 1,
+        "title": "Atlas",
+        "status": "approved"
+      }
+    ],
+    "catalogueRows": [
+      {
+        "title": "Atlas",
+        "state": "Reserved"
+      },
+      {
+        "title": "Birch",
+        "state": "Reserved"
+      },
+      {
+        "title": "Coral",
+        "state": "Request"
+      },
+      {
+        "title": "Delta",
+        "state": "Request"
+      }
+    ],
+    "unrelatedBooks": [
+      {
+        "id": 3,
+        "title": "Coral",
+        "author": "E. Cole",
+        "available": 1
+      },
+      {
+        "id": 4,
+        "title": "Delta",
+        "author": "V. Shaw",
+        "available": 1
+      }
+    ],
+    "alerts": []
+  },
+  "R-005.preserve9": {
+    "atlasId": 1,
+    "atlasStatus": "approved",
+    "atlasActions": [],
+    "birchId": 2,
+    "birchStatus": "pending",
+    "catalogueAvailability": [
+      {
+        "title": "Atlas",
+        "state": "Reserved"
+      },
+      {
+        "title": "Birch",
+        "state": "Reserved"
+      },
+      {
+        "title": "Coral",
+        "state": "Request"
+      },
+      {
+        "title": "Delta",
+        "state": "Request"
+      }
+    ],
+    "historyOrder": [
+      "Birch",
+      "Atlas"
+    ]
+  },
+  "R-005.preserve10": {
+    "logoutStatus": 200,
+    "logoutBody": {
+      "ok": true
+    },
+    "signedOutView": true,
+    "meStatus": 401,
+    "meDetail": "Please sign in"
+  },
+  "R-005.preserve8": {
+    "responseStatus": 409,
+    "responseDetail": "Request no longer pending",
+    "alertText": "Request no longer pending",
+    "refreshedQueue": [
+      "BirchBenApprove"
+    ],
+    "historyRows": [
+      [
+        1,
+        "Ada",
+        "Atlas",
+        "approved"
+      ],
+      [
+        2,
+        "Ben",
+        "Birch",
+        "pending"
+      ]
+    ],
+    "catalogueRows": [
+      [
+        "Atlas",
+        0
+      ],
+      [
+        "Birch",
+        0
+      ],
+      [
+        "Coral",
+        1
+      ],
+      [
+        "Delta",
+        1
+      ]
+    ],
+    "unrelatedBooks": [
+      [
+        "Birch",
+        0
+      ],
+      [
+        "Coral",
+        1
+      ],
+      [
+        "Delta",
+        1
+      ]
+    ]
+  },
+  "R-007.preserve3": {
+    "atlasId": 2,
+    "atlasStatus": "approved",
+    "atlasActions": [],
+    "birchId": 1,
+    "birchStatus": "pending",
+    "catalogueAvailability": 0,
+    "historyOrder": [
+      "Atlas",
+      "Birch"
+    ]
+  }
+}

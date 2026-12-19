@@ -1,0 +1,34 @@
+  Step 4/6 · The reviewer found a gap. I’ll revise the draft and check it again.
+  Step 4/6 · Updating only R-002, R-005, R-007
+  Step 4/6 · Updating only sharedDecisions, journey
+  Step 4/6 · The reviewer found a gap. I’ll revise the draft and check it again.
+  Step 4/6 · Updating only browserPlan
+  Step 5/6 · R-003 · Baseline failed check · see BASELINE.md
+  Step 5/6 · Retrying only missing original examples · R-005.preserve8
+  Step 5/6 · Missing original observations for R-003. Check BASELINE.md and say “resume implementation” to retry.
+  Step 5/6 · Implementation blocked
+  Step 5/6 · R-001 · Manager → retry · Verification stalled during supplemental check preparation: mixedA did not expose the required config, build and start calls, and the attempted repair altered protected runner setup. Restore original
+  Step 5/6 · R-001 · Manager → retry · The supplemental mixedA check still fails preparation at line 74 because it asserts a positive locator count before waiting for that target to load. Immediately before the assertion, explicitly await
+  Step 5/6 · R-001 · Manager → retry · The mixA supplement failed preparation because the validator could not associate config, build and start with the case. The attempted repair changed protected runner configuration. Restore original li
+  Step 5/6 · R-001 · Verified and reviewed
+  Step 5/6 · R-003 · Review requires changes — 1. Centralize ordered SELECT * snapshots immediately around each POST. 2. Compare login snapshots for equality, reservations for exactly one intended insertion, and first approval for only Coral’s status transition. 3. Retain existing cancellation comparisons and rerun.
+  Step 5/6 · R-003 · Verified and reviewed
+  Step 5/6 · R-004 · Review requires changes — Remove the extra POST. Inspect Atlas busy and Birch enabled while held. After Liv approves, arm a response waiter matching the held browser POST’s method and exact path, release the gate, assert and log its 409, then retain the existing recovery and persistence assertions.
+  Step 5/6 · R-004 · Verified and reviewed
+  Step 5/6 · R-006 · Verified and reviewed
+  Step 5/6 · R-005 · Review requires changes — Add a fresh isolated supplemental scenario using the project config, build and start helpers. Have Ada reserve Atlas and Ben reserve Birch. Load both Liv queues before approval, approve Atlas once, repeat from stale Liv, then capture and compare the refreshed queue, separate histories and availability.
+  Step 5/6 · R-005 · Shared a verification warning from R-002
+  Step 5/6 · R-002 · Failed verification — Both stock cancellation journeys passed. Both supplemental cases timed out at the step labelled sign in Ada. The supplement calls catalogue(adaAgain) immediately after sign-in, although sign-in already opens Catalogue. Clicking Catalogue again does not remount it or trigger the awaited books request. After signIn returns adaAgain, set a specific catalogue verification step and wait for the Delta r
+  Step 5/6 · R-002 · Review requires changes — After each relevant refresh, wait for the expected remaining article, assert the exact rendered article count, member, title and Approve control, and confirm the cancelled row is absent. Record the visible rows separately from API results. Rerun both supplemental cases.
+  Step 5/6 · R-002 · Verified and reviewed
+  Step 5/6 · R-005 · Verified and reviewed
+  Step 5/6 · R-007 · Manager → retry · R-007 verification failed on supplemental script formatting, not product behavior. Preserve the supplied case boundaries and insertion lines verbatim, including whitespace and ordering. Insert verific
+  Step 5/6 · R-007 · Failed verification — The supplemental Playwright action helper returns the status function instead of its numeric result. All four browser cases fail at login with [Function: status] versus 200. The fixed commands and independent backend matrix passed. This is a verification defect, not a demonstrated product defect. 1. Return status:r.status() in action(), leaving fetch-based read() unchanged. 2. Gate each mixed canc
+  Step 5/6 · R-007 · Review requires changes — 1. Retrieve the omitted R-004 interrupted-retry observations. 2. In the retry branch interrupt the first request rather than fulfilling it with 409; retain the successful response gate and existing assertions. 3. Capture browser results and compare observed fields with expectations. 4. Rerun the supplement.
+  Step 5/6 · R-007 · Failed verification — Report real observations via compare with short labels and JSON values. Use decimal strings for large identifiers in JavaScript. Retain every original expectation, assertion and failure.
+  Step 5/6 · R-007 · Failed verification — Report real observations via compare with short labels and JSON values. Use decimal strings for large identifiers in JavaScript. Retain every original expectation, assertion and failure.
+  Step 5/6 · R-007 · Verified and reviewed
+  Step 5/6 · FINAL · Failed verification — The supplemental check failed, not the product. Pres opened the second Liv queue before any requests existed and never refreshed it before the first approval. Its stale Atlas Approve button therefore never existed. All three primary commands passed. After Ada reserves both books, reload the second Liv page and await its Atlas and Birch Approve controls. Approve Atlas in the first context. Without
+  Step 5/6 · FINAL · Review requires changes — First extend Pres with initial and cross-member comparisons. Next gate each mixed cancellation before delivery and inspect the other row and catalogue at the specified stages. Arm the cancellation response listener before releasing Conflict. Finally submit Ben’s approved-book request and compare storage. Execute all cases afresh.
+  Step 5/6 · FINAL · Review requires changes — Retain the held-request checks. Replace the immediate post-success browser reload with an API-only read. After logout and /me 401, refresh Liv and compare all rendered articles. Compare the exact Cross articles after stale rejection. Call busy(ada,other,false) after retained history in both mixed cases. Replay FINAL.
+  Step 5/6 · FINAL · Verified and reviewed

@@ -1,0 +1,157 @@
+{
+  "R-001.preserve1": [
+    "historyHeading",
+    "pendingTitle",
+    "pendingStatus"
+  ],
+  "R-001.preserve2": [
+    "historyHeading",
+    "emptyHistoryText",
+    "historyRows"
+  ],
+  "R-001.preserve3": [
+    "initialHeading",
+    "initialEmptyText",
+    "initialRows",
+    "loadedTitle",
+    "loadedStatus",
+    "errorAlert",
+    "failedEmptyText",
+    "recoveredTitle",
+    "recoveredStatus",
+    "recoveredAlert"
+  ],
+  "R-004.preserve3": [
+    "initialHeading",
+    "initialRows",
+    "initialLoadingText",
+    "loadedTitles",
+    "errorAlert",
+    "failedRows",
+    "recoveredTitles",
+    "recoveredAlert"
+  ],
+  "R-004.preserve4": [
+    "initialHeading",
+    "initialEmptyText",
+    "initialRows",
+    "loadedTitle",
+    "loadedMember",
+    "approvalControl",
+    "errorAlert",
+    "failedEmptyText",
+    "recoveredTitle",
+    "recoveredMember",
+    "recoveredAlert"
+  ],
+  "R-005.preserve3": [
+    "initialHeading",
+    "formControls",
+    "submittingState",
+    "failureStatus",
+    "failureMessage",
+    "formAfterFailure",
+    "memberName",
+    "memberDestination"
+  ],
+  "R-005.preserve4": [
+    "librarianName",
+    "destination",
+    "navigationControls",
+    "emptyQueueText",
+    "queueRows"
+  ],
+  "R-005.preserve5": [
+    "memberNavigation",
+    "historyHeading",
+    "emptyHistoryText",
+    "catalogueHeading",
+    "bookTitles",
+    "bookAuthors",
+    "requestControls",
+    "pendingTitle",
+    "pendingStatus"
+  ],
+  "R-005.preserve6": [
+    "approvedRequestId",
+    "approvedStatus",
+    "approvedControls",
+    "benAtlasState",
+    "benAtlasControls",
+    "benBirchControls",
+    "requestStatus",
+    "requestDetail",
+    "ownerAfterAttempt",
+    "statusAfterAttempt"
+  ],
+  "R-005.preserve7": [
+    "logoutStatus",
+    "logoutBody",
+    "destinationAfterLogout",
+    "destinationAfterReload",
+    "sessionStatus"
+  ],
+  "R-005.preserve8": [
+    "initialHeading",
+    "initialRows",
+    "initialLoadingText",
+    "loadedTitles",
+    "errorAlert",
+    "failedRows",
+    "recoveredTitles",
+    "recoveredAlert"
+  ],
+  "R-005.preserve9": [
+    "initialHeading",
+    "initialEmptyText",
+    "initialRows",
+    "loadedTitle",
+    "loadedStatus",
+    "errorAlert",
+    "failedEmptyText",
+    "recoveredTitle",
+    "recoveredStatus",
+    "recoveredAlert"
+  ],
+  "R-005.preserve10": [
+    "initialHeading",
+    "initialEmptyText",
+    "initialRows",
+    "loadedTitle",
+    "loadedMember",
+    "approvalControl",
+    "errorAlert",
+    "failedEmptyText",
+    "recoveredTitle",
+    "recoveredMember",
+    "recoveredAlert"
+  ],
+  "R-007.preserve3": [
+    "loginFailure",
+    "memberDestination",
+    "librarianDestination",
+    "memberNavigation",
+    "librarianNavigation",
+    "emptyHistory",
+    "emptyQueue",
+    "approvedControls",
+    "reservationState",
+    "benRequestStatus",
+    "benRequestDetail",
+    "logoutDestination",
+    "sessionAfterReload",
+    "catalogueInitial",
+    "catalogueFailure",
+    "catalogueRecovery",
+    "historyInitial",
+    "historyFailure",
+    "historyRecovery",
+    "queueInitial",
+    "queueFailure",
+    "queueRecovery"
+  ],
+  "R-007.preserve4": [
+    "indexedPaths",
+    "sourceHashes"
+  ]
+}

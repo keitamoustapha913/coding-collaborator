@@ -1,0 +1,36 @@
+Review still open. No work has started.
+Assign one project browser suite without a separate browser, MCP or repeatBrowserTask for R-007
+Review still open. No work has started.
+Shared decisions need a reason and at least two valid requirement IDs.
+Review still open. No work has started.
+Obtain explicit user authorization for an isolated in-memory browser supplement using the existing runner’s disposable configuration and approved browser tools before either writer edits. Represent authorization as a manual setup prerequisite for R-001 and R-003; stop if authorization is unavailable. Keep the existing CLI commands and protected files unchanged. Assign the supplement directly to R-001 and R-002, without making R-001 depend on R-002. Require two pending requests, independent overlapping cancellation, failure isolation and recovery, and interruption before server delivery followed by retry with the committed success response held: Atlas must remain pending with Cancel disabled until release, then become cancelled without an action. Verify Birch remains independently usable and its result survives Atlas completion or failure. Include Ada’s cancellation, reload and sign-out before Liv refreshes, and explicitly check Ada’s ordinarily approved row has no Cancel. Cover original preservation observations missing from the CLI before edits. Require these observations in shared decisions, R-005, R-007 and FINAL rather than accepting coverage gaps. Align FINAL with the registered post-edit command order: ordinary Atlas, Atlas Cancel, Birch Cancel. Retain the independent backend checks, original baseline and completed R-006 audit dependency.
+  Step 5/6 · Retrying only missing original examples · R-007.preserve3, R-007.preserve4
+  Step 5/6 · Retrying only missing original examples · R-007.preserve4
+  Step 5/6 · Missing original observations for R-007.preserve4. Check BASELINE.md and say “resume implementation” to retry.
+  Step 5/6 · Implementation blocked
+  Step 5/6 · Retrying only missing original examples · R-007.preserve4
+  Step 5/6 · Retrying only missing original examples · R-007.preserve4
+  Step 5/6 · Missing original observations for R-007.preserve4. Check BASELINE.md and say “resume implementation” to retry.
+  Step 5/6 · Implementation blocked
+  Step 5/6 · Retrying only missing original examples · R-007.preserve4
+  Step 5/6 · Retrying only missing original examples · R-007.preserve4
+  Step 5/6 · R-001 · Manager → retry · Verification authorization is recorded as granted, and the controller retained successful pre-edit observations, including all three R-001 preservation baselines. Do not request duplicate authorizatio
+  Step 5/6 · R-001 · Review requires changes — Add a dedicated E4 flow. Request Atlas and Birch as Ada. Hold Atlas’s cancellation route before forwarding it. Confirm stored Atlas is pending, its Cancel is disabled with progress, and Birch is pending with enabled Cancel. Release delivery, await success, and confirm Atlas is cancelled without Cancel while Birch remains pending and enabled.
+  Step 5/6 · R-001 · Verified and reviewed
+  Step 5/6 · R-003 · Verified and reviewed
+  Step 5/6 · R-006 · Verified and reviewed
+  Step 5/6 · R-002 · Failed verification — Case C timed out after Birch displayed cancelled. Both real POSTs returned 200, but the remaining Atlas intermediate state and final reverse-completion results were not recorded. The timeout label reflects the last successful check, not necessarily the failed wait. No product defect is established. Keep concurrent routes registered through both explicit fulfillments, with per-ID gates and explicit
+  Step 5/6 · R-005 · Failed verification — The original and integrated Atlas commands passed with identical output. The supplemental Journey failed before browser launch because Node evaluated top-level await in a CommonJS script. This is a verification defect, not a demonstrated product regression. Keep the CommonJS imports. Open an async IIFE before browser launch, close it after the browser finally block, and attach a catch handler that
+  Step 5/6 · R-004 · Review requires changes — Hold the cancellation POST, inspect the unrelated pending row and enabled Cancel, release and confirm success. Check both rows after reopening history before sign-out. Await and compare all rendered queue rows with API results after refresh and approval. Recheck enabled Cancel after approval. Run A then B in fresh environments.
+  Step 5/6 · R-005 · Review requires changes — Intercept the unsuccessful login POST, hold it, submit the populated form, await interception, capture submittingState, release the POST, and complete the existing rejection and successful recovery sequence. Rerun Journey.
+  Step 5/6 · R-002 · Verified and reviewed
+  Step 5/6 · R-005 · Verified and reviewed
+  Step 5/6 · R-004 · Verified and reviewed
+  Step 5/6 · R-007 · Failed verification — All three primary commands and both Titles journeys passed. Four supplemental checks failed because of verification defects: route handling, incompatible Python comparison types, ambiguous history selectors, and inconsistent hash encodings. These failures do not establish product defects. 1. Signal and await handler completion before unroute; add Catalogue delay/failure/recovery coverage. 2. Compa
+  Step 5/6 · R-007 · Verified and reviewed
+  Step 5/6 · FINAL · Running reviewed component afresh · R-003
+  Step 5/6 · FINAL · Failed verification — The supplemental check uses Ben’s stale catalogue. Both journeys time out waiting for Request after cancellation, and Preserve finds one Request button after approval. Ben logged in before each availability change; clicking Catalogue while already there does not refresh its data. The primary CLIs and fresh R-003 replay passed. These failures do not establish a product defect. 1. Reload Ben at each
+  Step 5/6 · FINAL · Running reviewed component afresh · R-003
+  Step 5/6 · FINAL · Review requires changes — 1. Configure temporary in-process ASGI before importing the app. 2. Probe pending lists through successful release, failure and recovery before approval. 3. Compare saved and displayed rows at each gate. 4. Await pending Atlas before Liv approves. 5. Rerun FINAL.
+  Step 5/6 · FINAL · Running reviewed component afresh · R-003
+  Step 5/6 · FINAL · Verified and reviewed

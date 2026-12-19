@@ -1,0 +1,283 @@
+{
+  "R-001.preserve1": {
+    "historyHeading": "My requests",
+    "pendingTitle": "Atlas",
+    "pendingStatus": "pending"
+  },
+  "R-001.preserve2": {
+    "historyHeading": "My requests",
+    "emptyHistoryText": "No requests yet",
+    "historyRows": 0
+  },
+  "R-001.preserve3": {
+    "initialHeading": "My requests",
+    "initialEmptyText": "No requests yet",
+    "initialRows": 0,
+    "loadedTitle": "Atlas",
+    "loadedStatus": "pending",
+    "errorAlert": "Failed to fetch",
+    "failedEmptyText": "No requests yet",
+    "recoveredTitle": "Atlas",
+    "recoveredStatus": "pending",
+    "recoveredAlert": 0
+  },
+  "R-004.preserve3": {
+    "initialHeading": "Catalogue",
+    "initialRows": 0,
+    "initialLoadingText": [],
+    "loadedTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "errorAlert": "Failed to fetch",
+    "failedRows": 0,
+    "recoveredTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "recoveredAlert": 0
+  },
+  "R-004.preserve4": {
+    "initialHeading": "Pending requests",
+    "initialEmptyText": "Queue empty",
+    "initialRows": 0,
+    "loadedTitle": "Atlas",
+    "loadedMember": "Ada",
+    "approvalControl": "Approve",
+    "errorAlert": "Failed to fetch",
+    "failedEmptyText": "Queue empty",
+    "recoveredTitle": "Atlas",
+    "recoveredMember": "Ada",
+    "recoveredAlert": 0
+  },
+  "R-005.preserve9": {
+    "initialHeading": "My requests",
+    "initialEmptyText": "No requests yet",
+    "initialRows": 0,
+    "loadedTitle": "Atlas",
+    "loadedStatus": "pending",
+    "errorAlert": "Failed to fetch",
+    "failedEmptyText": "No requests yet",
+    "recoveredTitle": "Atlas",
+    "recoveredStatus": "pending",
+    "recoveredAlert": 0
+  },
+  "R-005.preserve8": {
+    "initialHeading": "Catalogue",
+    "initialRows": 0,
+    "initialLoadingText": [],
+    "loadedTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "errorAlert": "Failed to fetch",
+    "failedRows": 0,
+    "recoveredTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "recoveredAlert": 0
+  },
+  "R-005.preserve10": {
+    "initialHeading": "Pending requests",
+    "initialEmptyText": "Queue empty",
+    "initialRows": 0,
+    "loadedTitle": "Atlas",
+    "loadedMember": "Ada",
+    "approvalControl": "Approve",
+    "errorAlert": "Failed to fetch",
+    "failedEmptyText": "Queue empty",
+    "recoveredTitle": "Atlas",
+    "recoveredMember": "Ada",
+    "recoveredAlert": 0
+  },
+  "R-005.preserve3": {
+    "initialHeading": "Member and librarian sign in",
+    "formControls": [
+      "name",
+      "password",
+      "Sign in"
+    ],
+    "submittingState": {
+      "button": "Sign in",
+      "disabled": false
+    },
+    "failureStatus": 401,
+    "failureMessage": "Sign-in failed",
+    "formAfterFailure": true,
+    "memberName": "Ada",
+    "memberDestination": "Catalogue"
+  },
+  "R-005.preserve4": {
+    "librarianName": "Liv",
+    "destination": "Pending requests",
+    "navigationControls": [
+      "Sign out"
+    ],
+    "emptyQueueText": "Queue empty",
+    "queueRows": 0
+  },
+  "R-005.preserve5": {
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "historyHeading": "My requests",
+    "emptyHistoryText": "No requests yet",
+    "catalogueHeading": "Catalogue",
+    "bookTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "bookAuthors": [
+      "M. Turner",
+      "L. Day",
+      "E. Cole",
+      "V. Shaw"
+    ],
+    "requestControls": [
+      "Request",
+      "Request",
+      "Request",
+      "Request"
+    ],
+    "pendingTitle": "Atlas",
+    "pendingStatus": "pending"
+  },
+  "R-005.preserve6": {
+    "approvedRequestId": 1,
+    "approvedStatus": "approved",
+    "approvedControls": [],
+    "benAtlasState": "Reserved",
+    "benAtlasControls": [],
+    "benBirchControls": [
+      "Request"
+    ],
+    "requestStatus": 409,
+    "requestDetail": "Book already reserved",
+    "ownerAfterAttempt": "Ada",
+    "statusAfterAttempt": "approved"
+  },
+  "R-005.preserve7": {
+    "logoutStatus": 200,
+    "logoutBody": {
+      "ok": true
+    },
+    "destinationAfterLogout": "Member and librarian sign in",
+    "destinationAfterReload": "Member and librarian sign in",
+    "sessionStatus": 401
+  },
+  "R-007.preserve3": {
+    "loginFailure": "Sign-in failed",
+    "memberDestination": "Catalogue",
+    "librarianDestination": "Pending requests",
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "librarianNavigation": [
+      "Sign out"
+    ],
+    "emptyHistory": "No requests yet",
+    "emptyQueue": "Queue empty",
+    "reservationState": "Reserved",
+    "benRequestStatus": 409,
+    "benRequestDetail": "Book already reserved",
+    "catalogueInitial": {
+      "heading": "Catalogue",
+      "articles": 0,
+      "alert": 0
+    },
+    "catalogueFailure": "List unavailable",
+    "catalogueRecovery": {
+      "heading": "Catalogue",
+      "articles": 4,
+      "alert": 0
+    },
+    "historyInitial": {
+      "heading": "My requests",
+      "articles": 0,
+      "alert": 0
+    },
+    "historyFailure": "List unavailable",
+    "historyRecovery": {
+      "heading": "My requests",
+      "articles": 1,
+      "alert": 0
+    },
+    "queueInitial": {
+      "heading": "Pending requests",
+      "articles": 0,
+      "alert": 0
+    },
+    "queueFailure": "List unavailable",
+    "queueRecovery": {
+      "heading": "Pending requests",
+      "articles": 1,
+      "alert": 0
+    },
+    "approvedControls": {
+      "status": "approved",
+      "requestButtons": 0,
+      "approveButtons": 0
+    },
+    "logoutDestination": "Member and librarian sign in",
+    "sessionAfterReload": 401
+  },
+  "R-007.preserve4": {
+    "indexedPaths": [
+      "README.md",
+      "api/auth.py",
+      "api/catalog.py",
+      "api/data.py",
+      "api/main.py",
+      "api/requests.py",
+      "api/schema.sql",
+      "tests/journey.mjs",
+      "tests/run.py",
+      "tsconfig.json",
+      "ui/api.ts",
+      "ui/index.html",
+      "ui/list.ts",
+      "ui/main.tsx",
+      "ui/pages/Catalog.tsx",
+      "ui/pages/Login.tsx",
+      "ui/pages/Mine.tsx",
+      "ui/pages/Queue.tsx",
+      "ui/style.css"
+    ],
+    "sourceHashes": [
+      "YpGzgkjKgmgT30TOK+J2pEy/TJcwOs0yr0JpIWVdu5w=",
+      "llgsF45Ww8mTkXhbxnxwh+1PBEd1jWBtLf9NwJsNvJY=",
+      "9bQbg3YOyHlrhPXP0CDrR6+UD0g+g5iUqv9PFGG8zhU=",
+      "E0jBHcZzs1AIHGLw40/se5T6NbL+doOHLVk3a9vrRJk=",
+      "tB8SPq1T/SrVtczbx02gku5GDiaauWncVjWRiUhP5a8=",
+      "1mRLHVqvCviDPRx9MmXNEQsI/uS+9OLU+8U5nH23OSg=",
+      "x+ScMcVyB1/UUuglyZaworX/WHVtSuz+G6IpL3k+ofk=",
+      "6x3XHZ4KHhlEtJZ0pASx/s/IceT8wMs98FM6JGF+bfU=",
+      "Ecd2k7Aywi+2xQmIQ4tgdreH/uH+fHnbvXl6KSyD7Bc=",
+      "JZ0sEcChN9uHrAji2t+mFMQwHg1HurK/cLh5qi1tzWc=",
+      "bqJC0hcoUGsMLOUFOeJh3EW7aDoHCyjcvmAg8GdhyGQ=",
+      "ZTIhIbxKDmg7F7YN2gnWewrAGmibWTvD2RP5wWnwaQc=",
+      "wtWpCDA2wan9LmJ9QDDVA+6xbctodnlywuQx8mUpUKA=",
+      "XH262Jp06QHyNunpFkpJZjiWpUdvFT3I9jqjuypVwVM=",
+      "6VO21OynhyRyPEPKBO7TiOJV2Jf7mIajqXCcM3659ts=",
+      "RCTTDDArjMNNxgfsVuvqwhPMU4/nwB7SbHvwp87z9fw=",
+      "vm5u0pqJDyVRku1imdGC4GZScSrcGUeymkQsMw9mLbg=",
+      "vC+t+L2UUaCzI5ImaufnvHYadBRS9Pqdx8GXoZF+ijo=",
+      "Q2SNlTx22kqk5tdnfYG7RFM6KnLpaq/6d/mIV7INxJ8="
+    ]
+  }
+}

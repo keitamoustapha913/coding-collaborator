@@ -132,3 +132,17 @@ export function caseRepairScope(check: Check, failed?: string[]) {
     keepVerbatim: check.caseIds.filter((id) => !failed.includes(id)),
   };
 }
+
+// Scope the editor to the cases identified by the reviewer. This never
+// marks another case as passed or removes it from the fresh execution.
+export function correctionCases(check: Check, gaps?: { key: string }[]) {
+  if (!check.caseIds?.length || !check.bindings || !gaps?.length) return;
+  const ids = new Set<string>();
+  for (const gap of gaps) {
+    const value = check.bindings[gap.key];
+    if (!value?.startsWith("case:") || !check.caseIds.includes(value.slice(5)))
+      return;
+    ids.add(value.slice(5));
+  }
+  return [...ids];
+}

@@ -13,6 +13,7 @@ type Route = {
   control: string;
   actor: string;
   after?: string;
+  initial?: boolean;
 };
 type Group = {
   feature: string;
@@ -31,6 +32,34 @@ const safe = (value: string) =>
   !/[@<>\x00-\x1f]|\d{5}|password|secret|token|credential|[a-z0-9_-]{30,}/i.test(
     value,
   );
+
+// A control which only writes the initial value may leave the current
+// view mounted. Keep this separate from observed navigation examples.
+export function initialViews(path: string, source: string) {
+  const rows: Route[] = [];
+  if (!source.includes("useState")) return rows;
+  const setters = new Map<string, string>();
+  for (const m of source.matchAll(
+    /\bconst\s*\[\s*\w+\s*,\s*(\w+)\s*\]\s*=\s*(?:React\.)?useState\(\s*(true|false|["'][\w -]{1,48}["'])\s*\)/g,
+  )) {
+    setters.set(m[1], setters.has(m[1]) ? "" : m[2].replace(/['"]/g, ""));
+  }
+  for (const m of source.matchAll(
+    /<button\b[^>\n]{0,180}\bonClick=\{\s*\(\)\s*=>\s*(\w+)\(\s*(true|false|["'][\w -]{1,48}["'])\s*\)\s*\}\s*>\s*([^<>\n]{1,80})<\/button>/g,
+  )) {
+    if (setters.get(m[1]) !== m[2].replace(/['"]/g, "") || !safe(m[3]))
+      continue;
+    rows.push({
+      path,
+      line: source.slice(0, m.index).split("\n").length,
+      control: m[3].trim(),
+      actor: "",
+      initial: true,
+    });
+    if (rows.length === 3) break;
+  }
+  return rows;
+}
 
 // Adjacent literal actions are clues about freshness. Never infer that a
 // reload is mandatory, or that selecting the current view refetches data.
@@ -180,7 +209,7 @@ export function prepareBehaviour(root: string, p: Project) {
       );
       const routes: Route[] = [];
       for (const path of paths) {
-        if (routes.length >= 8) break;
+        if (routes.length >= 10) break;
         if (!scanned.has(path)) {
           if (budget <= 0 || scanned.size >= 64) continue;
           scanned.set(path, []);
@@ -193,6 +222,7 @@ export function prepareBehaviour(root: string, p: Project) {
           if (!body || body.length > Math.min(budget, 120000)) continue;
           budget -= body.length;
           const rows = [
+            ...initialViews(path, body),
             ...navigationExamples(path, body).slice(0, 4),
             ...stateExamples(path, body),
           ].filter(
@@ -203,7 +233,7 @@ export function prepareBehaviour(root: string, p: Project) {
           if (rows.length) fingerprints[path] = hash(body);
           scanned.set(path, rows);
         }
-        routes.push(...scanned.get(path)!.slice(0, 8 - routes.length));
+        routes.push(...scanned.get(path)!.slice(0, 10 - routes.length));
       }
       const setup = sharedSetup(p, peers);
       const discovery = (p.features ?? [])
@@ -307,7 +337,10 @@ export function preparation(root: string, p: Project, t: Task) {
       ].slice(0, 2);
   if (routes.length || shared.length || discovery.length)
     return {
-      afterReloadClick: routes.filter((r) => !r.after).slice(0, 6),
+      initialViews: routes.filter((r) => r.initial).slice(0, 3),
+      afterReloadClick: routes
+        .filter((r) => !r.initial && !r.after)
+        .slice(0, 6),
       waitExamples: routes.filter((r) => r.after).slice(0, 4),
       sharedSetup: shared,
       originalPaths: discovery,
@@ -329,17 +362,24 @@ export function behaviourReport(p: Project) {
           " · " +
           s.calls.join(" → "),
       ),
-      ...g.routes.map(
-        (r) =>
-          "Test example · " +
-          r.actor +
-          (r.after ? " · " + r.after + " → wait for " : " reloads → click ") +
-          r.control +
-          " (" +
-          r.path +
-          " line " +
-          r.line +
-          ")",
+      ...g.routes.map((r) =>
+        r.initial
+          ? "Possible initial view · " +
+            r.control +
+            " · selecting again may not refresh (" +
+            r.path +
+            " line " +
+            r.line +
+            ")"
+          : "Test example · " +
+            r.actor +
+            (r.after ? " · " + r.after + " → wait for " : " reloads → click ") +
+            r.control +
+            " (" +
+            r.path +
+            " line " +
+            r.line +
+            ")",
       ),
     ]),
     ...p.tasks

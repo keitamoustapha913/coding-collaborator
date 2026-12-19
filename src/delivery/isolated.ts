@@ -92,7 +92,17 @@ export function isolatedRunner() {
     const proofs = new Map<string, string>();
     for (const { id, check } of cases) {
       signal.throwIfAborted();
-      const stamp = hash(JSON.stringify([id, check]));
+      // A sibling's binding is metadata, not part of this executable.
+      // Keep every local binding, setup byte, runtime and permission.
+      const own =
+        check.bindings &&
+        Object.entries(check.bindings)
+          .filter(
+            ([, target]) =>
+              !target.startsWith("case:") || target === "case:" + id,
+          )
+          .sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0));
+      const stamp = hash(JSON.stringify([id, { ...check, bindings: own }]));
       const saved = previous?.get(stamp);
       const o = saved ?? (await run(check));
       signal.throwIfAborted();

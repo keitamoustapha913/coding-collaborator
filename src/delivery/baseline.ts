@@ -1,3 +1,4 @@
+import { baselineMismatch } from "./baseline-recovery.ts";
 import { customAsgi } from "./asgi.ts";
 import { preflight } from "./check-preflight.ts";
 import {
@@ -579,6 +580,63 @@ export async function captureBaselines(
                 redact(result.output, t.services ?? []).slice(-900),
               ].join(" "),
             );
+          }
+          const failedCheck = check as Check | undefined;
+          const mismatch =
+            temporary &&
+            requiredLocalOriginal(t) &&
+            failedCheck &&
+            unchangedScript(p, failedCheck.script) &&
+            unchangedScript(p, result.output)
+              ? baselineMismatch(failedCheck, result)
+              : undefined;
+          if (
+            mismatch &&
+            failedCheck &&
+            signature(root, b.files) === b.snapshot
+          ) {
+            notify(
+              t.id +
+                " · Checking whether the original test mixed independent scenarios",
+            );
+            const fresh = await attempt(mismatch.correction);
+            signal.throwIfAborted();
+            if (
+              check &&
+              mismatch.intact(check, fresh) &&
+              unchangedScript(p, check.script) &&
+              unchangedScript(p, fresh.output) &&
+              signature(root, b.files) === b.snapshot
+            ) {
+              const judgment = await ask(
+                "reviewer",
+                {
+                  specialistReview: true,
+                  baselineReview: true,
+                  task,
+                  sources,
+                  failedBaseline: failedCheck.script,
+                  failure: result.output,
+                  candidate: check.script,
+                  freshOutput: fresh.output,
+                },
+                signal,
+              );
+              signal.throwIfAborted();
+              if (
+                judgment?.verdict === "fixture-only" &&
+                judgment.reason?.trim() &&
+                judgment.preserved === true &&
+                judgment.observed === true
+              ) {
+                result = fresh;
+                notify(
+                  t.id +
+                    " · Original test isolation independently verified · " +
+                    redact(judgment.reason, t.services ?? []).slice(0, 240),
+                );
+              }
+            }
           }
           if (
             temporary &&

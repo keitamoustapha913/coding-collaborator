@@ -59,6 +59,7 @@ export const embeddedScripts = String.raw`
 export function browserProblem(
   parts: [number, string][],
   controls: string[] = [],
+  landing: string[] = [],
 ) {
   const source = parts.map(([, text]) => text).join("");
   const line = (n: number) => {
@@ -132,7 +133,26 @@ export function browserProblem(
         ".status() to obtain its HTTP status."
       );
   }
-  return reloadConflict(source, controls, line);
+  // A response promise is often armed before the action and awaited
+  // afterwards. Do not apply Playwright's method to fetch responses.
+  for (const match of source.matchAll(
+    /\bconst\s+(\w+)\s*=\s*[\w.]+\.waitForResponse\([^;\n]+;\s*await\s+[^;\n]+;\s*const\s+(\w+)\s*=\s*await\s+\1\s*;\s*return\s*\{[^;\n}]*?\b\2\.status\b(?!\s*\()/g,
+  )) {
+    return (
+      "Line " +
+      line(source.slice(0, match.index + match[0].length).split("\n").length) +
+      ": Playwright waitForResponse returns a Response. Use " +
+      match[2] +
+      ".status() for the HTTP status. Keep fetch response properties unchanged."
+    );
+  }
+  return (
+    reloadConflict(source, controls, line) ??
+    activeViewConflict(source, landing, line) ??
+    (landing.length || controls.length
+      ? parallelViewConflict(source, line)
+      : undefined)
+  );
 }
 
 // A repeated source example can flag a likely wait on the wrong page.
@@ -199,5 +219,110 @@ export function reloadConflict(
       JSON.stringify([...actions][0]) +
       ". Check the actual landing view, wait for its response first and navigate before waiting for the target. Preserve all assertions."
     );
+  }
+}
+
+// Only advise when the same newly-created page is immediately passed to
+// a helper that clicks an initial-state control and expects a network load.
+export function activeViewConflict(
+  source: string,
+  landing: readonly string[],
+  line = (n: number) => n,
+) {
+  if (!landing.length || !source.includes(".waitForResponse(")) return;
+  const factories = new Set<string>(),
+    navigation = new Map<string, string>();
+  for (const m of source.matchAll(
+    /\basync\s+function\s+(\w+)\s*\(\s*(\w+)[^)]{0,120}\)\s*\{/g,
+  )) {
+    const body = source
+      .slice(m.index + m[0].length, m.index + 1200)
+      .split(/\n\s*\}|\basync\s+function\b/, 1)[0];
+    const page = /\b(?:const|let)\s+(\w+)\s*=\s*await\s+\w+\.newPage\(/.exec(
+      body,
+    )?.[1];
+    if (page && new RegExp("\\breturn\\s+" + page + "\\b").test(body))
+      factories.add(m[1]);
+    const click =
+      /\bawait\s+\w+\(\s*(\w+)\s*,\s*['"][^'"\n]+['"]\s*,\s*\(\)\s*=>\s*\w+\(\s*\1\s*,\s*['"]([^'"\n]+)['"]\s*\)\.click\(/.exec(
+        body,
+      );
+    if (
+      click &&
+      click[1] === m[2] &&
+      landing.includes(click[2]) &&
+      !body.includes(".reload(")
+    )
+      navigation.set(m[1], click[2]);
+  }
+  for (const m of source.matchAll(
+    /\b(?:const|let)\s+(\w+)\s*=\s*await\s+(\w+)\([^;\n]*\)\s*;\s*await\s+(\w+)\(\s*\1\s*\)/g,
+  )) {
+    const control = navigation.get(m[3]);
+    if (control && factories.has(m[2]))
+      return (
+        "Line " +
+        line(source.slice(0, m.index + m[0].length).split("\n").length) +
+        ": Potential active view " +
+        JSON.stringify(control) +
+        " immediately after entry. Its button sets the initial state. Check the visible view first. Re-selecting it may not trigger a response. Wait for loaded data or explicitly refresh when required. Preserve assertions and timing."
+      );
+  }
+}
+
+// For a deliberate conflict both sessions need to see the target before
+// the first mutation. Refreshing after it would destroy the stale state.
+export function parallelViewConflict(source: string, line = (n: number) => n) {
+  if (!source.includes(".waitFor(") || !source.includes("reload(")) return;
+  for (const block of source.split(/(?=\basync\s+function\s+\w+\s*\()/)) {
+    const opened = new Map<string, string>();
+    for (const entry of block.matchAll(
+      /\b(\w+)\s*=\s*await\s+(\w+)\(\s*(\w+)\s*,\s*["']([^"'\n]{1,60})["']\s*\)/g,
+    )) {
+      const [, second, factory, parent, identity] = entry;
+      const key = JSON.stringify([factory, parent, identity]);
+      const first = opened.get(key);
+      if (!first) {
+        opened.set(key, second);
+        continue;
+      }
+      if (first === second) continue;
+      const tail = block.slice(
+        entry.index + entry[0].length,
+        entry.index + 5000,
+      );
+      if (!new RegExp("\\breload\\(\\s*" + first + "\\s*[,)]").test(tail))
+        continue;
+      const waits = new Map<string, number>();
+      for (const token of tail.matchAll(
+        /\b(\w+)\(\s*(\w+)\s*,\s*["']([^"'\n]{1,80})["']\s*,\s*["']([^"'\n]{1,80})["']\s*\)(\.waitFor\()?/g,
+      )) {
+        const [, action, page, item, control, wait] = token;
+        const id = JSON.stringify([item, control]);
+        if (page === first && wait) waits.set(id, token.index);
+        if (page !== second || wait || action !== "click" || !waits.has(id))
+          continue;
+        const before = tail.slice(0, token.index);
+        if (
+          new RegExp(
+            "\\breload\\(\\s*" +
+              second +
+              "\\s*[,)]|\\b" +
+              second +
+              "\\.reload\\(|\\(\\s*" +
+              second +
+              "\\s*,[^;\\n]*?\\.waitFor\\(",
+          ).test(before)
+        )
+          continue;
+        const index =
+          source.indexOf(block) + entry.index + entry[0].length + token.index;
+        return (
+          "Line " +
+          line(source.slice(0, index).split("\n").length) +
+          ": Potential stale view in the second session. Check both sessions have actually rendered the target after creation and BEFORE the first change. An API read alone does not populate the screen. Keep the second view stale after that change and retain the conflict assertions."
+        );
+      }
+    }
   }
 }

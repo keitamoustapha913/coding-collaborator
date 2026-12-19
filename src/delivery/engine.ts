@@ -1,8 +1,8 @@
 import { behaviourChannel, prepareBehaviour } from "./behaviour.ts";
 import { routeCompilerFailure } from "./compiler.ts";
-import { caseRepairScope } from "./case-layout.ts";
+import { caseRepairScope, correctionCases } from "./case-layout.ts";
 import { VerificationEnvironment } from "./verification-environment.ts";
-import { setupProblem } from "./runner-environment.ts";
+import { setupProblem, runnerBindings } from "./runner-environment.ts";
 import {
   localFirst,
   evidenceOnly,
@@ -1660,8 +1660,13 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               t,
               components.map((x) => x.id),
             );
+          const repairCases =
+            previous?.observation.failedCases ??
+            (template && previous?.observation.ok
+              ? correctionCases(template, previous.missingChecks)
+              : undefined);
           const caseRepair = template
-            ? caseRepairScope(template, previous?.observation.failedCases)
+            ? caseRepairScope(template, repairCases)
             : undefined;
           const fullRequest = (
             specialistRepair = false,
@@ -1675,9 +1680,20 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               Array.isArray(task.preEdit.planningHashes)
             )
               planningHashes = task.preEdit.planningHashes;
+            const sources = packet(root, scope(p, t), 120000);
+            const setup = t.acceptance?.procedure;
             return call("verifier", {
               task,
-              sources: packet(root, scope(p, t), 120000),
+              sources,
+              runnerBindings:
+                !template && setup && t.suite?.isolated && localSuite(t)
+                  ? runnerBindings(
+                      nativeCheck(checkScript, t.tools),
+                      setup.setup,
+                      setup.setupCalls ?? [],
+                      sources,
+                    )
+                  : undefined,
               ...(specialistRepair ? { specialistRepair: true } : {}),
               repairFeedback,
               caseRepair,
@@ -1734,7 +1750,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                   t.verificationRepair?.direction.category === "setup" ||
                     !!last.setupRepair ||
                     !!last.runnerRetry,
-                  last.observation.failedCases,
+                  repairCases,
                 );
               } catch (error) {
                 if (error instanceof RepairConflict)
@@ -3046,6 +3062,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             ));
         const uncertain = (r: any) =>
           r.uncertain ||
+          (r.approved === true && !!r.expandOnRejection?.length) ||
           r.failure === "unclear" ||
           !r.reason?.trim() ||
           (r.approved === true && r.failure && r.failure !== "none");
@@ -3096,9 +3113,17 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           ].join(" ");
           const rejected =
             result.approved === false && result.failure === "evidence";
-          if (rejected) requests.push(issue);
+          const ids = result.expandOnRejection;
+          const targeted =
+            t.origin === "integration" &&
+            !uncertain(result) &&
+            gaps.length &&
+            Array.isArray(ids) &&
+            ids.every((id) => records?.some((r) => r.id === id));
+          const request = targeted ? ids.join(" ") : issue;
+          if (rejected) requests.push(request);
           const requestedEvidence =
-            rejected && /\b(?:R|REQ|P)-\d+\b/i.test(issue)
+            rejected && /\b(?:R|REQ|P)-\d+\b/i.test(request)
               ? linkedEvidence(root, p, t, requests.join(" "))
               : undefined;
           const expanded = requestedEvidence?.some((e) => {

@@ -382,7 +382,7 @@ export function guardRepair(
       .map((x, i) => ({ text: x.trim(), line: i + 1 }))
       .filter(({ text }) => !scenarioFlag(text))
       .filter(({ text: x }) =>
-        /\b(?:configure|config|local_server|start|build)\s*\(|\b(?:process\.env|os\.environ|env)(?:\.\w+|\[[^\]]+\])?\s*=(?!=)|\b(?:sys\.path|PYTHONPATH|NODE_PATH|TMPDIR|PATH)\b|\benv\s*=|\b(?:from|import)\s+deliberator_runner\b/.test(
+        /\b(?:configure|config|local_server|start|build|run_path)\s*\(|\[["'](?:configure|config|local_server|start|build)["']\]\s*\(|\b(?:process\.env|os\.environ|env)(?:\.\w+|\[[^\]]+\])?\s*=(?!=)|\b(?:sys\.path|PYTHONPATH|NODE_PATH|TMPDIR|PATH)\b|\benv\s*=|\b(?:from|import)\s+deliberator_runner\b/.test(
           x,
         ),
       );

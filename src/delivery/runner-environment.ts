@@ -161,3 +161,43 @@ export function setupProblem(check: Check, output: string) {
   )
     return "Report real observations via compare with short labels and JSON values. Use decimal strings for large identifiers in JavaScript. Retain every original expectation, assertion and failure.";
 }
+
+// Produce an import-only recipe from the approved command, current source
+// and declared entry points. Never execute it or guess a project location.
+export function runnerBindings(
+  commands: { argv: string[] }[] | undefined,
+  setup: string,
+  calls: string[],
+  sources: { path: string; content: string | null }[],
+) {
+  if (
+    !setup.includes("runpy.run_path") ||
+    !calls.length ||
+    calls.some((name) => !/^\w{1,60}$/.test(name))
+  )
+    return;
+  const paths = new Set(
+    (commands ?? []).flatMap(({ argv }) => {
+      if (!/^python(?:3(?:\.\d+)?)?$/.test(argv[0])) return [];
+      const file = argv[1] === "-B" ? argv[2] : argv[1];
+      return file && /^[\w./-]+\.py$/.test(file) && setup.includes(file)
+        ? [file]
+        : [];
+    }),
+  );
+  if (paths.size !== 1) return;
+  const [file] = paths;
+  const source = sources.find((s) => s.path === file)?.content;
+  if (
+    !source ||
+    !calls.every((name) =>
+      new RegExp("^def\\s+" + name + "\\s*\\(", "m").test(source),
+    )
+  )
+    return;
+  return [
+    "import runpy",
+    "runner = runpy.run_path(" + JSON.stringify(file) + ")",
+    ...calls.map((name) => name + " = runner[" + JSON.stringify(name) + "]"),
+  ].join("\n");
+}

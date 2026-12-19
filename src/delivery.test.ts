@@ -12553,3 +12553,272 @@ test("large controller inventories retain both full columns by checked reference
   for (const { path, digest } of rows)
     assert.equal(hash(readFileSync(join(root, path))), digest);
 });
+
+test("Run 34 setup recognizes literal runner calls without weakening setup protection", async (t) => {
+  const { root, opts, prepare } = setup(t, 1);
+  const { scriptProblem } = await import("./delivery/check-preflight.ts");
+  const { runnerBindings } = await import("./delivery/runner-environment.ts");
+  const { guardRepair } = await import("./delivery/verification-contract.ts");
+  const x = (await prepare()).tasks[0];
+  x.tools = ["python"];
+  const calls = ["config", "build", "start"];
+  const commands = [{ argv: ["python3", "-B", "tools/session.py"] }];
+  const setupText = "load tools/session.py via runpy.run_path";
+  const sources = [
+    {
+      path: "tools/session.py",
+      content: calls.map((n) => "def " + n + "(): pass").join("\n"),
+    },
+  ];
+  const recipe = runnerBindings(commands, setupText, calls, sources)!;
+  assert.match(recipe, /runner = runpy.run_path/);
+  assert.equal(
+    runnerBindings(commands, setupText, ["other"], sources),
+    undefined,
+  );
+  assert.equal(runnerBindings(commands, setupText, calls, []), undefined);
+  const script =
+    'import runpy\nloader=runpy.run_path("tools/session.py")\n' +
+    calls.map((n) => 'loader["' + n + '"]()').join("\n");
+  const inspect = (script: string) =>
+    scriptProblem(root, { runtime: "python", script }, x, opts.signal, calls);
+  assert.equal(await inspect(script), undefined);
+  assert.equal(
+    await inspect(recipe + "\nconfig(); build(); start()"),
+    undefined,
+  );
+  assert.match(
+    (await inspect(script.replace('loader["build"]()', 'loader["build"]')))!,
+    /Missing.*build/,
+  );
+  assert.match(
+    (await inspect(script.replace("runpy.run_path", "dict")))!,
+    /Missing.*config/,
+  );
+  assert.throws(
+    () =>
+      guardRepair(
+        { runtime: "python", script },
+        {
+          runtime: "python",
+          script: script.replace('loader["build"]()', 'loader["other"]()'),
+        },
+      ),
+    /Restore/,
+  );
+});
+
+test("Run 34 original comparison recovery requires fresh complete readings and independent approval", async (t) => {
+  const { root, prepare, assignments, opts } = setup(t, 1);
+  writeFileSync(join(root, "record.py"), "def rows(): return [1]\n");
+  Object.assign(assignments[0], {
+    reads: ["record.py"],
+    tools: ["python"],
+    permissions: ["workspace-write"],
+  });
+  const p = await prepare();
+  p.status = "running";
+  p.mode = "autonomous";
+  const x = p.tasks[0];
+  x.approvedPermissions = ["workspace-write"];
+  x.acceptance!.preserve[0].before = {
+    action: "read rows in separate fixtures",
+    expected: "one per fixture",
+  };
+  const { captureBaselines, baselinePlan } =
+    await import("./delivery/baseline.ts");
+  const { baselineMismatch } = await import("./delivery/baseline-recovery.ts");
+  const base =
+    "from deliberator_checks import compare\nfrom record import rows\ncompare('first',rows(),[1])\n";
+  const bad = {
+    runtime: "python" as const,
+    script: base + "compare('second',rows()+rows(),[1])",
+  };
+  const good = { ...bad, script: base + "compare('second',rows(),[1])" };
+  const { compareReadings } = await import("./delivery/check-library.ts");
+  const failure = compareReadings({
+    ok: true,
+    exit: 0,
+    output:
+      '@@deliberator.compare ["first",[1],[1]]\n@@deliberator.compare ["second",[1,1],[1]]',
+  });
+  assert.equal(baselineMismatch(bad, { ...failure }), undefined);
+  assert.equal(
+    baselineMismatch(bad, failure)?.intact(good, {
+      ok: true,
+      exit: 0,
+      comparisonsChecked: 1,
+      output: '"first" actual [1] = expected',
+    }),
+    false,
+  );
+  assert.equal(
+    baselineMismatch(bad, { ...failure, output: "AssertionError" }),
+    undefined,
+  );
+  for (const verdict of ["uncertain", "fixture-only"]) {
+    p.baseline = baselinePlan(root, [x], ["record.py"]);
+    let calls = 0,
+      reviews = 0;
+    await captureBaselines(
+      root,
+      p,
+      async (role, c: any) => {
+        if (role === "reviewer") {
+          assert.equal(c.baselineReview, true);
+          assert.match(c.failure, /!= expected/);
+          assert.match(c.freshOutput, /second/);
+          reviews++;
+          return {
+            verdict,
+            preserved: true,
+            observed: true,
+            reason: "two fixtures",
+          };
+        }
+        calls++;
+        if (calls === 2) assert.match(c.correction, /independent/);
+        return calls === 1 ? bad : good;
+      },
+      opts.signal,
+      noop,
+      noop,
+    );
+    const b = p.baseline[x.id];
+    assert.deepEqual([calls, reviews], [2, 1], b.evidence);
+    assert.equal(
+      b.status,
+      verdict === "fixture-only" ? "observed" : "failed check",
+    );
+  }
+});
+
+test("Run 34 independent case proofs ignore sibling bindings but invalidate on changes to setup and local bindings", async () => {
+  const { packCases, isolatedRunner } = await import("./delivery/isolated.ts");
+  const { correctionCases } = await import("./delivery/case-layout.ts");
+  const check = packCases(
+    {
+      runtime: "node",
+      script: "const ready=true",
+      bindings: { a: "case:One", b: "case:Two" },
+    },
+    [
+      { id: "One", body: "console.log(1)" },
+      { id: "Two", body: "console.log(2)" },
+    ],
+  );
+  assert.deepEqual(correctionCases(check, [{ key: "b" }]), ["Two"]);
+  assert.equal(correctionCases(check, [{ key: "other" }]), undefined);
+  let ran = 0;
+  const run = isolatedRunner();
+  const exec = async (script: typeof check) =>
+    (
+      await run(
+        script,
+        async () => {
+          ran++;
+          return { ok: true, exit: 0, output: "real" };
+        },
+        new AbortController().signal,
+      )
+    ).caseProofs!;
+  const a = await exec(check),
+    b = await exec({
+      ...check,
+      bindings: { ...check.bindings, extra: "case:Two" },
+    });
+  assert.equal(a.One, b.One);
+  assert.notEqual(a.Two, b.Two);
+  const c = await exec({ ...check, script: "// changed\n" + check.script });
+  assert.notEqual(c.One, a.One);
+  assert.notEqual(c.Two, a.Two);
+  assert.equal(ran, 6);
+});
+
+test("Run 34 browser preflight distinguishes a response promise, initial view, and intentionally stale second session", async () => {
+  const { browserProblem, activeViewConflict, parallelViewConflict } =
+    await import("./delivery/browser-preflight.ts");
+  const { initialViews } = await import("./delivery/behaviour.ts");
+  const entry = initialViews(
+    "screen.tsx",
+    "const [open,setOpen]=useState(false)\n<button onClick={()=>setOpen(false)}>Overview</button>\n<button onClick={()=>setOpen(true)}>Details</button>",
+  );
+  assert.deepEqual(
+    entry.map((r) => r.control),
+    ["Overview"],
+  );
+  const response =
+    "async function act(p){const waiting=p.waitForResponse('x');await click();const r=await waiting;return {status:r.status}}";
+  assert.match(browserProblem([[1, response]])!, /status\(\)/);
+  assert.equal(
+    browserProblem([[1, response.replace("p.waitForResponse", "fetch")]]),
+    undefined,
+  );
+  const nav = `async function enter(ctx){const page=await ctx.newPage();return page}
+async function overview(p){await load(p,'data',()=>button(p,'Overview').click())}
+async function load(p){await p.waitForResponse('x')}
+async function go(ctx){const page=await enter(ctx);await overview(page)}`;
+  assert.match(activeViewConflict(nav, ["Overview"])!, /Potential active view/);
+  assert.equal(
+    activeViewConflict(nav.replace("overview(page)", "overview(other)"), [
+      "Overview",
+    ]),
+    undefined,
+  );
+  const stale = `async function conflict(ctx){const primary=await enter(ctx,"staff"),second=await enter(ctx,"staff");
+ await reload(primary,"data");await control(primary,"item","Confirm").waitFor();
+ await confirm(primary,"item");await click(second,"item","Confirm");}`;
+  assert.match(parallelViewConflict(stale)!, /Potential stale view/);
+  assert.equal(
+    parallelViewConflict(
+      stale.replace(
+        "await confirm",
+        "await reload(second,'data');await confirm",
+      ),
+    ),
+    undefined,
+  );
+});
+
+test("Run 34 final reviewer distinguishes a named case correction from a request for prerequisite evidence", async (t) => {
+  const { s, prepare, opts, ask } = setup(t, 2);
+  const p = await prepare();
+  p.status = "running";
+  let finals = 0,
+    reviews = 0;
+  await run(s, p, {
+    ...opts,
+    verify: async (_root, c) => {
+      if (c.script.includes("journey")) finals++;
+      return {
+        ok: true,
+        exit: 0,
+        output: "original " + "a".repeat(9000) + " end",
+      };
+    },
+    ask: async (role, c: any, signal) => {
+      if (role === "reviewer" && c.task.id === "FINAL") {
+        assert.equal(c.openIssue, undefined);
+        if (!reviews++)
+          return {
+            approved: false,
+            failure: "evidence",
+            reason: "The final journey lacks a fresh comparison",
+            correction: "Compare the R-001 result inside FINAL",
+            expandOnRejection: [],
+            missingChecks: [
+              {
+                key: "change",
+                observe: "Show the R-001 state in this journey",
+              },
+            ],
+          };
+      }
+      if (role === "verifier" && c.task.id === "FINAL" && reviews)
+        return { runtime: "node", script: "console.log('corrected journey')" };
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete", p.tasks.at(-1)?.finding);
+  assert.deepEqual([reviews, finals], [2, 2]);
+});

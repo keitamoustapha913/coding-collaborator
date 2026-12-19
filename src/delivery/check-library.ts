@@ -65,11 +65,19 @@ const display = (value: unknown) =>
   JSON.stringify(value, (_, v) =>
     typeof v === "bigint" ? v.toString() + " (integer)" : v,
   );
+// Only live, parsed comparisons can authorize a fixture diagnosis.
+// Keep these labels out of persistent evidence and model handoffs.
+const comparisonLabels = new WeakMap<Observation, string[]>();
+export function liveComparisons(observation: Observation) {
+  return comparisonLabels.get(observation);
+}
 export function compareReadings(
   o: Observation,
   runtime?: Check["runtime"],
 ): Observation {
   if (!o.ok || o.exit !== 0) return o;
+  const labels: string[] = [];
+  let malformed = false;
   let count = 0,
     failed = false;
   const output = o.output
@@ -107,6 +115,7 @@ export function compareReadings(
           throw Error();
         const [label, actual, expected] = row;
         const match = isDeepStrictEqual(actual, expected);
+        labels.push(label);
         count++;
         if (!match) failed = true;
         return (
@@ -116,17 +125,21 @@ export function compareReadings(
           (match ? " = expected" : " != expected " + display(expected))
         );
       } catch {
+        malformed = true;
         failed = true;
         return "Invalid comparison record";
       }
     })
     .join("\n");
-  if (!count || failed)
-    return {
-      ...o,
-      ok: false,
-      exit: 1,
-      output: !count ? "No valid comparison records. " + output : output,
-    };
-  return { ...o, output, comparisonsChecked: count };
+  const observation =
+    !count || failed
+      ? {
+          ...o,
+          ok: false,
+          exit: 1,
+          output: !count ? "No valid comparison records. " + output : output,
+        }
+      : { ...o, output, comparisonsChecked: count };
+  if (count && !malformed) comparisonLabels.set(observation, labels);
+  return observation;
 }

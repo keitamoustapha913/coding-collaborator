@@ -183,6 +183,10 @@ A change reopens the affected tasks and downstream tasks. Local HTML script and 
 
 ### Coordinating related checks
 
+For independent cases, a correction to one case's requirement links leaves the others eligible for reuse. Changes to shared setup invalidate the affected group. If a reviewer identifies missing evidence and every gap maps to a known case, the verifier receives those cases for repair. During integration review, Astra can request specific earlier records. A requirement mentioned only in instructions to fix the final check does not by itself require another review of that record. FINAL still runs fresh.
+
+Before launching a browser, Deliberator checks some common Playwright mistakes, including treating a response's `status()` method as a number. It can also warn when clicking the initial React view may leave it unchanged, or when two sessions may have loaded different data before an action. These warnings help the verifier choose where to wait. They cannot establish that the app works.
+
 A standalone writer can wait for another planned edit to a file it watches before running verification. Deliberator checks for dependency cycles before adding that wait. When the exact edited files are known, their watchers and downstream requirements reopen. A task waiting only for an edit can keep its result when its producer is merely rechecked. Unknown changes still trigger the broader dependency checks.
 
 For related local journeys in the same feature, a verifier can receive up to two short observations from completed, reviewed tasks. For example, reloading may open the catalogue and require a navigation step to return to a user's history. The controller checks the command, file snapshot and review before sharing. Related checks still start in parallel.
@@ -630,6 +634,10 @@ For those suites, each original example in a new plan needs a distinct excerpt f
 When an approved file audit covers the full indexed repository, a separate original example requesting only `indexedPaths` and `sourceHashes` can run locally without a verifier call. The controller checks the current files against the approved inventory, including additions and removals. Small reports carry the paths and SHA-256 values together. Larger ones reference the complete columns in `REPOSITORY.json` by inventory digest and file count. Any other requested observations still need their own evidence.
 
 Within a compatible group, Deliberator collects identical original examples once across requirements. The original action, expected result and set of required fields must match. Each requirement keeps its own reading and the baseline report names its source. Deliberator retries incomplete readings and checks the files again. Post-edit evidence and verdicts stay separate.
+
+For isolated Python checks that specify `runpy.run_path`, Deliberator can supply a short setup example when one approved runner and its functions match current source. This grants no additional permissions.
+
+When a required local comparison fails before editing, two unrelated examples may have shared test data. For a structured mismatch with complete, bounded evidence, Luna can try one correction in a fresh disposable workspace. Every comparison label must remain in order, including duplicates. An independent reviewer examines both scripts and their results and must confirm that only the test setup was wrong and the agreed behavior was preserved. An ordinary assertion failure, an uncertain verdict or a missing comparison keeps the work blocked.
 
 For newly planned extra comparisons, the reviewer lists the values needed before editing in `before.requiredFields`. For example, a comparison of a submission and its receipt might need `requestId`, `receiptId`, `status` and `responseBody`. The verification plan displays these fields. A successful command that returns only a status still leaves the comparison open. Deliberator reports the missing fields to Luna, retries just the incomplete examples and checks saved observations again on resume. It accepts actual zero and false readings. Writers that depend on the missing comparison wait while unrelated work continues.
 

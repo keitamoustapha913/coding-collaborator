@@ -23,6 +23,7 @@ export async function scriptProblem(
   signal: AbortSignal,
   calls: string[] = [],
   controls: string[] = [],
+  landing: string[] = [],
 ) {
   if (check.runtime !== "python" && check.runtime !== "node")
     return calls.length
@@ -48,7 +49,7 @@ export async function scriptProblem(
     );
     if (missing.length)
       return "Missing required setup calls: " + missing.join(", ");
-    return browserProblem([[1, check.script]], controls);
+    return browserProblem([[1, check.script]], controls, landing);
   }
   if (check.runtime !== "python") return;
   const script = `import ast
@@ -60,6 +61,20 @@ except SyntaxError as e:
     print("Line %s: %s" % (e.lineno,e.msg))
 else:
     calls={getattr(n.func,"id",getattr(n.func,"attr","")) for n in ast.walk(tree) if isinstance(n,ast.Call)}
+    # run_path returns a namespace. A literal namespace["helper"](...)
+    # invokes the same runner entry point without introducing an alias.
+    imported=any(isinstance(n,ast.Import) and any(a.name=="runpy" and not a.asname for a in n.names) for n in tree.body)
+    if imported:
+        stores=[n.id for n in ast.walk(tree) if isinstance(n,ast.Name) and isinstance(n.ctx,ast.Store)]
+        namespaces={n.targets[0].id:n.lineno for n in ast.walk(tree) if isinstance(n,ast.Assign) and len(n.targets)==1
+            and isinstance(n.targets[0],ast.Name) and stores.count(n.targets[0].id)==1
+            and isinstance(n.value,ast.Call) and isinstance(n.value.func,ast.Attribute)
+            and n.value.func.attr=="run_path" and getattr(n.value.func.value,"id",None)=="runpy"}
+        for n in ast.walk(tree):
+            if isinstance(n,ast.Call) and isinstance(n.func,ast.Subscript) and isinstance(n.func.slice,ast.Constant):
+                owner=getattr(n.func.value,"id",None)
+                if owner in namespaces and namespaces[owner]<=n.lineno:
+                    calls.add(n.func.slice.value)
     missing=[name for name in ${JSON.stringify(calls)} if name not in calls]
     if missing:
         print("Missing required setup calls: "+", ".join(missing))
@@ -106,7 +121,11 @@ ${embeddedScripts}
   const lines = result.output.trim().split("\n");
   for (const row of lines) {
     if (row.startsWith("node-input ")) {
-      const issue = browserProblem(JSON.parse(row.slice(11)), controls);
+      const issue = browserProblem(
+        JSON.parse(row.slice(11)),
+        controls,
+        landing,
+      );
       if (issue) return issue;
     } else if (row !== "parsed")
       return row.slice(0, 420) || "Python preflight produced no result";
@@ -130,10 +149,12 @@ export async function preflight(
 ) {
   const procedure = requireSetup ? t.acceptance?.procedure : undefined;
   const calls = procedure?.setupCalls ?? [];
+  const hints = preparation(root, project, t);
   const routes =
     project.baseline?.[t.id]?.status === "observed"
-      ? (preparation(root, project, t)?.afterReloadClick ?? [])
+      ? (hints?.afterReloadClick ?? [])
       : [];
+  const landing = hints?.initialViews?.map((x) => x.control) ?? [];
   const controls = [
     ...new Set(
       routes
@@ -143,7 +164,7 @@ export async function preflight(
         .map((r) => r.control),
     ),
   ];
-  async function inspect(input: Check, hints = controls) {
+  async function inspect(input: Check, useHints = true) {
     try {
       input = bindPlanningHashes(input, hashes);
     } catch (error) {
@@ -156,8 +177,11 @@ export async function preflight(
           .slice(0, 1600)
       );
     }
+    const hints = useHints ? controls : [],
+      views = useHints ? landing : [];
     const cases = splitCases(input);
-    if (!cases) return scriptProblem(root, input, t, signal, calls, hints);
+    if (!cases)
+      return scriptProblem(root, input, t, signal, calls, hints, views);
     const layout = caseLayout(input);
     if (layout) return layout.issue;
     // Each isolated case runs as setup + body. Map its parser locations
@@ -174,6 +198,7 @@ export async function preflight(
         signal,
         calls,
         hints,
+        views,
       );
       if (issue)
         return (
@@ -197,8 +222,10 @@ export async function preflight(
   // view can legitimately disagree. Never waive a mandatory check.
   const advisory =
     !runtimeProblem &&
-    /Line \d+: Reload alone waits for /.test(problem) &&
-    !(await inspect(check, []));
+    /Line \d+: (?:Reload alone waits for|Potential active view|Potential stale view) /.test(
+      problem,
+    ) &&
+    !(await inspect(check, false));
   let previousFailure: string | undefined;
   for (let attempt = specialist ? 1 : 0; ; attempt++) {
     signal.throwIfAborted();

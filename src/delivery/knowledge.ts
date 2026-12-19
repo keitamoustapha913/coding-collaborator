@@ -5,7 +5,14 @@ import { watched } from "./graph.ts";
 
 export type Rule = { decision: string; reason: string; tasks: string[] };
 export function sharedRules(rules: Rule[] = [], ids: string[]) {
-  return rules.map((x) => {
+  const grouped = new Map<string, Rule>();
+  for (const rule of rules) {
+    const key = JSON.stringify([rule.decision.trim(), rule.reason.trim()]);
+    const row = grouped.get(key) ?? { ...rule, tasks: [] };
+    row.tasks.push(...rule.tasks.map((id) => id.trim()));
+    grouped.set(key, row);
+  }
+  return [...grouped.values()].map((x, index) => {
     const tasks = [...new Set(x.tasks)];
     if (
       !x.decision.trim() ||
@@ -14,7 +21,13 @@ export function sharedRules(rules: Rule[] = [], ids: string[]) {
       tasks.some((id) => !ids.includes(id))
     )
       throw Error(
-        "Shared decisions need a reason and at least two valid requirement IDs.",
+        "Shared decisions need a reason and at least two valid requirement IDs. Check decision " +
+          (index + 1) +
+          " with references " +
+          tasks.join(", ") +
+          ". Use only " +
+          ids.join(", ") +
+          ". Keep single-task guidance on its own task.",
       );
     return { ...x, tasks };
   });

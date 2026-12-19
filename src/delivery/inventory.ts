@@ -50,3 +50,35 @@ export function audit(root: string, p: Project): Observation {
     }),
   };
 }
+
+// A controller reading is allowed only for a complete, approved inventory,
+// never for arbitrary browser observations or a subset of runtime values.
+export function inventoryReading(root: string, p: Project) {
+  if (!p.inventoryHash) return;
+  const { entries, digest } = original(p);
+  if (
+    !entries.length ||
+    entries.some((e) => !e.digest || !/^[0-9a-f]{64}$/.test(e.digest))
+  )
+    return;
+  const checked = audit(root, p);
+  if (!checked.ok || JSON.parse(checked.output).indexedTextChanges !== 0)
+    throw Error("Files changed since the approved inventory.");
+  // Use the same hex representation as the post-edit audit. Full columns
+  // already live in the signed-off inventory, even for large repositories.
+  const ref = { inventorySHA256: digest, count: entries.length };
+  if (entries.length <= 46) {
+    const sorted = entries
+      .slice()
+      .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+    const inline = JSON.stringify({
+      indexedPaths: sorted.map((e) => e.path),
+      sourceHashes: sorted.map((e) => e.digest),
+    });
+    if (inline.length <= 3200) return inline;
+  }
+  return JSON.stringify({
+    indexedPaths: { ...ref, column: "files[].path" },
+    sourceHashes: { ...ref, column: "files[].digest", encoding: "sha256-hex" },
+  });
+}

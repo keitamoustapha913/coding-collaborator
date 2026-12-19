@@ -1,3 +1,4 @@
+import { inventoryReading } from "./inventory.ts";
 import { setupProblem } from "./runner-environment.ts";
 import { splitCases } from "./isolated.ts";
 import { ready, type Task, type Project } from "./graph.ts";
@@ -236,6 +237,7 @@ export async function collectOriginals(
   ) => Promise<Observation>,
 ) {
   const groups = new Map<string, Task[]>();
+  let inventory: string | undefined;
   for (const [t, r] of eligible) {
     const b = p.baseline?.[t.id];
     if (
@@ -297,6 +299,30 @@ export async function collectOriginals(
       const reason = (error: unknown) =>
         redact(String(error), services).slice(0, 240);
       try {
+        const local = missing().filter((c) => {
+          const before = c.original;
+          return (
+            before?.requiredFields?.length === 2 &&
+            before.requiredFields.includes("indexedPaths") &&
+            before.requiredFields.includes("sourceHashes") &&
+            /\b(?:indexed|inventory)\b/i.test(before.action) &&
+            /\bhash(?:es)?\b/i.test(before.action)
+          );
+        });
+        if (local.length && p.inventoryHash) {
+          current();
+          inventory ??= inventoryReading(root, p);
+          if (inventory && redact(inventory, services) === inventory) {
+            current();
+            for (const c of local) {
+              const { b } = entries.find((e) => e.cases.includes(c))!;
+              (b.originals ??= {})[c.id] = inventory;
+              if (b.originalSources) delete b.originalSources[c.id];
+              notify("Recorded approved file inventory locally · " + c.id);
+            }
+            save();
+          }
+        }
         for (let attempt = 0; attempt < 3 && missing().length; attempt++) {
           current();
           const outstanding = missing();
@@ -415,10 +441,16 @@ export async function collectOriginals(
                   !!original.original?.requiredFields?.length,
                 );
                 if (!value) {
+                  const length = JSON.stringify(values[id] ?? null).length;
                   problems.push(
-                    "Incomplete " +
-                      id +
-                      ": return a nonempty observation under its exact ID, at most 1600 characters. Quote large integers.",
+                    length > 1600
+                      ? id +
+                          " produced " +
+                          length +
+                          " characters. Keep every required field under 1600 total. Use compact arrays or lossless encodings and specify the encoding. Never truncate values."
+                      : "Incomplete " +
+                          id +
+                          ": return a nonempty observation under its exact ID, at most 1600 characters. Quote large integers.",
                   );
                   continue;
                 }

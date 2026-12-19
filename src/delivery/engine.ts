@@ -2961,13 +2961,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         const first =
           routine || (!fix && !opts.verify && localFirst(t, reviewTask));
         const binding =
-          !fix &&
-          !first &&
-          !opts.verify &&
-          !(
-            t.origin === "integration" &&
-            p.evidence.findLast((e) => e.id === t.id)?.components?.length
-          )
+          !fix && !first && !opts.verify
             ? sourceKey(p, t, start, reviewTask, root)
             : undefined;
         const reviewInput = {
@@ -3246,8 +3240,26 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               "Reproduce the exact report before editing. " +
               evidence.diagnosis;
           }
-          if (result.failure === "evidence") {
-            evidence.coverageGap = true;
+          const isolatedGap =
+            result.failure === "verification" &&
+            binding &&
+            result.sourceComplete === true &&
+            result.approved === false &&
+            fullReview &&
+            !uncertain(result) &&
+            Array.isArray(result.confirmedIsolated) &&
+            result.confirmedIsolated.length &&
+            Array.isArray(result.missingChecks) &&
+            result.missingChecks.length &&
+            result.missingChecks.every(
+              (m: any) =>
+                keys.includes(m?.key) &&
+                m.observe?.trim() &&
+                t.supplement?.bindings?.[m.key]?.startsWith("case:"),
+            );
+          if (result.failure === "evidence" || isolatedGap) {
+            if (isolatedGap) evidence.isolatedReviewGap = true;
+            else evidence.coverageGap = true;
             if (
               binding &&
               records === reviewInput.task.linkedEvidence &&
@@ -3279,12 +3291,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                   : [];
               });
               if (evidence.sourceReviewKey === binding && binding) {
-                const confirmed = primaryCoverage(
-                  t,
-                  keys,
-                  evidence.missingChecks,
-                  result,
-                );
+                const confirmed = isolatedGap
+                  ? undefined
+                  : primaryCoverage(t, keys, evidence.missingChecks, result);
                 const isolated = isolatedCoverage(
                   t,
                   keys,

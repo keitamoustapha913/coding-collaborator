@@ -24,6 +24,8 @@ import {
   verificationPlan,
 } from "./verification-plan.ts";
 import {
+  consolidateSuites,
+  structuralScope,
   assignmentGaps,
   auditAssignments,
   AuditConflict,
@@ -815,6 +817,13 @@ export async function plan(
       validate(s.project, proposal.tasks, ids);
       for (const a of proposal.tasks)
         if (a.tools?.includes("inventory")) required(a.permissions);
+      const organized = consolidateSuites(proposal.browserPlan);
+      if (organized !== proposal.browserPlan) {
+        previousProposal = proposal = { ...proposal, browserPlan: organized };
+        notify(
+          "Combined matching browser assignments without changing access.",
+        );
+      }
       const audited = auditAssignments(
         proposal.tasks,
         proposal.journeyTools,
@@ -825,6 +834,8 @@ export async function plan(
         previousProposal = proposal = { ...proposal, tasks: audited };
       }
       const rules = sharedRules(proposal.sharedDecisions, ids);
+      if (proposal.sharedDecisions)
+        previousProposal = proposal = { ...proposal, sharedDecisions: rules };
       if (!proposal.journey?.trim()) throw Error("Missing integration journey");
 
       const tasks = items.map((item) => {
@@ -1415,6 +1426,8 @@ export async function plan(
         );
         if (affected.length) scope = { ids: affected, fields: [] };
       }
+      const mechanical = structuralScope(correction, ids);
+      scope = mechanical ?? scope;
       if (gaps) scope = gaps.scope;
       const count = (failures.get(correction) ?? 0) + 1;
       failures.set(correction, count);
@@ -1443,7 +1456,11 @@ export async function plan(
           review: "The draft needs correction before review.",
           reviewIssue: correction,
           rejectedProposal: proposal,
-          ...(e instanceof AuditConflict ? { repairScope: e.scope } : {}),
+          ...(e instanceof AuditConflict
+            ? { repairScope: e.scope }
+            : mechanical
+              ? { repairScope: mechanical }
+              : {}),
           briefing: briefing(),
           items,
           notes,

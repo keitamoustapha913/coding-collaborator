@@ -7,7 +7,13 @@ import { content, hash, signature } from "./workspace.ts";
 import { localSuite, localSuitePlan } from "./suite-runner.ts";
 import { sameJourney, unchangedScript } from "./procedures.ts";
 
-type Route = { path: string; line: number; control: string; actor: string };
+type Route = {
+  path: string;
+  line: number;
+  control: string;
+  actor: string;
+  after?: string;
+};
 type Group = {
   feature: string;
   members: string[];
@@ -25,6 +31,60 @@ const safe = (value: string) =>
   !/[@<>\x00-\x1f]|\d{5}|password|secret|token|credential|[a-z0-9_-]{30,}/i.test(
     value,
   );
+
+// Adjacent literal actions are clues about freshness. Never infer that a
+// reload is mandatory, or that selecting the current view refetches data.
+export function stateExamples(path: string, source: string) {
+  const events = source.split("\n").map((line) => {
+    const action = line.trim().replace(/^await\s+/, "");
+    const reload = /^([\w$]+)\.(?:reload|refresh)\(\s*\)\s*;?$/.exec(action);
+    if (reload && safe(reload[1]))
+      return { actor: reload[1], action: "reload" };
+    const m =
+      /^([\w$]+)\.(?:getByRole|get_by_role)\(\s*["'](?:button|link|tab)["']\s*,\s*\{?\s*name\s*[:=]\s*["']([^"'\n]{1,80})["']\s*\}?\s*\)\.(click|waitFor|wait_for)\(\s*\)\s*;?$/.exec(
+        action,
+      ) ??
+      /^(?:button|link|control)\(\s*(?:\w+\()?([\w$]+)\)?\s*,\s*["']([^"'\n]{1,80})["']\s*\)\.(click|waitFor|wait_for)\(\s*\)\s*;?$/.exec(
+        action,
+      ) ??
+      /^(?:\w+\()?([\w$]+)\)?\.(?:getByText|get_by_text)\(\s*["']([^"'\n]{1,80})["'](?:,\s*\{exact:true\})?\)\.(click|waitFor|wait_for)\(\s*\)\s*;?$/.exec(
+        action,
+      );
+    if (m && safe(m[1]) && safe(m[2]) && !/[:/\\]/.test(m[2]))
+      return {
+        actor: m[1],
+        action: m[3] === "click" ? "click" : "wait",
+        label: /\.(?:getByText|get_by_text)\(/.test(action)
+          ? "visible text"
+          : m[2],
+      };
+  });
+  const result: Route[] = [];
+  for (let i = 1; i < events.length && result.length < 40; i++) {
+    const current = events[i],
+      prior = events[i - 1];
+    if (
+      !current?.label ||
+      current.action !== "wait" ||
+      !prior ||
+      prior.actor !== current.actor ||
+      prior.action === "wait"
+    )
+      continue;
+    result.push({
+      path,
+      line: i,
+      actor: current.actor,
+      control: current.label,
+      after: prior.label ? "click " + prior.label : "reload",
+    });
+  }
+  // Prefer evidence of refresh over ordinary click sequences when
+  // selecting a small subset for the next worker.
+  return result
+    .sort((a, b) => Number(b.after === "reload") - Number(a.after === "reload"))
+    .slice(0, 6);
+}
 
 // Read only literal actions. No form values, URLs, credentials or test bodies
 // are retained. A source example is guidance, never an observed result.
@@ -132,8 +192,13 @@ export function prepareBehaviour(root: string, p: Project) {
           }
           if (!body || body.length > Math.min(budget, 120000)) continue;
           budget -= body.length;
-          const rows = navigationExamples(path, body).filter((r) =>
-            unchangedScript(p, r.control),
+          const rows = [
+            ...navigationExamples(path, body).slice(0, 4),
+            ...stateExamples(path, body),
+          ].filter(
+            (r) =>
+              unchangedScript(p, r.control) &&
+              unchangedScript(p, r.after ?? ""),
           );
           if (rows.length) fingerprints[path] = hash(body);
           scanned.set(path, rows);
@@ -173,9 +238,10 @@ export function prepareBehaviour(root: string, p: Project) {
 }
 
 export function preparation(root: string, p: Project, t: Task) {
+  const final =
+    t.origin === "integration" && t.id === "FINAL" && t.suite?.isolated;
   if (
-    !t.feature ||
-    !t.journeys?.length ||
+    (!final && (!t.feature || !t.journeys?.length)) ||
     !localSuite(t) ||
     t.services?.length ||
     t.runnerSettings?.length
@@ -183,20 +249,25 @@ export function preparation(root: string, p: Project, t: Task) {
     return;
   const map = p.behaviour;
   if (!map) return;
-  const groups = map.groups.filter(
-    (g) =>
-      g.feature === t.feature &&
-      g.members.includes(t.id) &&
-      t.journeys?.some((j) => g.journeys.includes(j.id)),
+  const groups = map.groups.filter((g) =>
+    final
+      ? g.members.some((id) => t.depends.includes(id))
+      : g.feature === t.feature &&
+        g.members.includes(t.id) &&
+        t.journeys?.some((j) => g.journeys.includes(j.id)),
   );
   if (!groups.length) return;
   const seen = new Set<string>();
   const routes: Route[] = [];
   const current = new Map<string, boolean>();
+  const allowed = new Set(
+    final
+      ? p.tasks.filter((x) => t.depends.includes(x.id)).flatMap(watched)
+      : watched(t),
+  );
   for (const g of groups)
     for (const r of g.routes) {
-      if (!watched(t).includes(r.path) || seen.has(r.path + ":" + r.line))
-        continue;
+      if (!allowed.has(r.path) || seen.has(r.path + ":" + r.line)) continue;
       if (!current.has(r.path)) {
         try {
           const source = content(root, r.path);
@@ -223,16 +294,21 @@ export function preparation(root: string, p: Project, t: Task) {
   )
     ? setup
     : [];
-  const discovery = [
-    ...new Set(
-      groups
-        .flatMap((g) => g.discovery)
-        .filter((path) => p.features?.some((f) => !f.stale && f.path === path)),
-    ),
-  ].slice(0, 2);
+  const discovery = final
+    ? []
+    : [
+        ...new Set(
+          groups
+            .flatMap((g) => g.discovery)
+            .filter((path) =>
+              p.features?.some((f) => !f.stale && f.path === path),
+            ),
+        ),
+      ].slice(0, 2);
   if (routes.length || shared.length || discovery.length)
     return {
-      afterReloadClick: routes.slice(0, 6),
+      afterReloadClick: routes.filter((r) => !r.after).slice(0, 6),
+      waitExamples: routes.filter((r) => r.after).slice(0, 4),
       sharedSetup: shared,
       originalPaths: discovery,
     };
@@ -257,7 +333,7 @@ export function behaviourReport(p: Project) {
         (r) =>
           "Test example · " +
           r.actor +
-          " reloads → click " +
+          (r.after ? " · " + r.after + " → wait for " : " reloads → click ") +
           r.control +
           " (" +
           r.path +
@@ -355,7 +431,12 @@ export function behaviourChannel(
     const targets: Task[] = [];
     const jobs = (data.jobs ?? [data]).map((job: any) => {
       const t = p.tasks.find((t) => t.id === job.task?.id);
-      if (!t?.journeys?.length || job.originalCases) return job;
+      if (
+        !t ||
+        (!t.journeys?.length && t.origin !== "integration") ||
+        job.originalCases
+      )
+        return job;
       targets.push(t);
       const shared = job.repairTemplate ? undefined : preparation(root, p, t);
       const updates = [...notices.keys()]

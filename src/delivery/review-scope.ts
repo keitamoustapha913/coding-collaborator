@@ -85,6 +85,28 @@ export function sourceKey(
   // FINAL may carry individual findings only with fresh, fully bound
   // isolated proofs. Product sources and observations remain in view.
   const final = t.origin === "integration" && t.id === "FINAL";
+  const components = final
+    ? p.evidence.findLast((e) => e.id === t.id)?.components
+    : undefined;
+  if (components?.length) {
+    // A component is replayed, never substituted by an earlier result.
+    // Bind its digest, revision and complete output into the review key.
+    const primary = primaryOutput(t.observation?.output);
+    if (
+      !primary ||
+      components.some(
+        (c) =>
+          !c.executed ||
+          !c.digest ||
+          !primary.includes("\nFresh component " + c.id + ":\n") ||
+          !p.tasks.some(
+            (x) =>
+              x.id === c.id && x.stage === "done" && x.revision === c.revision,
+          ),
+      )
+    )
+      return;
+  }
   if (
     final &&
     (!t.suite ||
@@ -197,6 +219,7 @@ export function sourceKey(
               t.supplement.caseIds,
               t.supplement.bindings,
               p.inventoryHash,
+              components,
             ]
           : []),
         t.revision,
@@ -277,7 +300,7 @@ export function focusedSources(
         !!t.supplement) ||
     !previous.review ||
     !previous.diagnosis ||
-    !previous.coverageGap ||
+    !(previous.coverageGap || previous.isolatedReviewGap) ||
     !previous.missingChecks?.length ||
     previous.revision !== t.revision ||
     previous.snapshot !== t.snapshot ||
@@ -290,19 +313,22 @@ export function focusedSources(
         (previous.supplement.script === t.supplement.script &&
           JSON.stringify(previous.supplement.bindings) ===
             JSON.stringify(t.supplement.bindings)))) ||
-    t.verificationIssue !== "evidence"
+    (previous.isolatedReviewGap
+      ? t.verificationIssue !== "verification"
+      : t.verificationIssue !== "evidence")
   )
     return;
   // Retain every product edit and every source explicitly named in the gap.
   const issue = JSON.stringify([previous.diagnosis, previous.missingChecks]);
   const final = t.origin === "integration";
-  const keep = final
-    ? sources
-    : sources.filter(
-        (x) =>
-          t.writes.includes(x.path) ||
-          issue.includes(x.path.split("/").at(-1)!),
-      );
+  const keep =
+    final || previous.isolatedReviewGap
+      ? sources
+      : sources.filter(
+          (x) =>
+            t.writes.includes(x.path) ||
+            issue.includes(x.path.split("/").at(-1)!),
+        );
   const omitted = sources.filter((x) => !keep.includes(x));
   const primary = primaryOutput(t.observation?.output);
   let confirmed: Record<string, string> | undefined;
@@ -348,7 +374,7 @@ export function focusedSources(
         confirmed = { ...confirmed, [key]: value };
     }
   }
-  if (final && !confirmed) return;
+  if ((final || previous.isolatedReviewGap) && !confirmed) return;
   if (
     !confirmed &&
     omitted.reduce((n, x) => n + (x.content?.length ?? 0), 0) < 2400

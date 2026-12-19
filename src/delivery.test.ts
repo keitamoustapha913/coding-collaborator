@@ -11831,6 +11831,37 @@ test("FINAL only carries explicit findings on matching fresh proofs and keeps pr
   x.supplement.bindings!.change = "case:Keep";
   assert.equal(narrow(), undefined);
   x.supplement = script("second()");
+  const component = {
+    id: "source",
+    revision: 2,
+    digest: "abc",
+    executed: true,
+  };
+  const source = { ...x, id: "source", revision: 2, stage: "done" as const };
+  p.tasks.push(source);
+  p.evidence.push({ ...prev, components: [component] });
+  assert.equal(key(), undefined);
+  x.observation.output =
+    "primary\nFresh component source:\nok\nSupplemental observations:\nafter";
+  const freshKey = key();
+  assert.ok(freshKey);
+  component.digest = "changed";
+  assert.notEqual(key(), freshKey);
+  component.executed = false;
+  assert.equal(key(), undefined);
+  p.evidence.pop();
+  x.observation.output = output + "after";
+  x.verificationIssue = "verification";
+  assert.equal(narrow(), undefined);
+  assert.deepEqual(
+    focusedSources(
+      { ...prev, coverageGap: false, isolatedReviewGap: true },
+      key(),
+      x,
+      files,
+    )?.priorSourceReview.confirmed,
+    { preserve1: "kept" },
+  );
   delete x.observation.caseProofs;
   assert.equal(key(), undefined);
 });
@@ -12321,4 +12352,204 @@ test("parallel verifier warnings are scoped, bounded and delivered during genera
   writeFileSync(join(root, "fixture.js"), "different");
   await channel.ask("verifier", { task: { id: peer.id } }, opts.signal);
   assert.equal(packets[3].peerWarnings, undefined);
+});
+
+test("mechanical planning combines compatible checks and targets only ambiguous sections", async () => {
+  const { consolidateSuites, structuralScope } =
+    await import("./delivery/plan-repair.ts");
+  const { sharedRules } = await import("./delivery/knowledge.ts");
+  const a = { argv: ["node", "test.js"], stdout: "done" },
+    b = { argv: ["node", "more.js"], stdout: "ok" };
+  const suite = { isolated: true, tasks: ["A", "B"], checks: [a], before: [a] };
+  const plan = {
+    staticEntry: "",
+    mobileTasks: [],
+    manualTasks: [],
+    suites: [suite, { ...suite, tasks: ["B"], checks: [b, b] }],
+  };
+  const merged = consolidateSuites(plan)!;
+  assert.deepEqual(
+    merged.suites!.map((x) => x.checks),
+    [[a], [a, b, b]],
+  );
+  assert.deepEqual(suite.checks, [a]);
+  assert.equal(consolidateSuites(merged), merged);
+  assert.throws(
+    () =>
+      consolidateSuites({
+        ...plan,
+        suites: [suite, { ...suite, isolated: false }],
+      }),
+    /Incompatible/,
+  );
+  const rule = {
+    decision: "same contract",
+    reason: "consistency",
+    tasks: ["A"],
+  };
+  assert.deepEqual(
+    sharedRules([rule, { ...rule, tasks: [" B "] }], ["A", "B"])[0].tasks,
+    ["A", "B"],
+  );
+  assert.throws(() =>
+    sharedRules([rule, { ...rule, reason: "other", tasks: ["B"] }], ["A", "B"]),
+  );
+  assert.deepEqual(structuralScope("Shared decisions need a reason", ["A"]), {
+    ids: [],
+    fields: ["sharedDecisions"],
+  });
+  assert.deepEqual(
+    structuralScope(
+      "Assign one project browser suite without a separate browser, MCP or repeatBrowserTask for B",
+      ["A", "B"],
+    ),
+    { ids: ["B"], fields: ["browserPlan"] },
+  );
+});
+
+test("controller inventory observations preserve full hashes without model calls and reject stale inventories", async (t) => {
+  const { root, p, x, opts } = await localReviewFixture(t);
+  const { collectOriginals } = await import("./delivery/original-checks.ts");
+  const { baselinePlan } = await import("./delivery/baseline.ts");
+  const { hash } = await import("./delivery/workspace.ts");
+  const { inventoryReading } = await import("./delivery/inventory.ts");
+  const { environment } = await import("./delivery/environment.ts");
+  x.suite!.before = x.suite!.check;
+  x.acceptance!.procedure = {
+    ...sampleProcedure,
+    originalChecks: ["preserve1"],
+  };
+  x.acceptance!.preserve[0].before = {
+    action: "Record original indexed source hashes",
+    expected: "all files",
+    requiredFields: ["indexedPaths", "sourceHashes"],
+  };
+  p.inventoryHash = hash(readFileSync(join(p.dir, "REPOSITORY.json")));
+  p.baseline = baselinePlan(root, [x], ["fixture.js"]);
+  p.baseline[x.id].status = "observed";
+  const access = await environment(root, opts.signal).inspect(x.tools!, {
+    permissions: x.permissions,
+    approvedPermissions: x.approvedPermissions,
+  });
+  await collectOriginals(
+    root,
+    p,
+    new Map([[x, access]]),
+    async () => assert.fail("no agent required"),
+    opts.signal,
+    noop,
+    noop,
+  );
+  const value = JSON.parse(p.baseline[x.id].originals![x.id + ".preserve1"]);
+  assert.deepEqual(value, {
+    indexedPaths: ["fixture.js"],
+    sourceHashes: [hash(readFileSync(join(root, "fixture.js")))],
+  });
+  writeFileSync(join(root, "fixture.js"), "modified");
+  assert.throws(() => inventoryReading(root, p), /changed/);
+  p.inventoryHash = "stale";
+  assert.throws(() => inventoryReading(root, p), /inventory changed/);
+});
+
+test("state examples propagate only current dependency transitions to fresh final verification", async (t) => {
+  const { root, p, x, opts } = await localReviewFixture(t);
+  const { prepareBehaviour, behaviourChannel, preparation } =
+    await import("./delivery/behaviour.ts");
+  const path = join(root, "fixture.js");
+  writeFileSync(
+    path,
+    `await reader.reload()
+await button(row(reader),"Order").waitFor()
+await button(reader,"History").click()
+await reader.getByText("Ready").waitFor()
+await other.reload()
+await reader.getByText("Wrong account").waitFor()
+await reader.reload()
+await reader.getByText("secret").waitFor()`,
+  );
+  x.feature = "Orders";
+  x.journeys = [{ id: "J1", command: 1, peers: ["S"] }];
+  const peer = structuredClone(x);
+  peer.id = "S";
+  const final = structuredClone(x);
+  final.id = "FINAL";
+  final.origin = "integration";
+  final.depends = [x.id];
+  final.reads = [];
+  delete final.journeys;
+  delete final.feature;
+  p.tasks = [x, peer, final];
+  p.behaviour = prepareBehaviour(root, p);
+  await behaviourChannel(
+    root,
+    p,
+    async (_role, data: any) => {
+      assert.deepEqual(
+        data.behaviour.waitExamples.map((v: any) => [v.after, v.control]),
+        [
+          ["reload", "Order"],
+          ["click History", "visible text"],
+        ],
+      );
+      return {};
+    },
+    noop,
+  ).ask("verifier", { task: { id: "FINAL" } }, opts.signal);
+  final.depends = [];
+  assert.equal(preparation(root, p, final), undefined);
+  final.depends = [x.id];
+  writeFileSync(path, "changed");
+  assert.equal(preparation(root, p, final), undefined);
+});
+
+test("repairing invalid shared decision links keeps the agreement, original assignments and independent plan review", async (t) => {
+  const { ask, prepare } = setup(t, 2);
+  const rule = {
+    decision: "Use the same greeting",
+    reason: "Keep CLI consistent",
+    tasks: ["R-001"],
+  };
+  let attempts = 0,
+    reviewed = 0;
+  const p = await prepare(async (role, c: any, signal) => {
+    if (role === "planner") {
+      attempts++;
+      if (attempts === 1)
+        return { ...(await ask(role, c, signal)), sharedDecisions: [rule] };
+      assert.deepEqual(c.repair.fields, ["sharedDecisions"]);
+      assert.deepEqual(c.repair.ids, []);
+      assert.ok(c.project || c.documents);
+      assert.ok(c.notes);
+      assert.equal(c.sources, undefined);
+      return { sharedDecisions: [{ ...rule, tasks: ["R-001", "R-002"] }] };
+    }
+    if (role === "planReview") {
+      reviewed++;
+      assert.equal(c.proposal.tasks.length, 2);
+      assert.equal(c.proposal.sharedDecisions[0].tasks.length, 2);
+    }
+    return ask(role, c, signal);
+  });
+  assert.deepEqual([attempts, reviewed], [2, 1]);
+  assert.equal(p.status, "proposed");
+  assert.deepEqual(p.approved, []);
+});
+
+test("large controller inventories retain both full columns by checked reference", async (t) => {
+  const { root, prepare } = setup(t, 1);
+  const { hash } = await import("./delivery/workspace.ts");
+  const { inventoryReading, original } =
+    await import("./delivery/inventory.ts");
+  for (let i = 0; i < 60; i++)
+    writeFileSync(join(root, "item-" + i + ".js"), String(i));
+  const p = await prepare();
+  p.inventoryHash = hash(readFileSync(join(p.dir, "REPOSITORY.json")));
+  const text = inventoryReading(root, p)!;
+  assert.ok(text.length < 500);
+  const v = JSON.parse(text);
+  assert.equal(v.indexedPaths.inventorySHA256, p.inventoryHash);
+  assert.equal(v.sourceHashes.count, 60);
+  const rows = original(p).entries;
+  for (const { path, digest } of rows)
+    assert.equal(hash(readFileSync(join(root, path))), digest);
 });

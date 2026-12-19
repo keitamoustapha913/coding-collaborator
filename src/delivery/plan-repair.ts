@@ -231,6 +231,26 @@ export function repairPacket(
 ) {
   const repair = repairInput(plan, scope);
   const packet = { ...context, prior: undefined, correction, repair };
+  // A malformed decision reference only needs the approved agreement,
+  // graph and decisions. The next independent review gets the full plan.
+  if (
+    !scope.ids.length &&
+    scope.fields.length === 1 &&
+    scope.fields[0] === "sharedDecisions" &&
+    correction.startsWith("Shared decisions need")
+  ) {
+    return {
+      project: context.project,
+      documents: context.documents,
+      notes: context.notes,
+      reviewedSources: context.reviewedSources,
+      feedback: context.feedback,
+      correction,
+      repair,
+      analysis: context.analysis,
+      responsiveCheck: context.responsiveCheck,
+    };
+  }
   if (scope.fields.length)
     return {
       ...packet,
@@ -294,4 +314,70 @@ function relatedTasks(plan: any, ids: string[]) {
     }
   }
   return first;
+}
+
+// Resolve only equivalent declarations. Conflicting authority, setup or
+// isolation must be settled by the planner before independent review.
+export function consolidateSuites(
+  plan?: import("./browser-plan.ts").BrowserPlan,
+) {
+  if (!plan?.suites?.length) return plan;
+  type Suite = NonNullable<typeof plan.suites>[number];
+  const byId = new Map<string, Suite>();
+  let changed = false;
+  for (const s of plan.suites) {
+    if (!s.tasks.length || !s.checks.length) return plan;
+    for (const id of s.tasks) {
+      const prior = byId.get(id);
+      if (!prior) {
+        byId.set(id, { ...s, tasks: [id] });
+        continue;
+      }
+      const policy = (x: Suite) =>
+        JSON.stringify([
+          x.isolated,
+          [...(x.permissions ?? [])].sort(),
+          x.before,
+        ]);
+      if (policy(prior) !== policy(s))
+        throw Error(
+          "Incompatible browser suites for " +
+            id +
+            ". Reconcile permissions, isolation and original commands in one browserPlan suite. Keep all required checks.",
+        );
+      changed = true;
+      // Preserve intentional repetition and order within each sequence.
+      if (JSON.stringify(prior.checks) !== JSON.stringify(s.checks))
+        prior.checks = [...prior.checks, ...s.checks];
+    }
+  }
+  if (!changed) return plan;
+  const grouped = new Map<string, Suite>();
+  for (const row of byId.values()) {
+    const k = JSON.stringify({ ...row, tasks: [] });
+    const same = grouped.get(k);
+    if (same) same.tasks.push(...row.tasks);
+    else grouped.set(k, row);
+  }
+  return { ...plan, suites: [...grouped.values()] };
+}
+
+export function structuralScope(
+  message: string,
+  ids: string[],
+): PlanRepair | undefined {
+  if (message.startsWith("Shared decisions need"))
+    return { ids: [], fields: ["sharedDecisions"] };
+  if (message.startsWith("Incompatible browser suites"))
+    return { ids: [], fields: ["browserPlan"] };
+  if (message.startsWith("Assign one project browser suite")) {
+    const id = message.split(" ").at(-1)!;
+    return {
+      ids: ids.includes(id) ? [id] : [],
+      fields:
+        id === "FINAL"
+          ? ["browserPlan", "journeyTools", "repeatBrowserTask"]
+          : ["browserPlan"],
+    };
+  }
 }

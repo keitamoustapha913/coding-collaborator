@@ -1,0 +1,11 @@
+/exit
+/resume
+1
+resolve FINAL: The controller replay eligibility problem was diagnosed. Request a fresh component restart. Retry verification with the controller executing both saved components in order on fresh data and a new supplemental script. Do not simulate replay, omit evidence, edit the app or change requirements. Keep all supplemental article checks and real held responses. Require actual execution records before approval.
+yes
+/exit
+/resume
+1
+resolve FINAL: Keep the fresh component restart for saved R-004 and R-005. Repair the last executed supplement in place. Its load helper calls response with default GET even for POST. Match the actual method and path, consume response bodies before navigation, keep existing runner.config, runner.build and runner.start setup unchanged for each case. Keep all evidence, held responses and approvals. Do not edit the app.
+yes
+/exit

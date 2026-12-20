@@ -1,0 +1,274 @@
+{
+  "R-001.preserve1": {
+    "member": "Ben",
+    "heading": "My requests",
+    "historyStatus": 200,
+    "historyRows": [],
+    "emptyText": "No requests yet",
+    "articleCount": 0
+  },
+  "R-001.preserve3": {
+    "member": "Ada",
+    "requestId": 1,
+    "title": "Atlas",
+    "historyStatus": 200,
+    "storedStatus": "approved",
+    "visibleStatus": "approved",
+    "cancelCount": 0
+  },
+  "R-001.preserve4": {
+    "member": "Ada",
+    "responseStatus": 503,
+    "responseDetail": "History unavailable",
+    "heading": "My requests",
+    "alertText": "History unavailable",
+    "emptyText": "No requests yet",
+    "articleCount": 0
+  },
+  "R-001.preserve5": {
+    "member": "Ada",
+    "firstHeading": "My requests",
+    "navigationLabels": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "catalogueHeading": "Catalogue",
+    "secondHeading": "My requests",
+    "logoutStatus": 200,
+    "signedOutHeading": "Member and librarian sign in",
+    "signInVisible": true
+  },
+  "R-002.preserve2": {
+    "member": "Ben",
+    "heading": "My requests",
+    "historyStatus": 200,
+    "historyRows": [],
+    "emptyText": "No requests yet",
+    "articleCount": 0
+  },
+  "R-002.preserve1": {
+    "member": "Ada",
+    "atlasRequestId": 1,
+    "birchRequestId": 2,
+    "initialHistoryStatus": 200,
+    "initialRows": [
+      {
+        "id": 2,
+        "member": "Ada",
+        "book": 2,
+        "status": "pending",
+        "title": "Birch"
+      },
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "pending",
+        "title": "Atlas"
+      }
+    ],
+    "initialVisibleRows": [
+      {
+        "title": "Birch",
+        "status": "pending"
+      },
+      {
+        "title": "Atlas",
+        "status": "pending"
+      }
+    ],
+    "reloadHistoryStatus": 200,
+    "reloadRows": [
+      {
+        "id": 2,
+        "member": "Ada",
+        "book": 2,
+        "status": "pending",
+        "title": "Birch"
+      },
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "pending",
+        "title": "Atlas"
+      }
+    ],
+    "reloadVisibleRows": [
+      {
+        "title": "Birch",
+        "status": "pending"
+      },
+      {
+        "title": "Atlas",
+        "status": "pending"
+      }
+    ]
+  },
+  "R-003.preserve1": {
+    "member": "Ada",
+    "heading": "Catalogue",
+    "loadingArticleCount": 0,
+    "loadingAlertCount": 0,
+    "responseStatus": 200,
+    "responseRows": [
+      {
+        "id": 1,
+        "title": "Atlas",
+        "author": "M. Turner",
+        "available": 1
+      },
+      {
+        "id": 2,
+        "title": "Birch",
+        "author": "L. Day",
+        "available": 1
+      },
+      {
+        "id": 3,
+        "title": "Coral",
+        "author": "E. Cole",
+        "available": 1
+      },
+      {
+        "id": 4,
+        "title": "Delta",
+        "author": "V. Shaw",
+        "available": 1
+      }
+    ],
+    "visibleTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "visibleAuthors": [
+      "M. Turner",
+      "L. Day",
+      "E. Cole",
+      "V. Shaw"
+    ],
+    "availabilityControls": [
+      "Request",
+      "Request",
+      "Request",
+      "Request"
+    ]
+  },
+  "R-003.preserve2": {
+    "member": "Ada",
+    "responseStatus": 200,
+    "responseRows": [],
+    "heading": "Catalogue",
+    "articleCount": 0,
+    "alertCount": 0,
+    "visibleContent": "Chapter House\nAda\nCatalogue\nMy requests\nSign out\nCatalogue"
+  },
+  "R-003.preserve3": {
+    "member": "Ada",
+    "responseStatus": 503,
+    "responseDetail": "Catalogue unavailable",
+    "heading": "Catalogue",
+    "alertText": "Catalogue unavailable",
+    "articleCount": 0
+  },
+  "R-003.preserve4": {
+    "librarian": "Liv",
+    "heading": "Pending requests",
+    "loadingEmptyText": "Queue empty",
+    "loadingArticleCount": 0,
+    "loadingAlertCount": 0,
+    "responseStatus": 200,
+    "responseRows": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "pending",
+        "title": "Atlas"
+      }
+    ],
+    "visibleTitle": "Atlas",
+    "visibleMember": "Ada",
+    "approveVisible": true
+  },
+  "R-003.preserve5": {
+    "librarian": "Liv",
+    "responseStatus": 200,
+    "responseRows": [],
+    "heading": "Pending requests",
+    "emptyText": "Queue empty",
+    "articleCount": 0,
+    "approveCount": 0
+  },
+  "R-003.preserve6": {
+    "librarian": "Liv",
+    "responseStatus": 503,
+    "responseDetail": "Queue unavailable",
+    "heading": "Pending requests",
+    "alertText": "Queue unavailable",
+    "emptyText": "Queue empty",
+    "articleCount": 0
+  },
+  "R-006.preserve5": {
+    "member": "Ada",
+    "requestId": 1,
+    "title": "Atlas",
+    "historyStatus": 200,
+    "storedStatus": "approved",
+    "visibleStatus": "approved",
+    "cancelCount": 0
+  },
+  "R-006.preserve1": {
+    "identityStatus": 401,
+    "identityDetail": "Please sign in",
+    "heading": "Member and librarian sign in",
+    "nameVisible": true,
+    "passwordVisible": true,
+    "signInVisible": true,
+    "memberNavigationCount": 0
+  },
+  "R-006.preserve2": {
+    "loginStatus": 401,
+    "loginDetail": "Sign-in failed",
+    "alertText": "Sign-in failed",
+    "formVisible": true,
+    "identityStatus": 401,
+    "identityDetail": "Please sign in",
+    "signOutCount": 0
+  },
+  "R-006.preserve3": {
+    "loginStatus": 200,
+    "loginName": "Ada",
+    "loginRole": "member",
+    "heading": "Catalogue",
+    "navigationLabels": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "reloadIdentityStatus": 200,
+    "reloadName": "Ada",
+    "reloadRole": "member",
+    "reloadHeading": "Catalogue",
+    "reloadNavigationLabels": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ]
+  },
+  "R-006.preserve7": {
+    "logoutStatus": 200,
+    "logoutBody": {
+      "ok": true
+    },
+    "signInVisible": true,
+    "identityStatus": 401,
+    "identityDetail": "Please sign in",
+    "reloadHeading": "Member and librarian sign in",
+    "reloadSignInVisible": true,
+    "memberNavigationCount": 0
+  }
+}

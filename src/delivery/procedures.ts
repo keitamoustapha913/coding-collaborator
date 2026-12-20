@@ -894,22 +894,48 @@ function includesPrimary(t: Task, x: Task) {
   return false;
 }
 
+// A command-only source has no standalone script. From that point the
+// verifier must cover the remaining ordered cases itself. A sealed script
+// cannot silently switch to that fallback after approval.
+export function replayPrefix(p: Project, t: Task) {
+  const ids: string[] = [];
+  if (t.origin !== "integration") return ids;
+  for (const id of t.acceptance?.procedure?.replayScripts ?? []) {
+    const x = p.tasks.find((x) => x.id === id);
+    const script = x?.suite ? x.supplement : x?.check;
+    if (
+      !x?.componentStamp &&
+      script?.runtime !== "python" &&
+      script?.runtime !== "node"
+    )
+      break;
+    ids.push(id);
+  }
+  return ids;
+}
+
+export function sameReplay(
+  expected: { id: string; revision: number; digest: string }[],
+  actual: Project["evidence"][number]["components"],
+) {
+  return (
+    expected.length === (actual?.length ?? 0) &&
+    expected.every((x, i) => {
+      const row = actual?.[i];
+      return (
+        row?.executed &&
+        x.id === row.id &&
+        x.revision === row.revision &&
+        x.digest === row.digest
+      );
+    })
+  );
+}
+
 export function finalComponents(root: string, p: Project, t: Task) {
   const procedure = t.acceptance?.procedure;
-  // A supplement can only receive a repairKey after every selected component
-  // has actually passed. Never infer eligibility from a previous verdict.
-  const last = p.evidence.findLast((e) => e.id === t.id);
-  const retry = !!(
-    t.verificationIssue &&
-    last?.components?.length &&
-    last.components.every((c) => c.executed) &&
-    !last.missingChecks?.some((g) => g.key.startsWith("linked")) &&
-    repairTemplate(
-      p,
-      t,
-      signature(root, [...new Set(p.tasks.flatMap(watched))]),
-    )
-  );
+  // Eligibility belongs to the reviewed source. FINAL may have failed
+  // or escalated independently. Always revalidate and execute from scratch.
   const result: {
     id: string;
     revision: number;
@@ -923,8 +949,6 @@ export function finalComponents(root: string, p: Project, t: Task) {
     !localSuite(t) ||
     !procedure?.supplement ||
     t.readiness?.missing.length ||
-    ((t.finding || t.failures) && !retry) ||
-    t.escalations ||
     !t.readiness?.access?.authorized ||
     t.readiness.access.missing.length ||
     t.readiness.access.pending?.length
@@ -988,21 +1012,14 @@ export function finalComponents(root: string, p: Project, t: Task) {
       JSON.stringify(x.suite ? e.supplement : e.check) !== JSON.stringify(c) ||
       !["python", "node"].includes(c.runtime) ||
       c.script.length > budget ||
-      c.script.includes("[redacted]") ||
+      // Only a supplement bound to its exact pre-execution bytes can
+      // distinguish a literal masking string from a redacted transcript.
+      (c.script.includes("[redacted]") &&
+        (!x.suite || !e.repairKey || e.repairKey !== repairStamp(p, x, c))) ||
       !unchangedScript(p, c.script) ||
       c.permissions?.some((k) => !x.permissions?.includes(k)) ||
       !includesPrimary(t, x) ||
       x.componentStamp !== componentKey(p, x, c)
-    )
-      break;
-    if (
-      retry &&
-      !last!.components!.some(
-        (previous) =>
-          previous.id === id &&
-          previous.revision === x.revision &&
-          previous.digest === hash(c.script),
-      )
     )
       break;
     budget -= c.script.length;

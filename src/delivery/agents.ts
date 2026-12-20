@@ -1796,7 +1796,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
           : "") +
         (role === "verifier" &&
         (data.jobs ?? [data]).some((j: any) => j.freshComponents?.length)
-          ? "The controller executes freshComponents independently after primary commands and before your supplement. Their linked cases are already mapped to those runs. Do not regenerate those scripts. Cover every remaining observation and any cross-component sequence in full. Only fresh output can prove success. "
+          ? "The controller executes freshComponents independently after primary commands and before your supplement. Their linked cases are already mapped to those runs. Never print a replay announcement or substitute a copy. Only the controller can record those executions. Cover every remaining observation and any cross-component sequence in full. Only fresh output can prove success. "
           : "") +
         ((role === "verifier" || role === "reviewer") &&
         (data.jobs ?? [data]).some(

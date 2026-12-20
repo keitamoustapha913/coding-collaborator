@@ -1,4 +1,4 @@
-import { preparation } from "./behaviour.ts";
+import { preparation, routeMethods } from "./behaviour.ts";
 import { caseLayout } from "./case-layout.ts";
 import { guardRepair } from "./verification-contract.ts";
 import { InvalidRepair } from "./repair-lines.ts";
@@ -24,6 +24,7 @@ export async function scriptProblem(
   calls: string[] = [],
   controls: string[] = [],
   landing: string[] = [],
+  methods?: ReadonlyMap<string, string>,
 ) {
   if (check.runtime !== "python" && check.runtime !== "node")
     return calls.length
@@ -49,7 +50,7 @@ export async function scriptProblem(
     );
     if (missing.length)
       return "Missing required setup calls: " + missing.join(", ");
-    return browserProblem([[1, check.script]], controls, landing);
+    return browserProblem([[1, check.script]], controls, landing, methods);
   }
   if (check.runtime !== "python") return;
   const script = `import ast
@@ -125,6 +126,7 @@ ${embeddedScripts}
         JSON.parse(row.slice(11)),
         controls,
         landing,
+        methods,
       );
       if (issue) return issue;
     } else if (row !== "parsed")
@@ -164,6 +166,9 @@ export async function preflight(
         .map((r) => r.control),
     ),
   ];
+  const methods = check.script.includes("waitForResponse")
+    ? routeMethods(root, project, t)
+    : undefined;
   async function inspect(input: Check, useHints = true) {
     try {
       input = bindPlanningHashes(input, hashes);
@@ -181,7 +186,16 @@ export async function preflight(
       views = useHints ? landing : [];
     const cases = splitCases(input);
     if (!cases)
-      return scriptProblem(root, input, t, signal, calls, hints, views);
+      return scriptProblem(
+        root,
+        input,
+        t,
+        signal,
+        calls,
+        hints,
+        views,
+        useHints ? methods : undefined,
+      );
     const layout = caseLayout(input);
     if (layout) return layout.issue;
     // Each isolated case runs as setup + body. Map its parser locations
@@ -199,6 +213,7 @@ export async function preflight(
         calls,
         hints,
         views,
+        useHints ? methods : undefined,
       );
       if (issue)
         return (
@@ -222,10 +237,12 @@ export async function preflight(
   // view can legitimately disagree. Never waive a mandatory check.
   const advisory =
     !runtimeProblem &&
-    /Line \d+: (?:Reload alone waits for|Potential active view|Potential stale view) /.test(
+    /Line \d+: (?:Reload alone waits for|Potential active view|Potential stale view|Potential response mismatch\.) /.test(
       problem,
     ) &&
     !(await inspect(check, false));
+  const missingSetup =
+    /^(?:Case ([-.\w]+): )?Missing required setup calls:/.exec(problem);
   let previousFailure: string | undefined;
   for (let attempt = specialist ? 1 : 0; ; attempt++) {
     signal.throwIfAborted();
@@ -260,8 +277,8 @@ export async function preflight(
       guardRepair(
         check,
         fixed,
-        !!runtimeProblem ||
-          (!!calls.length && problem.startsWith("Missing required setup")),
+        runtimeProblem ? true : calls.length && missingSetup ? "extend" : false,
+        missingSetup?.[1] ? [missingSetup[1]] : undefined,
       );
       if (fixed.bindings)
         await ensureBindings(

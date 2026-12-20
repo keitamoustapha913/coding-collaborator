@@ -60,6 +60,7 @@ export function browserProblem(
   parts: [number, string][],
   controls: string[] = [],
   landing: string[] = [],
+  methods?: ReadonlyMap<string, string>,
 ) {
   const source = parts.map(([, text]) => text).join("");
   const line = (n: number) => {
@@ -147,6 +148,7 @@ export function browserProblem(
     );
   }
   return (
+    (methods && responseConflict(source, methods, line)) ??
     reloadConflict(source, controls, line) ??
     activeViewConflict(source, landing, line) ??
     (landing.length || controls.length
@@ -322,6 +324,91 @@ export function parallelViewConflict(source: string, line = (n: number) => n) {
           line(source.slice(0, index).split("\n").length) +
           ": Potential stale view in the second session. Check both sessions have actually rendered the target after creation and BEFORE the first change. An API read alone does not populate the screen. Keep the second view stale after that change and retain the conflict assertions."
         );
+      }
+    }
+  }
+}
+
+// These are hints, never evidence. Limit inference to simple Playwright
+// wrappers and literal routes. Dynamic calls still need real execution.
+export function responseConflict(
+  source: string,
+  methods: ReadonlyMap<string, string>,
+  line = (n: number) => n,
+) {
+  if (!source.includes(".waitForResponse(")) return;
+  const at = (index: number) =>
+    "Line " +
+    line(source.slice(0, index).split("\n").length) +
+    ": Potential response mismatch. ";
+  for (const m of source.matchAll(
+    /\bfunction\s+(\w+)\s*\(\s*(\w+)\s*,\s*\w+\s*,\s*\w+\s*=\s*['"]\w+['"]\s*,\s*(\w+)\s*\)\s*\{/g,
+  )) {
+    const body = source
+      .slice(m.index + m[0].length)
+      .split(/\n\s*\}|function\s+/, 1)[0];
+    if (
+      !body.includes(m[2] + ".waitForResponse(") ||
+      !new RegExp(
+        "if\\s*\\(\\s*" + m[3] + "\\s*\\)\\s*await\\s+" + m[3] + "\\(",
+      ).test(body)
+    )
+      continue;
+    const call = new RegExp(
+      "\\bawait\\s+" +
+        m[1] +
+        "\\(\\s*\\w+\\s*,\\s*['\"]\\/[^'\"\\n]*['\"]\\s*\\)",
+    ).exec(source);
+    if (call)
+      return (
+        at(call.index) +
+        "This wait omits the action callback. Arm the wait before triggering the request, then consume its body before navigation. Keep the existing setup and assertions."
+      );
+  }
+  for (const waiter of source.matchAll(
+    /\b(?:const|let)\s+(\w+)\s*=\s*\(\s*(\w+)\s*,\s*\w+\s*,\s*(\w+)\s*=\s*['"](\w+)['"]\s*\)\s*=>\s*\2\.waitForResponse\(([^;\n]{1,600})/g,
+  )) {
+    if (
+      !new RegExp("\\.method\\(\\)\\s*===?\\s*" + waiter[3] + "\\b").test(
+        waiter[5],
+      )
+    )
+      continue;
+    // Only flag wrappers which never forward a method. A four-argument
+    // wrapper can legitimately pass a different method on each call.
+    for (const wrapper of source.matchAll(
+      /\bfunction\s+(\w+)\s*\(\s*(\w+)\s*,\s*(\w+)\s*,\s*\w+\s*\)\s*\{([^}]{1,400})/g,
+    )) {
+      if (
+        !new RegExp(
+          "\\b" +
+            waiter[1] +
+            "\\(\\s*" +
+            wrapper[2] +
+            "\\s*,\\s*" +
+            wrapper[3] +
+            "\\s*\\)",
+        ).test(wrapper[4])
+      )
+        continue;
+      const calls = new RegExp(
+        "\\b" + wrapper[1] + "\\(\\s*\\w+\\s*,\\s*['\"](/[\\w/-]+)['\"]\\s*,",
+        "g",
+      );
+      for (const call of source.matchAll(calls)) {
+        const method = methods.get(call[1]);
+        if (method && method !== waiter[4])
+          return (
+            at(call.index!) +
+            wrapper[1] +
+            " always waits for " +
+            waiter[4].slice(0, 12) +
+            " but the observed route " +
+            call[1].slice(0, 100) +
+            " declares " +
+            method +
+            ". Forward the actual method for each action. Preserve read requests, consume bodies before navigation and leave setup intact."
+          );
       }
     }
   }

@@ -12822,3 +12822,210 @@ test("Run 34 final reviewer distinguishes a named case correction from a request
   assert.equal(p.status, "complete", p.tasks.at(-1)?.finding);
   assert.deepEqual([reviews, finals], [2, 2]);
 });
+
+test("Run 35 exact pre-execution proof permits a masking literal across FINAL retries", async (t) => {
+  const { s, root, prepare, assignments, opts, ask } = setup(t, 1);
+  writeFileSync(join(root, "runner.js"), "console.log('normal')");
+  Object.assign(assignments[0], {
+    writes: [],
+    reads: ["runner.js"],
+    tools: ["cmd:node"],
+  });
+  const p = await prepare();
+  delete p.baseline;
+  p.status = "running";
+  const [x, f] = p.tasks;
+  for (const a of p.tasks) {
+    a.tools = ["cmd:node"];
+    a.acceptance!.procedure = { ...sampleProcedure };
+    a.suite = {
+      isolated: true,
+      check: {
+        runtime: "command",
+        script: JSON.stringify([
+          { argv: ["node", "runner.js"], stdout: "normal" },
+        ]),
+      },
+    };
+  }
+  Object.assign(f.acceptance!.procedure!, {
+    repeatCases: [x.id],
+    replayScripts: [x.id],
+  });
+  const { linkFinalCases } = await import("./delivery/acceptance.ts");
+  linkFinalCases(p.tasks);
+  let replays = 0,
+    offers = 0;
+  const roles: string[] = [];
+  const verifyAgain = () =>
+    run(s, p, {
+      ...opts,
+      verify: async (_, c) => {
+        if (c.script.includes("[redacted]")) replays++;
+        return {
+          ok: true,
+          exit: 0,
+          output: c.runtime === "command" ? "normal" : "real",
+        };
+      },
+      ask: async (role, c: any, signal) => {
+        roles.push(role + " " + c.task?.id);
+        if (role === "verifier") {
+          if (c.task.id === f.id)
+            offers += Number(c.freshComponents?.[0]?.id === x.id);
+          return {
+            runtime: "node",
+            script:
+              c.task.id === x.id
+                ? "console.log('real'.replace('private','[redacted]'))"
+                : "console.log('extra')",
+            permissions: [],
+          };
+        }
+        const a = await ask(role, c, signal);
+        if (role === "reviewer" && c.task.id === f.id)
+          a.coverage.push(...f.acceptance!.linkedCases!.map(() => "real"));
+        return a;
+      },
+    });
+  await verifyAgain();
+  assert.equal(p.status, "complete", JSON.stringify(p.events.slice(-5)));
+  assert.deepEqual([offers, replays], [1, 2]);
+  // Simulate resuming with a missing controller record despite a successful
+  // command. Never ask a manager or reviewer to infer execution from text.
+  const last = p.evidence.at(-1)!;
+  last.components![0].executed = false;
+  f.stage = "manager";
+  f.finding = "component record is missing";
+  p.status = "running";
+  roles.length = 0;
+  await verifyAgain();
+  assert.equal(p.status, "complete", JSON.stringify(p.events.slice(-6)));
+  assert.deepEqual(roles, ["verifier FINAL", "reviewer FINAL"]);
+  assert.equal(replays, 3);
+  assert.equal(p.evidence.at(-1)?.components?.[0].executed, true);
+  const { finalComponents } = await import("./delivery/procedures.ts");
+  f.finding = "repair browser wait";
+  f.escalations = 1;
+  f.failures = 1;
+  assert.equal(finalComponents(root, p, f).length, 1);
+  const e = p.evidence.findLast((a) => a.id === x.id)!;
+  const key = e.repairKey;
+  delete e.repairKey;
+  assert.equal(finalComponents(root, p, f).length, 0);
+  e.repairKey = key;
+  e.supplement!.script += " ";
+  assert.equal(finalComponents(root, p, f).length, 0);
+  // The verifier must not be asked to fake the missing replay. Refresh
+  // the source evidence before generating the new FINAL supplement.
+  roles.length = 0;
+  delete f.finding;
+  f.escalations = f.failures = 0;
+  f.stage = "verify";
+  p.status = "running";
+  await verifyAgain();
+  assert.equal(p.status, "complete", JSON.stringify(p.events.slice(-6)));
+  assert.deepEqual(roles, [
+    "verifier " + x.id,
+    "reviewer " + x.id,
+    "verifier FINAL",
+    "reviewer FINAL",
+  ]);
+  assert.equal(replays, 5);
+});
+
+test("Run 35 wait advice uses current literal route declarations and respects intentional waits", async (t) => {
+  const { root, prepare } = setup(t, 1);
+  const p = await prepare(),
+    x = p.tasks[0],
+    f = p.tasks.at(-1)!;
+  x.reads = ["routes.py"];
+  writeFileSync(join(root, "routes.py"), '@service.post("/publish")');
+  const { preflight } = await import("./delivery/check-preflight.ts");
+  const source = [
+    "const match=(page,route,verb='GET')=>page.waitForResponse(r=>r.request().method()===verb);",
+    "async function observe(page,path,action){const pending=match(page,path);await action();return await pending}",
+    "async function run(p){await observe(p,'/publish',()=>p.click('save'))}",
+  ].join("\n");
+  const attempt = async (script: string) => {
+    const found: string[] = [];
+    const c = { runtime: "node" as const, script };
+    const result = await preflight(
+      root,
+      f,
+      c,
+      new AbortController().signal,
+      async (_, context: any) => {
+        found.push(context.preflight);
+        return { edits: [] };
+      },
+      p,
+    );
+    assert.deepEqual(result, c);
+    return found.join(" ");
+  };
+  assert.match(await attempt(source), /Line 3.*GET.*POST.*advisory/);
+  assert.equal(
+    await attempt(
+      source.replace("match(page,path)", "match(page,path,'POST')"),
+    ),
+    "",
+  );
+  writeFileSync(
+    join(root, "routes.py"),
+    '@service.post("/publish")\n@service.get("/publish")',
+  );
+  assert.equal(await attempt(source), "");
+  const missing =
+    "async function wait(p,url,verb='GET',trigger){const w=p.waitForResponse(url);if(trigger)await trigger();return await w}\nasync function test(p){await wait(p,'/state')}";
+  assert.match(await attempt(missing), /omits the action callback/);
+  assert.equal(
+    await attempt(missing.replace("'/state'", "'/state','GET',()=>p.reload()")),
+    "",
+  );
+});
+test("Run 35 missing setup repair can add calls but preserves working setup and other cases", async () => {
+  const { guardRepair } = await import("./delivery/verification-contract.ts");
+  const { packCases } = await import("./delivery/isolated.ts");
+  const before = packCases(
+    { runtime: "python", script: "env = runner.config(folder)" },
+    [
+      { id: "One", body: "runner.start(env)" },
+      { id: "Two", body: "observe(env)" },
+    ],
+  );
+  const after = {
+    ...before,
+    script: before.script.replace(
+      "observe(env)",
+      "runner.start(env)\nobserve(env)",
+    ),
+  };
+  guardRepair(before, after, "extend", ["Two"]);
+  assert.throws(
+    () =>
+      guardRepair(
+        before,
+        {
+          ...after,
+          script: after.script.replace("config(folder)", "config(other)"),
+        },
+        "extend",
+        ["Two"],
+      ),
+    /runner configuration/,
+  );
+  assert.throws(
+    () =>
+      guardRepair(
+        before,
+        {
+          ...after,
+          script: after.script.replace("start(env)", "start(other)"),
+        },
+        "extend",
+        ["Two"],
+      ),
+    /passing isolated/,
+  );
+});

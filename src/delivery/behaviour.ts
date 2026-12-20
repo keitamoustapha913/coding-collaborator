@@ -538,3 +538,36 @@ export function behaviourChannel(
   };
   return { ask, publish, clear: (source: Task) => notices.delete(source) };
 }
+
+// Bound local reads and omit ambiguous methods. Send only an individual
+// conflict to the verifier, never the source index or endpoint arguments.
+export function routeMethods(root: string, p: Project, t: Task) {
+  const files = new Set(watched(t));
+  if (t.origin === "integration")
+    for (const x of p.tasks)
+      if (t.depends.includes(x.id))
+        for (const path of watched(x)) files.add(path);
+  const methods = new Map<string, string>();
+  let remaining = 120000,
+    count = 0;
+  for (const file of files) {
+    if (remaining <= 0 || count >= 24) break;
+    if (!/\.(?:py|[cm]?[jt]s|rb|go|java|rs|php)$/i.test(file)) continue;
+    count++;
+    let src: string;
+    try {
+      src = content(root, file)?.slice(0, remaining) ?? "";
+    } catch {
+      continue;
+    }
+    remaining -= src.length;
+    for (const m of src.matchAll(
+      /^\s*(?:@?\w+\.|@)(get|post|put|delete|patch)\s*\(\s*['"](\/[\w/-]{1,100})['"]/gim,
+    )) {
+      const method = m[1].toUpperCase(),
+        path = m[2];
+      methods.set(path, (methods.get(path) ?? method) === method ? method : "");
+    }
+  }
+  return methods;
+}

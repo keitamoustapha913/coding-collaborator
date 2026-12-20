@@ -303,7 +303,7 @@ export function changeStrategy(t: Task, kind: RepairConflict["kind"]) {
 export function guardRepair(
   before: Check,
   after: Check,
-  setup = false,
+  setup: boolean | "extend" = false,
   failed?: string[],
 ) {
   if (
@@ -362,7 +362,7 @@ export function guardRepair(
       );
     }
   }
-  if (setup) return;
+  if (setup === true) return;
   // A new boolean scenario switch in a local child environment can
   // select a missing case without changing any existing runner settings.
   const scenarioFlag = (line: string) => {
@@ -388,6 +388,13 @@ export function guardRepair(
       );
   const a = setupLines(before.script),
     b = setupLines(after.script);
+  // A missing entry point can be added without replacing any known
+  // runner statement. Keep the existing sequence, including repeats.
+  if (setup === "extend") {
+    let next = 0;
+    for (const row of b) if (a[next]?.text === row.text) next++;
+    if (next === a.length) return;
+  }
   let i = 0;
   while (i < a.length && i < b.length && a[i].text === b[i].text) i++;
   if (i === a.length && i === b.length) return;

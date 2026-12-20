@@ -32,6 +32,8 @@ import {
   featureProcedure,
   finalComponents,
   sealComponent,
+  replayPrefix,
+  sameReplay,
   directVerificationFix,
   repairStamp,
   repairTemplate,
@@ -548,6 +550,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
   const history = () => readings(s.root, p.session);
   let limit = 0;
   const active = new Map<string, Promise<void>>();
+  const replayRecovery = new Set<string>();
   const say = (msg: string) => {
     event(p, msg);
     opts.notify?.(msg);
@@ -768,6 +771,29 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
       }
       return true;
     }
+    // Controller-owned gaps cannot be repaired by editing a supplement.
+    // Retry once per affected source in this run, never grant new access.
+    function recoverReplay(id: string, why: string, source = false) {
+      const key = JSON.stringify([t.id, id, source]);
+      const reason = "Controller replay · " + id + " · " + why;
+      if (replayRecovery.has(key)) {
+        block(
+          t,
+          reason +
+            ". Check the reviewed script, replay size and approved environment before resuming.",
+        );
+        return;
+      }
+      replayRecovery.add(key);
+      label(reason + " · rechecking " + (source ? id : t.id));
+      if (source) {
+        const owner = p.tasks.find((x) => x.id === id)!;
+        delete owner.approvedSupplement;
+        invalidate(p, [id], say);
+      }
+      delete t.observation;
+      t.stage = "verify";
+    }
     const call = async (role: Role, data: object) => {
       label(
         role === "manager"
@@ -788,6 +814,38 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         const current = await inspect(t.tools ?? []);
         if (!fresh()) return;
         t.readiness = current;
+      }
+      // Also handle a resumed successful execution whose manager was
+      // previously asked to solve a controller-owned evidence gap.
+      if (
+        (stage === "review" || stage === "manager") &&
+        t.origin === "integration" &&
+        t.observation?.ok &&
+        t.snapshot === start
+      ) {
+        const required = replayPrefix(p, t);
+        if (required.length) {
+          const expected = finalComponents(root, p, t);
+          const missing = required.find((id, i) => expected[i]?.id !== id);
+          if (missing) {
+            recoverReplay(
+              missing,
+              "replay eligibility changed before review",
+              true,
+            );
+            return;
+          }
+          const record = p.evidence.findLast((e) => e.id === t.id);
+          if (
+            !record ||
+            record.revision !== t.revision ||
+            record.snapshot !== start ||
+            !sameReplay(expected, record.components)
+          ) {
+            recoverReplay(t.id, "missing or stale ordered execution records");
+            return;
+          }
+        }
       }
       if (stage === "manager") {
         if (++t.escalations > 3) {
@@ -1596,7 +1654,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           // A failed primary never launched the supplement. Reuse its
           // proposed bytes once on the same inputs, never a result.
           const previous = p.evidence.findLast((e) => e.id === t.id);
+          const required = replayPrefix(p, t);
           const deferred =
+            !required.length &&
             !previous?.components?.length &&
             previous?.primaryKey &&
             previous.deferredKey &&
@@ -1606,9 +1666,11 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             previous.deferredKey === repairStamp(p, t, previous.supplement)
               ? structuredClone(previous.supplement)
               : undefined;
-          const own = reusableSupplement(p, t) ?? finalSupplement(root, p, t);
+          const own = required.length
+            ? undefined
+            : (reusableSupplement(p, t) ?? finalSupplement(root, p, t));
           const peer =
-            !own && !fix && !deferred && !opts.verify
+            !required.length && !own && !fix && !deferred && !opts.verify
               ? featureProcedure(root, p, t)
               : undefined;
           if (peer)
@@ -1623,12 +1685,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           else if (saved)
             label("Replaying reviewed supplemental procedure on current files");
           let template = saved ? undefined : repairTemplate(p, t, start);
-          if (
-            !saved &&
-            (!template || previous?.components?.length) &&
-            !deferred &&
-            !fix
-          ) {
+          if (required.length || (!saved && !deferred && !fix)) {
             for (const component of finalComponents(root, p, t)) {
               const x = component.source;
               const ready = await manager.inspect(x.tools ?? [], {
@@ -1640,18 +1697,25 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 plannedFiles: p.tasks.flatMap((x) => x.writes),
               });
               if (!fresh()) return;
-              if (JSON.stringify(ready) !== JSON.stringify(x.readiness)) break;
+              if (JSON.stringify(ready) !== JSON.stringify(x.readiness)) {
+                recoverReplay(x.id, "verification environment changed", true);
+                return;
+              }
               components.push(component);
             }
           }
-          if (
-            previous?.components?.length &&
-            previous.components.length !== components.length
-          ) {
-            // A partial template cannot stand alone. Regenerate the missing
-            // scenarios against the components that still pass live checks.
-            template = undefined;
+          const missing = required.find((id, i) => components[i]?.id !== id);
+          if (missing) {
+            recoverReplay(
+              missing,
+              "saved check no longer matches approved replay inputs",
+              true,
+            );
+            return;
           }
+          // Reuse a repair template only for the identical, executed prefix.
+          if (!sameReplay(components, previous?.components))
+            template = undefined;
           let planningHashes: Parameters<typeof bindPlanningHashes>[1];
           const hints = () =>
             procedureHints(
@@ -2154,10 +2218,10 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 (x) =>
                   x.id === id && x.revision === revision && x.digest === digest,
               )
-            )
-              throw Error(
-                "Verification component changed before execution: " + id,
-              );
+            ) {
+              recoverReplay(id, "inputs changed before execution", true);
+              return;
+            }
             label("Running reviewed component afresh · " + id);
             executedComponents.add(id);
 

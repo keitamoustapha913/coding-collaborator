@@ -1,0 +1,121 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "emptyMessage",
+    "articleCount",
+    "headingBeforeMessage"
+  ],
+  "R-001.preserve3": [
+    "heading",
+    "headingBeforeArticles",
+    "historyStatus",
+    "requestIds",
+    "bookIds",
+    "members",
+    "titles",
+    "statuses",
+    "visibleTitles",
+    "visibleStatuses"
+  ],
+  "R-002.preserve1": [
+    "heading",
+    "emptyMessage",
+    "articleCount",
+    "headingBeforeMessage"
+  ],
+  "R-002.preserve2": [
+    "heading",
+    "headingBeforeArticles",
+    "historyStatus",
+    "requestIds",
+    "bookIds",
+    "members",
+    "titles",
+    "statuses",
+    "visibleTitles",
+    "visibleStatuses"
+  ],
+  "R-002.preserve3": [
+    "heading",
+    "alertText",
+    "emptyMessage",
+    "failedArticleCount",
+    "reentryHeading",
+    "reentryAlertCount",
+    "reentryTitles",
+    "reentryStatuses"
+  ],
+  "R-002.preserve4": [
+    "historyHeading",
+    "title",
+    "visibleStatus",
+    "cancelCount"
+  ],
+  "R-004.preserve2": [
+    "queueHeading",
+    "initialEmptyMessage",
+    "headingBeforeRows",
+    "pendingTitle",
+    "pendingMember",
+    "approveLabel",
+    "approvalStatus",
+    "approvalBody",
+    "finalEmptyMessage"
+  ],
+  "R-004.preserve3": [
+    "requestId",
+    "approvalStatus",
+    "conflictStatus",
+    "conflictBody",
+    "alertText",
+    "queueAfter",
+    "historyStatus",
+    "availability"
+  ],
+  "R-005.preserve1": [
+    "signedOutControls",
+    "adaName",
+    "adaNavigation",
+    "adaHeading",
+    "livName",
+    "livNavigation",
+    "livHeading"
+  ],
+  "R-005.preserve3": [
+    "queueHeading",
+    "initialEmptyMessage",
+    "headingBeforeRows",
+    "pendingTitle",
+    "pendingMember",
+    "approveLabel",
+    "approvalStatus",
+    "approvalBody",
+    "finalEmptyMessage"
+  ],
+  "R-005.preserve4": [
+    "historyHeading",
+    "title",
+    "visibleStatus",
+    "cancelCount"
+  ],
+  "R-005.preserve5": [
+    "catalogueHeading",
+    "title",
+    "availabilityText",
+    "requestCount",
+    "reservationStatus",
+    "reservationBody",
+    "approvedIdBefore",
+    "approvedIdAfter",
+    "approvedStatusAfter",
+    "benHistoryAfter"
+  ],
+  "R-005.preserve6": [
+    "logoutStatus",
+    "logoutBody",
+    "signInVisible",
+    "memberNavigationCount",
+    "reloadSignInVisible",
+    "reloadSessionStatus"
+  ]
+}

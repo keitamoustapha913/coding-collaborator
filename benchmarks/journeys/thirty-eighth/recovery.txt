@@ -1,0 +1,2 @@
+resolve R-007: Keep the working Lifecycle runner setup and subprocess.run line 47 exactly unchanged. Inside the existing backend child code after initialization add a real direct ASGI request to the app and check its response, report the distinct disposable database before import and its removal after cleanup. Preserve existing exact stdout by using assertions inside the child, then report their success in the parent. Use this isolated observation alongside the actual linked R-003 results. No product edits or relaxed checks.
+yes

@@ -1,0 +1,190 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "emptyMessage": "No requests yet",
+    "articleCount": 0,
+    "headingBeforeMessage": true
+  },
+  "R-001.preserve3": {
+    "heading": "My requests",
+    "headingBeforeArticles": true,
+    "historyStatus": 200,
+    "requestIds": [
+      2,
+      1
+    ],
+    "bookIds": [
+      2,
+      1
+    ],
+    "members": [
+      "Ada",
+      "Ada"
+    ],
+    "titles": [
+      "Birch",
+      "Atlas"
+    ],
+    "statuses": [
+      "pending",
+      "pending"
+    ],
+    "visibleTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "visibleStatuses": [
+      "pending",
+      "pending"
+    ]
+  },
+  "R-002.preserve1": {
+    "heading": "My requests",
+    "emptyMessage": "No requests yet",
+    "articleCount": 0,
+    "headingBeforeMessage": true
+  },
+  "R-002.preserve2": {
+    "heading": "My requests",
+    "headingBeforeArticles": true,
+    "historyStatus": 200,
+    "requestIds": [
+      2,
+      1
+    ],
+    "bookIds": [
+      2,
+      1
+    ],
+    "members": [
+      "Ada",
+      "Ada"
+    ],
+    "titles": [
+      "Birch",
+      "Atlas"
+    ],
+    "statuses": [
+      "pending",
+      "pending"
+    ],
+    "visibleTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "visibleStatuses": [
+      "pending",
+      "pending"
+    ]
+  },
+  "R-002.preserve3": {
+    "heading": "My requests",
+    "alertText": "Failed to fetch",
+    "emptyMessage": "No requests yet",
+    "failedArticleCount": 0,
+    "reentryHeading": "My requests",
+    "reentryAlertCount": 0,
+    "reentryTitles": [
+      "Atlas"
+    ],
+    "reentryStatuses": [
+      "pending"
+    ]
+  },
+  "R-002.preserve4": {
+    "historyHeading": "My requests",
+    "title": "Atlas",
+    "visibleStatus": "approved",
+    "cancelCount": 0
+  },
+  "R-004.preserve2": {
+    "queueHeading": "Pending requests",
+    "initialEmptyMessage": "Queue empty",
+    "headingBeforeRows": true,
+    "pendingTitle": "Atlas",
+    "pendingMember": "Ada",
+    "approveLabel": "Approve",
+    "approvalStatus": 200,
+    "approvalBody": {
+      "id": 1,
+      "status": "approved"
+    },
+    "finalEmptyMessage": "Queue empty"
+  },
+  "R-004.preserve3": {
+    "requestId": 1,
+    "approvalStatus": 200,
+    "conflictStatus": 409,
+    "conflictBody": {
+      "detail": "Request no longer pending"
+    },
+    "alertText": "Request no longer pending",
+    "queueAfter": [],
+    "historyStatus": "approved",
+    "availability": 0
+  },
+  "R-005.preserve4": {
+    "historyHeading": "My requests",
+    "title": "Atlas",
+    "visibleStatus": "approved",
+    "cancelCount": 0
+  },
+  "R-005.preserve3": {
+    "queueHeading": "Pending requests",
+    "initialEmptyMessage": "Queue empty",
+    "headingBeforeRows": true,
+    "pendingTitle": "Atlas",
+    "pendingMember": "Ada",
+    "approveLabel": "Approve",
+    "approvalStatus": 200,
+    "approvalBody": {
+      "id": 1,
+      "status": "approved"
+    },
+    "finalEmptyMessage": "Queue empty"
+  },
+  "R-005.preserve1": {
+    "signedOutControls": [
+      "name",
+      "password",
+      "Sign in"
+    ],
+    "adaName": "Ada",
+    "adaNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "adaHeading": "Catalogue",
+    "livName": "Liv",
+    "livNavigation": [
+      "Pending requests",
+      "Sign out"
+    ],
+    "livHeading": "Pending requests"
+  },
+  "R-005.preserve5": {
+    "catalogueHeading": "Catalogue",
+    "title": "Atlas",
+    "availabilityText": "Reserved",
+    "requestCount": 0,
+    "reservationStatus": 409,
+    "reservationBody": {
+      "detail": "Book already reserved"
+    },
+    "approvedIdBefore": 1,
+    "approvedIdAfter": 1,
+    "approvedStatusAfter": "approved",
+    "benHistoryAfter": []
+  },
+  "R-005.preserve6": {
+    "logoutStatus": 200,
+    "logoutBody": {
+      "ok": true
+    },
+    "signInVisible": true,
+    "memberNavigationCount": 0,
+    "reloadSignInVisible": true,
+    "reloadSessionStatus": 401
+  }
+}

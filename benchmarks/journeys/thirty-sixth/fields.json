@@ -1,0 +1,100 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "historyStatus",
+    "historyRows",
+    "emptyText",
+    "articleCount"
+  ],
+  "R-001.preserve2": [
+    "atlasRequestId",
+    "birchRequestId",
+    "historyStatus",
+    "historyRows",
+    "displayedTitles",
+    "displayedStatuses"
+  ],
+  "R-001.preserve3": [
+    "initialHeading",
+    "firstHistoryHeading",
+    "catalogueHeading",
+    "catalogueTitles",
+    "returnHistoryHeading",
+    "navigationLabels",
+    "memberName",
+    "historyContent"
+  ],
+  "R-001.preserve4": [
+    "failureStatus",
+    "failureDetail",
+    "alertText",
+    "failureEmptyText",
+    "recoveryStatus",
+    "recoveryRows",
+    "recoveryAlertCount"
+  ],
+  "R-002.preserve1": [
+    "heading",
+    "historyStatus",
+    "historyRows",
+    "emptyText",
+    "articleCount"
+  ],
+  "R-002.preserve2": [
+    "atlasRequestId",
+    "birchRequestId",
+    "historyStatus",
+    "historyRows",
+    "displayedTitles",
+    "displayedStatuses"
+  ],
+  "R-002.preserve3": [
+    "initialHeading",
+    "firstHistoryHeading",
+    "catalogueHeading",
+    "catalogueTitles",
+    "returnHistoryHeading",
+    "navigationLabels",
+    "memberName",
+    "historyContent"
+  ],
+  "R-002.preserve4": [
+    "failureStatus",
+    "failureDetail",
+    "alertText",
+    "failureEmptyText",
+    "recoveryStatus",
+    "recoveryRows",
+    "recoveryAlertCount"
+  ],
+  "R-005.preserve1": [
+    "signedOutHeading",
+    "signInLabels",
+    "adaHeading",
+    "benHeading",
+    "livHeading",
+    "adaNavigation",
+    "benNavigation",
+    "livNavigation"
+  ],
+  "R-005.preserve4": [
+    "approvedRequestId",
+    "approvedStatus",
+    "cancelCount",
+    "benAvailability",
+    "benRequestCount",
+    "duplicateStatus",
+    "duplicateBody",
+    "historyBefore",
+    "historyAfter"
+  ],
+  "R-005.preserve5": [
+    "logoutStatus",
+    "logoutBody",
+    "signedOutHeading",
+    "reloadHeading",
+    "signInCount",
+    "signedInNavigationCount",
+    "meStatus"
+  ]
+}

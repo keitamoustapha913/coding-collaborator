@@ -1,0 +1,11 @@
+resolve R-002: Regenerate only the supplemental check with the same required assertions and runner setup. Name the JavaScript click helper beginCancellation to distinguish it from Python server start. Put each step on its own line. After abort wait for the row alert and check its actual innerText is nonempty. No undefined placeholders or swallowed errors. Keep every scenario and timing requirement, rerun with fresh data and preserve all app and test files.
+yes
+/exit
+/resume
+1
+
+resolve R-002: Regenerate only the supplemental check with the same required assertions and runner setup. Name the JavaScript click helper beginCancellation to distinguish it from Python server start. Put each step on its own line. After abort wait for the row alert and check its actual innerText is nonempty. No undefined placeholders or swallowed errors. Keep every scenario and timing requirement, rerun with fresh data and preserve all app and test files.
+yes
+resolve FINAL: Regenerate the FINAL supplemental verification with the full structured bindings and the same checks and case IDs. The last review requires linked13 to case:interrupt, linked14 and linked15 to case:ordered, linked16 to case:sole, linked17 to case:subset, linked18 to case:ordered. Confirm these assignments reflect the real observations. Preserve rendered history order assertions, runner setup, timing, evidence and all approved checks. Execute everything fresh. No application edits.
+yes
+/exit

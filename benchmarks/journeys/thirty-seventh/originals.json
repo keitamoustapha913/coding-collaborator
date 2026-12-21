@@ -1,0 +1,258 @@
+{
+  "R-001.preserve1": {
+    "accountName": "Ada",
+    "catalogueHeading": "Catalogue",
+    "historyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "articleCount": 0
+  },
+  "R-001.preserve2": {
+    "historyHeading": "My requests",
+    "requestIds": [
+      2,
+      1
+    ],
+    "requestTitles": [
+      "Atlas",
+      "Coral"
+    ],
+    "requestStatuses": [
+      "pending",
+      "approved"
+    ],
+    "visibleTitles": [
+      "Atlas",
+      "Coral"
+    ],
+    "visibleStatuses": [
+      "pending",
+      "approved"
+    ]
+  },
+  "R-002.preserve1": {
+    "accountName": "Ada",
+    "catalogueHeading": "Catalogue",
+    "historyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "articleCount": 0
+  },
+  "R-002.preserve2": {
+    "historyHeading": "My requests",
+    "requestIds": [
+      2,
+      1
+    ],
+    "requestTitles": [
+      "Atlas",
+      "Coral"
+    ],
+    "requestStatuses": [
+      "pending",
+      "approved"
+    ],
+    "visibleTitles": [
+      "Atlas",
+      "Coral"
+    ],
+    "visibleStatuses": [
+      "pending",
+      "approved"
+    ]
+  },
+  "R-002.preserve3": {
+    "initialIds": [
+      2,
+      1
+    ],
+    "initialTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "initialStatuses": [
+      "pending",
+      "pending"
+    ],
+    "reloadedIds": [
+      2,
+      1
+    ],
+    "reloadedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "reloadedStatuses": [
+      "pending",
+      "pending"
+    ],
+    "visibleTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "visibleStatuses": [
+      "pending",
+      "pending"
+    ]
+  },
+  "R-003.preserve1": {
+    "catalogueHeading": "Catalogue",
+    "title": "Atlas",
+    "author": "M. Turner",
+    "initialAction": "Request",
+    "reservedText": "Reserved",
+    "historyHeading": "My requests",
+    "historyStatus": "pending",
+    "returnedHeading": "Catalogue",
+    "returnedAvailability": "Reserved"
+  },
+  "R-003.preserve2": {
+    "queueHeading": "Pending requests",
+    "emptyText": "Queue empty",
+    "pendingIds": [
+      1,
+      2
+    ],
+    "pendingTitles": [
+      "Atlas",
+      "Birch"
+    ],
+    "pendingMembers": [
+      "Ada",
+      "Ada"
+    ],
+    "approvalLabels": [
+      "Approve",
+      "Approve"
+    ],
+    "remainingIds": [
+      2
+    ],
+    "remainingTitles": [
+      "Birch"
+    ],
+    "remainingMembers": [
+      "Ada"
+    ]
+  },
+  "R-003.preserve3": {
+    "catalogueInitialHeading": "Catalogue",
+    "catalogueInitialRows": 0,
+    "queueInitialHeading": "Pending requests",
+    "queueInitialEmptyText": "Queue empty",
+    "catalogueErrorAlert": "Failed to fetch",
+    "catalogueErrorRows": 0,
+    "queueErrorAlert": "Failed to fetch",
+    "queueErrorEmptyText": "Queue empty"
+  },
+  "R-005.preserve4": {
+    "historyHeading": "My requests",
+    "errorAlert": "Failed to fetch",
+    "emptyText": "No requests yet",
+    "failedRowCount": 0,
+    "recoveredTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "recoveredStatuses": [
+      "pending",
+      "pending"
+    ],
+    "recoveredAlertCount": 0
+  },
+  "R-005.preserve1": {
+    "accountName": "Ada",
+    "catalogueHeading": "Catalogue",
+    "historyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "articleCount": 0
+  },
+  "R-005.preserve2": {
+    "historyHeading": "My requests",
+    "requestIds": [
+      2,
+      1
+    ],
+    "requestTitles": [
+      "Atlas",
+      "Coral"
+    ],
+    "requestStatuses": [
+      "pending",
+      "approved"
+    ],
+    "visibleTitles": [
+      "Atlas",
+      "Coral"
+    ],
+    "visibleStatuses": [
+      "pending",
+      "approved"
+    ]
+  },
+  "R-005.preserve3": {
+    "initialIds": [
+      2,
+      1
+    ],
+    "initialTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "initialStatuses": [
+      "pending",
+      "pending"
+    ],
+    "reloadedIds": [
+      2,
+      1
+    ],
+    "reloadedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "reloadedStatuses": [
+      "pending",
+      "pending"
+    ],
+    "visibleTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "visibleStatuses": [
+      "pending",
+      "pending"
+    ]
+  },
+  "R-006.preserve4": {
+    "approvedRequestId": 1,
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "cancelCount": 0,
+    "benAvailability": "Reserved",
+    "benRequestCount": 0
+  },
+  "R-006.preserve3": {
+    "loginHeading": "Member and librarian sign in",
+    "nameLabel": "Name",
+    "passwordLabel": "Password",
+    "submitLabel": "Sign in",
+    "memberName": "Ada",
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "memberExit": "Sign out",
+    "librarianName": "Liv",
+    "librarianHeading": "Pending requests",
+    "librarianExit": "Sign out"
+  },
+  "R-006.preserve5": {
+    "failureStatus": 401,
+    "failureAlert": "Sign-in failed",
+    "recoveredAccount": "Ada",
+    "logoutStatus": 200,
+    "signedOutHeading": "Member and librarian sign in",
+    "reloadedSubmitLabel": "Sign in",
+    "sessionStatus": 401
+  }
+}

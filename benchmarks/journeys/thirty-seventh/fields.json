@@ -1,0 +1,137 @@
+{
+  "R-001.preserve1": [
+    "accountName",
+    "catalogueHeading",
+    "historyHeading",
+    "emptyText",
+    "articleCount"
+  ],
+  "R-001.preserve2": [
+    "historyHeading",
+    "requestIds",
+    "requestTitles",
+    "requestStatuses",
+    "visibleTitles",
+    "visibleStatuses"
+  ],
+  "R-002.preserve1": [
+    "accountName",
+    "catalogueHeading",
+    "historyHeading",
+    "emptyText",
+    "articleCount"
+  ],
+  "R-002.preserve2": [
+    "historyHeading",
+    "requestIds",
+    "requestTitles",
+    "requestStatuses",
+    "visibleTitles",
+    "visibleStatuses"
+  ],
+  "R-002.preserve3": [
+    "initialIds",
+    "initialTitles",
+    "initialStatuses",
+    "reloadedIds",
+    "reloadedTitles",
+    "reloadedStatuses",
+    "visibleTitles",
+    "visibleStatuses"
+  ],
+  "R-003.preserve1": [
+    "catalogueHeading",
+    "title",
+    "author",
+    "initialAction",
+    "reservedText",
+    "historyHeading",
+    "historyStatus",
+    "returnedHeading",
+    "returnedAvailability"
+  ],
+  "R-003.preserve2": [
+    "queueHeading",
+    "emptyText",
+    "pendingIds",
+    "pendingTitles",
+    "pendingMembers",
+    "approvalLabels",
+    "remainingIds",
+    "remainingTitles",
+    "remainingMembers"
+  ],
+  "R-003.preserve3": [
+    "catalogueInitialHeading",
+    "catalogueInitialRows",
+    "queueInitialHeading",
+    "queueInitialEmptyText",
+    "catalogueErrorAlert",
+    "catalogueErrorRows",
+    "queueErrorAlert",
+    "queueErrorEmptyText"
+  ],
+  "R-005.preserve1": [
+    "accountName",
+    "catalogueHeading",
+    "historyHeading",
+    "emptyText",
+    "articleCount"
+  ],
+  "R-005.preserve2": [
+    "historyHeading",
+    "requestIds",
+    "requestTitles",
+    "requestStatuses",
+    "visibleTitles",
+    "visibleStatuses"
+  ],
+  "R-005.preserve3": [
+    "initialIds",
+    "initialTitles",
+    "initialStatuses",
+    "reloadedIds",
+    "reloadedTitles",
+    "reloadedStatuses",
+    "visibleTitles",
+    "visibleStatuses"
+  ],
+  "R-005.preserve4": [
+    "historyHeading",
+    "errorAlert",
+    "emptyText",
+    "failedRowCount",
+    "recoveredTitles",
+    "recoveredStatuses",
+    "recoveredAlertCount"
+  ],
+  "R-006.preserve3": [
+    "loginHeading",
+    "nameLabel",
+    "passwordLabel",
+    "submitLabel",
+    "memberName",
+    "memberNavigation",
+    "memberExit",
+    "librarianName",
+    "librarianHeading",
+    "librarianExit"
+  ],
+  "R-006.preserve4": [
+    "approvedRequestId",
+    "approvedTitle",
+    "approvedStatus",
+    "cancelCount",
+    "benAvailability",
+    "benRequestCount"
+  ],
+  "R-006.preserve5": [
+    "failureStatus",
+    "failureAlert",
+    "recoveredAccount",
+    "logoutStatus",
+    "signedOutHeading",
+    "reloadedSubmitLabel",
+    "sessionStatus"
+  ]
+}

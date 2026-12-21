@@ -407,8 +407,10 @@ export function invalidate(
   p: Project,
   ids: string[],
   event: (msg: string) => void,
-  editedBy?: string,
+  cause?: string | { evidenceOnly: true },
 ) {
+  // On unchanged files, evidence-only recovery skips ordering gates. Gates
+  // consume edits, while depends edges consume reviewed evidence.
   // A concrete edit already lists every watcher in ids. A gate depends
   // on the producer's files, not a later recheck of that producer. For
   // unknown changes and explicit invalidations keep the full closure.
@@ -419,7 +421,7 @@ export function invalidate(
       if (
         t.depends.some((id) => affected.has(id)) ||
         t.verifyAfter?.some(
-          (id) => affected.has(id) && (!editedBy || id === editedBy),
+          (id) => affected.has(id) && (cause === undefined || id === cause),
         )
       )
         affected.add(t.id);

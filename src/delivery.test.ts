@@ -11825,6 +11825,45 @@ test("FINAL only carries explicit findings on matching fresh proofs and keeps pr
   assert.deepEqual(narrow()?.priorSourceReview.omittedCases, ["Keep"]);
   assert.deepEqual(narrow()?.sources, files);
   assert.match(narrow()!.supplement!.script, /second/);
+  const { correctionKey } = await import("./delivery/review-scope.ts");
+  x.supplement = packCases(
+    {
+      runtime: "node",
+      script: "",
+      bindings: { change: "case:Stale", preserve1: "case:Keep" },
+    },
+    [
+      { id: "Update", body: "second()" },
+      { id: "Keep", body: "console.log('kept')" + " ".repeat(260) },
+      { id: "Stale", body: "verifyConflict()" },
+    ],
+  );
+  x.observation.caseProofs!.Stale = "fresh-conflict";
+  const appended = () =>
+    focusedSources(
+      prev,
+      correctionKey(
+        p,
+        x,
+        "current",
+        { notes: ["authentication"] },
+        root,
+        prev,
+        key(),
+      ),
+      x,
+      files,
+    );
+  assert.deepEqual(appended()?.priorSourceReview.confirmed, {
+    preserve1: "kept",
+  });
+  assert.match(appended()!.supplement!.script, /verifyConflict/);
+  x.supplement.bindings!.preserve1 = "case:Stale";
+  assert.equal(appended(), undefined);
+  x.supplement.bindings!.preserve1 = "case:Keep";
+  delete x.observation.caseProofs!.Stale;
+  assert.equal(appended(), undefined);
+  x.supplement = script("second()");
   x.observation.caseProofs!.Keep = "changed";
   assert.equal(narrow(), undefined);
   x.observation.caseProofs!.Keep = "fresh";
@@ -12823,7 +12862,7 @@ test("Run 34 final reviewer distinguishes a named case correction from a request
   assert.deepEqual([reviews, finals], [2, 2]);
 });
 
-test("Run 35 exact pre-execution proof permits a masking literal across FINAL retries", async (t) => {
+async function replayFixture(t: TestContext) {
   const { s, root, prepare, assignments, opts, ask } = setup(t, 1);
   writeFileSync(join(root, "runner.js"), "console.log('normal')");
   Object.assign(assignments[0], {
@@ -12854,6 +12893,79 @@ test("Run 35 exact pre-execution proof permits a masking literal across FINAL re
   });
   const { linkFinalCases } = await import("./delivery/acceptance.ts");
   linkFinalCases(p.tasks);
+  return { s, root, p, x, f, opts, ask };
+}
+
+test("Run 37 repairs a replay source in full without relying on rejected evidence or reopening it", async (t) => {
+  const { s, p, x, f, opts, ask } = await replayFixture(t);
+  let reviews = 0,
+    runs = 0;
+  await run(s, p, {
+    ...opts,
+    verify: async (_, c) => {
+      if (c.runtime === "command")
+        return { ok: true, exit: 0, output: "normal" };
+      return {
+        ok: true,
+        exit: 0,
+        output: c.script.includes("source")
+          ? ++runs === 1
+            ? "before"
+            : "before and after"
+          : "extra",
+      };
+    },
+    ask: async (role, c: any, signal) => {
+      if (role === "verifier") {
+        if (c.task.id === x.id && reviews) {
+          assert.equal(c.task.standaloneReplay, true);
+          assert.match(c.repairTemplate.script, /source before/);
+          return {
+            edits: [
+              { before: "source before", after: "source before and after" },
+            ],
+          };
+        }
+        return {
+          runtime: "node",
+          script:
+            c.task.id === x.id
+              ? "console.log('source before')"
+              : "console.log('extra')",
+          permissions: [],
+        };
+      }
+      if (role === "reviewer" && c.task.id === x.id) {
+        if (!reviews++)
+          return {
+            approved: false,
+            reason: "missing result",
+            failure: "evidence",
+            correction: "also check after",
+            missingChecks: [{ key: "change", observe: "check after" }],
+          };
+        assert.equal(c.task.partialEvidence, undefined);
+        assert.match(c.observation.output, /before and after/);
+      }
+      const a = await ask(role, c, signal);
+      if (role === "reviewer" && c.task.id === f.id)
+        a.coverage.push(...f.acceptance!.linkedCases!.map(() => "real"));
+      return a;
+    },
+  });
+  assert.equal(p.status, "complete", JSON.stringify(p.events.slice(-6)));
+  assert.equal(reviews, 2);
+  assert.equal(runs, 3);
+  assert.ok(x.componentStamp);
+  assert.equal(
+    p.evidence.findLast((e) => e.id === x.id)?.supporting,
+    undefined,
+  );
+  assert.ok(p.evidence.at(-1)?.components?.[0].executed);
+});
+
+test("Run 35 exact pre-execution proof permits a masking literal across FINAL retries", async (t) => {
+  const { s, root, p, x, f, opts, ask } = await replayFixture(t);
   let replays = 0,
     offers = 0;
   const roles: string[] = [];
@@ -13307,4 +13419,52 @@ test("Run 36 manager sees only currently applicable verification operations", as
   );
   x.waitingForTools = true;
   assert.equal(availableRepair(x, evidence, base), undefined);
+});
+
+test("Run 37 evidence recovery respects dependency chains but leaves ordering gates alone", async (t) => {
+  const { invalidate } = await import("./delivery/graph.ts");
+  const p = await setup(t, 4).prepare();
+  const [a, b, c, d, final] = p.tasks;
+  b.depends = [a.id];
+  c.depends = [b.id];
+  d.depends = [];
+  d.verifyAfter = [a.id];
+  for (const x of p.tasks) {
+    x.stage = "done";
+    x.verdict = "approved";
+  }
+  invalidate(p, [a.id], noop, { evidenceOnly: true });
+  assert.deepEqual(
+    [a, b, c, final].map((x) => x.stage),
+    Array(4).fill("verify"),
+  );
+  assert.equal(d.stage, "done");
+  assert.equal(d.verdict, "approved");
+  invalidate(p, [a.id], noop);
+  assert.equal(d.stage, "verify");
+});
+
+test("Run 37 planning flags stale state and overlapping actions in the affected tasks only", async (t) => {
+  const { prepare, ask } = setup(
+    t,
+    1,
+    "While an upload is pending, submit another change from a stale view.",
+  );
+  let checked = false;
+  await prepare(async (role, c: any, signal) => {
+    if (role === "planReview") {
+      assert.deepEqual(c.interactionRisks, {
+        overlap: ["R-001"],
+        stale: ["R-001"],
+      });
+      checked = true;
+    }
+    return ask(role, c, signal);
+  });
+  assert.ok(checked);
+  const { interactionRisks } = await import("./delivery/verification-plan.ts");
+  assert.equal(
+    interactionRisks((await setup(t, 1).prepare()).tasks),
+    undefined,
+  );
 });

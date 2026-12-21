@@ -12,6 +12,30 @@ export type Integration = {
   quick: JourneyStep[];
 };
 
+// These are questions for the plan reviewer, never new product requirements.
+// Only send task IDs. The full approved wording is already in the proposal.
+export function interactionRisks(tasks: Task[]) {
+  const overlap: string[] = [],
+    stale: string[] = [];
+  for (const t of tasks) {
+    if (t.origin !== "planned") continue;
+    const text = [t.title, t.action, t.expected, t.instructions].join(" ");
+    if (
+      /\b(?:concurrent\w*|simultaneous\w*|independent\w*|overlap\w*|in[ -]flight|while|delay(?:ed|s)?|double[ -]click|out[ -]of[ -]order|parallel)\b/i.test(
+        text,
+      )
+    )
+      overlap.push(t.id);
+    if (
+      /\b(?:stale|conflicts?|409|pending|version(?:ed)?|race|optimistic|already|changed? by|another (?:user|actor|session)|no longer)\b/i.test(
+        text,
+      )
+    )
+      stale.push(t.id);
+  }
+  return overlap.length || stale.length ? { overlap, stale } : undefined;
+}
+
 export function linkedEdits(tasks: Task[]) {
   return tasks
     .filter((t) => t.writes.length && t.depends.length)

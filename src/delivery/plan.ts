@@ -19,6 +19,7 @@ import { planningCheckpoint } from "./checkpoint.ts";
 import { correctionReport } from "./corrections.ts";
 import {
   linkedEdits,
+  interactionRisks,
   attachContracts,
   describeContract,
   verificationPlan,
@@ -1006,6 +1007,7 @@ export async function plan(
           ...sources.map((x) => x.path),
         ]),
         integrationIds: linkedEdits(tasks),
+        interactionRisks: interactionRisks(tasks),
         existingWrites,
         affected: existingWrites.length
           ? repo.impact(existingWrites)

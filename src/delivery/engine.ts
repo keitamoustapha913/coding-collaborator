@@ -15,6 +15,7 @@ import {
   localFirst,
   evidenceOnly,
   sourceKey,
+  correctionKey,
   focusedSources,
   primaryCoverage,
   isolatedCoverage,
@@ -42,6 +43,8 @@ import {
   finalComponents,
   sealComponent,
   replayPrefix,
+  replaySource,
+  replayCheck,
   sameReplay,
   directVerificationFix,
   repairStamp,
@@ -631,6 +634,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         ? lastReview.direction
         : undefined;
     const supporting: Support = [];
+    const standaloneReplay = replaySource(p, t);
     const input = () => {
       const includeResults =
         stage === "review" ||
@@ -664,13 +668,19 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
       return {
         linkedEvidence: includeResults ? linked : undefined,
         verificationIssue: t.verificationIssue,
-        partialEvidence: partialEvidence(
-          root,
-          p,
-          t,
-          start,
-          stage === "review" ? supporting : undefined,
-        ),
+        ...(standaloneReplay ? { standaloneReplay: true } : {}),
+        // Rejected output guides repairs but must never become part of the
+        // proof of a script FINAL has to execute independently.
+        partialEvidence:
+          standaloneReplay && stage === "review"
+            ? undefined
+            : partialEvidence(
+                root,
+                p,
+                t,
+                start,
+                stage === "review" ? supporting : undefined,
+              ),
         recordedActivity: recordedActivity(p, t),
         preEdit:
           ["analyze", "verify", "review", "manager"].includes(stage) ||
@@ -782,8 +792,12 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
     }
     // Controller-owned gaps cannot be repaired by editing a supplement.
     // Retry once per affected source in this run, never grant new access.
-    function recoverReplay(id: string, why: string, source = false) {
-      const key = JSON.stringify([t.id, id, source]);
+    function recoverReplay(
+      id: string,
+      why: string,
+      source: boolean | "environment" = false,
+    ) {
+      const key = JSON.stringify([t.id, id, !!source]);
       const reason = "Controller replay · " + id + " · " + why;
       if (replayRecovery.has(key)) {
         block(
@@ -798,7 +812,16 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
       if (source) {
         const owner = p.tasks.find((x) => x.id === id)!;
         delete owner.approvedSupplement;
-        invalidate(p, [id], say);
+        const unchanged =
+          source !== "environment" &&
+          owner.snapshot &&
+          signature(root, scope(p, owner)) === owner.snapshot;
+        invalidate(
+          p,
+          [id],
+          say,
+          unchanged ? { evidenceOnly: true } : undefined,
+        );
       }
       delete t.observation;
       t.stage = "verify";
@@ -1710,7 +1733,11 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               });
               if (!fresh()) return;
               if (JSON.stringify(ready) !== JSON.stringify(x.readiness)) {
-                recoverReplay(x.id, "verification environment changed", true);
+                recoverReplay(
+                  x.id,
+                  "verification environment changed",
+                  "environment",
+                );
                 return;
               }
               components.push(component);
@@ -1919,6 +1946,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               const answer = await call("verifier", {
                 task: {
                   id: t.id,
+                  ...(standaloneReplay ? { standaloneReplay: true } : {}),
                   title: t.title,
                   action: t.action,
                   expected: t.expected,
@@ -3188,7 +3216,12 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             .map((x) => ({ id: x.id, priorComputedStyles: x.originalLayout })),
         };
         const prior = p.evidence.filter((e) => e.id === t.id).at(-2);
-        const narrow = focusedSources(prior, binding, t, reviewInput.sources);
+        const narrow = focusedSources(
+          prior,
+          correctionKey(p, t, start, reviewTask, root, prior, binding),
+          t,
+          reviewInput.sources,
+        );
         if (narrow)
           label(
             "Checking corrected evidence against unchanged reviewed sources",
@@ -3557,6 +3590,31 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             return;
           }
           evidence.supporting = supporting;
+        }
+        if (
+          standaloneReplay &&
+          ["python", "node"].includes(
+            (t.suite ? t.supplement : t.check)?.runtime ?? "",
+          )
+        ) {
+          const candidate: Task = {
+            ...t,
+            stage: "done",
+            verdict: evidence.review,
+            failures: 0,
+            escalations: 0,
+            finding: undefined,
+          };
+          rememberSupplement(p, candidate);
+          sealComponent(p, candidate);
+          if (!replayCheck(root, p, candidate)) {
+            const issue =
+              "FINAL needs a self-contained replay. Rerun every required case in one approved script (at most 24000 characters), preserving setup and all working assertions. Use fresh observations only.";
+            evidence.diagnosis = issue;
+            classifyFailure(t, "verification", issue);
+            label(issue);
+            return;
+          }
         }
         delete t.retryKey;
         delete t.previousDirections;

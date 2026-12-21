@@ -280,6 +280,60 @@ export function isolatedCoverage(
   if (Object.keys(confirmed).length) return confirmed;
 }
 
+// A reviewer may request an additional isolated scenario. Reconstruct the
+// previous layout's key from CURRENT inputs only for an append-only repair.
+// All original positions and unaffected bindings must be unchanged. The
+// caller still compares each carried proof and reviews every new case.
+export function correctionKey(
+  p: Project,
+  t: Task,
+  snapshot: string,
+  task: ReviewTask,
+  root: string,
+  previous: Entry | undefined,
+  current: string | undefined,
+) {
+  const old = previous?.supplement;
+  const next = t.supplement;
+  if (
+    !current ||
+    t.origin !== "integration" ||
+    t.id !== "FINAL" ||
+    !previous?.sourceReviewKey ||
+    !previous.missingChecks?.length ||
+    !old?.caseIds?.length ||
+    !old.bindings ||
+    !next?.caseIds ||
+    !next.bindings ||
+    next.caseIds.length <= old.caseIds.length ||
+    old.caseIds.some((id, i) => next.caseIds![i] !== id) ||
+    new Set(next.caseIds).size !== next.caseIds.length ||
+    Object.keys(old.bindings).length !== Object.keys(next.bindings).length
+  )
+    return current;
+  const added = new Set(
+    next.caseIds.slice(old.caseIds.length).map((id) => "case:" + id),
+  );
+  for (const [key, location] of Object.entries(old.bindings)) {
+    const target = next.bindings[key];
+    if (
+      location !== target &&
+      (!added.has(target) || !previous.missingChecks.some((m) => m.key === key))
+    )
+      return current;
+  }
+  return sourceKey(
+    p,
+    {
+      ...t,
+      supplement: { ...next, caseIds: old.caseIds, bindings: old.bindings },
+    },
+    snapshot,
+    task,
+    root,
+  );
+}
+
 export function focusedSources(
   previous: Entry | undefined,
   key: string | undefined,

@@ -315,3 +315,15 @@ I replayed the saved calculator’s eleven requirement results and FINAL through
 | All twelve task and observation packets including JSON wrappers | 70,448 | 50,819 | 27.9% |
 
 Both browser observations retained 98 checkpoints and 529 button presses each. Reconstructing their layout records produced exact matches. The replay used existing documents, so it measured no savings from generating a new blueprint with explicit specification references. These figures measure serialized bytes. Token usage, elapsed time and cost require a fresh live run.
+
+## Replay and review after Chapter House Run 37
+
+When one person starts an action and someone else changes the record, the first person can still be looking at an old screen. Planning now flags wording that suggests this risk or overlapping actions. The reviewer checks the approved requirements for the expected immediate result and the state after refresh. These hints can miss unusual phrasing. They never authorize a new product rule.
+
+For checks that FINAL will run again, Luna receives a reminder to keep every working assertion in the repaired script. The reviewer must see the required results from the current attempt. The controller checks that the approved script and evidence can be replayed before releasing dependent work. FINAL still checks the combined size, environment and order and runs the script afresh.
+
+If only evidence needs repair and the source files match, Deliberator reopens the source and tasks that depend on its findings. Tasks that only had to wait for the edit keep their approvals. Changes to files or the verification environment retain the broader recovery path.
+
+Astra can carry explicit findings when a correction appends an isolated FINAL scenario. Every retained case needs matching fresh proof, including setup, code and output. The new scenario, changed results and product sources remain visible. Missing proof or disputed findings trigger full review.
+
+An offline check of [Run 37](benchmarks/journeys/thirty-seventh/README.md) rejected the earlier combined evidence and accepted the later self-contained script. Simulating the same evidence-only recovery on its graph kept two more requirement approvals. These checks do not measure live token, cost or time savings.

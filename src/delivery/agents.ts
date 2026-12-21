@@ -1744,6 +1744,13 @@ export const codexAgent: Agent = async (role, context, signal) => {
         (role === "planner"
           ? "Use depends for prerequisites that must pass before editing. In verifyAfter list writer IDs whose edits must exist before testing this task, even when both edits can start independently. Use [] otherwise. Keep all required sequencing inside the approved command order or a complete separate ordered supplement. Register before commands for every suite preserving existing behavior, including verification-only tasks. Use only commands that can pass on the unmodified app. Plan tools and permissions for any disposable supplemental checks the existing runner cannot prove. "
           : "") +
+        (role === "planReview" && data.interactionRisks
+          ? "Review interactionRisks against approved behaviour before implementation. For applicable overlap cases hold one action, complete another, then settle the first including failure. For stale cases open the original state, change it through a competing action, then submit from the old view. Check the immediate visible result, affected records, and persisted state after refresh. Map each applicable gap once to an edge example or FINAL checkpoint with actors and timing. Reuse existing coverage. Never invent product rules or hardware requirements. Flag unclear expectations for clarification. "
+          : "") +
+        (["verifier", "reviewer"].includes(role) &&
+        (data.jobs ?? [data]).some((j: any) => j.task?.standaloneReplay)
+          ? "For standaloneReplay tasks FINAL will execute this script afresh. Preserve working cases in a single self-contained script under 24000 characters. Earlier attempts guide repairs only. Require every assigned observation in the current run. "
+          : "") +
         (role === "planReview" && data.missingLibraries?.length
           ? "For missingLibraries, if an optional verification helper can be replaced by an equivalent installed facility, reject with an exact scoped correction naming the library and all affected tasks/sections. Preserve every example, declared production dependency, permission boundary and decision. Keep unavoidable missing setup explicit. "
           : "") +

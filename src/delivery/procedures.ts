@@ -846,16 +846,22 @@ export function bindPlanningHashes(
 
 // Seal an independent script only after a successful review. This is
 // separate from replaying a complete browser journey or reusing its output.
-export function sealComponent(p: Project, x: Task) {
-  delete x.componentStamp;
-  if (p.evidence.findLast((e) => e.id === x.id)?.supporting?.length) return;
-  if (
-    x.origin !== "planned" ||
-    !p.tasks.some(
+export function replaySource(p: Project, x: Task) {
+  return (
+    x.origin === "planned" &&
+    p.tasks.some(
       (t) =>
         t.origin === "integration" &&
         t.acceptance?.procedure?.replayScripts?.includes(x.id),
     )
+  );
+}
+
+export function sealComponent(p: Project, x: Task) {
+  delete x.componentStamp;
+  if (
+    !replaySource(p, x) ||
+    p.evidence.findLast((e) => e.id === x.id)?.supporting?.length
   )
     return;
   const c = x.suite ? x.supplement : x.check;
@@ -932,6 +938,48 @@ export function sameReplay(
   );
 }
 
+// Use the same evidence gate before publishing an approval and at FINAL.
+// The final environment, ordered prefix and aggregate budget are checked again there.
+export function replayCheck(root: string, p: Project, x: Task) {
+  if (
+    !x.componentStamp ||
+    x.stage !== "done" ||
+    !x.verdict ||
+    x.finding ||
+    x.extraChecks?.length ||
+    !x.snapshot ||
+    x.snapshot !== signature(root, watched(x))
+  )
+    return;
+  const e = p.evidence.findLast((e) => e.id === x.id);
+  const c = x.suite ? reusableSupplement(p, x) : x.check;
+  if (
+    !c ||
+    !e ||
+    e.diagnosis ||
+    e.supporting?.length ||
+    e.snapshot !== x.snapshot ||
+    e.revision !== x.revision ||
+    e.review !== x.verdict ||
+    !e.observation.ok ||
+    e.observation.exit !== 0 ||
+    !e.observation.output.trim() ||
+    !currentReuse(root, { ...x, observation: e.observation }) ||
+    JSON.stringify(x.suite ? e.supplement : e.check) !== JSON.stringify(c) ||
+    !["python", "node"].includes(c.runtime) ||
+    c.script.length > 32000 ||
+    // Only a supplement bound to its exact pre-execution bytes can
+    // distinguish a literal masking string from a redacted transcript.
+    (c.script.includes("[redacted]") &&
+      (!x.suite || !e.repairKey || e.repairKey !== repairStamp(p, x, c))) ||
+    !unchangedScript(p, c.script) ||
+    c.permissions?.some((k) => !x.permissions?.includes(k)) ||
+    x.componentStamp !== componentKey(p, x, c)
+  )
+    return;
+  return c;
+}
+
 export function finalComponents(root: string, p: Project, t: Task) {
   const procedure = t.acceptance?.procedure;
   // Eligibility belongs to the reviewed source. FINAL may have failed
@@ -963,13 +1011,6 @@ export function finalComponents(root: string, p: Project, t: Task) {
       x.origin !== "planned" ||
       !t.depends.includes(id) ||
       !procedure.repeatCases?.includes(id) ||
-      !x.componentStamp ||
-      x.stage !== "done" ||
-      !x.verdict ||
-      x.finding ||
-      x.extraChecks?.length ||
-      !x.snapshot ||
-      x.snapshot !== signature(root, watched(x)) ||
       !x.readiness?.access?.authorized ||
       x.readiness.missing.length ||
       x.readiness.access.missing.length ||
@@ -995,33 +1036,8 @@ export function finalComponents(root: string, p: Project, t: Task) {
         x.readiness.pythonPath !== t.readiness.pythonPath)
     )
       break;
-    const e = p.evidence.findLast((e) => e.id === id);
-    const c = x.suite ? reusableSupplement(p, x) : x.check;
-    if (
-      !c ||
-      !e ||
-      e.diagnosis ||
-      e.supporting?.length ||
-      e.snapshot !== x.snapshot ||
-      e.revision !== x.revision ||
-      e.review !== x.verdict ||
-      !e.observation.ok ||
-      e.observation.exit !== 0 ||
-      !e.observation.output.trim() ||
-      !currentReuse(root, { ...x, observation: e.observation }) ||
-      JSON.stringify(x.suite ? e.supplement : e.check) !== JSON.stringify(c) ||
-      !["python", "node"].includes(c.runtime) ||
-      c.script.length > budget ||
-      // Only a supplement bound to its exact pre-execution bytes can
-      // distinguish a literal masking string from a redacted transcript.
-      (c.script.includes("[redacted]") &&
-        (!x.suite || !e.repairKey || e.repairKey !== repairStamp(p, x, c))) ||
-      !unchangedScript(p, c.script) ||
-      c.permissions?.some((k) => !x.permissions?.includes(k)) ||
-      !includesPrimary(t, x) ||
-      x.componentStamp !== componentKey(p, x, c)
-    )
-      break;
+    const c = replayCheck(root, p, x);
+    if (!c || c.script.length > budget || !includesPrimary(t, x)) break;
     budget -= c.script.length;
     result.push({
       id,

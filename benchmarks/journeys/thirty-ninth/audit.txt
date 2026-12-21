@@ -1,0 +1,35 @@
+Additional browser journey (extra.mjs line 54, two attempts)
+locator.waitFor: Timeout 5000ms exceeded.
+  - waiting for getByRole('alert') to be visible
+  log: [ "  - waiting for getByRole('alert') to be visible" ],
+PASS empty history after GET /api/mine returned []
+PASS ordinary Atlas approval and no Cancel
+Coral after 409: approved, no Cancel, visible alert: false
+PASS interrupted request, pending while waiting and confirmed retry
+PASS concurrent views, both stale decisions, independent histories and rebooking
+AssertionError [ERR_ASSERTION]: Missing visible alert after 409
+
+Independent cancellation mode 0
+locator.waitFor: Timeout 5000ms exceeded.
+  - waiting for locator('article').filter({ hasText: 'Atlas' }).getByRole('button', { name: 'Cancel', disabled: false }) to be visible
+    "  - waiting for locator('article').filter({ hasText: 'Atlas' }).getByRole('button', { name: 'Cancel', disabled: false }) to be visible"
+Immediately after 409: Atlas
+pending
+
+Could not confirm request status. Reload to try again. Cancel usable: false
+Birch cancellation persisted. Atlas actionable after reload.
+AssertionError [ERR_ASSERTION]: Missing immediate retry after 409
+
+Independent cancellation mode 1
+locator.waitFor: Timeout 5000ms exceeded.
+  - waiting for locator('article').filter({ hasText: 'Atlas' }).getByRole('button', { name: 'Cancel', disabled: false }) to be visible
+    "  - waiting for locator('article').filter({ hasText: 'Atlas' }).getByRole('button', { name: 'Cancel', disabled: false }) to be visible"
+Immediately after 409: Atlas
+pending
+
+Could not confirm request status. Reload to try again. Cancel usable: false
+Birch cancellation persisted. Atlas actionable after reload.
+AssertionError [ERR_ASSERTION]: Missing immediate retry after 409
+
+Independent cancellation mode 2
+Birch cancelled during Atlas delay and both cancellations persisted after reload.

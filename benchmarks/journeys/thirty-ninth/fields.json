@@ -1,0 +1,109 @@
+{
+  "R-001.preserve1": [
+    "memberName",
+    "navigationLabels",
+    "historyHeading",
+    "emptyMessage",
+    "catalogueHeading"
+  ],
+  "R-001.preserve2": [
+    "pendingId",
+    "pendingTitle",
+    "pendingStatus",
+    "approvedId",
+    "approvedTitle",
+    "approvedStatus",
+    "approvedCancelCount"
+  ],
+  "R-001.preserve3": [
+    "failedHeading",
+    "alertText",
+    "emptyMessage",
+    "reopenedHeading",
+    "reopenedRows",
+    "reopenedAlertCount"
+  ],
+  "R-002.preserve1": [
+    "queueHeading",
+    "pendingId",
+    "pendingMember",
+    "pendingTitle",
+    "approveLabel",
+    "signOutLabel",
+    "approvalStatus",
+    "approvalBody",
+    "refreshedQueue",
+    "emptyMessage"
+  ],
+  "R-007.preserve2": [
+    "formHeading",
+    "fieldLabels",
+    "fieldOrder",
+    "submitLabel",
+    "failureStatus",
+    "failureAlert",
+    "failedSessionStatus",
+    "memberName",
+    "memberDestination"
+  ],
+  "R-007.preserve3": [
+    "librarianName",
+    "queueHeading",
+    "navigationLabels",
+    "initialEmptyText",
+    "pendingId",
+    "pendingTitle",
+    "pendingMember",
+    "approveLabel",
+    "approvalStatus",
+    "approvalBody",
+    "finalEmptyText"
+  ],
+  "R-007.preserve4": [
+    "memberName",
+    "navigationLabels",
+    "historyHeading",
+    "emptyMessage",
+    "catalogueHeading"
+  ],
+  "R-007.preserve5": [
+    "pendingId",
+    "pendingTitle",
+    "pendingStatus",
+    "approvedId",
+    "approvedTitle",
+    "approvedStatus",
+    "approvedCancelCount"
+  ],
+  "R-007.preserve6": [
+    "failedHeading",
+    "alertText",
+    "emptyMessage",
+    "reopenedHeading",
+    "reopenedRows",
+    "reopenedAlertCount"
+  ],
+  "R-007.preserve7": [
+    "catalogueTitle",
+    "availabilityText",
+    "requestCount",
+    "requestStatus",
+    "requestBody",
+    "approvedIdBefore",
+    "approvedIdAfter",
+    "approvedOwner",
+    "approvedStatus"
+  ],
+  "R-007.preserve8": [
+    "memberLogoutStatus",
+    "memberLogoutBody",
+    "memberSignInVisible",
+    "memberMeStatus",
+    "memberReloadHeading",
+    "librarianLogoutStatus",
+    "librarianLogoutBody",
+    "librarianSignInVisible",
+    "librarianMeStatus",
+    "librarianReloadHeading"
+  ]
+}

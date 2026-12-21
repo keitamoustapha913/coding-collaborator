@@ -512,6 +512,14 @@ export async function delivery(
         } else {
           if (t.waitingForTools && t.previous) t.failedAt = t.previous;
           delete t.waitingForTools;
+          if (
+            t.verificationIssue &&
+            t.clarification?.trim() !== resolve[2].trim()
+          ) {
+            delete t.repairStrategy;
+            delete t.verificationAttempts;
+            delete t.verificationRepair;
+          }
           t.clarification = resolve[2];
           t.finding += "\nUser clarification: " + t.clarification;
           t.stage = "manager";

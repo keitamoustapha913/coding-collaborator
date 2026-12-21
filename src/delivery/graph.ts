@@ -26,6 +26,7 @@ export type Assignment = {
 };
 export type Task = Assignment & {
   journeys?: { id: string; command: number; peers: string[] }[];
+  rebuildRevision?: number;
   repairStrategy?: { key: string; failures: number; approach?: string };
   verificationAttempts?: string[];
   verificationRepair?: {
@@ -158,6 +159,7 @@ export type Project = import("./corrections.ts").Corrections & {
     review?: string;
     diagnosis?: string;
     direction?: import("./verification-contract.ts").Direction;
+    bindingRepair?: import("./repair-capability.ts").BindingRepair;
     repairKey?: string;
     runnerRetry?: boolean;
     setupRepair?: "local" | "specialist";

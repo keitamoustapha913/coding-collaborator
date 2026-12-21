@@ -376,16 +376,28 @@ export function guardRepair(
       !/PATH|DIR|PORT|HOST|NODE|PYTHON|PROXY|HOME/.test(key)
     );
   };
+  // JS helpers in embedded browser code can share a name with a runner
+  // method. Keep the entire awaited call and its prefix immutable, without
+  // protecting unrelated assertions following the statement terminator.
+  // Leave complex arguments and all other setup lines under the full guard.
+  const setupPattern =
+    /\b(?:configure|config|local_server|start|build|run_path)\s*\(|\[["'](?:configure|config|local_server|start|build)["']\]\s*\(|\b(?:process\.env|os\.environ|env)(?:\.\w+|\[[^\]]+\])?\s*=(?!=)|\b(?:sys\.path|PYTHONPATH|NODE_PATH|TMPDIR|PATH)\b|\benv\s*=|\b(?:from|import)\s+deliberator_runner\b/;
+  const protectedText = (text: string) => {
+    const call =
+      /(?:^|;)\s*await\s+(?:start|build|config|configure|local_server|run_path)\s*\([^();\n]*\)\s*;/.exec(
+        text,
+      );
+    if (!call || setupPattern.test(text.slice(0, call.index))) return text;
+    const end = call.index + call[0].length;
+    return setupPattern.test(text.slice(end)) ? text : text.slice(0, end);
+  };
   const setupLines = (script: string) =>
     script
       .split("\n")
       .map((x, i) => ({ text: x.trim(), line: i + 1 }))
       .filter(({ text }) => !scenarioFlag(text))
-      .filter(({ text: x }) =>
-        /\b(?:configure|config|local_server|start|build|run_path)\s*\(|\[["'](?:configure|config|local_server|start|build)["']\]\s*\(|\b(?:process\.env|os\.environ|env)(?:\.\w+|\[[^\]]+\])?\s*=(?!=)|\b(?:sys\.path|PYTHONPATH|NODE_PATH|TMPDIR|PATH)\b|\benv\s*=|\b(?:from|import)\s+deliberator_runner\b/.test(
-          x,
-        ),
-      );
+      .filter(({ text }) => setupPattern.test(text))
+      .map((row) => ({ ...row, text: protectedText(row.text) }));
   const a = setupLines(before.script),
     b = setupLines(after.script);
   // A missing entry point can be added without replacing any known

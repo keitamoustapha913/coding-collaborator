@@ -1,0 +1,150 @@
+import type { Check } from "./workspace.ts";
+import type { Task, Project } from "./graph.ts";
+import { validateBindings, guardRepair } from "./verification-contract.ts";
+
+export type BindingRepair = { keys: string[]; only: boolean };
+type Evidence = Project["evidence"][number];
+
+// A reviewer may redirect an existing case reference. It cannot change a
+// primary command, invent a checkpoint or waive an outstanding observation.
+export function bindingRequest(
+  check: Check | undefined,
+  keys: unknown,
+  only: unknown,
+  gaps: unknown,
+): BindingRepair | undefined {
+  if (!Array.isArray(keys) || !keys.length) return;
+  if (
+    !check?.caseIds?.length ||
+    !check.bindings ||
+    new Set(keys).size !== keys.length ||
+    keys.some(
+      (k) =>
+        typeof k !== "string" ||
+        !Object.hasOwn(check.bindings!, k) ||
+        !check.bindings![k]?.startsWith("case:") ||
+        !check.caseIds!.includes(check.bindings![k].slice(5)),
+    )
+  )
+    throw Error("Review must identify distinct existing case bindings.");
+  return { keys, only: only === true && !(Array.isArray(gaps) && gaps.length) };
+}
+
+export function repairCapability(last: Evidence, base: Check) {
+  if (!last.observation.ok || last.observation.exit !== 0 || !last.diagnosis)
+    return;
+  const ticket = last.bindingRepair;
+  if (ticket)
+    return bindingRequest(base, ticket.keys, ticket.only, last.missingChecks);
+  // Older saved reviews named the exact field in the correction target.
+  // Never infer authority to edit the map from arbitrary test output.
+  const match = /^(?:supplement\.)?bindings:\s*([\w, ]+)$/i.exec(
+    last.direction?.target ?? "",
+  );
+  if (match && last.direction?.category === "coverage")
+    return bindingRequest(
+      base,
+      match[1].split(/,\s*/),
+      true,
+      last.missingChecks,
+    );
+}
+
+export function applyBindings(
+  base: Check,
+  request: BindingRepair,
+  answer: unknown,
+  primary: Check,
+  t: Task,
+): Check {
+  if (
+    !answer ||
+    typeof answer !== "object" ||
+    Array.isArray(answer) ||
+    Object.keys(answer).length !== 1 ||
+    !("locations" in answer)
+  )
+    throw Error("Only binding locations are editable.");
+  const map = answer.locations;
+  if (
+    !map ||
+    typeof map !== "object" ||
+    Array.isArray(map) ||
+    Object.keys(map).length !== request.keys.length
+  )
+    throw Error("Return every requested case binding exactly once.");
+  const bindings = { ...base.bindings };
+  for (const key of request.keys) {
+    const id = Object.hasOwn(map, key)
+      ? (map as Record<string, unknown>)[key]
+      : undefined;
+    if (
+      typeof id !== "string" ||
+      !base.caseIds?.includes(id) ||
+      !bindings[key]?.startsWith("case:") ||
+      bindings[key] === "case:" + id
+    )
+      throw Error("Select a different existing case for " + key + ".");
+    bindings[key] = "case:" + id;
+  }
+  const result = { ...base, bindings };
+  validateBindings(Object.keys(base.bindings!), result, primary, t.acceptance);
+  return result;
+}
+
+// The budget is scoped to one revision. A fresh proposal gets no new
+// permissions, no new case IDs and no ability to change runner setup.
+export function canRebuild(t: Task, base: Check | undefined) {
+  return !!(
+    base &&
+    ["python", "node"].includes(base.runtime) &&
+    t.verificationIssue &&
+    t.rebuildRevision !== t.revision &&
+    !t.manualBrowser &&
+    !t.waitingForTools
+  );
+}
+
+export function rebuiltCheck(base: Check, answer: unknown, failed?: string[]) {
+  if (
+    !answer ||
+    typeof answer !== "object" ||
+    Object.keys(answer).length !== 1 ||
+    !("script" in answer) ||
+    typeof answer.script !== "string" ||
+    !answer.script.trim() ||
+    answer.script === base.script ||
+    answer.script.length > 32000
+  )
+    throw Error("Expected one changed verification script.");
+  const result = { ...base, script: answer.script };
+  guardRepair(base, result, false, failed);
+  return result;
+}
+
+// Describe the controller's actual dispatch options to a manager. Never
+// promise a line edit on a missing template, or ask it to restore grants.
+export function availableRepair(
+  t: Task,
+  last: Evidence | undefined,
+  base: Check | undefined,
+) {
+  if (
+    !t.verificationIssue ||
+    t.manualBrowser ||
+    t.waitingForTools ||
+    !t.suite?.isolated ||
+    !t.acceptance?.procedure?.supplement
+  )
+    return;
+  if (!base || !last) return ["generate fresh supplement"];
+  const map = repairCapability(last, base);
+  if (map?.only) return ["correct case links only"];
+  return [
+    ...(map ? ["correct case links"] : []),
+    "edit script lines",
+    ...(canRebuild(t, base) && !last.setupRepair && !last.runnerRetry
+      ? ["one guarded script replacement if line edits stall"]
+      : []),
+  ];
+}

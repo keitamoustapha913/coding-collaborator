@@ -13029,3 +13029,282 @@ test("Run 35 missing setup repair can add calls but preserves working setup and 
     /passing isolated/,
   );
 });
+
+test("Run 36 protects real setup while permitting adjacent browser assertion repairs", async () => {
+  const { guardRepair } = await import("./delivery/verification-contract.ts");
+  const before = {
+    runtime: "python" as const,
+    script: `runner.start(env, port)
+source = """
+const g=await gate(page,'failure');await start('Order',g);await abort();await missing().catch(()=>{});
+"""`,
+  };
+  const fixed = {
+    ...before,
+    script: before.script.replace(
+      "await missing().catch(()=>{});",
+      "await alert.waitFor();assert.ok(await alert.innerText());",
+    ),
+  };
+  guardRepair(before, fixed);
+  const quoted = {
+    runtime: "node" as const,
+    script: "const env = 'x;await start(x);original'",
+  };
+  assert.throws(
+    () =>
+      guardRepair(quoted, {
+        ...quoted,
+        script: quoted.script.replace("original", "changed"),
+      }),
+    /runner configuration/,
+  );
+  for (const change of [
+    fixed.script.replace("env, port", "other, port"),
+    fixed.script.replace("'Order'", "'Other'"),
+    fixed.script.replace("await abort();", "runner.build(env);await abort();"),
+  ]) {
+    assert.throws(
+      () => guardRepair(before, { ...fixed, script: change }),
+      /runner configuration/,
+    );
+  }
+});
+
+for (const mixed of [false, true])
+  test(
+    "Run 36 fresh independent review after " +
+      (mixed ? "combined observation and binding" : "binding-only") +
+      " repair",
+    async (t) => {
+      const { s, p, x, opts, ask } = await localReviewFixture(t);
+      x.specialistReview = true;
+      const { packCases } = await import("./delivery/isolated.ts");
+      const script = {
+        ...packCases({ runtime: "node", script: "" }, [
+          { id: "account", body: "console.log('profile')" },
+          { id: "order", body: "console.log('invoice')" },
+        ]),
+        bindings: {
+          change: "case:account",
+          preserve1: "case:account",
+          supplement: "case:order",
+        },
+      };
+      let reviews = 0,
+        maps = 0,
+        lines = 0;
+      const calls: string[] = [];
+      await run(s, p, {
+        ...opts,
+        verify: async (_, c) => {
+          calls.push(c.script);
+          return {
+            ok: true,
+            exit: 0,
+            output: c.runtime === "command" ? "ok" : c.script,
+          };
+        },
+        ask: async (role, c: any, signal) => {
+          if (c.task?.id !== x.id) return ask(role, c, signal);
+          if (role === "verifier") {
+            if (c.bindingRepair) {
+              maps++;
+              assert.deepEqual(c.bindingRepair.current, {
+                change: "case:account",
+              });
+              assert.equal(c.repairTemplate, undefined);
+              assert.equal(c.sources, undefined);
+              return { locations: { change: "order" } };
+            }
+            if (c.repairTemplate) {
+              lines++;
+              assert.equal(c.repairTemplate.bindings.change, "case:order");
+              return {
+                edits: [{ before: "'invoice'", after: "'invoice total'" }],
+              };
+            }
+            return structuredClone(script);
+          }
+          if (role === "reviewer") {
+            if (!reviews++)
+              return {
+                approved: false,
+                reason: "wrong case",
+                failure: "evidence",
+                correction: "Assign change to order",
+                bindingKeys: ["change"],
+                bindingsOnly: !mixed,
+                missingChecks: mixed
+                  ? [{ key: "change", observe: "show total" }]
+                  : [],
+              };
+            assert.equal(c.supplement.bindings.change, "case:order");
+            assert.equal(c.supplement.bindings.preserve1, "case:account");
+            assert.equal(
+              c.supplement.script,
+              mixed
+                ? script.script.replace("'invoice'", "'invoice total'")
+                : script.script,
+            );
+          }
+          return ask(role, c, signal);
+        },
+      });
+      assert.equal(p.status, "complete", JSON.stringify(p.events.slice(-6)));
+      assert.deepEqual([reviews, maps, lines], [2, 1, mixed ? 1 : 0]);
+      assert.equal(calls.filter((s) => s.includes("invoice")).length, 2);
+      assert.equal(
+        p.evidence.find((e) => e.id === x.id)!.supplement!.bindings!.change,
+        "case:account",
+      );
+    },
+  );
+
+test("Run 36 link corrections require existing cases and cannot edit scripts or unrelated keys", async (t) => {
+  const { x } = await localReviewFixture(t);
+  const { bindingRequest, applyBindings } =
+    await import("./delivery/repair-capability.ts");
+  const base = {
+    runtime: "node" as const,
+    script: "original",
+    caseIds: ["first", "second"],
+    bindings: { change: "case:first", preserve1: "primary:1" },
+  };
+  const request = bindingRequest(base, ["change"], true, [])!;
+  assert.equal(
+    bindingRequest(base, ["change"], true, [{ key: "change" }])?.only,
+    false,
+  );
+  assert.throws(() => bindingRequest(base, ["preserve1"], true, []));
+  for (const invalid of [
+    { locations: {} },
+    { locations: { change: "first" } },
+    { locations: { change: "absent" } },
+    { locations: { change: "second", extra: "second" } },
+    { locations: { change: "second" }, script: "changed" },
+  ]) {
+    assert.throws(() =>
+      applyBindings(base, request, invalid, x.suite!.check, x),
+    );
+  }
+});
+
+test("Run 36 empty line proposals switch once to a guarded replacement", async (t) => {
+  const { s, p, x, opts, ask } = await localReviewFixture(t);
+  const { canRebuild, rebuiltCheck } =
+    await import("./delivery/repair-capability.ts");
+  x.specialistReview = true;
+  const check = {
+    runtime: "node" as const,
+    script: "const env = {};\nconsole.log('first')",
+  };
+  let reviews = 0,
+    rebuilds = 0;
+  await run(s, p, {
+    ...opts,
+    ask: async (role, c: any, signal) => {
+      if (c.task?.id !== x.id) return ask(role, c, signal);
+      if (role === "reviewer" && !reviews++)
+        return {
+          approved: false,
+          reason: "missing comparison",
+          failure: "evidence",
+          correction: "show second",
+          missingChecks: [{ key: "change", observe: "second value" }],
+        };
+      if (role === "verifier") {
+        if (c.rebuildSupplement) {
+          rebuilds++;
+          return { script: check.script + "\nconsole.log('second')" };
+        }
+        if (c.repairTemplate) return { edits: [] };
+        return check;
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete", JSON.stringify(p.events.slice(-6)));
+  assert.deepEqual([reviews, rebuilds], [2, 1]);
+  x.verificationIssue = "evidence";
+  assert.equal(canRebuild(x, check), false);
+  assert.throws(
+    () => rebuiltCheck(check, { script: "console.log('removed setup')" }),
+    /runner configuration/,
+  );
+  assert.throws(() =>
+    rebuiltCheck(check, { script: check.script + "\nlog()", permissions: [] }),
+  );
+});
+
+test("Run 36 a new verification clarification retires the exhausted strategy without resetting the automatic rebuild cap", async (t) => {
+  const { s, id, prepare, opts } = setup(t, 1);
+  const { persist } = await import("./delivery/plan.ts");
+  const p = await prepare();
+  p.mode = "autonomous";
+  p.status = "blocked";
+  const x = p.tasks[0];
+  Object.assign(x, {
+    stage: "blocked",
+    failedAt: "verify",
+    verificationIssue: "verification",
+    finding: "old strategy",
+    repairStrategy: { key: "old", failures: 6, approach: "spent" },
+    verificationAttempts: ["old"],
+    rebuildRevision: x.revision,
+  });
+  persist(s, p);
+  const inspect = async () =>
+    delivery(s, id, "resolve R-001: Use the second test fixture", {
+      ...opts,
+      pause: () => true,
+    });
+  await inspect();
+  const updated = load(s, id)!;
+  assert.equal(updated.tasks[0].repairStrategy, undefined);
+  assert.equal(updated.tasks[0].verificationAttempts, undefined);
+  assert.equal(updated.tasks[0].rebuildRevision, x.revision);
+  updated.status = "blocked";
+  Object.assign(updated.tasks[0], {
+    stage: "blocked",
+    repairStrategy: { key: "new", failures: 4 },
+  });
+  persist(s, updated);
+  await inspect();
+  assert.equal(load(s, id)!.tasks[0].repairStrategy?.failures, 4);
+});
+
+test("Run 36 manager sees only currently applicable verification operations", async (t) => {
+  const { x } = await localReviewFixture(t);
+  const { availableRepair } = await import("./delivery/repair-capability.ts");
+  x.verificationIssue = "evidence";
+  const base = {
+    runtime: "node" as const,
+    script: "main()",
+    caseIds: ["first", "second"],
+    bindings: { change: "case:first" },
+  };
+  const evidence = {
+    id: x.id,
+    revision: x.revision,
+    time: "now",
+    snapshot: "same",
+    check: x.suite!.check,
+    observation: await pass(),
+    diagnosis: "wrong link",
+    bindingRepair: { keys: ["change"], only: true },
+  };
+  assert.deepEqual(availableRepair(x, evidence, base), [
+    "correct case links only",
+  ]);
+  assert.deepEqual(availableRepair(x, evidence, undefined), [
+    "generate fresh supplement",
+  ]);
+  x.rebuildRevision = x.revision;
+  assert.deepEqual(
+    availableRepair(x, { ...evidence, bindingRepair: undefined }, base),
+    ["edit script lines"],
+  );
+  x.waitingForTools = true;
+  assert.equal(availableRepair(x, evidence, base), undefined);
+});

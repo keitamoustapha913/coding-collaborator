@@ -1,3 +1,11 @@
+import {
+  bindingRequest,
+  repairCapability,
+  applyBindings,
+  canRebuild,
+  availableRepair,
+  rebuiltCheck,
+} from "./repair-capability.ts";
 import { behaviourChannel, prepareBehaviour } from "./behaviour.ts";
 import { routeCompilerFailure } from "./compiler.ts";
 import { caseRepairScope, correctionCases } from "./case-layout.ts";
@@ -15,6 +23,7 @@ import { customAsgi } from "./asgi.ts";
 import {
   checkDirection,
   guardRepair,
+  validateBindings,
   RepairConflict,
   changeStrategy,
   trackIssue,
@@ -858,6 +867,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         const repeats = repeatedWork(t, rows);
         const strategy = t.failedAt === "verify" ? t.repairStrategy : undefined;
         let decision = await call("manager", {
+          availableVerificationRepairs: t.verificationIssue
+            ? availableRepair(t, lastReview, repairTemplate(p, t, start))
+            : undefined,
           changeStrategy: strategy?.approach
             ? {
                 failures: strategy.failures,
@@ -1724,6 +1736,41 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               t,
               components.map((x) => x.id),
             );
+          let mapOnly = false;
+          if (template && previous) {
+            const request = repairCapability(previous, template);
+            if (request) {
+              label(
+                "Repairing reviewed case links · " + request.keys.join(", "),
+              );
+              const current = Object.fromEntries(
+                request.keys.map((key) => [key, template!.bindings![key]]),
+              );
+              const answer = await ask(
+                "verifier",
+                {
+                  task: { id: t.id },
+                  bindingRepair: {
+                    current,
+                    cases: template.caseIds,
+                    fix:
+                      previous.direction?.fix ??
+                      previous.diagnosis?.slice(-700),
+                  },
+                },
+                stop,
+              );
+              if (!fresh()) return;
+              template = applyBindings(
+                template,
+                request,
+                answer,
+                checkScript,
+                t,
+              );
+              mapOnly = request.only;
+            }
+          }
           const repairCases =
             previous?.observation.failedCases ??
             (template && previous?.observation.ok
@@ -1799,7 +1846,12 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           };
           let setupChecked: string | undefined;
           let extra: Check;
-          if (deferred) extra = deferred;
+          if (mapOnly && template) {
+            // The identical script already ran successfully. Do not send
+            // it through an editing preflight during a links-only repair.
+            extra = template;
+            setupChecked = template.script;
+          } else if (deferred) extra = deferred;
           else if (saved) extra = saved;
           else if (template) {
             const last = p.evidence.findLast((e) => e.id === t.id)!;
@@ -1915,6 +1967,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             }
             if (patched) extra = patched;
             else {
+              let empty = 0;
               for (let attempt = 0; attempt < 2; attempt++) {
                 const proposal = await fullRequest(
                   declined || attempt > 0,
@@ -1923,6 +1976,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 );
                 if (!fresh()) return;
                 try {
+                  if (Array.isArray(proposal?.edits) && !proposal.edits.length)
+                    empty++;
                   patched = await patch(proposal?.edits);
                   break;
                 } catch (error) {
@@ -1935,6 +1990,46 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                     (t.repairStrategy?.failures ?? 0) % 2 === 0
                   )
                     break;
+                }
+              }
+              // A stuck line editor gets one different operation on this
+              // revision. Validate the returned script under the same guard.
+              if (
+                !patched &&
+                (empty === 2 || (t.repairStrategy?.failures ?? 0) >= 4) &&
+                canRebuild(t, template) &&
+                !last.setupRepair &&
+                !last.runnerRetry
+              ) {
+                t.rebuildRevision = t.revision;
+                save();
+                label(
+                  "Changing repair strategy · rebuild the supplemental script once",
+                );
+                const answer = await ask(
+                  "verifier",
+                  {
+                    task: { id: t.id, expected: t.expected },
+                    rebuildSupplement: template,
+                    failedCases: repairCases,
+                    issue: last.direction ?? last.diagnosis,
+                    feedback,
+                  },
+                  stop,
+                );
+                if (!fresh()) return;
+                try {
+                  patched = rebuiltCheck(template, answer, repairCases);
+                  if (patched.bindings)
+                    validateBindings(
+                      Object.keys(patched.bindings),
+                      patched,
+                      checkScript,
+                      t.acceptance,
+                    );
+                } catch (error) {
+                  patched = undefined;
+                  feedback = String(error);
                 }
               }
               if (!patched) {
@@ -1979,7 +2074,11 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 e.revision === version &&
                 !e.primaryKey &&
                 (e.coverageGap || e.diagnosis) &&
-                e.supplement?.script === extra.script,
+                e.supplement?.script === extra.script &&
+                (!mapOnly ||
+                  Object.keys(extra.bindings ?? {}).every(
+                    (k) => e.supplement?.bindings?.[k] === extra.bindings?.[k],
+                  )),
             );
           if (invalid()) {
             classifyFailure(
@@ -3117,7 +3216,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         const keys = exampleKeys(t.acceptance);
         const missingCoverage = (r: any) =>
           keys.length > 0 &&
-          (r.missingChecks?.length ||
+          (r.bindingKeys?.length ||
+            r.bindingsOnly ||
+            r.missingChecks?.length ||
             !Array.isArray(r.coverage) ||
             r.coverage.length !== keys.length ||
             keys.some(
@@ -3328,6 +3429,18 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             evidence.diagnosis =
               "Reproduce the exact report before editing. " +
               evidence.diagnosis;
+          }
+          if (
+            !uncertain(result) &&
+            result.approved === false &&
+            ["verification", "evidence"].includes(result.failure)
+          ) {
+            evidence.bindingRepair = bindingRequest(
+              evidence.supplement,
+              result.bindingKeys,
+              result.bindingsOnly,
+              result.missingChecks,
+            );
           }
           const isolatedGap =
             result.failure === "verification" &&

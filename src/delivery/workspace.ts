@@ -29,6 +29,10 @@ export type JourneyStep = {
   output: string;
 };
 export type Observation = {
+  storage?: {
+    newScratchSQLiteFiles: number;
+    absentBeforeControllerCleanup: number;
+  };
   caseProofs?: Record<string, string>;
   failedCases?: string[];
   comparisonsChecked?: number;

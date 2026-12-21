@@ -13468,3 +13468,213 @@ test("Run 37 planning flags stale state and overlapping actions in the affected 
     undefined,
   );
 });
+
+for (const resolution of ["retry", "timeout", "insert"])
+  test(
+    "Run 38 manager timeout recovery is bounded and scoped · " + resolution,
+    async (t) => {
+      const { s, prepare, opts, ask } = setup(t, 1);
+      const p = await prepare();
+      p.status = "running";
+      const x = p.tasks[0];
+      x.stage = "manager";
+      x.failedAt = "verify";
+      x.verificationIssue = "evidence";
+      x.finding = "Missing proof of teardown";
+      x.writes = [];
+      let calls = 0;
+      let compact: any;
+      await run(s, p, {
+        ...opts,
+        verify: pass,
+        ask: async (role, c: any, signal) => {
+          if (role === "manager") {
+            if (!calls++) throw Error("Codex timed out");
+            compact = c;
+            if (resolution === "timeout") throw Error("Codex timed out");
+            return {
+              action: resolution,
+              reason: "Record cleanup after the isolated check.",
+            };
+          }
+          return ask(role, c, signal);
+        },
+      });
+      assert.equal(calls, 2);
+      assert.equal(compact.timeoutRecovery, true);
+      assert.equal(compact.graph, undefined);
+      assert.equal(compact.files, undefined);
+      assert.equal(compact.issue, "Missing proof of teardown");
+      assert.equal(compact.task.verificationIssue, "evidence");
+      assert.equal(p.tasks.length, 2);
+      assert.equal(
+        p.status,
+        resolution === "retry" ? "complete" : "blocked",
+        JSON.stringify(p.events.slice(-6)),
+      );
+    },
+  );
+
+test("Run 38 Python storage observations distinguish cleanup and leave output unchanged", async (t) => {
+  const { environment } = await import("./delivery/environment.ts");
+  const { root, opts } = setup(t, 1);
+  const access = (
+    await environment(root, opts.signal).inspect(["python"], {
+      permissions: ["workspace-write"],
+      approvedPermissions: ["workspace-write"],
+    })
+  ).access;
+  if (!access?.authorized) return t.skip("No approved scratch space");
+  const result = await execute(
+    root,
+    {
+      runtime: "python",
+      script: `import sqlite3,os,tempfile
+with tempfile.TemporaryDirectory() as d:
+    name=os.path.join(d,'private-data.sqlite')
+    sqlite3.connect(name).close()
+    sqlite3.connect(name).close()
+sqlite3.connect(':memory:').close()
+sqlite3.connect(os.path.join(tempfile.mkdtemp(),'leftover.db')).close()
+print('checked')`,
+    },
+    opts.signal,
+    access,
+    ["python"],
+  );
+  assert.equal(result.output, "checked");
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.storage, {
+    newScratchSQLiteFiles: 2,
+    absentBeforeControllerCleanup: 1,
+  });
+  assert.doesNotMatch(JSON.stringify(result), /leftover|private-data/);
+});
+
+test("Run 38 named evidence includes late lifecycle lines and only current storage observations", async (t) => {
+  const { s, prepare, opts, ask, root } = setup(t, 1);
+  const { linkedEvidence } = await import("./delivery/evidence.ts");
+  const p = await prepare();
+  p.status = "running";
+  const storage = {
+    newScratchSQLiteFiles: 1,
+    absentBeforeControllerCleanup: 1,
+  };
+  await run(s, p, {
+    ...opts,
+    verify: async () => ({ ...(await pass()), storage }),
+    ask: async (role, c: any, signal) => {
+      if (role === "verifier" && c.task.id === "R-001")
+        return {
+          runtime: "python",
+          script:
+            "# step\n".repeat(420) +
+            "with tempfile.TemporaryDirectory() as folder:\n    print('observed')",
+        };
+      return ask(role, c, signal);
+    },
+  });
+  const [x, f] = p.tasks;
+  const evidence = () => linkedEvidence(root, p, f, "R-001 setup");
+  assert.equal(p.status, "complete", JSON.stringify(p.events.slice(-4)));
+  assert.match(evidence()![0].setup!, /L421 with tempfile\.TemporaryDirectory/);
+  assert.deepEqual(evidence()![0].storage, storage);
+  x.revision++;
+  assert.equal(evidence(), undefined);
+});
+
+test("Run 38 setup conflict locates the child program without quoting its contents", async () => {
+  const { guardRepair } = await import("./delivery/verification-contract.ts");
+  const before = {
+    runtime: "python" as const,
+    script: `code="""import os
+print('sensitive')
+"""
+result=subprocess.run([sys.executable,'-B','-c',code],env=child)
+assert result.returncode==0`,
+  };
+  assert.throws(
+    () =>
+      guardRepair(before, {
+        ...before,
+        script: before.script.replace("env=child", "env=other"),
+      }),
+    (error: Error) => {
+      assert.match(error.message, /original line\(s\) 4 verbatim/);
+      assert.match(error.message, /lines 1–3/);
+      assert.doesNotMatch(error.message, /sensitive/);
+      return true;
+    },
+  );
+  guardRepair(before, {
+    ...before,
+    script: before.script.replace("print(", "assert ok()\nprint("),
+  });
+});
+
+test("Run 38 current view controls and reviewed reload hints reach FINAL repairs without stale examples", async (t) => {
+  const { root, p, x, opts } = await localReviewFixture(t);
+  const { prepareBehaviour, behaviourChannel, preparation } =
+    await import("./delivery/behaviour.ts");
+  const { signature } = await import("./delivery/workspace.ts");
+  const { watched } = await import("./delivery/graph.ts");
+  const path = join(root, "fixture.js");
+  writeFileSync(
+    path,
+    `const [open,setOpen]=useState(false)
+<button onClick={()=>setOpen(false)}>Overview</button>
+<button onClick={()=>setOpen(true)}>Details</button>
+<button onClick={()=>reload()}>Refresh</button>`,
+  );
+  x.feature = "Orders";
+  x.journeys = [{ id: "J1", command: 1, peers: ["S"] }];
+  const peer = structuredClone(x);
+  peer.id = "S";
+  const final = structuredClone(x);
+  final.id = "FINAL";
+  final.origin = "integration";
+  final.depends = [x.id];
+  final.reads = [];
+  delete final.journeys;
+  delete final.feature;
+  p.tasks = [x, peer, final];
+  p.behaviour = prepareBehaviour(root, p);
+  x.stage = "done";
+  x.verdict = "approved";
+  x.snapshot = signature(root, watched(x));
+  p.evidence.push({
+    id: x.id,
+    time: "now",
+    revision: x.revision,
+    snapshot: x.snapshot,
+    review: x.verdict,
+    observation: await pass(),
+    check: x.suite!.check,
+    supplement: {
+      runtime: "node",
+      script: "await p.reload();await btn(p,'Overview').waitFor();",
+    },
+  });
+  let sent: any;
+  await behaviourChannel(
+    root,
+    p,
+    async (_role, data: any) => {
+      sent = data;
+      return {};
+    },
+    noop,
+  ).ask(
+    "verifier",
+    { task: { id: "FINAL" }, repairTemplate: { script: "example" } },
+    opts.signal,
+  );
+  assert.deepEqual(sent.behaviour.refresh, {
+    selectOnly: ["Overview", "Details"],
+    reloadThenWait: [{ from: x.id, control: "Overview" }],
+  });
+  x.revision++;
+  assert.deepEqual(preparation(root, p, final)?.refresh?.reloadThenWait, []);
+  writeFileSync(path, "updated");
+  assert.equal(preparation(root, p, final)?.refresh, undefined);
+});

@@ -151,7 +151,7 @@ export async function preflight(
 ) {
   const procedure = requireSetup ? t.acceptance?.procedure : undefined;
   const calls = procedure?.setupCalls ?? [];
-  const hints = preparation(root, project, t);
+  const hints = preparation(root, project, t, false);
   const routes =
     project.baseline?.[t.id]?.status === "observed"
       ? (hints?.afterReloadClick ?? [])

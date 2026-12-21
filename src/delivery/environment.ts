@@ -1,3 +1,4 @@
+import { storageProbe } from "./storage-observation.ts";
 import { runnerEnvironment } from "./runner-environment.ts";
 import { withLibrary, usesLibrary, compareReadings } from "./check-library.ts";
 import { pythonScript } from "./asgi.ts";
@@ -524,6 +525,10 @@ async function runCheck(
   async function run(
     native?: NonNullable<typeof commands>[number],
   ): Promise<Observation> {
+    const probe =
+      !native && scratch && check.runtime === "python"
+        ? storageProbe(scratch, check.script)
+        : undefined;
     const command = native
       ? native.argv
       : check.runtime === "node"
@@ -541,14 +546,15 @@ async function runCheck(
             executable("python3") ?? "python3",
             "-B",
             "-c",
-            runnerEnvironment(
-              check,
-              withLibrary(check, pythonScript(check.script)),
-              roots,
-              scratch,
-              !!access?.authorized &&
-                !!access.requested?.includes("local-server"),
-            ),
+            (probe?.prefix ?? "") +
+              runnerEnvironment(
+                check,
+                withLibrary(check, pythonScript(check.script)),
+                roots,
+                scratch,
+                !!access?.authorized &&
+                  !!access.requested?.includes("local-server"),
+              ),
           ];
     const result = await appServer(root, executionFlags(access), signal, (r) =>
       r("command/exec", {
@@ -567,7 +573,8 @@ async function runCheck(
         },
       }),
     );
-    const output = [result.stdout, result.stderr]
+    const trace = probe?.read(result.stderr ?? "");
+    const output = [result.stdout, trace?.stderr ?? result.stderr]
       .filter(Boolean)
       .join("\n")
       .trim();
@@ -622,6 +629,9 @@ async function runCheck(
         ),
       output,
       exit: result.exitCode,
+      ...(trace?.storage && result.exitCode === 0
+        ? { storage: trace.storage }
+        : {}),
       invocation: { cwd: "project root", argv: command.slice(0, -1) },
     };
   }

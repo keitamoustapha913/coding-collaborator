@@ -4,7 +4,7 @@ import type { Agent } from "./agents.ts";
 import type { Project, Task } from "./graph.ts";
 import { watched } from "./graph.ts";
 import { content, hash, signature } from "./workspace.ts";
-import { localSuite, localSuitePlan } from "./suite-runner.ts";
+import { currentReuse, localSuite, localSuitePlan } from "./suite-runner.ts";
 import { sameJourney, unchangedScript } from "./procedures.ts";
 
 type Route = {
@@ -14,6 +14,7 @@ type Route = {
   actor: string;
   after?: string;
   initial?: boolean;
+  selectOnly?: boolean;
 };
 type Group = {
   feature: string;
@@ -36,6 +37,12 @@ const safe = (value: string) =>
 // A control which only writes the initial value may leave the current
 // view mounted. Keep this separate from observed navigation examples.
 export function initialViews(path: string, source: string) {
+  return viewControls(path, source)
+    .filter((r) => r.initial)
+    .slice(0, 3);
+}
+
+function viewControls(path: string, source: string) {
   const rows: Route[] = [];
   if (!source.includes("useState")) return rows;
   const setters = new Map<string, string>();
@@ -47,16 +54,17 @@ export function initialViews(path: string, source: string) {
   for (const m of source.matchAll(
     /<button\b[^>\n]{0,180}\bonClick=\{\s*\(\)\s*=>\s*(\w+)\(\s*(true|false|["'][\w -]{1,48}["'])\s*\)\s*\}\s*>\s*([^<>\n]{1,80})<\/button>/g,
   )) {
-    if (setters.get(m[1]) !== m[2].replace(/['"]/g, "") || !safe(m[3]))
-      continue;
+    const start = setters.get(m[1]);
+    if (!start || !safe(m[3])) continue;
     rows.push({
       path,
       line: source.slice(0, m.index).split("\n").length,
       control: m[3].trim(),
       actor: "",
-      initial: true,
+      selectOnly: true,
+      ...(start === m[2].replace(/['"]/g, "") ? { initial: true } : {}),
     });
-    if (rows.length === 3) break;
+    if (rows.length === 8) break;
   }
   return rows;
 }
@@ -222,7 +230,7 @@ export function prepareBehaviour(root: string, p: Project) {
           if (!body || body.length > Math.min(budget, 120000)) continue;
           budget -= body.length;
           const rows = [
-            ...initialViews(path, body),
+            ...viewControls(path, body),
             ...navigationExamples(path, body).slice(0, 4),
             ...stateExamples(path, body),
           ].filter(
@@ -267,7 +275,72 @@ export function prepareBehaviour(root: string, p: Project) {
   return groups.length ? { groups, fingerprints } : undefined;
 }
 
-export function preparation(root: string, p: Project, t: Task) {
+// Only share names already present in the current navigation source.
+// A reviewed script is an example of a wait, never proof of a later load.
+function reviewedReloads(
+  root: string,
+  p: Project,
+  t: Task,
+  groups: Group[],
+  controls: string[],
+) {
+  const hints: { from: string; control: string }[] = [];
+  for (const x of p.tasks) {
+    if (
+      x === t ||
+      x.stage !== "done" ||
+      !x.verdict ||
+      !x.snapshot ||
+      !groups.some((g) => g.members.includes(x.id)) ||
+      !(t.origin === "integration"
+        ? t.depends.includes(x.id)
+        : sameJourney(t, x))
+    )
+      continue;
+    const e = p.evidence.findLast((row) => row.id === x.id);
+    if (
+      !e?.supplement ||
+      e.diagnosis ||
+      e.supporting?.length ||
+      e.revision !== x.revision ||
+      e.snapshot !== x.snapshot ||
+      e.review !== x.verdict ||
+      !e.observation.ok ||
+      e.observation.exit !== 0 ||
+      !e.supplement.script.includes(".reload(")
+    )
+      continue;
+    let checked = false;
+    for (const m of e.supplement.script.matchAll(
+      /await\s+(\w+)\.reload\(\s*\)\s*;?\s*await\s+(?:\1\.getByRole\(\s*['"](?:heading|button)['"]\s*,\s*\{\s*name\s*:\s*|(?:button|btn)\(\s*\1\s*,\s*)['"]([^"'\n]{1,80})['"][^;\n]{0,80}\.waitFor\(/g,
+    )) {
+      if (!controls.includes(m[2]) || hints.some((h) => h.control === m[2]))
+        continue;
+      if (!checked) {
+        try {
+          if (
+            signature(root, watched(x)) !== x.snapshot ||
+            !currentReuse(root, { ...x, observation: e.observation })
+          )
+            break;
+          checked = true;
+        } catch {
+          break;
+        }
+      }
+      hints.push({ from: x.id, control: m[2] });
+      if (hints.length >= Math.min(3, controls.length)) return hints;
+    }
+  }
+  return hints;
+}
+
+export function preparation(
+  root: string,
+  p: Project,
+  t: Task,
+  includeHistory = true,
+) {
   const final =
     t.origin === "integration" && t.id === "FINAL" && t.suite?.isolated;
   if (
@@ -297,7 +370,11 @@ export function preparation(root: string, p: Project, t: Task) {
   );
   for (const g of groups)
     for (const r of g.routes) {
-      if (!allowed.has(r.path) || seen.has(r.path + ":" + r.line)) continue;
+      if (
+        !allowed.has(r.path) ||
+        seen.has(r.path + ":" + r.line + ":" + r.control)
+      )
+        continue;
       if (!current.has(r.path)) {
         try {
           const source = content(root, r.path);
@@ -310,7 +387,7 @@ export function preparation(root: string, p: Project, t: Task) {
         }
       }
       if (current.get(r.path)) {
-        seen.add(r.path + ":" + r.line);
+        seen.add(r.path + ":" + r.line + ":" + r.control);
         routes.push(r);
       }
     }
@@ -335,11 +412,21 @@ export function preparation(root: string, p: Project, t: Task) {
             ),
         ),
       ].slice(0, 2);
+  const selectOnly = routes.filter((r) => r.selectOnly).map((r) => r.control);
+  const refresh = selectOnly.length
+    ? {
+        selectOnly,
+        reloadThenWait: includeHistory
+          ? reviewedReloads(root, p, t, groups, selectOnly)
+          : [],
+      }
+    : undefined;
   if (routes.length || shared.length || discovery.length)
     return {
+      ...(refresh ? { refresh } : {}),
       initialViews: routes.filter((r) => r.initial).slice(0, 3),
       afterReloadClick: routes
-        .filter((r) => !r.initial && !r.after)
+        .filter((r) => !r.initial && !r.selectOnly && !r.after)
         .slice(0, 6),
       waitExamples: routes.filter((r) => r.after).slice(0, 4),
       sharedSetup: shared,
@@ -363,8 +450,8 @@ export function behaviourReport(p: Project) {
           s.calls.join(" → "),
       ),
       ...g.routes.map((r) =>
-        r.initial
-          ? "Possible initial view · " +
+        r.initial || r.selectOnly
+          ? (r.initial ? "Possible initial view · " : "View selector · ") +
             r.control +
             " · selecting again may not refresh (" +
             r.path +
@@ -478,7 +565,12 @@ export function behaviourChannel(
       )
         return job;
       targets.push(t);
-      const shared = job.repairTemplate ? undefined : preparation(root, p, t);
+      const hints = preparation(root, p, t);
+      const shared = job.repairTemplate
+        ? hints?.refresh
+          ? { refresh: hints.refresh }
+          : undefined
+        : hints;
       const updates = [...notices.keys()]
         .flatMap((s) => {
           const h = hint(s, t);

@@ -154,6 +154,7 @@ export type Project = import("./corrections.ts").Corrections & {
       revision: number;
       digest: string;
       executed: boolean;
+      storage?: Observation["storage"];
     }[];
     observation: Observation;
     review?: string;

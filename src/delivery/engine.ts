@@ -889,7 +889,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           t.previousDirections?.filter((d) => d.revision === version) ?? [];
         const repeats = repeatedWork(t, rows);
         const strategy = t.failedAt === "verify" ? t.repairStrategy : undefined;
-        let decision = await call("manager", {
+        const request = {
           availableVerificationRepairs: t.verificationIssue
             ? availableRepair(t, lastReview, repairTemplate(p, t, start))
             : undefined,
@@ -920,7 +920,47 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               writes,
             }),
           ),
-        });
+        };
+        let decision: Awaited<ReturnType<typeof call>>;
+        try {
+          decision = await call("manager", request);
+        } catch (error) {
+          stop.throwIfAborted();
+          if (!(error instanceof Error) || error.message !== "Codex timed out")
+            throw error;
+          if (!fresh()) return;
+          // One short retry in this escalation. Without the full graph the
+          // manager may only retry the blocked stage or ask for a decision.
+          const issue = t.finding ?? "";
+          label("Manager timed out · retrying with the unresolved issue only");
+          decision = await call("manager", {
+            timeoutRecovery: true,
+            failedAt: t.failedAt,
+            issue:
+              issue.length > 1800
+                ? issue.slice(0, 900) + " … " + issue.slice(-900)
+                : issue,
+            task: {
+              id: t.id,
+              origin: t.origin,
+              title: t.title,
+              action: t.action,
+              expected: t.expected,
+              verificationIssue: t.verificationIssue,
+              approvedPermissions: t.approvedPermissions,
+              tools: t.tools,
+              failures: t.failures,
+              escalations: t.escalations,
+            },
+            primaryFailed: request.primaryFailed,
+            missingChecks: lastReview?.missingChecks?.slice(0, 4),
+            previousDirections: previousDirections.slice(-1),
+            availableVerificationRepairs: request.availableVerificationRepairs,
+            changeStrategy: request.changeStrategy,
+          });
+          if (!["retry", "ask"].includes(decision?.action))
+            throw Error("Focused recovery cannot change the approved plan");
+        }
         if (!fresh()) return;
         // Reuse a pending approved writer as an edit barrier. This never
         // changes its assignment, approval, or requirement verdict.
@@ -1646,7 +1686,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           }
         }
         const components: ReturnType<typeof finalComponents> = [];
-        const executedComponents = new Set<string>();
+        const executedComponents = new Map<string, Observation["storage"]>();
 
         // A writer's approved suite often builds the product. Let it fail
         // before asking a model to design a supplemental check. Retain the
@@ -2350,7 +2390,6 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               return;
             }
             label("Running reviewed component afresh · " + id);
-            executedComponents.add(id);
 
             const part = await runCases(
               check,
@@ -2369,6 +2408,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               stop,
             );
             if (!fresh()) return;
+            executedComponents.set(id, part.storage);
             observed = {
               ...part,
               ok: part.ok && part.exit === 0 && !!part.output.trim(),
@@ -2670,6 +2710,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                   revision,
                   digest,
                   executed: executedComponents.has(id),
+                  ...(executedComponents.get(id)
+                    ? { storage: executedComponents.get(id) }
+                    : {}),
                 })),
               }
             : {}),
@@ -3331,8 +3374,10 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               (!old ||
                 ("output" in old && e.output.length > old.output.length) ||
                 (e.setup &&
-                  !old.setup &&
-                  /setup|runner|procedure|script|environment/i.test(issue)))
+                  e.setup !== old.setup &&
+                  /setup|teardown|runner|procedure|script|environment|storage|isolation|database|cleanup/i.test(
+                    issue,
+                  )))
             );
           });
           if (attempt && !expanded) break;

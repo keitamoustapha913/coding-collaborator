@@ -327,3 +327,15 @@ If only evidence needs repair and the source files match, Deliberator reopens th
 Astra can carry explicit findings when a correction appends an isolated FINAL scenario. Every retained case needs matching fresh proof, including setup, code and output. The new scenario, changed results and product sources remain visible. Missing proof or disputed findings trigger full review.
 
 An offline check of [Run 37](benchmarks/journeys/thirty-seventh/README.md) rejected the earlier combined evidence and accepted the later self-contained script. Simulating the same evidence-only recovery on its graph kept two more requirement approvals. These checks do not measure live token, cost or time savings.
+
+## Recovery and evidence after Chapter House Run 38
+
+If a project manager call times out, the controller sends one smaller request for that escalation. It includes the blocked task, outstanding issue, approved access and repair constraints. The manager can retry the same stage or ask for help. The usual cancellation, file freshness and escalation checks still apply. A second timeout stops that recovery.
+
+When an edit would change protected runner setup, the rejection points to the original and proposed lines. For a recognized Python subprocess that runs a multiline child program, it identifies the child block where Luna can add assertions while preserving the launch command and expected output.
+
+For supported Python checks with approved scratch space, Deliberator observes new SQLite connections to previously absent files inside that space. It checks which containing entries disappeared before controller cleanup. Only counts enter the evidence record. The observations are partial. Embedded scripts in separate interpreters, already existing databases, other database engines and interpreters without the relevant audit events may be invisible. A surviving parent directory leaves cleanup unconfirmed even if a nested file was removed. The reviewer must still establish which requests used which database. Bounded setup excerpts now include relevant late lines from the executed script, and fresh FINAL component runs keep their own readings.
+
+The shared behaviour map distinguishes simple React state selectors from actions known to reload data. Related agents can see reload and wait examples from current reviewed browser checks. These are navigation hints. Each new check still has to observe the result. In particular, capture immediate feedback before refreshing and check the target record after another session changes it.
+
+Replaying the saved Run 38 backend check produced the same output across 18 comparisons. All four observed SQLite files were in scratch directories that disappeared before controller cleanup. The saved repair conflict identified the child program at lines 39–46 and protected the launch at line 47. This targeted replay did not measure end-to-end autonomy, cost, token usage or elapsed time.

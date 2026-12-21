@@ -421,6 +421,42 @@ export function guardRepair(
       .slice(i, Math.min(end + 1, i + 5))
       .map((x) => x.line)
       .join(", ");
+  // Keep error messages free of script text and credential values. For
+  // Python -c jobs point at the child program, not the protected launcher.
+  const lines = before.script.split("\n");
+  const anchor = a[i]?.line;
+  let guidance = "";
+  if (anchor && j >= i && before.runtime === "python") {
+    const child =
+      /\bsubprocess\.run\(\s*\[[^\]\n]*?["']-c["']\s*,\s*([A-Za-z_]\w*)\s*\]/.exec(
+        a[i].text,
+      );
+    if (child) {
+      for (let n = anchor - 2; n >= 0; n--) {
+        const open = /^\s*(\w+)\s*=\s*[rR]?("""|''')/.exec(lines[n]);
+        if (open?.[1] !== child[1]) continue;
+        const end = lines.findIndex(
+          (line, k) =>
+            k >= n && line.indexOf(open[2], k === n ? open[0].length : 0) >= 0,
+        );
+        if (end >= n && end < anchor - 1)
+          guidance =
+            " Add child assertions inside the existing -c program at original lines " +
+            (n + 1) +
+            "–" +
+            (end + 1) +
+            " before the closing quotes. Preserve exact stdout. Report success only after checking the child exit status in the parent after line " +
+            anchor +
+            ".";
+        break;
+      }
+    }
+  }
+  if (!guidance && anchor && j >= i)
+    guidance =
+      " Add observations after the complete setup statement starting at original line " +
+      anchor +
+      " and before teardown. Confirm cleanup after teardown.";
   throw new RepairConflict(
     "runner",
     "Restore the working runner configuration. " +
@@ -430,6 +466,8 @@ export function guardRepair(
       (k >= i
         ? "Undo setup edits at proposed line(s) " + affected(b, k) + ". "
         : "") +
-      "Reuse the existing setup once in a helper. Keep its statements and order, change only indentation and collect missing values in the observation code.",
+      "Keep setup statements and order, change only indentation." +
+      (guidance ||
+        " Insert assertions in the existing observation block after setup. Reuse its configured runner without adding setup calls."),
   );
 }

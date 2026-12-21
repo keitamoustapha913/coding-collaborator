@@ -53,6 +53,28 @@ export function supportingRows(
   return rows.reverse();
 }
 
+// A head-only excerpt often omits the worker and teardown. Keep the
+// budget bounded and mark omissions. These lines explain an execution,
+// they never substitute for the result of that execution.
+export function setupExcerpt(script: string, limit: number) {
+  if (script.length <= limit) return script;
+  const lines = script.split("\n");
+  const lifecycle =
+    /\b(?:TemporaryDirectory|mkdtemp|mkstemp|cleanup|rmtree|unlink|removeSync|rmSync|finally|teardown|configure|os\.environ(?:\.update)?|sqlite3\.connect|deliberator_asgi|asyncio\.run)\b/;
+  const excerpts: string[] = [];
+  let budget = Math.floor(limit * 0.68);
+  for (let i = lines.length - 1; i >= 0 && budget > 30; i--) {
+    if (!lifecycle.test(lines[i])) continue;
+    const line = "\n… L" + (i + 1) + " " + lines[i].trim().slice(0, 170);
+    if (line.length <= budget) {
+      excerpts.unshift(line);
+      budget -= line.length;
+    }
+  }
+  const tail = excerpts.join("");
+  return script.slice(0, limit - tail.length) + tail + "…";
+}
+
 // Build a read-only view over the existing audit log. Neither the manager
 // nor a reviewer can promote one task's observation to another's verdict.
 export function linkedEvidence(
@@ -186,11 +208,17 @@ export function linkedEvidence(
       ["node", "python", "command"].includes(e.check.runtime)
     ) {
       const script = redact(e.supplement?.script ?? e.check.script, services);
-      setup = script.slice(0, Math.min(1200, setupBudget));
+      setup = setupExcerpt(
+        script,
+        Math.min(
+          named.has(id) ? Math.floor(2400 / targets) : 1200,
+          setupBudget,
+        ),
+      );
       setupBudget -= setup.length;
-      if (setup.length < script.length) setup += "…";
     }
     const source = {
+      ...(e.observation.storage ? { storage: e.observation.storage } : {}),
       ...(tools?.length ? { tools } : {}),
       ...(setup
         ? {

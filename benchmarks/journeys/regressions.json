@@ -8,5 +8,15 @@
     "file": "ui/pages/Mine.tsx",
     "action": "Interrupt a pending cancellation, retry, hold the retry response and inspect the same request before releasing the response.",
     "expected": "The request stays pending with Cancel disabled while waiting. After release it becomes cancelled and has no Cancel button."
+  },
+  {
+    "file": "ui/pages/Mine.tsx",
+    "action": "Open a pending request, approve it as a different librarian user, then cancel from the member's stale view. Inspect the response and screen without reloading.",
+    "expected": "The cancellation returns 409. Visible failure feedback appears, the request shows approved without a Cancel button, and the approval remains stored."
+  },
+  {
+    "file": "ui/pages/Mine.tsx",
+    "action": "Return a conflict on cancellation while the request is still pending. Inspect controls immediately, then retry without a page reload.",
+    "expected": "The failure is visible. Cancel becomes available again, another pending request stays usable and retry succeeds without a reload."
   }
 ]

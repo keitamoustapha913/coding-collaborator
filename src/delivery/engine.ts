@@ -1,3 +1,4 @@
+import { layoutPages } from "../visuals.ts";
 import {
   bindingRequest,
   repairCapability,
@@ -181,6 +182,44 @@ function scope(p: Project, t: Task) {
   return t.origin === "integration"
     ? [...new Set(p.tasks.flatMap(watched))]
     : watched(t);
+}
+
+// Seal the complete ordered acceptance record only after independent review.
+// A changed example, even with the same key, requires fresh evidence.
+function coverageDigest(t: Task, e: Project["evidence"][number]) {
+  return digest(
+    JSON.stringify([
+      t.id,
+      t.revision,
+      t.acceptance,
+      e.snapshot,
+      e.check,
+      e.additional,
+      e.supplement,
+      e.components,
+      e.observation,
+      e.review,
+    ]),
+  );
+}
+
+export function coverageGaps(p: Project) {
+  const latest = new Map(p.evidence.map((e) => [e.id, e]));
+  return p.tasks
+    .filter((t) => {
+      if (t.stage !== "done" || !t.acceptance) return false;
+      const e = latest.get(t.id);
+      return (
+        !e ||
+        e.revision !== t.revision ||
+        e.snapshot !== t.snapshot ||
+        !e.observation.ok ||
+        !e.review ||
+        e.review !== t.verdict ||
+        e.coverageDigest !== coverageDigest(t, e)
+      );
+    })
+    .map((t) => t.id);
 }
 
 export function refresh(s: Store, p: Project) {
@@ -513,9 +552,15 @@ function approvedContext(s: Store, p: Project) {
       components: visuals?.connections.filter((e) =>
         e.requirements.includes(t.requirement),
       ),
-      pages: visuals?.pages.filter((page) =>
-        page.rows.flat().some((r) => r.requirements.includes(t.requirement)),
-      ),
+      pages:
+        visuals &&
+        layoutPages(
+          visuals.pages.filter((page) =>
+            page.rows
+              .flat()
+              .some((r) => r.requirements.includes(t.requirement)),
+          ),
+        ),
     };
   }
   return (t: Task) => {
@@ -3670,6 +3715,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               redact(result.coverage[i + 1], t.services ?? []),
             ),
           };
+        if (t.acceptance) evidence.coverageDigest = coverageDigest(t, evidence);
         t.stage = "done";
         delete t.verificationIssue;
         delete t.verificationRepair;
@@ -3896,6 +3942,16 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
       if (!active.size) {
         if (refresh(s, p)) continue;
         if (p.tasks.every((t) => t.stage === "done")) {
+          const gaps = coverageGaps(p);
+          if (gaps.length) {
+            say(
+              "Rechecking missing or changed review evidence for " +
+                gaps.join(", "),
+            );
+            invalidate(p, gaps, say, { evidenceOnly: true });
+            persist(s, p);
+            continue;
+          }
           if (fixtureEvidence(p.environmentPlan)?.some((f) => !f.unchanged))
             throw Error(
               "A protected fixture changed. Check its contents before completion.",

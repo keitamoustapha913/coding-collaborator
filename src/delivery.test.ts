@@ -13678,3 +13678,157 @@ test("Run 38 current view controls and reviewed reload hints reach FINAL repairs
   writeFileSync(path, "updated");
   assert.equal(preparation(root, p, final)?.refresh, undefined);
 });
+
+test("Run 39 scenario slots have stable IDs, bounded size and isolated bodies", async () => {
+  const { caseFields, unpackSlots, assembleCases } =
+    await import("./delivery/agents.ts");
+  const { splitCases, scenarioLimit } = await import("./delivery/isolated.ts");
+  const fields = caseFields();
+  const ids = Object.keys(fields.otherCases!.properties);
+  assert.equal(ids.length, scenarioLimit - 1);
+  const otherCases = Object.fromEntries(ids.reverse().map((k) => [k, ""]));
+  otherCases.S12 = "print(x+12)";
+  otherCases.S2 = "print(x+2)";
+  const raw = { firstCase: "print(x)", otherCases };
+  const row = {
+    ...unpackSlots(raw),
+    runtime: "python" as const,
+    permissions: [],
+    sharedSetup: "x=1",
+  };
+  const result = await assembleCases(row, undefined, async () =>
+    assert.fail("unnecessary format repair"),
+  );
+  assert.deepEqual(result.caseIds, ["S1", "S2", "S12"]);
+  const isolated = splitCases(result)!;
+  assert.equal(isolated.length, 3);
+  assert.match(isolated[2].check.script, /x=1[\s\S]*print\(x\+12\)/);
+  assert.doesNotMatch(isolated[2].check.script, /print\(x\+2\)/);
+  assert.throws(
+    () => unpackSlots({ ...raw, otherCases: { ...otherCases, S13: "pass" } }),
+    /Invalid scenario/,
+  );
+  assert.throws(
+    () => unpackSlots({ ...raw, otherCases: {} }),
+    /Missing scenario/,
+  );
+  await assert.rejects(
+    assembleCases(
+      { ...row, firstCase: { id: "S1", body: "" } },
+      undefined,
+      async () => ({
+        ...row,
+        otherCases: [row.otherCases[0], { id: "S3", body: "print(3)" }],
+      }),
+    ),
+    /Keep every independent/,
+  );
+});
+
+test("Run 39 prior behavior changes require a separate answer before full or partial approval", async (t) => {
+  const { prepare, s, id, opts } = setup(t, 1);
+  const { applyCases } = await import("./delivery/regressions.ts");
+  const { persist } = await import("./delivery/plan.ts");
+  const { currentTopics, promptFor } = await import("./delivery/briefing.ts");
+  const p = await prepare();
+  const old = {
+    task: "R-001",
+    key: "prior",
+    action: "Retry after failure",
+    expected: "Retry immediately",
+  };
+  applyCases(
+    p.tasks,
+    [old],
+    [{ key: "prior", requirement: "R-001", reason: "Wait ten seconds" }],
+  );
+  persist(s, p);
+  assert.match(
+    promptFor(p),
+    /Retry immediately.*Wait ten seconds[\s\S]*Do you agree/,
+  );
+  for (const cmd of ["approve plan", "approve ready tasks only"]) {
+    await delivery(s, id, cmd, opts);
+    assert.equal(
+      currentTopics(load(s, id)!)[0].title.includes(old.action),
+      true,
+    );
+  }
+  await delivery(s, id, "yes", opts);
+  assert.equal(currentTopics(load(s, id)!).length, 0);
+});
+
+test("Run 39 FINAL includes project regressions without copying unrelated matrices", async (t) => {
+  const { prepare } = setup(t, 2);
+  const p = await prepare();
+  const { linkFinalCases, exampleKeys } =
+    await import("./delivery/acceptance.ts");
+  const { requiresSupplement } =
+    await import("./delivery/verification-contract.ts");
+  const [first, second, last] = p.tasks;
+  const conflict = {
+    action: "Retry after a conflict",
+    expected: "Feedback and immediate recovery",
+    needsSupplement: true,
+  };
+  first.acceptance!.regressions = [conflict];
+  second.acceptance!.regressions = [conflict];
+  linkFinalCases(p.tasks);
+  linkFinalCases(p.tasks);
+  assert.deepEqual(last.acceptance!.linkedCases, [
+    { ...conflict, source: first.id + ".regression1" },
+  ]);
+  assert.equal(exampleKeys(last.acceptance).at(-1), "linked1");
+  assert.ok(requiresSupplement(last.acceptance, "linked1"));
+});
+
+test("Run 39 missing or altered review evidence reopens just the affected checks and FINAL", async (t) => {
+  const { prepare, s, id, opts } = setup(t, 3);
+  const { coverageGaps } = await import("./delivery/engine.ts");
+  const p = await prepare();
+  p.status = "running";
+  await run(s, p, { ...opts, verify: pass });
+  assert.equal(p.status, "complete");
+  const saved = load(s, id)!;
+  assert.deepEqual(coverageGaps(saved), []);
+  const [first, dependent, other, final] = saved.tasks;
+  const prior = other.revision;
+  first.acceptance!.change.expected = "Changed result";
+  assert.deepEqual(coverageGaps(saved), [first.id]);
+  first.acceptance = p.tasks[0].acceptance;
+  const e = saved.evidence.find((x) => x.id === first.id)!;
+  e.observation.output = "altered";
+  assert.deepEqual(coverageGaps(saved), [first.id]);
+  delete e.coverageDigest;
+  saved.status = "running";
+  await run(s, saved, { ...opts, verify: pass });
+  assert.equal(saved.status, "complete");
+  assert.deepEqual(coverageGaps(saved), []);
+  assert.equal(other.revision, prior);
+  assert.equal(first.revision, p.tasks[0].revision + 1);
+  assert.equal(dependent.revision, p.tasks[1].revision + 1);
+  assert.equal(final.revision, p.tasks[3].revision + 1);
+});
+
+test("Run 39 project checks matching existing examples keep one binding and overflow stays visible", async (t) => {
+  const { prepare } = setup(t, 1);
+  const p = await prepare();
+  const { applyCases } = await import("./delivery/regressions.ts");
+  const { linkFinalCases, exampleKeys, replayLimits } =
+    await import("./delivery/acceptance.ts");
+  const [x, last] = p.tasks;
+  const a = x.acceptance!;
+  const checks = Array.from({ length: replayLimits.maxChecks + 1 }, (_, i) => ({
+    key: "key" + i,
+    task: x.id,
+    file: x.writes[0],
+    ...(i === 0 ? a.change : { action: "retry " + i, expected: "ready " + i }),
+  }));
+  applyCases(p.tasks, checks);
+  assert.equal(a.regressions!.length, replayLimits.maxChecks);
+  linkFinalCases(p.tasks);
+  assert.equal(last.acceptance!.linkedCases?.[0].source, x.id + ".change");
+  assert.equal(last.acceptance!.linkedCases!.length, replayLimits.maxChecks);
+  assert.deepEqual(last.acceptance!.taskOnlyChecks, [x.id + ".regression24"]);
+  assert.ok(exampleKeys(a).includes("regression24"));
+});

@@ -41,6 +41,8 @@ function commandCount(c?: Check) {
 }
 
 export function requiresSupplement(a: Acceptance | undefined, key: string) {
+  if (key.startsWith("linked"))
+    return !!a?.linkedCases?.[Number(key.slice(6)) - 1]?.needsSupplement;
   if (key === "change") return !!a?.change.needsSupplement;
   if (key === "blueprint") return !!a?.blueprint?.needsSupplement;
   const row = /^(preserve|edge|regression)([1-9]\d*)$/.exec(key);

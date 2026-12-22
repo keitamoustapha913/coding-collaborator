@@ -3,6 +3,7 @@ import { hash, type Check, type Observation } from "./workspace.ts";
 
 // Keep a single editable source for literal repairs. The controller creates
 // the separators and checks their identity again after every repair.
+export const scenarioLimit = 12;
 const token = "__DELIBERATOR_CASE__";
 export function packCases(
   check: Check,
@@ -12,7 +13,7 @@ export function packCases(
   if (
     !Array.isArray(rows) ||
     !rows.length ||
-    rows.length > (expected?.length ?? 12) ||
+    rows.length > (expected?.length ?? scenarioLimit) ||
     !["node", "python"].includes(check.runtime) ||
     typeof check.script !== "string" ||
     check.script.includes(token)

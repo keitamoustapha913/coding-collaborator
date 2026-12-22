@@ -73,7 +73,7 @@ See the [third live run, independent quality checks and three-run comparison](li
 
 ## Carrying the fifth run's failures into a fresh application
 
-For a new Deliberator exercise, run `python3 -B "$d/prepare.py" --with-regressions`. This copies [two regression examples](regressions.json) into the generated application's `.deliberator/regressions.json` after the original Git commit. They cover cancellation while a retry is pending and both identifiers outside SQLite's integer range. Keep this untracked input in place and exclude it from the count of product edits. Record this option in new comparisons because the agent receives additional acceptance criteria.
+For a new Deliberator exercise, run `python3 -B "$d/prepare.py" --with-regressions`. This copies [four regression examples](regressions.json) into the generated application's `.deliberator/regressions.json` after the original Git commit. They cover cancellation while a retry is pending and both identifiers outside SQLite's integer range. After run 39 the list also includes visible feedback after a stale cancellation and immediate recovery after a conflict with a still-pending request. Report these additional expectations separately when comparing with earlier runs. Keep this untracked input in place and exclude it from the count of product edits. Record this option in new comparisons because the agent receives additional acceptance criteria.
 
 Omit the flag for an exact historical fixture or to replay saved patches. The earlier benchmarks and their patches remain unchanged.
 

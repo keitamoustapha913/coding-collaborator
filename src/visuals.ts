@@ -15,6 +15,14 @@ type Page = {
   responsive: string;
   states: string;
 };
+// Region weights only drive the plain-text drawing. Keep approved sizing
+// instructions in placement, responsive rules and requirement text.
+export function layoutPages(pages: Page[]) {
+  return pages.map((page) => ({
+    ...page,
+    rows: page.rows.map((row) => row.map(({ weight: _, ...region }) => region)),
+  }));
+}
 type Edge = { from: string; to: string; flow: string; requirements: string[] };
 export type Visuals = {
   kind: "ui" | "service";
@@ -59,7 +67,7 @@ export const visualSchema = record({
 export const visualInstructions = `Design the visuals from the agreed product, taking earlier conversation diagrams as evidence, not commitments.
 Use kind ui for anything with a human-facing screen (including mixed frontend and API); service for headless work such as API only, library, background job. Respect requiredKind when set.
 In ALL cases connections describe architecture and data flow. Use stable short component names, identical spelling for repeated nodes, direction from sender to receiver, flow says what data moves and when, using at most eight words per arrow. Include entry, processing, storage if any, return and failure paths. Include at least two links. Each connection and each region cites the relevant R-001 style requirement IDs in requirements. Cover EVERY requirement across connections and regions.
-Service has pages []. For UI include EVERY page, important panel or dialog, in navigation order. Give each a name and entry (how reached, purpose and exit). Rows are top to bottom. Each row has 1–6 regions from left to right with a short visible label and integer weight 1–6 for relative width (1 and 3 means quarter and three quarters). Group repeated keys into one region per row listing all controls in order in exampleLines. Use multiple rows for header, body and controls as needed. In exampleLines show 1–5 short lines of actual visible text per region (not descriptions). Use sample values and square brackets for controls, e.g. ["[Search bookmarks...]   [Clear]"] or ["Inbox (4)", "Travel (2)"]. For each region explain placement including alignment, order, sizing, content and exact controls. Behavior explains actions, destinations and feedback. Specify states (initial, empty, busy, error, success as applicable) and only the resizing behavior actually requested. Leave responsive empty if unspecified. Mark unconfirmed design details as proposals and distinguish them from decisions. No images, markup, diagram code or files. The app draws all diagrams.`;
+Service has pages []. For UI include EVERY page, important panel or dialog, in navigation order. Give each a name and entry (how reached, purpose and exit). Rows are top to bottom. Each row has 1–6 regions from left to right with a short visible label and integer weight 1–6 for relative width (1 and 3 means quarter and three quarters). Weights are drawing hints only. Put user-approved sizing constraints in the linked requirement and placement. Never derive a required ratio from a sketch. Group repeated keys into one region per row listing all controls in order in exampleLines. Use multiple rows for header, body and controls as needed. In exampleLines show 1–5 short lines of actual visible text per region (not descriptions). Use sample values and square brackets for controls, e.g. ["[Search bookmarks...]   [Clear]"] or ["Inbox (4)", "Travel (2)"]. For each region explain placement including alignment, order, sizing, content and exact controls. Behavior explains actions, destinations and feedback. Specify states (initial, empty, busy, error, success as applicable) and only the resizing behavior actually requested. Leave responsive empty if unspecified. Mark unconfirmed design details as proposals and distinguish them from decisions. No images, markup, diagram code or files. The app draws all diagrams.`;
 
 const present = (value: string) =>
   typeof value === "string" &&
@@ -246,7 +254,7 @@ export function illustrations(v: Visuals) {
   if (v.pages.length)
     sections.push(
       "## Screen layouts",
-      "Read rows from top to bottom and regions from left to right. Sample content illustrates the layout. Brackets indicate controls. Widths are approximate. The placement rules below each sketch take precedence.",
+      "Read rows from top to bottom and regions from left to right. Sample content illustrates the layout. Brackets indicate controls. Widths are approximate. Sketch ratios are illustrative. Only explicitly agreed dimensions are mandatory. The placement rules below each sketch take precedence.",
     );
   for (const [i, p] of v.pages.entries()) {
     sections.push(
@@ -257,7 +265,7 @@ export function illustrations(v: Visuals) {
     );
     let num = 0;
     const rows = [
-      "| Region | Row · column | Width | Placement and content | Interaction | Requirements |",
+      "| Region | Row · column | Illustrative width | Placement and content | Interaction | Requirements |",
       "| --- | --- | --- | --- | --- | --- |",
     ];
     p.rows.forEach((row, y) => {

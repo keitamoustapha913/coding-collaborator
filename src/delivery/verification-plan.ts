@@ -126,6 +126,12 @@ export function verificationPlan(p: Project) {
         "Prerequisites · " + (t.depends.join(", ") || "none"),
         ...(t.origin === "integration" && a
           ? [
+              ...(a.taskOnlyChecks?.length
+                ? [
+                    "Reviewed on the owning task only (final replay limit) · " +
+                      a.taskOnlyChecks.join(", "),
+                  ]
+                : []),
               "Final replay · " +
                 (a.linkedCases?.length ?? 0) +
                 "/" +

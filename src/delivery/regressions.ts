@@ -114,11 +114,17 @@ export function applyCases(
       );
       continue;
     }
-    const match = [a.change, ...a.preserve].find(
+    const match = [
+      a.change,
+      ...a.preserve,
+      ...(file ? (a.edgeCases ?? []) : []),
+      ...(a.regressions ?? []),
+    ].find(
       (c) => c.action.trim().toLowerCase() === action.trim().toLowerCase(),
     );
     if (match && match.expected !== expected)
       throw Error("Resolve conflicting expected result for " + key);
+    if (match && file) match.projectCheck = true;
     if (!match) {
       const examples = file ? (a.regressions ??= []) : a.preserve;
       examples.push({ action, expected });

@@ -10,6 +10,7 @@ export type Example = {
   action: string;
   expected: string;
   needsSupplement?: boolean;
+  projectCheck?: boolean;
   scope?: "independent" | "shared";
 };
 export type Acceptance = {
@@ -26,7 +27,8 @@ export type Acceptance = {
   blueprint?: Example;
   regressions?: Example[];
   sharedCheck?: string;
-  linkedCases?: { source: string; action: string; expected: string }[];
+  taskOnlyChecks?: string[];
+  linkedCases?: (Example & { source: string })[];
 };
 
 export function exampleKeys(a?: Acceptance) {
@@ -208,21 +210,55 @@ export function linkFinalCases(tasks: Task[]) {
   for (const t of tasks) {
     if (t.origin !== "integration" || !t.acceptance) continue;
     delete t.acceptance.linkedCases;
+    delete t.acceptance.taskOnlyChecks;
     const acceptance = t.acceptance;
     const procedure = acceptance.procedure;
-    // Expand only explicitly approved repeat requests. Copy actions and
-    // expectations, never previous results, grants, or executable scripts.
-    for (const id of procedure?.repeatCases ?? []) {
+    // Preserve replay order. Promote project regressions separately so
+    // unrelated cases from their source do not consume the replay budget.
+    const repeats = new Set(procedure?.repeatCases ?? []);
+    const sources = new Set(repeats);
+    for (const x of tasks)
+      if (x.origin === "planned" && x.acceptance && t.depends.includes(x.id))
+        sources.add(x.id);
+    for (const id of sources) {
       const source = tasks.find((x) => x.id === id);
       const a = source?.acceptance;
       if (!a || source?.origin !== "planned" || !t.depends.includes(id))
         throw Error(
           "FINAL repeatCases must reference planned prerequisites: " + id,
         );
-      const linked = (acceptance.linkedCases ??= []);
-      const add = (key: string, { action, expected }: Example) => {
-        if (!linked.some((x) => x.action === action && x.expected === expected))
-          linked.push({ source: id + "." + key, action, expected });
+      const add = (
+        key: string,
+        { action, expected, needsSupplement, projectCheck }: Example,
+      ) => {
+        if (!repeats.has(id) && !projectCheck && !key.startsWith("regression"))
+          return;
+        const linked = (acceptance.linkedCases ??= []);
+        const previous = linked.find(
+          (x) => x.action === action && x.expected === expected,
+        );
+        if (previous) {
+          if (needsSupplement) previous.needsSupplement = true;
+          return;
+        }
+        const check = {
+          source: id + "." + key,
+          action,
+          expected,
+          ...(needsSupplement ? { needsSupplement } : {}),
+        };
+        // Explicit replays must fit in full. Additional project checks still
+        // require reviewed task evidence when no second run fits in FINAL.
+        if (
+          !repeats.has(id) &&
+          (linked.length >= replayLimits.maxChecks ||
+            JSON.stringify([...linked, check]).length >
+              replayLimits.maxCharacters)
+        ) {
+          (acceptance.taskOnlyChecks ??= []).push(check.source);
+          return;
+        }
+        linked.push(check);
       };
       add("change", a.change);
       a.preserve.forEach((v, i) => add("preserve" + (i + 1), v));

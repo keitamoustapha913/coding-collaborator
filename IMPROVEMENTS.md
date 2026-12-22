@@ -12,6 +12,16 @@ The goal is to spend less time and money rediscovering decisions while keeping t
 | Deliberator checks that files still match a verified finding before passing it on. | A change can reopen affected work while unrelated results stay valid. |
 | Each plan has a local KNOWLEDGE.md with links to the plan, checks and progress. | You can follow a requirement back to the conversation and see decisions, findings, failed checks and their follow-up. |
 
+## After Chapter House run 39
+
+- A sketch shows the arrangement. A required size belongs in the agreed text. Both documents label the drawing widths as illustrative, and the structured agent handoff leaves out drawing weights.
+- A proposed change to a previously verified behavior gets its own planning question. You see the old outcome, the replacement requirement and the reason. Project checks in `.deliberator/regressions.json` remain mandatory.
+- For independent checks, Deliberator supplies twelve named slots and assembles the script from shared setup and the occupied slots. Several observations can use one scenario. Original comparisons keep their original identifiers.
+- Planning and review look for immediate feedback, recovery, retries and conflicting actions where the requirements call for them. Each project check needs evidence from its task. FINAL gives explicit replays priority and adds project checks within the 24-example and 12,000-character limits. The verification plan lists any checks reviewed only on their owning task.
+- Completion checks every reviewed acceptance record against the current task revision, scripts and observations. Missing or changed evidence reopens the affected checks and their dependents. Resuming an older plan without these records may require a fresh verification.
+
+The new Chapter House fixture adds two conflict scenarios. A fresh agent run is needed to measure cost, speed and autonomy under the expanded checks.
+
 ## A calculator example
 
 The plan gave ten math functions a common rule for handling invalid numbers. The agent connecting those functions to the calculator received the relevant rule and the verified findings from the individual functions.

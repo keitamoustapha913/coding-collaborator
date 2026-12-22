@@ -304,6 +304,7 @@ test("UI layout, architecture and earlier sketches survive into both files with 
     const md = readFileSync(path, "utf8");
     assert.match(md, /```mermaid/);
     assert.match(md, /Find a site/);
+    assert.match(md, /Sketch ratios are illustrative/);
     assert.match(md, /Stack on mobile/);
     assert.match(md, /Open details/);
     assert.match(md, /\[R-001\]\(#r-001\)/);
@@ -917,4 +918,16 @@ test("generation retry is bounded, respects cancellation and ignores other failu
     );
     assert.equal(calls, expected);
   }
+});
+
+test("Run 39 drawing weights stay out of agent context while explicit geometry survives", async () => {
+  const { projectBrief } = await import("./delivery/contract.ts");
+  const visuals = structuredClone(web);
+  visuals.pages[0].rows[1][0].placement = "Left edge at exactly 240px";
+  const d = { ...draft, visuals };
+  const page = projectBrief(d, d).visuals.pages[0];
+  assert.doesNotMatch(JSON.stringify(page), /"weight"/);
+  assert.equal(page.rows[1][0].placement, "Left edge at exactly 240px");
+  assert.equal(page.rows[1][1].behavior, "Open details");
+  assert.equal(visuals.pages[0].rows[1][1].weight, 3);
 });

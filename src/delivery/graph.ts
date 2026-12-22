@@ -158,6 +158,7 @@ export type Project = import("./corrections.ts").Corrections & {
     }[];
     observation: Observation;
     review?: string;
+    coverageDigest?: string;
     diagnosis?: string;
     direction?: import("./verification-contract.ts").Direction;
     bindingRepair?: import("./repair-capability.ts").BindingRepair;

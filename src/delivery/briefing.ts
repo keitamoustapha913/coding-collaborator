@@ -22,7 +22,7 @@ export type Briefing = {
 export type Topic = {
   key: string;
   step?: ManualStep;
-  type: "permission" | "manual" | "later" | "check";
+  type: "replacement" | "permission" | "manual" | "later" | "check";
   title: string;
   why: string;
   tasks: string[];
@@ -102,6 +102,14 @@ export function topics(p: Pick<Project, "tasks" | "briefing">) {
     });
   }
   for (const t of p.tasks) {
+    for (const change of t.replacements ?? [])
+      add(
+        "replacement",
+        t.id + " " + change,
+        "Previously verified behavior would change. " + change,
+        "Do you agree to replace this behavior?",
+        [t.id],
+      );
     for (const g of t.readiness?.access?.requested ?? [])
       add("permission", g, grantText(g), reason(g), [t.id]);
   }
@@ -294,6 +302,7 @@ export function promptFor(p: Project) {
       "\nWould you be able to do that when the time comes?"
     );
   }
+  if (next.type === "replacement") return prefix + next.title + "\n" + next.why;
   if (next.type === "manual") {
     const check = browserChecks.find(
       (c) => next.step?.kind === "setup" && next.step.action === c.setup,

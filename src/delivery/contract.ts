@@ -1,3 +1,4 @@
+import { layoutPages } from "../visuals.ts";
 import type { Draft } from "../documents.ts";
 
 // Only use a checked, sealed pair. Older sessions keep their Markdown path.
@@ -31,7 +32,12 @@ export function projectBrief(spec: Draft, blueprint: Draft) {
         design.expected === item.expected ? undefined : design.expected,
     };
   });
-  return { scope, architecture, visuals, outcomes };
+  return {
+    scope,
+    architecture,
+    visuals: { ...visuals, pages: layoutPages(visuals.pages) },
+    outcomes,
+  };
 }
 
 // Analysts inventory tools and services. Leave page geometry, source links

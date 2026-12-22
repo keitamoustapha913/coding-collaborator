@@ -1,0 +1,141 @@
+{
+  "R-001.preserve1": {
+    "historyHeading": "My requests",
+    "emptyHistory": "No requests yet",
+    "headingPosition": true,
+    "catalogueControl": true,
+    "signOutControl": true,
+    "returnedHeading": "Catalogue"
+  },
+  "R-001.preserve2": {
+    "articleTitle": "Atlas",
+    "articleStatus": "approved",
+    "cancelCount": 0
+  },
+  "R-002.preserve1": {
+    "queueHeading": "Pending requests",
+    "headingPosition": true,
+    "atlasTitle": "Atlas",
+    "atlasMember": "Ada",
+    "atlasApprove": "Approve",
+    "birchTitle": "Birch",
+    "birchMember": "Ada",
+    "birchApprove": "Approve"
+  },
+  "R-002.preserve2": {
+    "pendingTitle": "Atlas",
+    "pendingMember": "Ada",
+    "approveControl": "Approve",
+    "refreshedHeading": "Pending requests",
+    "emptyMessage": "Queue empty",
+    "remainingEntries": 0
+  },
+  "R-004.preserve1": {
+    "articleCount": 2,
+    "atlasTitle": "Atlas",
+    "atlasStatus": "pending",
+    "birchTitle": "Birch",
+    "birchStatus": "pending",
+    "separateArticles": true
+  },
+  "R-005.preserve3": {
+    "historyHeading": "My requests",
+    "emptyHistory": "No requests yet",
+    "headingPosition": true,
+    "catalogueControl": true,
+    "signOutControl": true,
+    "returnedHeading": "Catalogue"
+  },
+  "R-005.preserve7": {
+    "articleTitle": "Atlas",
+    "articleStatus": "approved",
+    "cancelCount": 0
+  },
+  "R-005.preserve1": {
+    "pageTitle": "Chapter House",
+    "signInHeading": "Member and librarian sign in",
+    "nameControl": true,
+    "passwordControl": true,
+    "signInControl": true,
+    "failureAlert": "Sign-in failed",
+    "signedInNavigation": false
+  },
+  "R-005.preserve2": {
+    "memberName": "Ada",
+    "navigationLabels": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationPosition": true,
+    "catalogueHeading": "Catalogue",
+    "bookTitle": "Atlas",
+    "bookAuthor": "M. Turner",
+    "requestControl": true
+  },
+  "R-005.preserve5": {
+    "queueHeading": "Pending requests",
+    "emptyMessage": "Queue empty",
+    "headingPosition": true,
+    "refreshedHeading": "Pending requests",
+    "requestTitle": "Atlas",
+    "requestMember": "Ada",
+    "approveControl": true
+  },
+  "R-005.preserve8": {
+    "signInVisible": true,
+    "memberNavigation": false,
+    "historyStatus": 401,
+    "historyDetail": "Please sign in"
+  },
+  "R-007.preserve1": {
+    "title": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "memberName": [
+      "Ben",
+      "Ben",
+      "Ben",
+      "Ben"
+    ],
+    "pendingStatus": [
+      "pending",
+      "pending",
+      "pending",
+      "pending"
+    ],
+    "queueMember": [
+      "Ben",
+      "Ben",
+      "Ben",
+      "Ben"
+    ],
+    "approvedStatus": [
+      "approved",
+      "approved",
+      "approved",
+      "approved"
+    ],
+    "cancelCount": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "catalogueStatus": [
+      "Reserved",
+      "Reserved",
+      "Reserved",
+      "Reserved"
+    ],
+    "signedOutControl": [
+      "Sign in",
+      "Sign in",
+      "Sign in",
+      "Sign in"
+    ]
+  }
+}

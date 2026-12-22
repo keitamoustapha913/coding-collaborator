@@ -1,0 +1,97 @@
+{
+  "R-001.preserve1": [
+    "historyHeading",
+    "emptyHistory",
+    "headingPosition",
+    "catalogueControl",
+    "signOutControl",
+    "returnedHeading"
+  ],
+  "R-001.preserve2": [
+    "articleTitle",
+    "articleStatus",
+    "cancelCount"
+  ],
+  "R-002.preserve1": [
+    "queueHeading",
+    "headingPosition",
+    "atlasTitle",
+    "atlasMember",
+    "atlasApprove",
+    "birchTitle",
+    "birchMember",
+    "birchApprove"
+  ],
+  "R-002.preserve2": [
+    "pendingTitle",
+    "pendingMember",
+    "approveControl",
+    "refreshedHeading",
+    "emptyMessage",
+    "remainingEntries"
+  ],
+  "R-004.preserve1": [
+    "articleCount",
+    "atlasTitle",
+    "atlasStatus",
+    "birchTitle",
+    "birchStatus",
+    "separateArticles"
+  ],
+  "R-005.preserve1": [
+    "pageTitle",
+    "signInHeading",
+    "nameControl",
+    "passwordControl",
+    "signInControl",
+    "failureAlert",
+    "signedInNavigation"
+  ],
+  "R-005.preserve2": [
+    "memberName",
+    "navigationLabels",
+    "navigationPosition",
+    "catalogueHeading",
+    "bookTitle",
+    "bookAuthor",
+    "requestControl"
+  ],
+  "R-005.preserve3": [
+    "historyHeading",
+    "emptyHistory",
+    "headingPosition",
+    "catalogueControl",
+    "signOutControl",
+    "returnedHeading"
+  ],
+  "R-005.preserve5": [
+    "queueHeading",
+    "emptyMessage",
+    "headingPosition",
+    "refreshedHeading",
+    "requestTitle",
+    "requestMember",
+    "approveControl"
+  ],
+  "R-005.preserve7": [
+    "articleTitle",
+    "articleStatus",
+    "cancelCount"
+  ],
+  "R-005.preserve8": [
+    "signInVisible",
+    "memberNavigation",
+    "historyStatus",
+    "historyDetail"
+  ],
+  "R-007.preserve1": [
+    "title",
+    "memberName",
+    "pendingStatus",
+    "queueMember",
+    "approvedStatus",
+    "cancelCount",
+    "catalogueStatus",
+    "signedOutControl"
+  ]
+}

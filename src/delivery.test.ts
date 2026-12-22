@@ -14750,3 +14750,49 @@ test("preflight groups missing runner calls and protects every other isolated bo
   assert.equal(attempts, 2);
   assert.equal(fixed.script.match(/openView\(\)/g)?.length, 3);
 });
+
+test("ASGI sessions apply rotation, path rules, failure and logout independently per actor", async (t) => {
+  const { root, opts } = setup(t, 1);
+  const result = await execute(
+    root,
+    {
+      runtime: "python",
+      script: `
+from deliberator_asgi import Session
+import asyncio
+async def app(scope,receive,send):
+    path=scope["path"]
+    headers=dict(scope["headers"])
+    assert headers[b"host"]==b"localhost"
+    cookies=set(headers.get(b"cookie",b"").split(b"; "))-{b""}
+    rules={
+      "/login": [b"id=user; Path=/; HttpOnly",b"extra=private; Path=/private",b"tls=secret; Secure; Path=/"],
+      "/rotate": [b"id=next; Path=/"],
+      "/logout": [b"id=; Max-Age=0; Path=/"],
+    }
+    await send(dict(type="http.response.start",status=401 if path=="/rotate" else 200,headers=[(b"set-cookie",v) for v in rules.get(path,[])]))
+    await send(dict(type="http.response.body",body=b"|".join(sorted(cookies))))
+async def go():
+    a,b=Session(app),Session(app)
+    await a.request("POST","/login")
+    assert (await a.request("GET","/private/view"))[2]==b"extra=private|id=user"
+    assert (await b.request("GET","/private/view"))[2]==b""
+    await b.request("POST","/login")
+    assert (await a.request("GET","/rotate"))[0]==401
+    assert (await a.request("POST","/logout"))[2]==b"id=next"
+    assert (await a.request("GET","/"))[2]==b""
+    assert (await b.request("GET","/"))[2]==b"id=user"
+    for path,headers in [("//elsewhere",[]),("https://elsewhere/",[]),("/",[(b"Cookie",b"manual")]),("/",[(b"Host",b"other")])]:
+        try: await a.request("GET",path,headers=headers)
+        except ValueError: continue
+        raise AssertionError("invalid actor input")
+asyncio.run(go())
+print("sessions verified")`,
+    },
+    opts.signal,
+    undefined,
+    ["python"],
+  );
+  assert.equal(result.output, "sessions verified");
+  assert.equal(result.ok, true);
+});

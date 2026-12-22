@@ -50,6 +50,36 @@ async def request(app, method, url, body=b"", headers=()):
     if not done.is_set(): raise RuntimeError("Incomplete HTTP response")
     return status,response,b"".join(chunks)
 
+class Session:
+    """One local HTTP actor. The URL is only used for cookie policy, never opened."""
+    def __init__(self, app):
+        from http.cookiejar import CookieJar
+        self._app=app
+        self._cookies=CookieJar()
+
+    async def request(self, method, url, body=b"", headers=()):
+        from urllib.request import Request
+        from email.message import Message
+        from types import SimpleNamespace
+        if not url.startswith("/") or url.startswith("//") or urlsplit(url).fragment:
+            raise ValueError("Use a local absolute path without a fragment")
+        pairs=list(headers)
+        if any(k.lower() in (b"cookie",b"host") for k,v in pairs):
+            raise ValueError("Use the stateless request helper for explicit Cookie or Host headers")
+        target=Request("http://localhost"+url,method=method.upper())
+        self._cookies.add_cookie_header(target)
+        cookie=target.get_header("Cookie")
+        if cookie:
+            pairs.append((b"cookie",cookie.encode("latin-1")))
+        pairs.append((b"host",b"localhost"))
+        result=await request(self._app,method,url,body,pairs)
+        info=Message()
+        for name,value in result[1]:
+            if name.lower()==b"set-cookie":
+                info["Set-Cookie"]=value.decode("latin-1")
+        self._cookies.extract_cookies(SimpleNamespace(info=lambda:info),target)
+        return result
+
 _polling=weakref.WeakSet()
 def _poll():
     # A Task would be cancelled before asyncio.run joins executor workers.

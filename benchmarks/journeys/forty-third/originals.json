@@ -1,0 +1,88 @@
+{
+  "R-001.preserve1": {
+    "historyHeading": "My requests",
+    "emptyHistoryText": "No requests yet",
+    "historyRowCount": 0,
+    "navigationControls": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "returnHeading": "Catalogue"
+  },
+  "R-001.preserve2": {
+    "failedGetPath": "/api/mine",
+    "visibleError": "Failed to fetch",
+    "navigationEnabled": [
+      true,
+      true,
+      true
+    ],
+    "returnHeading": "Catalogue",
+    "reopenedGetStatus": 200,
+    "reopenedHistoryText": "No requests yet",
+    "reopenedErrorCount": 0
+  },
+  "R-005.preserve2": {
+    "historyHeading": "My requests",
+    "emptyHistoryText": "No requests yet",
+    "historyRowCount": 0,
+    "navigationControls": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "returnHeading": "Catalogue"
+  },
+  "R-005.preserve3": {
+    "failedGetPath": "/api/mine",
+    "visibleError": "Failed to fetch",
+    "navigationEnabled": [
+      true,
+      true,
+      true
+    ],
+    "returnHeading": "Catalogue",
+    "reopenedGetStatus": 200,
+    "reopenedHistoryText": "No requests yet",
+    "reopenedErrorCount": 0
+  },
+  "R-005.preserve1": {
+    "signInHeading": "Member and librarian sign in",
+    "formControls": [
+      "Name",
+      "Password",
+      "Sign in"
+    ],
+    "memberName": "Ada",
+    "catalogueHeading": "Catalogue",
+    "navigationControls": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ]
+  },
+  "R-005.preserve5": {
+    "pendingRequestId": 1,
+    "approvalStatus": "approved",
+    "approvedRequestId": 1,
+    "queueText": "Queue empty",
+    "queueRowCount": 0,
+    "historyTitle": "Atlas",
+    "historyStatus": "approved",
+    "cancelCount": 0,
+    "catalogueStatus": "Reserved"
+  },
+  "R-005.preserve6": {
+    "logoutStatus": 200,
+    "logoutBody": {
+      "ok": true
+    },
+    "signInHeading": "Member and librarian sign in",
+    "signInControl": "Sign in",
+    "historyStatus": 401,
+    "historyBody": {
+      "detail": "Please sign in"
+    }
+  }
+}

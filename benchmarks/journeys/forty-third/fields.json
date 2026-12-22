@@ -1,0 +1,60 @@
+{
+  "R-001.preserve1": [
+    "historyHeading",
+    "emptyHistoryText",
+    "historyRowCount",
+    "navigationControls",
+    "returnHeading"
+  ],
+  "R-001.preserve2": [
+    "failedGetPath",
+    "visibleError",
+    "navigationEnabled",
+    "returnHeading",
+    "reopenedGetStatus",
+    "reopenedHistoryText",
+    "reopenedErrorCount"
+  ],
+  "R-005.preserve1": [
+    "signInHeading",
+    "formControls",
+    "memberName",
+    "catalogueHeading",
+    "navigationControls"
+  ],
+  "R-005.preserve2": [
+    "historyHeading",
+    "emptyHistoryText",
+    "historyRowCount",
+    "navigationControls",
+    "returnHeading"
+  ],
+  "R-005.preserve3": [
+    "failedGetPath",
+    "visibleError",
+    "navigationEnabled",
+    "returnHeading",
+    "reopenedGetStatus",
+    "reopenedHistoryText",
+    "reopenedErrorCount"
+  ],
+  "R-005.preserve5": [
+    "pendingRequestId",
+    "approvalStatus",
+    "approvedRequestId",
+    "queueText",
+    "queueRowCount",
+    "historyTitle",
+    "historyStatus",
+    "cancelCount",
+    "catalogueStatus"
+  ],
+  "R-005.preserve6": [
+    "logoutStatus",
+    "logoutBody",
+    "signInHeading",
+    "signInControl",
+    "historyStatus",
+    "historyBody"
+  ]
+}

@@ -267,22 +267,55 @@ export async function collectOriginals(
     group.push(t);
     groups.set(key, group);
   }
-  const batches: Task[][] = [];
-  for (const group of groups.values())
-    for (let i = 0; i < group.length; i += 6)
-      batches.push(group.slice(i, i + 6));
+  // Split only independent, structured examples on disposable suites.
+  // Partition after deduplication so one observation still serves all its
+  // consumers. Keep neighboring examples together to share their setup.
+  const batches: { task: Task; cases: OriginalCase[] }[][] = [];
+  for (const group of groups.values()) {
+    for (let i = 0; i < group.length; i += 6) {
+      const entries = group.slice(i, i + 6).map((task) => ({
+        task,
+        cases: originalCases(task).filter(
+          (c) => !completeOriginal(c, p.baseline![task.id].originals),
+        ),
+      }));
+      const unique = groupOriginals(entries.flatMap((e) => e.cases));
+      const count = unique.every(([c]) => c.original?.requiredFields?.length)
+        ? Math.max(1, Math.min(3, Math.floor(unique.length / 4)))
+        : 1;
+      for (let j = 0; j < count; j++) {
+        const selected = new Set(
+          unique
+            .slice(
+              Math.floor((j * unique.length) / count),
+              Math.floor(((j + 1) * unique.length) / count),
+            )
+            .flat(),
+        );
+        const batch = entries
+          .map(({ task, cases }) => ({
+            task,
+            cases: cases.filter((c) => selected.has(c)),
+          }))
+          .filter((e) => e.cases.length);
+        if (batch.length) batches.push(batch);
+      }
+    }
+  }
   // Overlap independent model calls. All executable checks still share
   // one workspace, so serialize them and recheck snapshots on entry.
   let execution = Promise.resolve();
   const queue = batches.values();
   const worker = async () => {
-    for (const tasks of queue) {
+    for (const batch of queue) {
+      const tasks = batch.map((e) => e.task);
       signal.throwIfAborted();
       const t = tasks[0],
         r = eligible.get(t)!;
-      const entries = tasks.map((task) => ({
+      const entries = batch.map(({ task, cases }) => ({
         b: p.baseline![task.id],
-        cases: originalCases(task),
+        task,
+        cases,
       }));
       const missing = () =>
         entries.flatMap(({ b, cases }) =>
@@ -516,10 +549,13 @@ export async function collectOriginals(
         signal.throwIfAborted();
         issue = reason(error);
       }
-      for (const { b, cases } of entries) {
+      for (const { b, cases, task } of entries) {
         if (cases.some((c) => !completeOriginal(c, b.originals)))
           b.originalIssue = issue;
-        else delete b.originalIssue;
+        else if (
+          originalCases(task).every((c) => completeOriginal(c, b.originals))
+        )
+          delete b.originalIssue;
       }
       if (missing().length)
         notify("Original examples unverified · " + ids + " · see BASELINE.md");

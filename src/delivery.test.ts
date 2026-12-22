@@ -14300,3 +14300,96 @@ test("isolated local checks can read completed edits together but never race a w
   api.permissions = api.approvedPermissions = ["external-network"];
   assert.ok(!runnable());
 });
+
+test("large original matrices share identical readings across parallel drafts and retain failed cases on resume", async (t) => {
+  const { root, p, x, opts } = await localReviewFixture(t);
+  const { collectOriginals, baselineGate } =
+    await import("./delivery/original-checks.ts");
+  const { baselinePlan } = await import("./delivery/baseline.ts");
+  const { environment } = await import("./delivery/environment.ts");
+  x.suite!.before = x.suite!.check;
+  x.acceptance!.preserve = Array.from({ length: 8 }, (_, i) => ({
+    ...x.acceptance!.preserve[0],
+    before: {
+      action: "open view " + i,
+      expected: "two entries",
+      requiredFields: ["count"],
+    },
+  }));
+  x.acceptance!.procedure = {
+    ...sampleProcedure,
+    originalChecks: x.acceptance!.preserve.map((_, i) => "preserve" + (i + 1)),
+  };
+  const y = structuredClone(x);
+  y.id = y.acceptance!.id = "R-002";
+  p.tasks = [x, y];
+  p.baseline = baselinePlan(root, p.tasks, ["fixture.js"]);
+  for (const entry of Object.values(p.baseline)) entry.status = "observed";
+  const readiness = await environment(root, opts.signal).inspect(x.tools!, {
+    permissions: x.permissions,
+    approvedPermissions: x.approvedPermissions,
+  });
+  const draws: string[][] = [];
+  let active = 0,
+    peak = 0,
+    executing = false,
+    fail = true;
+  const missing = x.id + ".preserve2";
+  const runChecks = () =>
+    collectOriginals(
+      root,
+      p,
+      new Map(p.tasks.map((task) => [task, readiness])),
+      async (_, c: any) => {
+        const ids = c.originalCases.map((e: any) => e.id);
+        draws.push(ids);
+        peak = Math.max(peak, ++active);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        active--;
+        return { runtime: "node", script: "void " + JSON.stringify(ids) };
+      },
+      opts.signal,
+      noop,
+      noop,
+      async (_, check) => {
+        if (executing) throw Error("workspace overlap");
+        executing = true;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        executing = false;
+        const ids = JSON.parse(check.script.slice(5));
+        return {
+          ok: true,
+          exit: 0,
+          output: JSON.stringify(
+            Object.fromEntries(
+              ids.map((id: string) => [
+                id,
+                fail && id === missing ? { wrong: 1 } : { count: 2 },
+              ]),
+            ),
+          ),
+        };
+      },
+    );
+  await runChecks();
+  assert.equal(peak, 2);
+  assert.deepEqual(
+    draws.map((ids) => ids.length),
+    [4, 4, 1, 1],
+  );
+  assert.equal(new Set(draws.slice(0, 2).flat()).size, 8);
+  assert.ok(baselineGate(p)(x).includes(missing));
+  for (const task of p.tasks)
+    assert.match(p.baseline[task.id].originalIssue!, /count/);
+  fail = false;
+  await runChecks();
+  assert.deepEqual(draws.slice(4), [[missing]]);
+  for (const task of p.tasks) {
+    const entry: import("./delivery/baseline.ts").Baseline =
+      p.baseline[task.id];
+    assert.equal(entry.originalIssue, undefined);
+    assert.equal(Object.keys(entry.originals!).length, 8);
+  }
+  assert.equal(p.baseline[y.id].originalSources![y.id + ".preserve2"], missing);
+  assert.deepEqual(baselineGate(p)(x), []);
+});

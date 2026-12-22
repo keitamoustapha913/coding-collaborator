@@ -13872,3 +13872,66 @@ test("connected plan corrections and the journey share a call without expanding 
     2,
   );
 });
+
+test("independent original drafts overlap while workspace commands stay serialized", async (t) => {
+  const { root, p, x, opts } = await localReviewFixture(t);
+  const { collectOriginals } = await import("./delivery/original-checks.ts");
+  const { baselinePlan } = await import("./delivery/baseline.ts");
+  const { environment } = await import("./delivery/environment.ts");
+  const readiness = await environment(root, opts.signal).inspect(x.tools!, {
+    permissions: x.permissions,
+    approvedPermissions: x.approvedPermissions,
+  });
+  p.tasks = Array.from({ length: 5 }, (_, i) => {
+    const task = structuredClone(x);
+    task.id = task.acceptance!.id = "R-00" + (i + 1);
+    task.acceptance!.procedure = {
+      ...sampleProcedure,
+      originalChecks: ["preserve1"],
+    };
+    task.suite!.before = {
+      runtime: "command",
+      script: JSON.stringify([
+        { argv: ["node", "fixture.js", String(i)], stdout: "ok\n" },
+      ]),
+    };
+    return task;
+  });
+  p.baseline = baselinePlan(root, p.tasks, ["fixture.js"]);
+  for (const entry of Object.values(p.baseline)) entry.status = "observed";
+  let drafting = 0,
+    running = 0,
+    maxDraft = 0,
+    maxRun = 0;
+  const delay = () => new Promise((resolve) => setTimeout(resolve, 20));
+  await collectOriginals(
+    root,
+    p,
+    new Map(p.tasks.map((t) => [t, readiness])),
+    async (_, c: any) => {
+      maxDraft = Math.max(maxDraft, ++drafting);
+      await delay();
+      drafting--;
+      return {
+        runtime: "node",
+        script: "console.log(" + JSON.stringify(c.originalCases[0].id) + ")",
+      };
+    },
+    opts.signal,
+    noop,
+    noop,
+    async (_, check) => {
+      maxRun = Math.max(maxRun, ++running);
+      await delay();
+      running--;
+      const id = check.script.match(/R-\d+.preserve1/)![0];
+      return { ok: true, exit: 0, output: JSON.stringify({ [id]: { id } }) };
+    },
+  );
+  assert.equal(maxDraft, 3);
+  assert.equal(maxRun, 1);
+  for (const task of p.tasks) {
+    const id = task.id + ".preserve1";
+    assert.equal(p.baseline[task.id].originals?.[id], JSON.stringify({ id }));
+  }
+});

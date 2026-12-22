@@ -267,9 +267,17 @@ export async function collectOriginals(
     group.push(t);
     groups.set(key, group);
   }
+  const batches: Task[][] = [];
   for (const group of groups.values())
-    for (let i = 0; i < group.length; i += 6) {
-      const tasks = group.slice(i, i + 6);
+    for (let i = 0; i < group.length; i += 6)
+      batches.push(group.slice(i, i + 6));
+  // Overlap independent model calls. All executable checks still share
+  // one workspace, so serialize them and recheck snapshots on entry.
+  let execution = Promise.resolve();
+  const queue = batches.values();
+  const worker = async () => {
+    for (const tasks of queue) {
+      signal.throwIfAborted();
       const t = tasks[0],
         r = eligible.get(t)!;
       const entries = tasks.map((task) => ({
@@ -414,9 +422,17 @@ export async function collectOriginals(
                 if (problem) throw Error(problem);
               } else fixed = await preflight(root, task, fixed, signal, ask, p);
               current();
-              const output = await (verify
-                ? verify(root, fixed, signal)
-                : execute(root, fixed, signal, r.access, t.tools));
+              const run = execution.then(() => {
+                current();
+                return verify
+                  ? verify(root, fixed, signal)
+                  : execute(root, fixed, signal, r.access, t.tools);
+              });
+              execution = run.then(
+                () => {},
+                () => {},
+              );
+              const output = await run;
               current();
               if (!output.ok || output.exit !== 0) {
                 const hint = setupProblem(fixed, output.output);
@@ -509,4 +525,10 @@ export async function collectOriginals(
         notify("Original examples unverified · " + ids + " · see BASELINE.md");
       save();
     }
+  };
+  const results = await Promise.allSettled(
+    Array.from({ length: Math.min(3, batches.length) }, worker),
+  );
+  for (const result of results)
+    if (result.status === "rejected") throw result.reason;
 }

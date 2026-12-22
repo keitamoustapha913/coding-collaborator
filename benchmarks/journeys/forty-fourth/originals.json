@@ -1,0 +1,190 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "articleCount": 0
+  },
+  "R-001.preserve2": {
+    "pendingId": 1,
+    "pendingTitle": "Atlas",
+    "pendingStatus": "pending",
+    "approvedId": 1,
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "approvedCancelCount": 0
+  },
+  "R-001.preserve3": {
+    "failureStatus": 503,
+    "failureDetail": "History unavailable",
+    "alertText": "History unavailable",
+    "recoveredHeading": "My requests",
+    "recoveredRows": 0,
+    "recoveredAlertCount": 0
+  },
+  "R-001.preserve4": {
+    "atlasId": 1,
+    "birchId": 2,
+    "orderedIds": [
+      2,
+      1
+    ],
+    "orderedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "orderedStatuses": [
+      "pending",
+      "pending"
+    ]
+  },
+  "R-002.preserve2": {
+    "queueHeading": "Pending requests",
+    "requestId": 1,
+    "bookTitle": "Atlas",
+    "memberName": "Ada",
+    "approveLabel": "Approve",
+    "approveEnabled": true,
+    "finalQueueRows": 0,
+    "emptyText": "Queue empty"
+  },
+  "R-002.preserve3": {
+    "loadingHeading": "Pending requests",
+    "loadingEmptyText": "Queue empty",
+    "loadingRows": 0,
+    "failureStatus": 503,
+    "failureDetail": "Queue unavailable",
+    "alertText": "Queue unavailable",
+    "recoveredRows": 0,
+    "recoveredAlertCount": 0
+  },
+  "R-003.preserve2": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "articleCount": 0
+  },
+  "R-003.preserve10": {
+    "pendingId": 1,
+    "pendingTitle": "Atlas",
+    "pendingStatus": "pending",
+    "approvedId": 1,
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "approvedCancelCount": 0
+  },
+  "R-003.preserve8": {
+    "queueHeading": "Pending requests",
+    "requestId": 1,
+    "bookTitle": "Atlas",
+    "memberName": "Ada",
+    "approveLabel": "Approve",
+    "approveEnabled": true,
+    "finalQueueRows": 0,
+    "emptyText": "Queue empty"
+  },
+  "R-003.preserve6": {
+    "loadingHeading": "Pending requests",
+    "loadingEmptyText": "Queue empty",
+    "loadingRows": 0,
+    "failureStatus": 503,
+    "failureDetail": "Queue unavailable",
+    "alertText": "Queue unavailable",
+    "recoveredRows": 0,
+    "recoveredAlertCount": 0
+  },
+  "R-003.preserve1": {
+    "formHeading": "Member and librarian sign in",
+    "fieldLabels": [
+      "Name",
+      "Password"
+    ],
+    "submitLabel": "Sign in",
+    "failureStatus": 401,
+    "failureDetail": "Sign-in failed",
+    "alertText": "Sign-in failed",
+    "signedInName": "Ada",
+    "signedInHeading": "Catalogue",
+    "signOutLabel": "Sign out"
+  },
+  "R-003.preserve3": {
+    "navigationLabels": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationBeforeRows": true,
+    "catalogueHeading": "Catalogue",
+    "titles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "authors": [
+      "M. Turner",
+      "L. Day",
+      "E. Cole",
+      "V. Shaw"
+    ],
+    "requestLabels": [
+      "Request",
+      "Request",
+      "Request",
+      "Request"
+    ],
+    "historyHeading": "My requests",
+    "returnHeading": "Catalogue"
+  },
+  "R-003.preserve4": {
+    "loadingHeading": "Catalogue",
+    "loadingRows": 0,
+    "failureStatus": 503,
+    "failureDetail": "Catalogue unavailable",
+    "alertText": "Catalogue unavailable",
+    "recoveredTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "recoveredAlertCount": 0
+  },
+  "R-003.preserve11": {
+    "logoutStatus": 200,
+    "logoutBody": {
+      "ok": true
+    },
+    "signedOutHeading": "Member and librarian sign in",
+    "meStatus": 401,
+    "meDetail": "Please sign in",
+    "reloadedHeading": "Member and librarian sign in",
+    "signedInNavCount": 0
+  },
+  "R-003.preserve5": {
+    "emptyHeading": "Catalogue",
+    "emptyArticleCount": 0,
+    "emptyVisibleText": "Catalogue",
+    "recoveredTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "recoveredRequestCount": 1
+  },
+  "R-007.preserve2": {
+    "atlasId": 1,
+    "birchId": 2,
+    "orderedIds": [
+      2,
+      1
+    ],
+    "orderedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "orderedStatuses": [
+      "pending",
+      "pending"
+    ]
+  }
+}

@@ -1,0 +1,138 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "emptyText",
+    "articleCount"
+  ],
+  "R-001.preserve2": [
+    "pendingId",
+    "pendingTitle",
+    "pendingStatus",
+    "approvedId",
+    "approvedTitle",
+    "approvedStatus",
+    "approvedCancelCount"
+  ],
+  "R-001.preserve3": [
+    "failureStatus",
+    "failureDetail",
+    "alertText",
+    "recoveredHeading",
+    "recoveredRows",
+    "recoveredAlertCount"
+  ],
+  "R-001.preserve4": [
+    "atlasId",
+    "birchId",
+    "orderedIds",
+    "orderedTitles",
+    "orderedStatuses"
+  ],
+  "R-002.preserve2": [
+    "queueHeading",
+    "requestId",
+    "bookTitle",
+    "memberName",
+    "approveLabel",
+    "approveEnabled",
+    "finalQueueRows",
+    "emptyText"
+  ],
+  "R-002.preserve3": [
+    "loadingHeading",
+    "loadingEmptyText",
+    "loadingRows",
+    "failureStatus",
+    "failureDetail",
+    "alertText",
+    "recoveredRows",
+    "recoveredAlertCount"
+  ],
+  "R-003.preserve1": [
+    "formHeading",
+    "fieldLabels",
+    "submitLabel",
+    "failureStatus",
+    "failureDetail",
+    "alertText",
+    "signedInName",
+    "signedInHeading",
+    "signOutLabel"
+  ],
+  "R-003.preserve2": [
+    "heading",
+    "emptyText",
+    "articleCount"
+  ],
+  "R-003.preserve3": [
+    "navigationLabels",
+    "navigationBeforeRows",
+    "catalogueHeading",
+    "titles",
+    "authors",
+    "requestLabels",
+    "historyHeading",
+    "returnHeading"
+  ],
+  "R-003.preserve4": [
+    "loadingHeading",
+    "loadingRows",
+    "failureStatus",
+    "failureDetail",
+    "alertText",
+    "recoveredTitles",
+    "recoveredAlertCount"
+  ],
+  "R-003.preserve5": [
+    "emptyHeading",
+    "emptyArticleCount",
+    "emptyVisibleText",
+    "recoveredTitles",
+    "recoveredRequestCount"
+  ],
+  "R-003.preserve6": [
+    "loadingHeading",
+    "loadingEmptyText",
+    "loadingRows",
+    "failureStatus",
+    "failureDetail",
+    "alertText",
+    "recoveredRows",
+    "recoveredAlertCount"
+  ],
+  "R-003.preserve8": [
+    "queueHeading",
+    "requestId",
+    "bookTitle",
+    "memberName",
+    "approveLabel",
+    "approveEnabled",
+    "finalQueueRows",
+    "emptyText"
+  ],
+  "R-003.preserve10": [
+    "pendingId",
+    "pendingTitle",
+    "pendingStatus",
+    "approvedId",
+    "approvedTitle",
+    "approvedStatus",
+    "approvedCancelCount"
+  ],
+  "R-003.preserve11": [
+    "logoutStatus",
+    "logoutBody",
+    "signedOutHeading",
+    "meStatus",
+    "meDetail",
+    "reloadedHeading",
+    "signedInNavCount"
+  ],
+  "R-007.preserve2": [
+    "atlasId",
+    "birchId",
+    "orderedIds",
+    "orderedTitles",
+    "orderedStatuses"
+  ]
+}

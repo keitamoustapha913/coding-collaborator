@@ -1,0 +1,352 @@
+[
+  {
+    "id": "R-004",
+    "ranSuccessfully": true,
+    "bindings": {
+      "change": "check(\"change\",",
+      "preserve1": "check(\"preserve1\",",
+      "preserve2": "check(\"preserve2\",",
+      "preserve3": "check(\"preserve3\",",
+      "edge1": "check(\"edge1\",",
+      "edge2": "check(\"edge2\",",
+      "edge3": "check(\"edge3\",",
+      "edge4": "check(\"edge4\",",
+      "edge5": "check(\"edge5\",",
+      "edge6": "check(\"edge6\",",
+      "edge7": "check(\"edge7\",",
+      "edge8": "check(\"edge8\",",
+      "edge9": "check(\"edge9\",",
+      "sharedCheck": "check(\"sharedCheck\",",
+      "regression1": "check(\"regression1\","
+    },
+    "review": "The cancellation route uses authenticated member identity, a signed-integer range guard and one conditional parameterized update, returning success after commit. The independent ASGI run confirmed all required state transitions, conflicts, preservation cases and boundary regressions against SQLite snapshots.\nAda cancelled pending Atlas ID 1. HTTP 200 returned ID 1 with status cancelled; only that status changed, and a separate read confirmed persistence.\nAda history returned IDs 3, 1; Ben history returned ID 2; Liv's pending queue returned IDs 1, 2, 3. Ownership and ordering match the original observations.\nAda reserved Atlas as pending ID 1. Duplicate returned 409, Liv approved ID 1 with 200, and repeat approval returned 409 with unchanged approved storage, matching baseline.\nAda requested nonexistent book 999999. HTTP 404 returned Unknown book with identical snapshots, matching baseline.\nRepeating Ada's cancellation of ID 1 returned 409 with identical stored rows.\nAda attempted Ben's pending ID 2 with owner and member supplied as Ben. HTTP 409; all rows remained unchanged.\nLiv approved Ada's Coral ID 3 first. Ada's cancellation returned 409 with unchanged rows; catalogue availability remained 0.\nAda cancelled nonexistent ID 999999. HTTP 409 with identical snapshots.\nAda attempted -9223372036854775809 and 9223372036854775808 separately. Both returned 409 with identical before-and-after snapshots.\nCancellation of pending ID 2 returned 401 signed out and 403 as Liv; neither attempt changed storage.\nLiv's approval of cancelled Atlas ID 1 returned 409 without changes. Ada retained cancelled ID 1, Liv's queue contained only ID 2, and Atlas availability was 1.\nBen rebooked Atlas as pending ID 4 and Liv approved it with 200. Ada's ID 1 remained cancelled; another claim returned 409 unchanged and only ID 2 remained queued.\nWith Ada Atlas ID 1, Ada Birch ID 2 and Ben Coral ID 3 pending, only ID 1 became cancelled. IDs 2 and 3 remained queued; Liv subsequently approved ID 2 and Ben cancelled ID 3 successfully.\nR-004: Ada's owned pending Atlas ID 1 became cancelled and was independently reread as [1,1,Ada,cancelled]. Repeat, foreign, approved and missing cancellations each returned 409 with unchanged full snapshots.\nThe separate regression attempts for -9223372036854775809 and 9223372036854775808 each returned HTTP 409 and confirmed unchanged stored rows.",
+    "direction": null,
+    "components": []
+  },
+  {
+    "id": "R-001",
+    "ranSuccessfully": false,
+    "bindings": {
+      "change": "case:S1",
+      "preserve1": "case:S3",
+      "preserve2": "case:S4",
+      "preserve3": "case:S3",
+      "preserve4": "case:S5",
+      "edge1": "case:S6",
+      "edge2": "case:S7",
+      "edge3": "case:S8",
+      "edge4": "case:S9",
+      "edge5": "case:S10",
+      "sharedCheck": "case:S1",
+      "regression1": "case:S6",
+      "regression2": "case:S7",
+      "regression3": "case:S8",
+      "supplement": "case:S12"
+    },
+    "review": "",
+    "direction": null,
+    "components": []
+  },
+  {
+    "id": "R-001",
+    "ranSuccessfully": true,
+    "bindings": {
+      "change": "case:S1",
+      "preserve1": "case:S3",
+      "preserve2": "case:S4",
+      "preserve3": "case:S3",
+      "preserve4": "case:S5",
+      "edge1": "case:S6",
+      "edge2": "case:S7",
+      "edge3": "case:S8",
+      "edge4": "case:S9",
+      "edge5": "case:S10",
+      "sharedCheck": "case:S1",
+      "regression1": "case:S6",
+      "regression2": "case:S7",
+      "regression3": "case:S8",
+      "supplement": "case:S12"
+    },
+    "review": "The three CLI journeys and all 14 named acceptance examples passed. The required R-007 timing review remains incomplete: S10 holds a committed Atlas response but leaves Birch pending; S11 and S12 hold Atlas before delivery. No supplied observation demonstrates Birch completing during a held committed Atlas response or the reverse successful completion order.",
+    "direction": {
+      "category": "coverage",
+      "target": "R-001 supplemental timing review / R-007 linked evidence",
+      "expected": "Both successful completion orders are demonstrated, including Birch completing while Atlas's committed success response remains withheld.",
+      "observed": "S10 leaves Birch actionable but pending. S11 returns an uncommitted Atlas conflict. S12 releases Atlas before delivery only after Birch's successful retry. No R-007 linked observations are supplied.",
+      "why": "Pre-delivery holds do not establish that a committed but unconfirmed cancellation remains isolated while another cancellation completes. The shared decisions explicitly distinguish these scenarios.",
+      "fix": "Retrieve the current reviewed R-007 observations first. If unavailable, add fresh isolated cases holding successful responses after route.fetch: complete Birch before releasing Atlas, then demonstrate the reverse completion order. Observe both busy states, each intermediate row and control, final terminal rows and persisted history.",
+      "preserve": "Keep S1–S12, their assertions, fixed primary command order, approved setup helpers, existing bindings and product sources unchanged.",
+      "confirm": "Provide actual comparisons showing the still-held row pending with disabled Cancel while the other becomes cancelled without Cancel, in both completion orders, followed by both cancelled after release and reload."
+    },
+    "components": []
+  },
+  {
+    "id": "R-001",
+    "ranSuccessfully": true,
+    "bindings": {
+      "change": "case:S1",
+      "preserve1": "case:S3",
+      "preserve2": "case:S4",
+      "preserve3": "case:S3",
+      "preserve4": "case:S5",
+      "edge1": "case:S6",
+      "edge2": "case:S7",
+      "edge3": "case:S8",
+      "edge4": "case:S9",
+      "edge5": "case:S10",
+      "sharedCheck": "case:S1",
+      "regression1": "case:S6",
+      "regression2": "case:S7",
+      "regression3": "case:S8",
+      "supplement": "case:S12"
+    },
+    "review": "All three CLI journeys matched their expected output. The 186 supplemental comparisons establish cancellation, preservation, recovery and both committed-response completion orders. The earlier same-revision S10 observations establish untouched Birch actionability. The edited client and history component follow the approved request-specific behavior and scope.\nS1 and S2: Ada cancelled Atlas and Birch separately. Each returned 200 with ID 1 and cancelled status, retained the same article, and showed zero Cancel buttons immediately and after reload, with matching stored records.\nS3: Ada's completed empty history showed My requests, No requests yet and zero articles, matching the original observation.\nS4: Atlas ID 1 was pending; Liv approved it with 200. Ada reopened history after reload and saw the same Atlas ID approved with zero Cancel buttons, matching the original.\nS3: The controlled 503 displayed History unavailable as an alert. Reopening through Catalogue restored My requests with zero articles, zero alerts and an empty response, matching the original.\nS5: Stored history was Birch ID 2 pending followed by Atlas ID 1 pending. Visible article order was Birch, Atlas, matching the original.\nS6: Aborting Atlas produced visible failure, pending storage and enabled Cancel. The retry remained visibly pending with disabled Cancel and Cancelling… after commit. Release and reload showed cancelled with zero Cancel buttons.\nS7: Liv approved Atlas ID 1 before Ada's stale cancellation returned 409. Ada immediately saw failure and approved Atlas without Cancel. Reload confirmed approved storage and catalogue availability 0.\nS8: A synthetic 409 produced visible failure with Atlas and Birch pending and both Cancel buttons enabled. Atlas retry returned 200 without reload; Birch remained pending and actionable. Reload retained the statuses.\nS9: Atlas ID 2 cancelled alongside approved Birch ID 1. Both articles had zero Cancel buttons immediately and after reload, with matching stored statuses.\nSame-revision earlier S10 showed held Atlas pending and disabled while Birch remained pending and enabled before and after release. Current S10 additionally demonstrated both committed-response release orders: the held row stayed pending and disabled while the released row became cancelled without Cancel. Both persisted cancelled after reload.\nAda cancelled pending Atlas ID 1 before approval. S1 showed cancelled in the same article with no Cancel immediately and after reload. S4 independently showed approved Atlas without Cancel. The Atlas cancellation CLI also confirmed an empty queue and availability to Ben.\nS6: After interruption, the committed retry showed Atlas pending, Cancel disabled and Cancelling… until release; afterward Atlas was cancelled without Cancel.\nS7: Liv's approval won. Ada's stale Cancel returned 409, displayed an immediate failure and approved Atlas without Cancel, and preserved the stored approval after reload.\nS8: The controlled pending conflict displayed failure and restored Atlas Cancel while Birch remained enabled. Retry without reload returned 200 and cancelled Atlas only.",
+    "direction": null,
+    "components": []
+  },
+  {
+    "id": "R-005",
+    "ranSuccessfully": true,
+    "bindings": {},
+    "review": "R-005 scope audit passed. Inventory and source comparisons confirm only the three permitted files changed, within their assigned responsibilities.\nObserved 3 changed files: api/requests.py, ui/api.ts, ui/pages/Mine.tsx. Outside approved writes: 0. Changes are confined to cancellation API, client typing/call and member history controls.\nOriginal indexed inventory contains 19 paths; scope comparison reports no additions or removals. Schema, database setup, dependencies and test runners remain unchanged.\nR-005 shared inventory observation: indexedTextChanges=3, outsideApprovedWrites=[], outsideCount=0. Changed source contents contain no embedded schema or dependency changes.",
+    "direction": null,
+    "components": []
+  },
+  {
+    "id": "R-006",
+    "ranSuccessfully": true,
+    "bindings": {
+      "change": "case:S1",
+      "preserve1": "primary:1",
+      "edge1": "case:S1",
+      "sharedCheck": "case:S1",
+      "supplement": "case:S1"
+    },
+    "review": "All three Chrome commands matched exact stdout and exit status, but S1 incompletely repeats R-004’s independent matrix and does not restore the generated environment. The missing checks concern verification, not a demonstrated product defect.",
+    "direction": {
+      "category": "coverage",
+      "target": "R-006 supplement case S1",
+      "expected": "Repeat the independent R-004 matrix on disposable data, including authentication rejection, unchanged rejected-attempt snapshots, unaffected pending requests and subsequent successful actions. Restore settings after completion.",
+      "observed": "S1 omits anonymous cancellation, pending duplicate and unknown-book attempts, records only HTTP 409 for the approved duplicate, and never exercises the independent three-pending-request setup. It updates the environment without restoring it.",
+      "why": "R-004’s separately reviewed results establish prerequisite behavior but do not constitute the expressly required independent repetition on this run. HTTP status alone cannot establish unchanged stored rows.",
+      "fix": "Save the environment before config application. In try/finally run S1, add anonymous pending cancellation (401), pending and approved duplicates (409), unknown book (404), each with identical ordered before/after rows. On fresh data reserve Ada Atlas/Birch and Ben Coral; cancel Atlas, verify both remaining pending, approve Birch and cancel Coral. Restore the environment in finally and report equality only.",
+      "preserve": "Keep the unchanged runner, fixed command order and stdout, project config helper, private generated accounts, parent package root, real ASGI routes, existing boundary checks, conflict orderings and rebooking assertions.",
+      "confirm": "Fresh S1 observations show all omitted response codes and ordered snapshots, both unaffected requests remaining pending and then successfully acted upon, plus successful environment restoration. Retain the three matching Chrome results separately."
+    },
+    "components": []
+  },
+  {
+    "id": "R-002",
+    "ranSuccessfully": true,
+    "bindings": {
+      "change": "case:S1",
+      "preserve1": "primary:1",
+      "preserve2": "case:S3",
+      "preserve3": "case:S4",
+      "preserve4": "primary:3",
+      "edge1": "case:S5",
+      "edge2": "case:S1",
+      "edge3": "case:S6",
+      "sharedCheck": "case:S1",
+      "supplement": "case:S2"
+    },
+    "review": "S6 exits successfully without initiating Atlas cancellation. It suppresses the response timeout and records only the two pending Cancel counts. This leaves Birch’s independent approval eligibility unverified.",
+    "direction": {
+      "category": "coverage",
+      "target": "edge3 / case:S6",
+      "expected": "Birch remains pending with enabled Approve during Atlas cancellation and after refresh, when only Atlas has disappeared.",
+      "observed": "S6 registers interception but never clicks Cancel. Its response wait converts timeout to null. The only output is Atlas and Birch pending Cancel counts of 1.",
+      "why": "No cancellation or subsequent queue transition occurred, so the successful exit cannot demonstrate independent approval eligibility.",
+      "fix": "Keep both pending requests and Liv’s loaded queue. Start Ada’s Atlas cancellation without awaiting completion, await the interception gate, and assert Birch’s pending ID and enabled Approve. Release the gate, await successful cancellation, then refresh Liv’s queue and assert only the original pending Birch remains with enabled Approve. Record actual results and fail on timeout.",
+      "preserve": "Keep the fixed primary commands, runner setup, case IDs, bindings, and S1–S5 assertions unchanged. Do not edit product files.",
+      "confirm": "Fresh S6 output shows the held cancellation, Birch pending and Approve enabled during the hold, successful Atlas cancellation, and a refreshed queue containing only the same pending Birch with Approve enabled."
+    },
+    "components": []
+  },
+  {
+    "id": "R-007",
+    "ranSuccessfully": true,
+    "bindings": {
+      "change": "case:S1",
+      "preserve1": "primary:1",
+      "preserve2": "case:S3",
+      "preserve3": "primary:3",
+      "edge1": "case:S4",
+      "edge2": "case:S5",
+      "edge3": "case:S6",
+      "edge4": "case:S7",
+      "edge5": "case:S8",
+      "edge6": "case:S9",
+      "edge7": "case:S10",
+      "sharedCheck": "case:S10",
+      "supplement": "case:S11"
+    },
+    "review": "The three verified browser journeys and S1–S11 demonstrate independent cancellation, both completion orders, immediate failure feedback, retryability, conflict reconciliation and persistence. The implementation isolates operations, errors and status updates by request ID. Preservation observations match the original behavior.\nS1 and S2: Ada started Atlas then Birch. Both remained pending with disabled controls and Cancelling… feedback. Releasing either response first cancelled only that row; the other remained busy. Both were cancelled without Cancel after reload.\nR-001 reused command 1: Ada requested Atlas and Liv reloaded the queue; observed “Atlas Ada pending, queue Ada”, matching the original journey.\nS3: Ada requested Atlas ID 1 and Birch ID 2. History and articles showed Birch then Atlas, both pending with enabled Cancel. IDs [2,1], titles and statuses matched the recorded R-007 original and persisted after reload.\nR-001 reused command 3: Liv approved Ada’s Atlas. Ada saw approved history, Reserved catalogue status and the signed-out form, matching “Atlas Ada approved, reserved, signed out”.\nS4: Aborting Atlas before delivery showed failure with both pending controls enabled. A single reload-free retry disabled only Atlas until release. Reload showed Atlas cancelled and Birch pending and enabled.\nS5: Controlled pre-delivery 409 showed Atlas failure and restored both pending controls. Retry without reload succeeded; Atlas remained cancelled and Birch pending after reload.\nS6: Birch returned 200 cancelled while Atlas was held before delivery. Atlas then received a controlled 409, displayed failure and enabled Cancel. Birch stayed cancelled; reload confirmed Atlas pending and Birch cancelled.\nS7: Atlas failed before delivery while Birch’s committed response was held. Atlas showed failure and became actionable; Birch remained pending, disabled and busy. Release and reload confirmed Birch cancelled and Atlas pending.\nS8: Liv approved Atlas ID 1 before Ada used stale Cancel. The real POST returned 409. Atlas immediately showed failure and approved status without Cancel. Reload retained approval, Reserved catalogue state and actionable pending Birch.\nS9: Atlas remained pending and disabled during the held response. Repeat physical selection was blocked, and an additional dispatched click produced no duplicate POST. Count remained one through settlement; Atlas cancelled and Birch stayed pending.\nS10: With Atlas’s committed response held, only Atlas showed Cancelling… and disabled Cancel. Birch remained pending and enabled during the wait, after release and after reload. Only Atlas became cancelled.\nS10, S4–S7 and S1–S2: Atlas alone became busy while untouched Birch remained actionable. Failure restored Atlas without false cancellation. Overlapping cancellations settled independently in either order, including failure while Birch remained busy.",
+    "direction": null,
+    "components": []
+  },
+  {
+    "id": "R-006",
+    "ranSuccessfully": true,
+    "bindings": {
+      "change": "case:S1",
+      "preserve1": "primary:1",
+      "edge1": "case:S1",
+      "sharedCheck": "case:S1",
+      "supplement": "case:S1"
+    },
+    "review": "The Chrome suite and most repaired backend checks pass. S1 still checks only HTTP 409 for Ada’s duplicate Atlas request after Ben’s approval, without comparing the ordered request rows immediately before and after that attempt.",
+    "direction": {
+      "category": "coverage",
+      "target": "R-006 supplement case S1: approved remains reserved",
+      "expected": "The duplicate request for Ben’s approved Atlas returns 409 and leaves every stored request unchanged.",
+      "observed": "The direct POST records 409, but no ordered before/after snapshot comparison surrounds this attempt. The earlier approved Coral duplicate has the required comparison.",
+      "why": "The approved procedure requires unchanged snapshots for each rejected attempt. A later successful cancellation is not an immediate comparison for this POST.",
+      "fix": "Replace the direct Ada Atlas reservation POST and its status-only assertion with await rejected_reservation('Ada',ids['Atlas'],409). Execute S1 again and retain the resulting status and ordered-row comparisons.",
+      "preserve": "Keep the fixed Chrome commands, runner configuration, independent ASGI setup, existing conflict and boundary checks, competing actions, cleanup and environment restoration.",
+      "confirm": "Observe Ada’s duplicate Atlas request returning 409 with identical ordered rows before and after, including Ben’s approved Atlas and the remaining pending Birch."
+    },
+    "components": []
+  },
+  {
+    "id": "R-003",
+    "ranSuccessfully": true,
+    "bindings": {
+      "change": "case:S7",
+      "preserve1": "case:S1",
+      "preserve2": "case:S2",
+      "preserve3": "case:S3",
+      "preserve4": "case:S4",
+      "preserve5": "case:S5",
+      "preserve6": "case:S4",
+      "preserve7": "case:S7",
+      "preserve8": "case:S7",
+      "preserve9": "case:S7",
+      "preserve10": "case:S7",
+      "preserve11": "case:S7",
+      "edge1": "case:S1",
+      "edge2": "case:S5",
+      "edge3": "case:S4",
+      "edge4": "case:S8",
+      "sharedCheck": "case:S7",
+      "supplement": "case:S7"
+    },
+    "review": "The normal Atlas journey and recovery behavior passed. However, S5 counts four recovered Request controls while R-003’s original preserve5 records one. The original counting procedure is unavailable, so the comparison cannot establish whether this is a measurement difference or a regression.",
+    "direction": {
+      "category": "coverage",
+      "target": "preserve5 / case:S5 recoveredRequestCount",
+      "expected": "Compare the recovered Request controls using the same measurement as the original R-003 observation, while confirming that all four seeded books return.",
+      "observed": "The original records recoveredRequestCount=1. S5 counts all article buttons and reports 4. Both observations show Atlas, Birch, Coral and Delta after recovery.",
+      "why": "The recovered titles match, but the count difference cannot be attributed to changed behavior or different selector scope without the original measurement.",
+      "fix": "Retrieve the original R-003 preserve5 selector and scope. Repeat that measurement in S5 alongside the existing full-list assertion. If the original procedure cannot be recovered, reconstruct only that observation on the original source using the current selector and document the discrepancy.",
+      "preserve": "Keep the fixed Atlas command, all working cases, original recorded values, empty Catalogue assertions and four-book recovery checks unchanged.",
+      "confirm": "Provide comparable original and edited recovered Request counts with their measurement scope and explain the recorded one-versus-four difference."
+    },
+    "components": []
+  },
+  {
+    "id": "R-006",
+    "ranSuccessfully": true,
+    "bindings": {
+      "change": "case:S1",
+      "preserve1": "primary:1",
+      "edge1": "case:S1",
+      "sharedCheck": "case:S1",
+      "supplement": "case:S1"
+    },
+    "review": "All three Chrome commands matched exact stdout and exit status in order. The independent ASGI matrix confirmed committed cancellation, ownership, conflicts, boundary handling and isolation. The repaired duplicate Atlas check now proves HTTP 409 and unchanged ordered rows. Source scope is limited to the three intended product files; the runner remains unchanged.\nAtlas, Atlas Cancel and Birch Cancel matched expected Chrome output. Both cancellation journeys showed cancelled after reload, empty queue, availability to Ben and subsequent approval. S1 confirmed owned cancellation returned 200, rejected cancellations returned 409 without row changes, and both competing action orderings preserved the winning status, consistent with R-004.\nNormal Atlas matched R-003’s original stdout exactly: Atlas Ada pending, queue Ada; Atlas Ada approved, reserved, signed out.\nEach unchanged Chrome invocation used its own temporary runner configuration and began with Ada’s successful pending request. S1 observed a nonexistent initial database, empty requests, all four books available, runner-generated configuration and authenticated sessions. The scratch SQLite file disappeared before controller cleanup and the environment was restored.\nAfter Liv approved Ben’s replacement Atlas request 4, Ada’s duplicate Atlas POST returned 409. Immediate ordered snapshots matched: Ada Atlas cancelled, Ben Birch pending, Ada Coral approved and Ben Atlas approved. The independent matrix also confirmed both out-of-range cancellation IDs returned 409 without stored changes.",
+    "direction": null,
+    "components": []
+  },
+  {
+    "id": "R-002",
+    "ranSuccessfully": true,
+    "bindings": {
+      "change": "case:S1",
+      "preserve1": "primary:1",
+      "preserve2": "case:S3",
+      "preserve3": "case:S4",
+      "preserve4": "primary:3",
+      "edge1": "case:S5",
+      "edge2": "case:S1",
+      "edge3": "case:S6",
+      "sharedCheck": "case:S1",
+      "supplement": "case:S2"
+    },
+    "review": "All three primary journeys and six supplemental cases passed. The repaired S6 demonstrates Birch’s independent approval eligibility during and after Atlas cancellation. Current results match the original queue behavior, and source review confirms the existing active-claim, availability and pending-only rules remain intact.\nS1 and S2: Atlas and Birch each became available after Ada cancelled ID 1, with an empty refreshed queue. Ben requested ID 2 and Liv approved it. Reopened histories retained Ada’s cancelled ID 1 and Ben’s approved ID 2; availability returned to 0.\nPrimary command 1 observed “Atlas Ada pending, queue Ada” after Liv reloaded.\nS3 matched the baseline: Pending requests, ID 1, Atlas and Ada together with enabled Approve. Approval returned 200, followed by zero rows and Queue empty.\nS4 matched the baseline: held GET showed Pending requests and Queue empty with zero rows. The 503 detail Queue unavailable appeared as an alert; normal reload restored zero rows and zero alerts.\nPrimary command 3 observed “Atlas Ada approved, reserved, signed out”, matching the original journey.\nS5: Liv’s stale approval returned 409 and immediately displayed Request no longer pending. The queue emptied and reload cleared the alert. Ada’s ID 1 remained cancelled; Atlas was available and Ben’s new ID 2 was approved.\nS1: After approval and reload, Ada retained cancelled Atlas ID 1, Ben had approved ID 2, Atlas was Reserved with availability 0, and Liv’s final queue was empty.\nS6: While Atlas cancellation was intercepted, Birch ID 2 remained pending with Approve enabled. Atlas cancellation returned 200 cancelled. Refresh showed only pending Birch ID 2, with Approve enabled and zero Atlas rows.\nS1: Ada cancelled Atlas ID 1; Liv’s refreshed queue was empty. Ben requested Atlas ID 2 and Liv approved it. Ada’s reopened history still showed ID 1 cancelled.",
+    "direction": null,
+    "components": []
+  },
+  {
+    "id": "R-003",
+    "ranSuccessfully": false,
+    "bindings": {
+      "change": "case:S1",
+      "preserve1": "case:S2",
+      "preserve2": "case:S3",
+      "preserve3": "case:S4",
+      "preserve4": "case:S6",
+      "preserve5": "case:S5",
+      "preserve6": "case:S7",
+      "preserve7": "case:S1",
+      "preserve8": "case:S1",
+      "preserve9": "case:S1",
+      "preserve10": "case:S1",
+      "preserve11": "case:S1",
+      "edge1": "case:S2",
+      "edge2": "case:S5",
+      "edge3": "case:S8",
+      "edge4": "case:S9",
+      "sharedCheck": "case:S1",
+      "supplement": "case:S5"
+    },
+    "review": "",
+    "direction": {
+      "category": "timing",
+      "target": "case:S1 logoutResponse and R-003.preserve11",
+      "expected": "Logout returns 200 with ok:true, the signed-out form appears, /me returns 401 Please sign in, and reload retains the form without signed-in navigation.",
+      "observed": "S1 reached approved Atlas with zero Cancel controls, then lr.json() failed after reload with Network.getResponseBody reporting that the response resource was unavailable.",
+      "why": "Navigation invalidated the response body before the verifier consumed it, preventing the final logout comparison and report.",
+      "fix": "Await logoutResponse, immediately save lr.status() and await lr.json(), then inspect the signed-out form, query /me, reload, and construct the assertion and report using the saved response values. Rerun the complete supplement.",
+      "preserve": "Keep the fixed Atlas command, product, runner, all case IDs, existing assertions and hash-validated original-versus-edited S5 comparison unchanged.",
+      "confirm": "Fresh S1 output records logout 200 and ok:true, both signed-out headings, /me 401 Please sign in and zero signed-in navigation elements; all supplemental cases complete successfully."
+    },
+    "components": []
+  },
+  {
+    "id": "R-003",
+    "ranSuccessfully": true,
+    "bindings": {
+      "change": "case:S1",
+      "preserve1": "case:S2",
+      "preserve2": "case:S3",
+      "preserve3": "case:S4",
+      "preserve4": "case:S6",
+      "preserve5": "case:S5",
+      "preserve6": "case:S7",
+      "preserve7": "case:S1",
+      "preserve8": "case:S1",
+      "preserve9": "case:S1",
+      "preserve10": "case:S1",
+      "preserve11": "case:S1",
+      "edge1": "case:S2",
+      "edge2": "case:S5",
+      "edge3": "case:S8",
+      "edge4": "case:S9",
+      "sharedCheck": "case:S1",
+      "supplement": "case:S5"
+    },
+    "review": "The repaired logout check passes and the original and edited normal journeys agree. However, S9 leaves Catalogue before inspecting Birch after the request refresh, so it only proves availability after a separate remount. The original-build setup also invokes runner helpers through alternate names rather than the required direct calls.",
+    "direction": {
+      "category": "coverage",
+      "target": "case:S9 edge4 and site(project) setup",
+      "expected": "Birch is enabled on the completed Atlas request refresh itself and after approval. Both builds use the named project runner helpers directly.",
+      "observed": "S9 calls request(), which navigates to My requests, then reopens Catalogue before measuring Birch. The original project branch invokes conf, compile_ and launch instead of config, build and start.",
+      "why": "Remounting can conceal a stale or disabled Birch control on the original refreshed view. The alternate helper calls do not meet the explicit setupCalls requirement.",
+      "fix": "Bind config, build and start from the selected project's runpy result and call them directly with the disposable folder, returned environment and port. In S9 click Atlas Request, wait for the refresh and Reserved rendering, then check Birch Request is enabled before leaving Catalogue. Retain the approval refresh check and rerun the supplement.",
+      "preserve": "Keep the fixed Atlas command, product, all case IDs, logout response capture before reload, hash-validated S5 comparison and all other assertions.",
+      "confirm": "Fresh S9 reports enabled Birch beside Reserved Atlas before any navigation and again after approval. Both builds use the required named helpers and all supplemental cases pass."
+    },
+    "components": []
+  }
+]

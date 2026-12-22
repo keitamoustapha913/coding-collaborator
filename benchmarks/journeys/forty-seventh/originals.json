@@ -1,0 +1,71 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "emptyText": "No requests yet"
+  },
+  "R-001.preserve2": {
+    "requestIds": [
+      2,
+      1
+    ],
+    "titles": [
+      "Birch",
+      "Atlas"
+    ],
+    "statuses": [
+      "pending",
+      "pending"
+    ],
+    "member": "Ada"
+  },
+  "R-001.preserve3": {
+    "responseStatus": 503,
+    "responseDetail": "History unavailable",
+    "alert": "History unavailable",
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out"
+  },
+  "R-001.preserve4": {
+    "initialHeading": "My requests",
+    "catalogueHeading": "Catalogue",
+    "returnHeading": "My requests",
+    "historyTitles": [
+      "Atlas"
+    ]
+  },
+  "R-005.preserve1": {
+    "heading": "Member and librarian sign in",
+    "controlLabels": [
+      "Name",
+      "Password",
+      "Sign in"
+    ],
+    "authenticatedNavigation": 0
+  },
+  "R-005.preserve2": {
+    "failureStatus": "Sign-in failed",
+    "failureAlert": "Sign-in failed",
+    "memberHeading": "Catalogue",
+    "memberNavigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "librarianHeading": "Pending requests",
+    "librarianNavigation": "Liv\nSign out"
+  },
+  "R-005.preserve5": {
+    "approvedId": 1,
+    "approvedStatus": "approved",
+    "cancelCount": 0,
+    "benAvailability": "Reserved",
+    "requestCount": 0,
+    "duplicateStatus": 409,
+    "duplicateDetail": "Book already reserved",
+    "finalId": 1,
+    "finalStatus": "approved"
+  },
+  "R-005.preserve6": {
+    "logoutStatus": 200,
+    "signedOutHeading": "Member and librarian sign in",
+    "navigation": 0,
+    "reloadHeading": "Member and librarian sign in",
+    "meStatus": 401
+  }
+}

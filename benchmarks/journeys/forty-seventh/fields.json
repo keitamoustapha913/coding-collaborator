@@ -1,0 +1,56 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "navigation",
+    "emptyText"
+  ],
+  "R-001.preserve2": [
+    "requestIds",
+    "titles",
+    "statuses",
+    "member"
+  ],
+  "R-001.preserve3": [
+    "responseStatus",
+    "responseDetail",
+    "alert",
+    "navigation"
+  ],
+  "R-001.preserve4": [
+    "initialHeading",
+    "catalogueHeading",
+    "returnHeading",
+    "historyTitles"
+  ],
+  "R-005.preserve1": [
+    "heading",
+    "controlLabels",
+    "authenticatedNavigation"
+  ],
+  "R-005.preserve2": [
+    "failureStatus",
+    "failureAlert",
+    "memberHeading",
+    "memberNavigation",
+    "librarianHeading",
+    "librarianNavigation"
+  ],
+  "R-005.preserve5": [
+    "approvedId",
+    "approvedStatus",
+    "cancelCount",
+    "benAvailability",
+    "requestCount",
+    "duplicateStatus",
+    "duplicateDetail",
+    "finalId",
+    "finalStatus"
+  ],
+  "R-005.preserve6": [
+    "logoutStatus",
+    "signedOutHeading",
+    "navigation",
+    "reloadHeading",
+    "meStatus"
+  ]
+}

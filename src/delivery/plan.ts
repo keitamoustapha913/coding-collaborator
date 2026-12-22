@@ -26,6 +26,7 @@ import {
 } from "./verification-plan.ts";
 import {
   consolidateSuites,
+  expandPlannerDraft,
   structuralScope,
   assignmentGaps,
   auditAssignments,
@@ -802,7 +803,7 @@ export async function plan(
             signal,
           );
           checkingDraft = true;
-          proposal = mergeRepair(proposal, group, draft);
+          proposal = mergeRepair(proposal, group, expandPlannerDraft(draft));
         }
       } else {
         proposal = await progress.call(
@@ -811,6 +812,7 @@ export async function plan(
           signal,
         );
         checkingDraft = true;
+        proposal = expandPlannerDraft(proposal);
       }
       previousProposal = proposal;
       gaps = assignmentGaps(proposal.tasks, ids);

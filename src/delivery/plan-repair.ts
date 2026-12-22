@@ -388,3 +388,60 @@ export function structuralScope(
     };
   }
 }
+
+// These references exist only inside one planner response. Expand before
+// merging scoped edits so a repair cannot change a different assignment.
+// Previous checkpoints already contain the literal forms.
+export function expandPlannerDraft(draft: any) {
+  if (
+    !draft ||
+    (!Object.hasOwn(draft, "sharedReads") && !draft.browserPlan?.commands)
+  )
+    return draft;
+  const { sharedReads = [], ...out } = draft;
+  if (!Array.isArray(sharedReads))
+    throw Error("Provide sharedReads as an array.");
+  if (sharedReads.length) {
+    const extra = new Map<string, string[]>();
+    for (const t of out.tasks ?? []) extra.set(t.id, []);
+    for (const group of sharedReads) {
+      if (!group.tasks?.length || !group.paths?.length)
+        throw Error("Name tasks and paths for each sharedReads group.");
+      for (const id of group.tasks) {
+        const paths = extra.get(id);
+        if (!paths) throw Error("Use only returned task IDs in sharedReads.");
+        paths.push(...group.paths);
+      }
+    }
+    out.tasks = out.tasks.map((t: Assignment) => ({
+      ...t,
+      reads: [...new Set([...extra.get(t.id)!, ...t.reads])],
+    }));
+  }
+  if (out.browserPlan?.commands) {
+    const { commands, suites, ...plan } = out.browserPlan;
+    const lookup = new Map<string, { argv: string[]; stdout: string }>();
+    for (const { id, argv, stdout } of commands) {
+      if (!id.trim() || id.trim() !== id || lookup.has(id))
+        throw Error("Use unique nonempty browserPlan command IDs.");
+      lookup.set(id, { argv, stdout });
+    }
+    const resolve = (id: string) => {
+      const c = lookup.get(id);
+      if (!c)
+        throw Error(
+          "Every browserPlan before/checks entry must reference a command in this response.",
+        );
+      return { argv: [...c.argv], stdout: c.stdout };
+    };
+    out.browserPlan = {
+      ...plan,
+      suites: suites.map((s: any) => ({
+        ...s,
+        before: s.before.map(resolve),
+        checks: s.checks.map(resolve),
+      })),
+    };
+  }
+  return out;
+}

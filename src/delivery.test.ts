@@ -14065,3 +14065,142 @@ test("Run 41 keeps large fully replayable matrices intact and rejects partial or
     for (const e of x.acceptance!.edgeCases!) e.expected = "x".repeat(380);
   assert.throws(() => linkFinalCases(tasks), /12000 characters/);
 });
+
+test("planner dictionaries preserve read scope, ordered command repetitions and exact output", async () => {
+  const { expandPlannerDraft, mergeRepair } =
+    await import("./delivery/plan-repair.ts");
+  const c = { argv: ["node", "ui.js", "read"], stdout: "line 1\nline 2\n" };
+  const d = { argv: ["node", "ui.js", "second"], stdout: "second\n" };
+  const draft = {
+    tasks: [
+      { id: "A", reads: ["ui.js", "other"] },
+      { id: "B", reads: [] },
+    ],
+    sharedReads: [{ tasks: ["A", "B"], paths: ["common", "ui.js"] }],
+    browserPlan: {
+      commands: [
+        { id: "first", ...c },
+        { id: "second", ...d },
+      ],
+      suites: [
+        {
+          tasks: ["A", "B"],
+          before: ["first"],
+          checks: ["second", "first", "second"],
+          permissions: [],
+          isolated: true,
+        },
+      ],
+    },
+  };
+  const raw = structuredClone(draft);
+  const expanded = expandPlannerDraft(draft);
+  assert.deepEqual(expanded.tasks, [
+    { id: "A", reads: ["common", "ui.js", "other"] },
+    { id: "B", reads: ["common", "ui.js"] },
+  ]);
+  assert.ok(!("sharedReads" in expanded));
+  assert.ok(!("commands" in expanded.browserPlan));
+  const s = expanded.browserPlan.suites[0];
+  assert.deepEqual(s.before, [c]);
+  assert.deepEqual(s.checks, [d, c, d]);
+  s.checks[0].argv.push("extra");
+  assert.deepEqual(s.checks[2], d);
+  assert.deepEqual(draft, raw);
+  assert.strictEqual(expandPlannerDraft(expanded), expanded);
+  const patch = expandPlannerDraft({ browserPlan: draft.browserPlan });
+  assert.deepEqual(
+    mergeRepair(
+      { tasks: draft.tasks },
+      { ids: [], fields: ["browserPlan"] },
+      patch,
+    ).browserPlan.suites[0].checks,
+    [d, c, d],
+  );
+  assert.throws(
+    () => expandPlannerDraft({ ...draft, tasks: draft.tasks.slice(1) }),
+    /returned task/,
+  );
+  draft.browserPlan.commands.push(draft.browserPlan.commands[0]);
+  assert.throws(() => expandPlannerDraft(draft), /unique/);
+  draft.browserPlan.commands = [];
+  assert.throws(() => expandPlannerDraft(draft), /reference/);
+});
+
+test("plan review receives literal commands and files after compact planning", async (t) => {
+  const { root, prepare, assignments, ask } = setup(t, 1);
+  writeFileSync(join(root, "runner.js"), "console.log('old')");
+  const c = { argv: ["node", "runner.js"], stdout: "old\n" };
+  let reviewed = false;
+  const p = await prepare(async (role, data: any, signal) => {
+    if (role === "planner")
+      return {
+        tasks: [{ ...assignments[0], writes: [], tools: ["cmd:node"] }],
+        sharedReads: [{ tasks: ["R-001"], paths: ["runner.js"] }],
+        journey: "run all",
+        browserPlan: {
+          commands: [{ id: "original", ...c }],
+          suites: [
+            {
+              tasks: ["R-001"],
+              isolated: true,
+              before: ["original"],
+              checks: ["original"],
+            },
+          ],
+        },
+      };
+    if (role === "planReview") {
+      reviewed = true;
+      assert.deepEqual(data.proposal.tasks[0].reads, ["runner.js"]);
+      assert.deepEqual(data.proposal.browserPlan.suites[0].checks, [c]);
+      assert.deepEqual(data.proposal.browserPlan.suites[0].before, [c]);
+    }
+    return ask(role, data, signal);
+  });
+  assert.equal(p.reviewIssue, undefined);
+  assert.ok(reviewed);
+  assert.deepEqual(p.approved, []);
+});
+
+test("original checks expand same-row references without inheriting changed expectations", async () => {
+  const { bindOriginalChecks } = await import("./delivery/agents.ts");
+  const capture = {
+    action: "Read history",
+    expected: "Enabled",
+    before: {
+      action: "@same",
+      expected: "Disabled",
+      captureOriginal: true,
+      requiredFields: ["enabled"],
+    },
+  };
+  const ordinary = {
+    action: "Reload",
+    expected: "Visible",
+    before: { action: "@same", expected: "@same" },
+  };
+  const procedure = {};
+  bindOriginalChecks(
+    [
+      { id: "A", procedure, preserve: [{ before: null }, capture] },
+      { id: "B", preserve: [ordinary] },
+    ],
+    ["A"],
+  );
+  assert.deepEqual(capture.before, {
+    action: "Read history",
+    expected: "Disabled",
+    requiredFields: ["enabled"],
+  });
+  assert.deepEqual(procedure, { originalChecks: ["preserve2"] });
+  assert.deepEqual(ordinary.before, { action: "Reload", expected: "Visible" });
+  assert.throws(
+    () =>
+      bindOriginalChecks(
+        [{ id: "C", preserve: [{ before: { action: "@same" } }] }],
+        [],
+      ),
+    /Missing preservation action/,
+  );
+});

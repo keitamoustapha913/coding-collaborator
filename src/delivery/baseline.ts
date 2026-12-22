@@ -198,12 +198,85 @@ export async function captureBaselines(
     signal: AbortSignal,
   ) => Promise<Observation>,
   beforeOnly?: string,
+  concurrency = 4,
 ) {
   if (p.status !== "running" || p.reviewIssue)
     throw Error("Approve the plan before baseline checks.");
+  const extra = new Map<Task, import("./environment.ts").Readiness>();
+  const slots = Math.max(1, Math.min(4, Math.floor(concurrency || 4)));
+  // These approved, standalone checks run in disposable copies. Their
+  // source snapshots and permissions are still checked in captureRows.
+  const separate = new Set(
+    slots > 1 &&
+      p.mode === "autonomous" &&
+      !beforeOnly &&
+      p.tasks.some(
+        (t) => t.suite?.isolated && t.suite.before && originalCases(t).length,
+      )
+      ? p.tasks.filter(
+          (t) =>
+            requiredLocalOriginal(t) &&
+            t.permissions?.length === 1 &&
+            t.approvedPermissions?.includes("workspace-write") &&
+            !t.depends.length &&
+            !t.runnerSettings?.length &&
+            !t.services?.length &&
+            p.baseline?.[t.id]?.status === "pending",
+        )
+      : [],
+  );
+  const observe = (tasks: Task[]) =>
+    captureRows(
+      tasks,
+      extra,
+      root,
+      p,
+      ask,
+      signal,
+      save,
+      notify,
+      verify,
+      beforeOnly,
+    );
+  await observe(p.tasks.filter((t) => !separate.has(t)));
+  // Only authoring may overlap. The original workspace is handed back
+  // before parsing or running any drafted program. Drain both on abort.
+  const backend = separate.size ? observe([...separate]) : Promise.resolve();
+  const drafts = collectOriginals(
+    root,
+    p,
+    extra,
+    ask,
+    signal,
+    save,
+    notify,
+    verify,
+    backend,
+    slots - Number(!!separate.size),
+  );
+  const results = await Promise.allSettled([backend, drafts]);
+  for (const result of results)
+    if (result.status === "rejected") throw result.reason;
+}
+
+async function captureRows(
+  tasks: Task[],
+  extra: Map<Task, import("./environment.ts").Readiness>,
+  root: string,
+  p: Project,
+  ask: Agent,
+  signal: AbortSignal,
+  save: () => void,
+  notify: (s: string) => void,
+  verify?: (
+    root: string,
+    check: Check,
+    signal: AbortSignal,
+  ) => Promise<Observation>,
+  beforeOnly?: string,
+) {
   const manager = environment(root, signal);
   const originals = suiteRunner(root, signal);
-  const extra = new Map<Task, import("./environment.ts").Readiness>();
   const walks = new Map<string, Observation>();
   // Only successful disposable observations can be shared during this pass.
   const peers = new Map<
@@ -214,7 +287,7 @@ export async function captureBaselines(
       script?: Baseline["exampleScript"];
     }
   >();
-  for (const t of p.tasks) {
+  for (const t of tasks) {
     const b = p.baseline?.[t.id];
     const isolatedBefore =
       b && t.suite?.isolated && t.suite.before && localSuitePlan(t);
@@ -693,7 +766,6 @@ export async function captureBaselines(
       notify(t.id + " · Baseline " + b.status + " · see BASELINE.md");
     save();
   }
-  await collectOriginals(root, p, extra, ask, signal, save, notify, verify);
 }
 
 // Restrict the handoff to requested paths and bounded evidence. The first

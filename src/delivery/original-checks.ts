@@ -235,6 +235,8 @@ export async function collectOriginals(
     check: Check,
     signal: AbortSignal,
   ) => Promise<Observation>,
+  workspaceReady: Promise<void> = Promise.resolve(),
+  workers = 3,
 ) {
   const groups = new Map<string, Task[]>();
   let inventory: string | undefined;
@@ -270,6 +272,7 @@ export async function collectOriginals(
   // Split only independent, structured examples on disposable suites.
   // Partition after deduplication so one observation still serves all its
   // consumers. Keep neighboring examples together to share their setup.
+  const limit = Math.max(1, Math.min(3, Math.floor(workers || 1)));
   const batches: { task: Task; cases: OriginalCase[] }[][] = [];
   for (const group of groups.values()) {
     for (let i = 0; i < group.length; i += 6) {
@@ -281,7 +284,7 @@ export async function collectOriginals(
       }));
       const unique = groupOriginals(entries.flatMap((e) => e.cases));
       const count = unique.every(([c]) => c.original?.requiredFields?.length)
-        ? Math.max(1, Math.min(3, Math.floor(unique.length / 4)))
+        ? Math.max(1, Math.min(limit, Math.floor(unique.length / 4)))
         : 1;
       for (let j = 0; j < count; j++) {
         const selected = new Set(
@@ -419,6 +422,7 @@ export async function collectOriginals(
             issue = reason(error);
             continue;
           }
+          await workspaceReady;
           current();
           if (
             !declaredScript(t, check) ||
@@ -563,7 +567,7 @@ export async function collectOriginals(
     }
   };
   const results = await Promise.allSettled(
-    Array.from({ length: Math.min(3, batches.length) }, worker),
+    Array.from({ length: Math.min(limit, batches.length) }, worker),
   );
   for (const result of results)
     if (result.status === "rejected") throw result.reason;

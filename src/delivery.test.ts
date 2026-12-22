@@ -14605,3 +14605,83 @@ test("first-draft child comparison repair keeps the exact command, env and failu
   p.evidence.push({ id: x.id } as any);
   await assert.rejects(repair(), /Restore/);
 });
+
+test("original browser drafting overlaps a disposable backend check but waits to use the workspace", async (t) => {
+  const { root, p, x, opts } = await localReviewFixture(t);
+  const { captureBaselines, baselinePlan } =
+    await import("./delivery/baseline.ts");
+  const { baselineGate } = await import("./delivery/original-checks.ts");
+  x.suite!.before = x.suite!.check;
+  x.acceptance!.procedure = {
+    ...sampleProcedure,
+    originalChecks: ["preserve1"],
+  };
+  x.acceptance!.preserve[0].before = {
+    action: "open view",
+    expected: "two entries",
+    requiredFields: ["count"],
+  };
+  const backend = structuredClone(x);
+  backend.id = backend.acceptance!.id = "R-002";
+  backend.tools = ["node"];
+  backend.baselineInputs = [x.id];
+  delete backend.suite;
+  delete backend.acceptance!.procedure;
+  p.tasks = [backend, x];
+  p.mode = "autonomous";
+  for (const slots of [4, 1]) {
+    p.baseline = baselinePlan(root, p.tasks, ["fixture.js"]);
+    const log: string[] = [];
+    let release!: () => void;
+    const started = new Promise<void>((r) => (release = r));
+    const wait = new Promise<void>((r) => setTimeout(r, 1500));
+    await captureBaselines(
+      root,
+      p,
+      async (_, job: any) => {
+        if (job.originalCases) {
+          log.push("draft");
+          release();
+          return { runtime: "node", script: "console.log('read')" };
+        }
+        log.push("backend");
+        if (slots > 1) await Promise.race([wait, started]);
+        return { runtime: "node", script: "console.log('backend')" };
+      },
+      opts.signal,
+      noop,
+      noop,
+      async (cwd, check) => {
+        if (cwd !== root) {
+          log.push("backend checked");
+          return { ok: true, exit: 0, output: "original" };
+        }
+        if (check.runtime === "command")
+          return { ok: true, exit: 0, output: "ok\n" };
+        log.push("browser checked");
+        return {
+          ok: true,
+          exit: 0,
+          output: JSON.stringify({ [x.id + ".preserve1"]: { count: 2 } }),
+        };
+      },
+      undefined,
+      slots,
+    );
+    assert.equal(
+      p.baseline[backend.id].status,
+      "observed",
+      p.baseline[backend.id].evidence,
+    );
+    assert.deepEqual(baselineGate(p)(backend), []);
+    assert.ok(
+      log.includes("backend checked") && log.includes("draft"),
+      JSON.stringify(log),
+    );
+    assert.equal(
+      log.indexOf("draft") < log.indexOf("backend checked"),
+      slots > 1,
+    );
+    assert.ok(log.indexOf("browser checked") > log.indexOf("backend checked"));
+  }
+});

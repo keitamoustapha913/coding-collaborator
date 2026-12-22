@@ -3891,6 +3891,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           say,
           opts.verify,
           opts.beforeOnly,
+          opts.concurrency || (capacity(history()) === 1 ? 1 : 4),
         ),
       );
     const eligibleWork = (lookAhead = false) => {

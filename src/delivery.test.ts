@@ -8213,6 +8213,9 @@ test("local server helper validates disposable settings before start, shares log
       tools,
     );
   };
+  const { localServerExample } =
+    await import("./delivery/runner-environment.ts");
+  const { scriptProblem } = await import("./delivery/check-preflight.ts");
   const script = `import os,sys,subprocess
 from urllib.request import urlopen
 from deliberator_runner import local_server
@@ -8225,11 +8228,22 @@ def build(env):
     open(env["DATA"]+"/ready","w").write("ready")
 def start(env,port):
     return subprocess.Popen([sys.executable,"-m","http.server",str(port),"--bind","127.0.0.1"],cwd=env["DATA"],env=env,stderr=subprocess.DEVNULL)
-with local_server(config,start,build,required=["TEST_ACCOUNT"]) as (env,url):
+${localServerExample.replace("[...]", '["TEST_ACCOUNT"]')}
     assert urlopen(url+"/ready",timeout=3).read()==b"ready"
     subprocess.run([sys.executable,"-c","import os; assert os.environ['TEST_ACCOUNT']=='temporary'"],check=True,env=env)
 assert not os.path.exists(env["DATA"]) and "TEST_ACCOUNT" not in os.environ
 print("clean")`;
+  const task = { tools } as import("./delivery/graph.ts").Task;
+  assert.equal(
+    await scriptProblem(
+      root,
+      { runtime: "python", script },
+      task,
+      opts.signal,
+      ["config", "start", "build"],
+    ),
+    undefined,
+  );
   const result = await runScript(["workspace-write", "local-server"], script);
   assert.equal(result.ok, true, result.output);
   assert.equal(result.output.trim(), "clean");
@@ -14684,4 +14698,55 @@ test("original browser drafting overlaps a disposable backend check but waits to
     );
     assert.ok(log.indexOf("browser checked") > log.indexOf("backend checked"));
   }
+});
+
+test("preflight groups missing runner calls and protects every other isolated body", async (t) => {
+  const { root, p, x, opts } = await localReviewFixture(t);
+  const { packCases } = await import("./delivery/isolated.ts");
+  const { preflight } = await import("./delivery/check-preflight.ts");
+  x.acceptance!.procedure = { ...sampleProcedure, setupCalls: ["openView"] };
+  const check = packCases(
+    { runtime: "node", script: "const openView = () => 1;" },
+    [
+      { id: "A", body: "console.log('first')" },
+      { id: "B", body: "console.log(openView())" },
+      { id: "C", body: "console.log('third')" },
+    ],
+  );
+  let attempts = 0;
+  const fixed = await preflight(
+    root,
+    x,
+    check,
+    opts.signal,
+    async (_, job: any) => {
+      attempts++;
+      assert.match(
+        job.preflight,
+        /Case A: Missing required setup calls: openView/,
+      );
+      assert.match(
+        job.preflight,
+        /Case C: Missing required setup calls: openView/,
+      );
+      assert.doesNotMatch(job.preflight, /Case B:/);
+      if (attempts === 1)
+        return {
+          edits: [
+            { before: "console.log(openView())", after: "console.log(0)" },
+          ],
+        };
+      assert.match(job.previousFailure, /Restore B/);
+      return {
+        edits: ["first", "third"].map((k) => ({
+          before: "console.log('" + k + "')",
+          after: "console.log('" + k + "',openView())",
+        })),
+      };
+    },
+    p,
+    true,
+  );
+  assert.equal(attempts, 2);
+  assert.equal(fixed.script.match(/openView\(\)/g)?.length, 3);
 });

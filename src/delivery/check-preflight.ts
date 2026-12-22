@@ -200,7 +200,8 @@ export async function preflight(
   const methods = check.script.includes("waitForResponse")
     ? routeMethods(root, project, t)
     : undefined;
-  async function inspect(input: Check, useHints = true) {
+  const missingSetupCases: string[] = [];
+  async function inspect(input: Check, useHints = true, collectSetup = false) {
     try {
       input = bindPlanningHashes(input, hashes);
     } catch (error) {
@@ -244,6 +245,9 @@ export async function preflight(
     const markers = lines.flatMap((line, index) =>
       /^(#|\/\/) __DELIBERATOR_CASE__ /.test(line) ? [index + 1] : [],
     );
+    // A shared helper may be missing in several processes. Report those
+    // case IDs together so one patch can fix them without touching siblings.
+    const setupIssues: string[] = [];
     for (const [i, part] of cases.entries()) {
       const issue = await scriptProblem(
         root,
@@ -255,7 +259,12 @@ export async function preflight(
         views,
         useHints ? methods : undefined,
       );
-      if (issue)
+      if (collectSetup && issue?.startsWith("Missing required setup calls:")) {
+        missingSetupCases.push(part.id);
+        setupIssues.push("Case " + part.id + ": " + issue);
+        continue;
+      }
+      if (issue && !setupIssues.length)
         return (
           "Case " +
           part.id +
@@ -267,8 +276,9 @@ export async function preflight(
           )
         );
     }
+    if (setupIssues.length) return setupIssues.join("\n");
   }
-  const problem = runtimeProblem ?? (await inspect(check));
+  const problem = runtimeProblem ?? (await inspect(check, true, true));
   if (!problem) return bindPlanningHashes(check, hashes);
   if (!unchangedScript(project, check.script))
     throw Error("Generated check requires redaction before repair.");
@@ -342,7 +352,11 @@ export async function preflight(
             : untried || (calls.length && missingSetup)
               ? "extend"
               : false,
-        missingSetup?.[1] ? [missingSetup[1]] : undefined,
+        missingSetup?.[1]
+          ? missingSetupCases.length
+            ? missingSetupCases
+            : [missingSetup[1]]
+          : undefined,
       );
       if (
         affected?.length &&

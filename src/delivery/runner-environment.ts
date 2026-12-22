@@ -1,3 +1,8 @@
+// Demonstrate the same direct project calls that setup preflight requires.
+// Bind callback arguments at construction, before a runner can reassign names.
+export const localServerExample =
+  "with local_server(lambda folder, config=config: config(folder), lambda env, port, start=start: start(env,port), lambda env, build=build: build(env), required=[...]) as (env,url):";
+
 import type { Check } from "./workspace.ts";
 
 // The helper is installed in memory, never written to the project. Apply

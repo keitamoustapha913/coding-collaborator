@@ -12653,6 +12653,23 @@ test("Run 34 setup recognizes literal runner calls without weakening setup prote
     calls.map((n) => 'loader["' + n + '"]()').join("\n");
   const inspect = (script: string) =>
     scriptProblem(root, { runtime: "python", script }, x, opts.signal, calls);
+  const twoRoots = [
+    "import runpy",
+    "def site(project):",
+    "    if project:",
+    "        r=runpy.run_path(project)",
+    "        conf,compile_,launch=r['config'],r['build'],r['start']",
+    "    else:",
+    "        conf,compile_,launch=(lambda: config()),(lambda: build()),(lambda: start())",
+    "    conf(); compile_(); launch()",
+  ].join("\n");
+  assert.match((await inspect(twoRoots))!, /Line 5:.*config directly/);
+  assert.equal(
+    await inspect(
+      script + "\nother=loader['config']\ndef unrelated(other): other()",
+    ),
+    undefined,
+  );
   assert.equal(await inspect(script), undefined);
   assert.equal(
     await inspect(recipe + "\nconfig(); build(); start()"),

@@ -65,7 +65,36 @@ else:
     # run_path returns a namespace. A literal namespace["helper"](...)
     # invokes the same runner entry point without introducing an alias.
     imported=any(isinstance(n,ast.Import) and any(a.name=="runpy" and not a.asname for a in n.names) for n in tree.body)
-    if imported:
+    required=${JSON.stringify(calls)}
+    if imported and required:
+        # A direct call on one branch cannot validate aliased setup on another.
+        # Inspect calls only within the block owning the run_path assignment.
+        def scoped(node):
+            for child in ast.iter_child_nodes(node):
+                if not isinstance(child,(ast.FunctionDef,ast.AsyncFunctionDef,ast.Lambda,ast.ClassDef)):
+                    yield child
+                    yield from scoped(child)
+        for block in ast.walk(tree):
+            if not isinstance(block,(ast.Module,ast.FunctionDef,ast.AsyncFunctionDef)): continue
+            nodes=list(scoped(block))
+            runners={n.targets[0].id:n.lineno for n in nodes if isinstance(n,ast.Assign) and len(n.targets)==1
+                and isinstance(n.targets[0],ast.Name) and isinstance(n.value,ast.Call)
+                and isinstance(n.value.func,ast.Attribute) and n.value.func.attr=="run_path"
+                and getattr(n.value.func.value,"id",None)=="runpy"}
+            if not runners: continue
+            for n in nodes:
+                if not isinstance(n,ast.Assign) or len(n.targets)!=1: continue
+                target=n.targets[0]
+                pairs=[(target,n.value)]
+                if isinstance(target,(ast.Tuple,ast.List)) and isinstance(n.value,(ast.Tuple,ast.List)):
+                    pairs=zip(target.elts,n.value.elts)
+                for name,ref in pairs:
+                    if not (isinstance(name,ast.Name) and isinstance(ref,ast.Subscript) and isinstance(ref.slice,ast.Constant)): continue
+                    owner=getattr(ref.value,"id",None)
+                    helper=ref.slice.value
+                    if owner not in runners or runners[owner]>n.lineno or helper not in required or helper==name.id: continue
+                    if any(isinstance(c,ast.Call) and getattr(c.func,"id",None)==name.id and c.lineno>=n.lineno for c in nodes):
+                        print("Line %s: call required runner helper %s directly on every project branch. Bind it under its approved name or call the literal namespace key, without an alias." % (n.lineno,helper))
         stores=[n.id for n in ast.walk(tree) if isinstance(n,ast.Name) and isinstance(n.ctx,ast.Store)]
         namespaces={n.targets[0].id:n.lineno for n in ast.walk(tree) if isinstance(n,ast.Assign) and len(n.targets)==1
             and isinstance(n.targets[0],ast.Name) and stores.count(n.targets[0].id)==1
@@ -76,7 +105,7 @@ else:
                 owner=getattr(n.func.value,"id",None)
                 if owner in namespaces and namespaces[owner]<=n.lineno:
                     calls.add(n.func.slice.value)
-    missing=[name for name in ${JSON.stringify(calls)} if name not in calls]
+    missing=[name for name in required if name not in calls]
     if missing:
         print("Missing required setup calls: "+", ".join(missing))
     for n in ast.walk(tree):

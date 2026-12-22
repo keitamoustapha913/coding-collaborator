@@ -14796,3 +14796,77 @@ print("sessions verified")`,
   assert.equal(result.output, "sessions verified");
   assert.equal(result.ok, true);
 });
+
+test("linked runtime corrections teach the mixed suite without inheriting results or stale guidance", async (t) => {
+  const { root, p, x, opts } = await localReviewFixture(t);
+  const { verifiedCorrections } = await import("./delivery/procedures.ts");
+  const { environment } = await import("./delivery/environment.ts");
+  const { signature } = await import("./delivery/workspace.ts");
+  x.readiness = await environment(root, opts.signal).inspect(x.tools!, {
+    permissions: x.permissions,
+    approvedPermissions: x.approvedPermissions,
+  });
+  x.feature = "account";
+  x.tools!.push("node");
+  const target = { ...structuredClone(x), id: "R-002", depends: [x.id] };
+  delete x.suite;
+  x.tools = ["node"];
+  x.stage = "done";
+  x.verdict = "approved";
+  x.snapshot = signature(root, x.reads);
+  x.check = { runtime: "node", script: "current" };
+  x.observation = await pass();
+  const next = {
+    id: x.id,
+    time: "now",
+    revision: x.revision,
+    snapshot: x.snapshot,
+    check: x.check,
+    observation: x.observation,
+    review: x.verdict,
+  };
+  for (const category of ["coverage", "setup"] as const) {
+    p.evidence.push({
+      ...next,
+      review: undefined,
+      check: { runtime: "node", script: "older" },
+      diagnosis: "private diagnosis",
+      direction: {
+        category,
+        target: category,
+        expected: "keep account",
+        observed: "private readings",
+        why: "private",
+        fix: "inspect adjacent data",
+        preserve: "original",
+        confirm: "inspect",
+      },
+      observation: { ok: false, exit: 1, output: "private prior output" },
+    });
+  }
+  p.evidence.push(next);
+  const hints = () => verifiedCorrections(root, p, target);
+  assert.deepEqual(
+    hints(),
+    ["coverage", "setup"].map((target) => ({
+      from: x.id,
+      target,
+      expected: "keep account",
+      fix: "inspect adjacent data",
+    })),
+  );
+  target.depends = [];
+  assert.equal(hints(), undefined);
+  target.depends = [x.id];
+  x.revision++;
+  assert.equal(hints(), undefined);
+  x.revision--;
+  x.verdict = "changed";
+  assert.equal(hints(), undefined);
+  x.verdict = "approved";
+  target.tools = ["cmd:node"];
+  assert.equal(hints(), undefined);
+  target.tools.push("node");
+  writeFileSync(join(root, "fixture.js"), "changed");
+  assert.equal(hints(), undefined);
+});

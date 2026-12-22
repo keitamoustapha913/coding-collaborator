@@ -1319,7 +1319,102 @@ export function verifiedCorrections(root: string, p: Project, t: Task) {
     budget -= text.length;
     if (hints.length === 3) break;
   }
+  if (hints.length < 3)
+    for (const hint of standaloneCorrections(root, p, t)) {
+      const text = JSON.stringify(hint);
+      if (
+        text.length > budget ||
+        text.includes("[redacted]") ||
+        !unchangedScript(p, text)
+      )
+        continue;
+      hints.push(hint);
+      budget -= text.length;
+      if (hints.length === 3) break;
+    }
   return hints.length ? hints : undefined;
+}
+
+// A standalone local check can teach a downstream mixed suite what
+// to observe. It cannot provide that suite's assertions or its verdict.
+function* standaloneCorrections(root: string, p: Project, t: Task) {
+  if (
+    t.origin === "planned" &&
+    t.feature &&
+    !t.services?.length &&
+    !t.runnerSettings?.length
+  ) {
+    for (const x of p.tasks) {
+      if (
+        x.suite ||
+        x.origin !== "planned" ||
+        x.feature !== t.feature ||
+        !t.depends.includes(x.id) ||
+        x.stage !== "done" ||
+        !x.snapshot ||
+        !x.verdict ||
+        x.services?.length ||
+        x.runnerSettings?.length ||
+        x.manualBrowser ||
+        !x.readiness?.access?.authorized ||
+        x.readiness.missing.length ||
+        x.readiness.access.pending?.length ||
+        x.readiness.access.missing.length ||
+        x.permissions?.some(
+          (k) =>
+            k !== "workspace-write" ||
+            !x.approvedPermissions?.includes(k) ||
+            !t.approvedPermissions?.includes(k),
+        ) ||
+        !x.check ||
+        !["python", "node"].includes(x.check.runtime) ||
+        !x.tools?.includes(x.check.runtime) ||
+        !x.tools.every((k) => t.tools?.includes(k)) ||
+        (x.check.runtime === "python" &&
+          x.readiness.pythonPath !== t.readiness?.pythonPath) ||
+        !watched(x).some((path) => watched(t).includes(path)) ||
+        signature(root, watched(x)) !== x.snapshot
+      )
+        continue;
+      const records = p.evidence.filter((e) => e.id === x.id);
+      const pass = records.at(-1);
+      if (
+        !pass ||
+        pass.diagnosis ||
+        pass.review !== x.verdict ||
+        pass.revision !== x.revision ||
+        pass.snapshot !== x.snapshot ||
+        pass.supporting?.length ||
+        !pass.observation.ok ||
+        pass.observation.exit !== 0 ||
+        !pass.observation.output.trim() ||
+        pass.observation.output !== x.observation?.output ||
+        pass.check.runtime !== x.check.runtime ||
+        pass.check.script !== x.check.script
+      )
+        continue;
+      for (const row of records.slice(-4, -1)) {
+        const d = row.direction;
+        if (
+          !row.diagnosis ||
+          row.snapshot !== x.snapshot ||
+          row.revision !== x.revision ||
+          row.check.runtime !== pass.check.runtime ||
+          row.check.script === pass.check.script ||
+          !d ||
+          !["coverage", "setup"].includes(d.category)
+        )
+          continue;
+        const hint = {
+          from: x.id,
+          target: d.target,
+          expected: d.expected,
+          fix: d.fix,
+        };
+        yield hint;
+      }
+    }
+  }
 }
 
 export function sameJourney(t: Task, peer: Task) {

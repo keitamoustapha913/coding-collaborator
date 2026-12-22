@@ -13832,3 +13832,43 @@ test("Run 39 project checks matching existing examples keep one binding and over
   assert.deepEqual(last.acceptance!.taskOnlyChecks, [x.id + ".regression24"]);
   assert.ok(exampleKeys(a).includes("regression24"));
 });
+
+test("connected plan corrections and the journey share a call without expanding edit authority", async () => {
+  const { repairGroups, repairPacket, mergeRepair } =
+    await import("./delivery/plan-repair.ts");
+  const tasks = ["A", "B", "C"].map((id) => ({
+    id,
+    depends: [],
+    reads: [],
+    writes: [id],
+    tools: ["node"],
+  }));
+  const plan = {
+    tasks,
+    journey: "original",
+    sharedDecisions: [{ decision: "retain order", tasks: ["A", "B"] }],
+  };
+  const [scope, ...rest] = repairGroups(plan, {
+    ids: ["A", "B"],
+    fields: ["journey"],
+  });
+  assert.equal(rest.length, 0);
+  const packet = repairPacket({}, plan, scope, "correct order");
+  assert.equal(packet.repair.current.journey, "original");
+  assert.equal(packet.verificationAssignments.length, 3);
+  const patch = { tasks: tasks.slice(0, 2), journey: "updated" };
+  assert.equal(mergeRepair(plan, scope, patch).journey, "updated");
+  assert.throws(() => mergeRepair(plan, scope, { ...patch, tasks }), /exactly/);
+  assert.throws(
+    () => mergeRepair(plan, scope, { ...patch, journeyTools: [] }),
+    /exceeded/,
+  );
+  assert.equal(
+    repairGroups(plan, { ids: ["A", "C"], fields: ["journey"] }).length,
+    3,
+  );
+  assert.equal(
+    repairGroups(plan, { ids: ["A", "B"], fields: ["browserPlan"] }).length,
+    2,
+  );
+});

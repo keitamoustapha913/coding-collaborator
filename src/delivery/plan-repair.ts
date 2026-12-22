@@ -216,7 +216,14 @@ export function repairGroups(plan: any, scope: PlanRepair): PlanRepair[] {
   const first = relatedTasks(plan, [named[0].id]);
   const ids = scope.ids.filter((id) => first.has(id));
   const rest = scope.ids.filter((id) => !first.has(id));
-  if (!rest.length && !scope.fields.length) return [scope];
+  // The narrative and the connected tasks it describes can be revised
+  // atomically. Keep executable settings and cross-group changes separate.
+  if (
+    !rest.length &&
+    (!scope.fields.length ||
+      (scope.fields.length === 1 && scope.fields[0] === "journey"))
+  )
+    return [scope];
   const groups: PlanRepair[] = [{ ids, fields: [] }];
   if (rest.length) groups.push({ ids: rest, fields: [] });
   if (scope.fields.length) groups.push({ ids: [], fields: scope.fields });

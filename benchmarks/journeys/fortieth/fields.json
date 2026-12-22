@@ -1,0 +1,125 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "headerNavigation",
+    "emptyText",
+    "articleCount"
+  ],
+  "R-001.preserve2": [
+    "requestId",
+    "approvedId",
+    "articleCount",
+    "status",
+    "cancelCount"
+  ],
+  "R-001.preserve3": [
+    "responseStatus",
+    "responseDetail",
+    "heading",
+    "alertText",
+    "emptyText",
+    "articleCount"
+  ],
+  "R-002.preserve1": [
+    "atlasId",
+    "birchId",
+    "initialHeading",
+    "historyHeading",
+    "navigation",
+    "articleTitles",
+    "articleStatuses",
+    "articleCount",
+    "returnedHeading"
+  ],
+  "R-004.preserve1": [
+    "queueHeading",
+    "emptyText",
+    "articleCount",
+    "queueStatus",
+    "queueRows"
+  ],
+  "R-004.preserve2": [
+    "memberNavigation",
+    "catalogueHeading",
+    "title",
+    "requestControl",
+    "requestId",
+    "pendingStatus",
+    "queueId",
+    "queueMember",
+    "approveControl",
+    "approvedId",
+    "approvedStatus",
+    "reservationText",
+    "remainingRequestCount"
+  ],
+  "R-005.preserve1": [
+    "signedOutHeading",
+    "formControls",
+    "failureStatus",
+    "failureAlert",
+    "recoveredMember",
+    "catalogueHeading",
+    "navigation"
+  ],
+  "R-005.preserve2": [
+    "librarian",
+    "queueHeading",
+    "emptyText",
+    "navigation"
+  ],
+  "R-005.preserve3": [
+    "heading",
+    "headerNavigation",
+    "emptyText",
+    "articleCount"
+  ],
+  "R-005.preserve4": [
+    "loadingHeading",
+    "loadingNavigation",
+    "loadingArticles",
+    "emptyHeading",
+    "emptyNavigation",
+    "emptyArticles"
+  ],
+  "R-005.preserve5": [
+    "failureStatus",
+    "alertText",
+    "failureArticles",
+    "recoveredTitles",
+    "recoveredControls"
+  ],
+  "R-005.preserve7": [
+    "requestId",
+    "approvedId",
+    "articleCount",
+    "status",
+    "cancelCount"
+  ],
+  "R-005.preserve8": [
+    "reservationText",
+    "requestCount",
+    "requestPath",
+    "approvalPath",
+    "cancellationCount"
+  ],
+  "R-005.preserve9": [
+    "logoutStatus",
+    "signedOutHeading",
+    "reloadedHeading",
+    "sessionStatus"
+  ],
+  "R-007.preserve3": [
+    "requestId",
+    "approvedId",
+    "articleCount",
+    "status",
+    "cancelCount"
+  ],
+  "R-007.preserve4": [
+    "logoutStatus",
+    "signedOutHeading",
+    "reloadedHeading",
+    "sessionStatus"
+  ]
+}

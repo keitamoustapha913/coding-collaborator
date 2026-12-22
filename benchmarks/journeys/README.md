@@ -126,3 +126,5 @@ See the [twenty-eighth live benchmark](twenty-eighth/README.md) for lower final 
 See the [twenty-ninth live benchmark](twenty-ninth/README.md) for restored second-button independence, higher verification costs and a manual planning retry.
 
 See the [thirtieth live benchmark](thirtieth/README.md) for lower execution costs, shared baseline readings and the remaining planning retry.
+
+See the [fortieth live benchmark](fortieth/README.md) for the expanded conflict checks, autonomous completion and comparisons with runs 32 and 36–39.

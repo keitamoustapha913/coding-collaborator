@@ -1,0 +1,170 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "headerNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "emptyText": "No requests yet",
+    "articleCount": 0
+  },
+  "R-001.preserve2": {
+    "requestId": 1,
+    "approvedId": 1,
+    "articleCount": 1,
+    "status": "approved",
+    "cancelCount": 0
+  },
+  "R-001.preserve3": {
+    "responseStatus": 503,
+    "responseDetail": "History unavailable",
+    "heading": "My requests",
+    "alertText": "History unavailable",
+    "emptyText": "No requests yet",
+    "articleCount": 0
+  },
+  "R-002.preserve1": {
+    "atlasId": 1,
+    "birchId": 2,
+    "initialHeading": "Catalogue",
+    "historyHeading": "My requests",
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "articleTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "articleStatuses": [
+      "pending",
+      "pending"
+    ],
+    "articleCount": 2,
+    "returnedHeading": "Catalogue"
+  },
+  "R-004.preserve1": {
+    "queueHeading": "Pending requests",
+    "emptyText": "Queue empty",
+    "articleCount": 0,
+    "queueStatus": 200,
+    "queueRows": []
+  },
+  "R-004.preserve2": {
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "catalogueHeading": "Catalogue",
+    "title": "Atlas",
+    "requestControl": "Request",
+    "requestId": 1,
+    "pendingStatus": "pending",
+    "queueId": 1,
+    "queueMember": "Ben",
+    "approveControl": "Approve",
+    "approvedId": 1,
+    "approvedStatus": "approved",
+    "reservationText": "Reserved",
+    "remainingRequestCount": 0
+  },
+  "R-005.preserve3": {
+    "heading": "My requests",
+    "headerNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "emptyText": "No requests yet",
+    "articleCount": 0
+  },
+  "R-005.preserve7": {
+    "requestId": 1,
+    "approvedId": 1,
+    "articleCount": 1,
+    "status": "approved",
+    "cancelCount": 0
+  },
+  "R-005.preserve1": {
+    "signedOutHeading": "Member and librarian sign in",
+    "formControls": {
+      "name": 1,
+      "password": 1,
+      "signIn": 1
+    },
+    "failureStatus": 401,
+    "failureAlert": "Sign-in failed",
+    "recoveredMember": "Ada",
+    "catalogueHeading": "Catalogue",
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ]
+  },
+  "R-005.preserve2": {
+    "librarian": "Liv",
+    "queueHeading": "Pending requests",
+    "emptyText": "Queue empty",
+    "navigation": [
+      "Sign out"
+    ]
+  },
+  "R-005.preserve4": {
+    "loadingHeading": "Catalogue",
+    "loadingNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "loadingArticles": 0,
+    "emptyHeading": "Catalogue",
+    "emptyNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "emptyArticles": 0
+  },
+  "R-005.preserve5": {
+    "failureStatus": 503,
+    "alertText": "Catalogue unavailable",
+    "failureArticles": 0,
+    "recoveredTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "recoveredControls": 4
+  },
+  "R-005.preserve8": {
+    "reservationText": "Reserved",
+    "requestCount": 1,
+    "requestPath": "/api/books/1/request",
+    "approvalPath": "/api/requests/1/approve",
+    "cancellationCount": 0
+  },
+  "R-005.preserve9": {
+    "logoutStatus": 200,
+    "signedOutHeading": "Member and librarian sign in",
+    "reloadedHeading": "Member and librarian sign in",
+    "sessionStatus": 401
+  },
+  "R-007.preserve4": {
+    "logoutStatus": 200,
+    "signedOutHeading": "Member and librarian sign in",
+    "reloadedHeading": "Member and librarian sign in",
+    "sessionStatus": 401
+  },
+  "R-007.preserve3": {
+    "requestId": 1,
+    "approvedId": 1,
+    "articleCount": 1,
+    "status": "approved",
+    "cancelCount": 0
+  }
+}

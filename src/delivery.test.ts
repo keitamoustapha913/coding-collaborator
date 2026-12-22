@@ -13967,3 +13967,60 @@ test("independent original drafts overlap while workspace commands stay serializ
     assert.equal(p.baseline[task.id].originals?.[id], JSON.stringify({ id }));
   }
 });
+
+test("long reviewed setup can serve an extended local suite only under the same approved helper contract", async (t) => {
+  const { s, p, x, opts, ask, root } = await localReviewFixture(t);
+  const { packCases } = await import("./delivery/isolated.ts");
+  const { procedureHints, expandSetup } =
+    await import("./delivery/procedures.ts");
+  const f = p.tasks.at(-1)!;
+  f.tools = x.tools;
+  f.permissions = x.permissions;
+  f.approvedPermissions = x.approvedPermissions;
+  f.suite = structuredClone(x.suite);
+  f.feature = x.feature = "workspace views";
+  x.acceptance!.procedure = { ...sampleProcedure, setupCalls: ["openView"] };
+  f.acceptance!.procedure = {
+    ...sampleProcedure,
+    setup: "Open an independent view",
+    setupCalls: ["openView"],
+  };
+  const prefix =
+    "function openView(){return 42}\n// [redacted] " + "x".repeat(5700);
+  await run(s, p, {
+    ...opts,
+    ask: async (role, c: any, signal) => {
+      if (role === "verifier")
+        return packCases({ runtime: "node", script: prefix }, [
+          { id: "check", body: "console.log(openView())" },
+        ]);
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete", x.finding || f.finding);
+  const original = JSON.parse(x.suite!.check.script)[0];
+  f.suite!.check.script = JSON.stringify([
+    original,
+    { ...original, argv: [...original.argv, "second"] },
+  ]);
+  const offers = () => procedureHints(root, p, f);
+  const hint = offers()?.[0];
+  assert.equal(hint?.setup, prefix);
+  assert.equal(hint?.previousSetup, sampleProcedure.setup);
+  assert.ok(hint?.setupRef);
+  const check = packCases({ runtime: "node", script: hint.setupRef }, [
+    { id: "new", body: "console.log('fresh',openView())" },
+  ]);
+  assert.match(expandSetup(check, offers()).script, /fresh/);
+  const reject = () =>
+    assert.throws(() => expandSetup(check, offers()), /current offered/);
+  f.acceptance!.procedure.setupCalls = ["different"];
+  reject();
+  f.acceptance!.procedure.setupCalls = ["openView"];
+  f.approvedPermissions = [];
+  reject();
+  f.approvedPermissions = x.approvedPermissions;
+  assert.equal(offers()?.[0].setupRef, hint.setupRef);
+  delete p.evidence.find((e) => e.id === x.id)!.repairKey;
+  reject();
+});

@@ -526,36 +526,69 @@ export function procedureHints(
       continue;
     if (!["python", "node"].includes(c.runtime) || seen.has(c.script)) continue;
     const script = redact(c.script, services);
+    // A prior result may rely on supporting evidence. Only offer the
+    // literal setup prefix, never its assertions, grants or verdict. The
+    // pre-execution stamp also distinguishes literal redaction markers
+    // in the runner from a script modified during evidence collection.
+    const stamped =
+      !!e.repairKey &&
+      e.repairKey === repairStamp(p, x, c) &&
+      JSON.stringify(x.supplement) === JSON.stringify(c) &&
+      script === c.script;
+    const from = x.acceptance?.procedure,
+      to = t.acceptance?.procedure;
+    const sameSetup = from?.setup === to?.setup;
+    const linkedHelpers =
+      stamped &&
+      !!to?.setupCalls?.length &&
+      !!t.feature &&
+      t.feature === x.feature &&
+      JSON.stringify(from?.setupCalls) === JSON.stringify(to.setupCalls);
+    const sameRunner = runnerKey(x) === runnerKey(t);
+    // Allow additional primary commands only within the same feature and
+    // execution profile. The earlier commands must appear in order.
+    const extended =
+      !sameRunner &&
+      linkedHelpers &&
+      t.suite?.isolated &&
+      x.suite?.isolated &&
+      runnerKey({ ...t, suite: x.suite }) === runnerKey(x) &&
+      nativeCheck(t.suite.check, t.tools)?.length &&
+      nativeCheck(x.suite.check, x.tools)?.length &&
+      includesPrimary(t, x);
     const compatible =
       t.suite?.isolated &&
       localSuite(t) &&
       x.suite?.isolated &&
-      runnerKey(x) === runnerKey(t) &&
-      JSON.stringify(reusableSupplement(p, x)) === JSON.stringify(c) &&
+      (sameRunner || extended) &&
+      !x.finding &&
+      !x.failures &&
+      !x.escalations &&
+      (stamped ||
+        JSON.stringify(reusableSupplement(p, x)) === JSON.stringify(c)) &&
       !!e.supplement;
     const limit = Math.min(compatible ? 2300 : 1100, budget);
     const prelude =
       compatible &&
       c.caseIds?.length &&
-      script.indexOf("__DELIBERATOR_CASE__") >= 0 &&
       t.approvedPermissions?.includes("workspace-write") &&
       !t.finding &&
       !t.failures &&
       !t.escalations &&
-      x.acceptance?.procedure?.setup === t.acceptance?.procedure?.setup &&
-      JSON.stringify(x.acceptance?.procedure?.setupCalls) ===
-        JSON.stringify(t.acceptance?.procedure?.setupCalls) &&
-      !script.includes("[redacted]") &&
+      (sameSetup || linkedHelpers) &&
+      JSON.stringify(from?.setupCalls) === JSON.stringify(to?.setupCalls) &&
+      (stamped || !script.includes("[redacted]")) &&
       !script.includes("__PLAN_SHA256(")
         ? script.split(/\n(?:#|\/\/) __DELIBERATOR_CASE__ /)[0]
         : undefined;
     const reusable =
       prelude &&
       prelude.length >= 300 &&
-      prelude.length <= limit &&
+      prelude.length <= (stamped ? 9600 : limit) &&
       prelude.length < script.length;
     if (!t.depends.includes(x.id) && !reusable && !peer) continue;
     seen.add(c.script);
+    if (reusable && prelude.length > budget) hints.length = 0;
     const sample = reusable
       ? prelude
       : compatible && script.length > limit && limit >= 600
@@ -568,16 +601,27 @@ export function procedureHints(
       ...(compatible ? { matchingRunner: true } : {}),
       ...(reusable
         ? {
+            ...(!sameSetup || extended ? { previousSetup: from?.setup } : {}),
             setupRef:
               "__DELIBERATOR_SETUP_" +
-              hash(JSON.stringify([x.id, c.runtime, sample])).slice(0, 20) +
+              hash(
+                JSON.stringify([
+                  x.id,
+                  c.runtime,
+                  sample,
+                  e.repairKey,
+                  runnerKey(t),
+                  to?.setup,
+                  to?.setupCalls,
+                ]),
+              ).slice(0, 20) +
               "__",
           }
         : {}),
       truncated: !reusable && sample.length < script.length,
     });
     budget -= sample.length;
-    if (budget < 100 || hints.length === 4) break;
+    if (reusable || budget < 100 || hints.length === 4) break;
   }
   return hints.length ? hints : undefined;
 }

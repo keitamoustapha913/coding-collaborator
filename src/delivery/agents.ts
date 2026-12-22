@@ -1956,7 +1956,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
         (data.jobs ?? [data]).some((j: any) =>
           j.procedureHints?.some((h: any) => h.setupRef),
         )
-          ? "When a complete setupRef exactly suits the new cases, put its literal token alone on the first line of sharedSetup. The controller expands it with the shown setup before checking. Never include old case bodies or results. Otherwise write your own setup. "
+          ? "Compare previousSetup when present with the current procedure. When the shown helpers support the required environment, actors and isolation, prefer setupRef. To use it, put its literal token alone on the first line of sharedSetup. The controller expands it with the shown setup before checking. Never include old case bodies or results. Otherwise write your own setup. "
           : "") +
         (role === "verifier" &&
         (data.jobs ?? [data]).some((j: any) => j.freshInventory)

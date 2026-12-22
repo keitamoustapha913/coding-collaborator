@@ -85,6 +85,10 @@ export function sourceKey(
   // FINAL may carry individual findings only with fresh, fully bound
   // isolated proofs. Product sources and observations remain in view.
   const final = t.origin === "integration" && t.id === "FINAL";
+  // Sensitive corrections must keep every source and every reading in
+  // specialist review. Only explicitly confirmed isolated bodies may shrink.
+  const sensitive = !final && sensitiveScope(t, task);
+  const strict = final || sensitive;
   const components = final
     ? p.evidence.findLast((e) => e.id === t.id)?.components
     : undefined;
@@ -108,7 +112,7 @@ export function sourceKey(
       return;
   }
   if (
-    final &&
+    strict &&
     (!t.suite ||
       !t.supplement?.bindings ||
       !t.supplement.caseIds?.length ||
@@ -129,8 +133,7 @@ export function sourceKey(
     t.snapshot !== snapshot ||
     !t.observation?.ok ||
     t.observation.exit !== 0 ||
-    (t.observation.reuse && (!root || !currentReuse(root, t))) ||
-    (!final && sensitiveScope(t, task))
+    (t.observation.reuse && (!root || !currentReuse(root, t)))
   )
     return;
   if (!t.suite) {
@@ -208,40 +211,41 @@ export function sourceKey(
     bindings: undefined, // recheck each binding against the corrected program below
   });
   // Bind everything except the supplemental program under correction.
-  if (stamp)
-    return hash(
-      JSON.stringify([
-        stamp,
-        ...(final
-          ? [
-              t.origin,
-              t.title,
-              t.supplement.caseIds,
-              t.supplement.bindings,
-              p.inventoryHash,
-              components,
-            ]
-          : []),
-        t.revision,
-        t.verifyAfter,
-        t.imported,
-        snapshot,
-        t.readiness,
-        t.check,
-        t.observation.reuse,
-        primaryOutput(t.observation.output),
-        p.baseline?.[t.id],
-        t.changes,
-        t.patches,
-        p.notes,
-        p.items,
-        task.linkedEvidence,
-        task.knowledge,
-        task.outcome,
-        task.notes,
-        task.preEdit,
-      ]),
-    );
+  if (!stamp) return;
+  const key = hash(
+    JSON.stringify([
+      stamp,
+      ...(strict
+        ? [
+            t.origin,
+            t.title,
+            t.supplement.caseIds,
+            t.supplement.bindings,
+            p.inventoryHash,
+            components,
+          ]
+        : []),
+      t.revision,
+      t.verifyAfter,
+      t.imported,
+      snapshot,
+      t.readiness,
+      t.check,
+      t.observation.reuse,
+      primaryOutput(t.observation.output),
+      p.baseline?.[t.id],
+      t.changes,
+      t.patches,
+      p.notes,
+      p.items,
+      task.linkedEvidence,
+      task.knowledge,
+      task.outcome,
+      task.notes,
+      task.preEdit,
+    ]),
+  );
+  return sensitive ? "isolated:" + key : key;
 }
 // Carry only explicit independent findings, never infer success from the
 // absence of a complaint. Reject an entire case if any bound key is in doubt.
@@ -375,8 +379,9 @@ export function focusedSources(
   // Retain every product edit and every source explicitly named in the gap.
   const issue = JSON.stringify([previous.diagnosis, previous.missingChecks]);
   const final = t.origin === "integration";
+  const sensitive = key.startsWith("isolated:");
   const keep =
-    final || previous.isolatedReviewGap
+    sensitive || final || previous.isolatedReviewGap
       ? sources
       : sources.filter(
           (x) =>
@@ -393,7 +398,9 @@ export function focusedSources(
     primary &&
     primary === primaryOutput(previous.observation.output)
   ) {
-    for (const [key, value] of Object.entries(previous.primaryCoverage ?? {})) {
+    for (const [key, value] of Object.entries(
+      sensitive ? {} : (previous.primaryCoverage ?? {}),
+    )) {
       const old = previous.supplement.bindings?.[key];
       if (
         old !== t.supplement.bindings?.[key] ||
@@ -470,6 +477,7 @@ export function focusedSources(
     }, bodies[0]);
     if (omittedCases.length) compact = { ...check, script };
   }
+  if (sensitive && !compact) return;
   return {
     ...(compact ? { supplement: compact } : {}),
     sources: keep,

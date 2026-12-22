@@ -11753,7 +11753,14 @@ test("isolated dispatch preflight rejects duplicate, misplaced and empty cases b
   }
 });
 
-test("FINAL only carries explicit findings on matching fresh proofs and keeps product sources", async (t) => {
+for (const kind of ["FINAL", "sensitive planned task"])
+  test(
+    kind +
+      " only carries explicit findings on matching fresh proofs and keeps product sources",
+    (t) => checkFreshFindings(t, kind),
+  );
+
+async function checkFreshFindings(t: TestContext, kind: string) {
   const { root, p, x, opts } = await localReviewFixture(t);
   const { environment } = await import("./delivery/environment.ts");
   const { sourceKey, focusedSources, isolatedCoverage } =
@@ -11763,8 +11770,10 @@ test("FINAL only carries explicit findings on matching fresh proofs and keeps pr
     permissions: x.permissions,
     approvedPermissions: x.approvedPermissions,
   });
-  x.origin = "integration";
-  x.id = "FINAL";
+  if (kind === "FINAL") {
+    x.origin = "integration";
+    x.id = "FINAL";
+  }
   x.check = x.suite!.check;
   x.snapshot = "current";
   x.verificationIssue = "evidence";
@@ -11825,6 +11834,24 @@ test("FINAL only carries explicit findings on matching fresh proofs and keeps pr
   assert.deepEqual(narrow()?.priorSourceReview.omittedCases, ["Keep"]);
   assert.deepEqual(narrow()?.sources, files);
   assert.match(narrow()!.supplement!.script, /second/);
+  if (kind !== "FINAL") {
+    assert.equal(narrow()?.specialistReview, true);
+    assert.deepEqual(narrow()?.priorSourceReview.unchanged, []);
+    const priorOnly = {
+      ...prev,
+      isolatedCoverage: undefined,
+      primaryCoverage: { preserve1: "kept" },
+    };
+    assert.equal(focusedSources(priorOnly, key(), x, files), undefined);
+    x.observation.caseProofs!.Keep = "changed";
+    assert.equal(narrow(), undefined);
+    delete x.observation.caseProofs!.Keep;
+    assert.equal(key(), undefined);
+    x.observation.caseProofs!.Keep = "fresh";
+    x.supplement.bindings!.change = "case:Keep";
+    assert.equal(narrow(), undefined);
+    return;
+  }
   const { correctionKey } = await import("./delivery/review-scope.ts");
   x.supplement = packCases(
     {
@@ -11876,7 +11903,12 @@ test("FINAL only carries explicit findings on matching fresh proofs and keeps pr
     digest: "abc",
     executed: true,
   };
-  const source = { ...x, id: "source", revision: 2, stage: "done" as const };
+  const source = {
+    ...x,
+    id: "source",
+    revision: 2,
+    stage: "done" as const,
+  };
   p.tasks.push(source);
   p.evidence.push({ ...prev, components: [component] });
   assert.equal(key(), undefined);
@@ -11903,7 +11935,7 @@ test("FINAL only carries explicit findings on matching fresh proofs and keeps pr
   );
   delete x.observation.caseProofs;
   assert.equal(key(), undefined);
-});
+}
 
 test("preflight gives Luna the exact transfer before running isolated cases", async (t) => {
   const { root, opts, prepare } = setup(t, 1),

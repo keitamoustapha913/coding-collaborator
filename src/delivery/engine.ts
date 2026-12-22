@@ -50,6 +50,8 @@ import {
   sameReplay,
   directVerificationFix,
   repairStamp,
+  standaloneRepair,
+  standaloneStamp,
   repairTemplate,
   patchProcedure,
   procedureHints,
@@ -1584,6 +1586,34 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         if (prior && !viaTools && !manual && !t.check)
           t.check = structuredClone(prior.check);
         const inventory = t.tools.includes("inventory");
+        const repairStandalone = async () => {
+          const priorCheck = standaloneRepair(p, t, start);
+          if (!priorCheck) return;
+          const { base, direction, missingChecks } = priorCheck;
+          const answer = await call("verifier", {
+            task: { ...input(), correction: t.finding },
+            sources: packet(root, scope(p, t), 120000),
+            focusedRepair: true,
+            repairTemplate: structuredClone(base),
+            direction,
+            missingChecks,
+          });
+          if (!fresh()) return base; // outer freshness gate discards the attempt
+          try {
+            if (
+              Object.keys(answer).some(
+                (k) => k !== "edits" && k !== "repairFeedback",
+              )
+            )
+              throw Error("Expected edits only");
+            const updated = patchProcedure(base, answer.edits);
+            guardRepair(base, updated, direction.category === "setup");
+            if (standaloneStamp(p, t, updated)) return updated;
+          } catch {
+            /* Ambiguous anchors or changed setup need a full verifier draft. */
+          }
+          label("Requesting a full verification check after an unusable edit");
+        };
         let checkScript: Check = inventory
           ? {
               runtime: "inventory",
@@ -1602,6 +1632,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                     describe(t.readiness),
                 }
               : ((t.check?.runtime !== "codex" ? t.check : undefined) ??
+                (await repairStandalone()) ??
                 (await call("verifier", {
                   procedureHints:
                     t.origin === "integration" ||
@@ -2840,7 +2871,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           permissions: t.readiness.access?.requested,
           check: checkScript,
           supplement: t.supplement,
-          repairKey,
+          repairKey:
+            repairKey ??
+            (!t.supplement ? standaloneStamp(p, t, checkScript) : undefined),
           ...(components.length
             ? {
                 components: components.map(({ id, revision, digest }) => ({

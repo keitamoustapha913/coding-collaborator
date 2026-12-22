@@ -14870,3 +14870,72 @@ test("linked runtime corrections teach the mixed suite without inheriting result
   writeFileSync(join(root, "fixture.js"), "changed");
   assert.equal(hints(), undefined);
 });
+for (const valid of [true, false])
+  test(
+    "standalone coverage repair reruns and reviews " +
+      (valid ? "exact edits" : "a full replacement on invalid edits"),
+    async (t) => {
+      const { s, prepare, opts, ask } = setup(t, 1);
+      const p = await prepare();
+      p.status = "running";
+      const x = p.tasks[0];
+      x.tools = ["node"];
+      let edits = 0,
+        reviews = 0,
+        replacements = 0;
+      const base = "require('./R-001.js')",
+        updated = base + "\nconsole.log('additional')";
+      await run(s, p, {
+        ...opts,
+        verify: pass,
+        ask: async (role, c: any, signal) => {
+          if (c.task?.id === x.id) {
+            if (role === "verifier" && reviews) {
+              if (c.focusedRepair) {
+                edits++;
+                assert.equal(c.repairTemplate.script, base);
+                return {
+                  edits: [{ before: valid ? base : "missing", after: updated }],
+                };
+              }
+              replacements++;
+              return { runtime: "node", script: updated };
+            }
+            if (role === "reviewer" && !reviews++)
+              return {
+                approved: false,
+                reason: "missing snapshots",
+                failure: "evidence",
+                correction: "add snapshots",
+                direction: {
+                  category: "coverage",
+                  target: "row",
+                  observed: "one",
+                  expected: "two",
+                  why: "missing snapshot",
+                  fix: "capture second snapshot",
+                  preserve: "first",
+                  confirm: "both",
+                },
+                missingChecks: [{ key: "change", observe: "snapshots" }],
+              };
+          }
+          return ask(role, c, signal);
+        },
+      });
+      assert.equal(p.status, "complete", JSON.stringify(p.events.slice(-3)));
+      assert.deepEqual([reviews, edits, replacements], [2, 1, valid ? 0 : 1]);
+      assert.deepEqual(
+        p.evidence.filter((e) => e.id === x.id).map((e) => e.check.script),
+        [base, updated],
+      );
+      const { standaloneRepair } = await import("./delivery/procedures.ts");
+      p.evidence.splice(1);
+      x.verificationIssue = "evidence";
+      x.finding = "add snapshots";
+      assert.ok(standaloneRepair(p, x, p.evidence[0].snapshot));
+      assert.equal(standaloneRepair(p, x, "changed"), undefined);
+      x.permissions = ["local-server"];
+      assert.equal(standaloneRepair(p, x, p.evidence[0].snapshot), undefined);
+    },
+  );

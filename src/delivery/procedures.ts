@@ -676,6 +676,49 @@ export function finalSupplement(root: string, p: Project, t: Task) {
 
 // A failed check is only an editing template. Bind it to the same scope as
 // an approved replay, plus the exact source snapshot and review attempt.
+export function standaloneStamp(p: Project, t: Task, check: Check) {
+  const access = t.readiness?.access;
+  if (
+    t.origin !== "planned" ||
+    t.suite ||
+    !["node", "python"].includes(check.runtime) ||
+    !t.tools?.includes(check.runtime) ||
+    !access?.authorized ||
+    access.pending?.length ||
+    access.missing.length ||
+    t.readiness?.missing.length ||
+    !check.script?.trim() ||
+    check.script.length > 32000 ||
+    !unchangedScript(p, check.script)
+  )
+    return;
+  return procedureStamp(p, t, check);
+}
+
+// Only a diagnosed check may supply editable source. Its output is never reused.
+export function standaloneRepair(p: Project, t: Task, snapshot: string) {
+  if (!t.verificationIssue || !t.finding || t.escalations) return;
+  const last = p.evidence.findLast((e) => e.id === t.id);
+  if (
+    !last?.repairKey ||
+    !last.diagnosis ||
+    !last.direction ||
+    !["coverage", "setup"].includes(last.direction.category) ||
+    last.snapshot !== snapshot ||
+    last.revision !== t.revision ||
+    last.supplement ||
+    last.components?.length ||
+    last.supporting?.length ||
+    last.repairKey !== standaloneStamp(p, t, last.check)
+  )
+    return;
+  return {
+    base: structuredClone(last.check),
+    direction: last.direction,
+    missingChecks: last.missingChecks,
+  };
+}
+
 export function repairStamp(p: Project, t: Task, check: Check) {
   if (
     !t.suite?.isolated ||

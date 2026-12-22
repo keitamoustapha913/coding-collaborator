@@ -1,4 +1,9 @@
-import { draftCandidate, draftStamp, FinalDraft } from "./final-draft.ts";
+import {
+  dependentCandidates,
+  draftCandidate,
+  draftStamp,
+  FinalDraft,
+} from "./final-draft.ts";
 import { layoutPages } from "../visuals.ts";
 import {
   bindingRequest,
@@ -670,8 +675,13 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
       ]),
     );
   const finalDraft = new FinalDraft();
-  function beginDraft(t: Task) {
-    finalDraft.start(stop, async (draftSignal) => {
+  const dependentDrafts = new Map<string, FinalDraft>();
+  const busyDrafts = () =>
+    Number(finalDraft.busy) +
+    [...dependentDrafts.values()].filter((d) => d.busy).length;
+  function beginDraft(t: Task, draft = finalDraft) {
+    const dependent = draft !== finalDraft;
+    draft.start(stop, async (draftSignal) => {
       const readiness = await manager.inspect(t.tools ?? [], {
         pythonPath: t.readiness?.pythonPath,
         permissions: t.permissions,
@@ -682,7 +692,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
       });
       if (
         draftSignal.aborted ||
-        draftCandidate(p) !== t ||
+        (dependent
+          ? !dependentCandidates(p).includes(t)
+          : draftCandidate(p) !== t) ||
         !readiness.access?.authorized ||
         readiness.missing.length ||
         readiness.access.pending?.length ||
@@ -693,14 +705,28 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
       const setup = task.acceptance!.procedure!;
       const replay = setup.replayScripts ?? [];
       const files = scope(p, t);
-      const preEdit = priorEvidence(root, p, files, t.id, [], true);
+      const preEdit = priorEvidence(
+        root,
+        p,
+        files,
+        t.id,
+        dependent ? t.depends : [],
+        true,
+      );
       const key = draftStamp(root, p, task, replay, preEdit);
       if (!key) return;
       const sources = packet(root, files, 120000);
       const primary = task.suite!.check;
       const job = {
         draftOnly: true,
-        task: { ...stepContext(task), preEdit },
+        task: {
+          ...stepContext(task),
+          preEdit,
+          standaloneReplay: replaySource(p, t) || undefined,
+        },
+        verifiedCorrections: dependent
+          ? verifiedCorrections(root, p, t)
+          : undefined,
         sources,
         supplementFor: primary,
         sharedJourneys: task.journeys,
@@ -711,10 +737,14 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           setup.setupCalls ?? [],
           sources,
         ),
-        freshInventory: !!p.inventoryHash || undefined,
+        freshInventory: (!dependent && !!p.inventoryHash) || undefined,
         ...replayContext(task, replay),
       };
-      say("Drafting final checks while individual reviews continue");
+      say(
+        dependent
+          ? "Preparing " + t.id + " checks while prerequisites are reviewed"
+          : "Drafting final checks while individual reviews continue",
+      );
       const check = await usage.run(
         { root: s.root, session: p.session, task: t.id, revision: t.revision },
         () => ask("verifier", structuredClone(job), draftSignal),
@@ -2245,8 +2275,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             }
             delete t.repairStrategy;
           } else if (
-            t.origin === "integration" &&
-            finalDraft.started &&
+            (t.origin === "integration"
+              ? finalDraft.started
+              : dependentDrafts.has(t.id)) &&
             !previous &&
             !t.finding &&
             !fix
@@ -2259,7 +2290,11 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               Array.isArray(before.planningHashes)
             )
               planningHashes = before.planningHashes;
-            const proposed = await finalDraft.take(() =>
+            const prepared =
+              t.origin === "integration"
+                ? finalDraft
+                : dependentDrafts.get(t.id)!;
+            const proposed = await prepared.take(() =>
               draftStamp(
                 root,
                 p,
@@ -2271,9 +2306,11 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             if (!fresh()) return;
             if (proposed)
               label(
-                "Checking the prepared final script against the approved plan",
+                t.origin === "integration"
+                  ? "Checking the prepared final script against the approved plan"
+                  : "Checking prepared script against approved inputs",
               );
-            else label("Preparing final checks from current inputs");
+            else label("Preparing checks from current inputs");
             extra = proposed ?? (await fullRequest());
           } else extra = await fullRequest();
           if (!fresh()) return;
@@ -3973,8 +4010,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           if (candidate) beginDraft(candidate);
         }
         while (
-          new Set(active.values()).size <
-            Math.max(1, limit - Number(finalDraft.busy)) &&
+          new Set(active.values()).size < Math.max(1, limit - busyDrafts()) &&
           candidates.length
         ) {
           const t = candidates.find((t) =>
@@ -4081,6 +4117,25 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           for (const x of group) active.set(x.id, worker);
           candidates = eligibleWork(true);
         }
+        // Dispatch ready work first and always leave a foreground worker.
+        if (
+          opts.draftFinal &&
+          !opts.beforeOnly &&
+          !opts.manual &&
+          active.size &&
+          limit >= 3 &&
+          !candidates.length &&
+          new Set(active.values()).size + busyDrafts() < limit
+        ) {
+          for (const candidate of dependentCandidates(p)) {
+            if (dependentDrafts.has(candidate.id) || active.has(candidate.id))
+              continue;
+            const draft = new FinalDraft();
+            dependentDrafts.set(candidate.id, draft);
+            beginDraft(candidate, draft);
+            if (new Set(active.values()).size + busyDrafts() >= limit) break;
+          }
+        }
       }
       if (!active.size) {
         if (refresh(s, p)) continue;
@@ -4125,7 +4180,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
     await Promise.allSettled(active.values());
     p.status = "paused";
   } finally {
-    await finalDraft.close();
+    await Promise.all(
+      [finalDraft, ...dependentDrafts.values()].map((d) => d.close()),
+    );
     await pool.close();
     finishCorrections(p);
     monitor(history(), true);

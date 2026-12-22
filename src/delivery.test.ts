@@ -14939,3 +14939,62 @@ for (const valid of [true, false])
       assert.equal(standaloneRepair(p, x, p.evidence[0].snapshot), undefined);
     },
   );
+test("spare slots draft a blocked dependent but never execute it before approval", async (t) => {
+  const { s, p, x, opts, ask } = await localReviewFixture(t);
+  const f = p.tasks.at(-1)!;
+  f.tools = x.tools;
+  f.permissions = x.permissions;
+  f.approvedPermissions = x.approvedPermissions;
+  f.suite = structuredClone(x.suite);
+  f.acceptance!.procedure = {
+    ...sampleProcedure,
+    setup: "Open an independent view",
+  };
+  const y = {
+    ...structuredClone(x),
+    id: "R-002",
+    depends: [x.id],
+    title: "Other view",
+  };
+  p.tasks.splice(1, 0, y);
+  f.depends.push(y.id);
+  x.changes = ["fixture.js"];
+  p.mode = "autonomous";
+  const { dependentCandidates } = await import("./delivery/final-draft.ts");
+  assert.deepEqual(dependentCandidates(p), [y]);
+  y.writes = ["other.ts"];
+  assert.deepEqual(dependentCandidates(p), []);
+  y.writes = [];
+  y.manualBrowser = true;
+  assert.deepEqual(dependentCandidates(p), []);
+  delete y.manualBrowser;
+  const log: string[] = [];
+  await run(s, p, {
+    ...opts,
+    draftFinal: true,
+    concurrency: 3,
+    ask: async (role, c: any, signal) => {
+      if (role === "verifier") {
+        log.push((c.draftOnly ? "draft " : "write ") + c.task.id);
+        if (c.task.id === x.id) await new Promise((r) => setTimeout(r, 150));
+        return { runtime: "node", script: "console.log('" + c.task.id + "')" };
+      }
+      if (role === "reviewer") log.push("review " + c.task.id);
+      return ask(role, c, signal);
+    },
+    verify: async (_, check) => {
+      if (check.runtime === "node") log.push("execute " + check.script);
+      return pass();
+    },
+  });
+  assert.equal(p.status, "complete", JSON.stringify(p.events.slice(-6)));
+  assert.ok(
+    log.includes("draft R-002") && !log.includes("write R-002"),
+    JSON.stringify(log),
+  );
+  assert.ok(log.indexOf("draft R-002") < log.indexOf("review R-001"));
+  assert.ok(
+    log.indexOf("execute console.log('R-002')") > log.indexOf("review R-001"),
+  );
+  assert.ok(log.includes("review R-002") && log.includes("review FINAL"));
+});

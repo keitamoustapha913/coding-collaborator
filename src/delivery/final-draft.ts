@@ -52,6 +52,36 @@ export function draftCandidate(p: Project) {
   return final;
 }
 
+// A spare drafting slot may prepare a read-only dependent's first local
+// check. It cannot change the graph or make that task eligible for execution.
+export function dependentCandidates(p: Project) {
+  if (!draftCandidate(p)) return [];
+  return p.tasks.filter(
+    (t) =>
+      t.origin === "planned" &&
+      ["analyze", "verify"].includes(t.stage) &&
+      !t.writes.length &&
+      !t.finding &&
+      !t.check &&
+      !t.verificationIssue &&
+      t.depends.some((id) =>
+        p.tasks.some((x) => x.id === id && x.stage !== "done"),
+      ) &&
+      t.suite?.isolated &&
+      t.suite.check.runtime === "command" &&
+      localSuite(t) &&
+      t.acceptance?.procedure?.supplement &&
+      !t.acceptance.procedure.repeatFrom &&
+      !t.acceptance.procedure.replayScripts?.length &&
+      !t.approvedSupplement &&
+      t.approvedPermissions?.includes("workspace-write") &&
+      t.tools?.some((k) =>
+        ["node", "python", "cmd:node", "cmd:python3"].includes(k),
+      ) &&
+      !p.evidence.some((e) => e.id === t.id),
+  );
+}
+
 // Verdicts and optional coaching evolve during review. All actual inputs to
 // the approved test contract, including original comparisons, must still match.
 export function draftStamp(
@@ -66,6 +96,8 @@ export function draftStamp(
   return hash(
     JSON.stringify([
       files,
+      t.id,
+      p.contract,
       p.items,
       p.rules,
       p.notes,

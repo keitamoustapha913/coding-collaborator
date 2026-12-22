@@ -375,7 +375,10 @@ export function structuralScope(
 ): PlanRepair | undefined {
   if (message.startsWith("Shared decisions need"))
     return { ids: [], fields: ["sharedDecisions"] };
-  if (message.startsWith("Incompatible browser suites"))
+  if (
+    message.startsWith("Incompatible browser suites") ||
+    message.startsWith("Missing browser command stdout at ")
+  )
     return { ids: [], fields: ["browserPlan"] };
   if (message.startsWith("Assign one project browser suite")) {
     const id = message.split(" ").at(-1)!;

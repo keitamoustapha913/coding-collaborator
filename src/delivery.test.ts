@@ -14204,3 +14204,34 @@ test("original checks expand same-row references without inheriting changed expe
     /Missing preservation action/,
   );
 });
+
+test("blank browser output targets all affected commands and only reopens browser planning", async () => {
+  const { arrangeBrowsers } = await import("./delivery/browser-plan.ts");
+  const { structuralScope } = await import("./delivery/plan-repair.ts");
+  const bad = { argv: ["node", "wrapper.js"], stdout: "  " };
+  const good = { ...bad, stdout: "verified\n" };
+  assert.throws(
+    () =>
+      arrangeBrowsers(
+        ".",
+        [],
+        {
+          staticEntry: "",
+          manualTasks: [],
+          mobileTasks: [],
+          suites: [{ tasks: ["A"], before: [bad], checks: [good, bad] }],
+        },
+        [],
+      ),
+    (error: Error) => {
+      assert.ok(
+        error.message.includes("suites[0].before[0], suites[0].checks[1]"),
+      );
+      assert.deepEqual(structuralScope(error.message, ["A"]), {
+        ids: [],
+        fields: ["browserPlan"],
+      });
+      return true;
+    },
+  );
+});

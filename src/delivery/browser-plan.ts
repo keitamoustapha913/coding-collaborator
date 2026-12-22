@@ -183,6 +183,19 @@ export function arrangeBrowsers(
     plan?.staticEntry?.trim() || (candidates.length === 1 ? candidates[0] : "");
   if (entry && (!/\.html?$/i.test(entry) || !known(entry)))
     throw Error("Choose an existing or planned static HTML entry.");
+  const missing = (plan?.suites ?? []).flatMap((suite, index) =>
+    (["before", "checks"] as const).flatMap((field) =>
+      (suite[field] ?? []).flatMap((command, i) =>
+        command.stdout?.trim() ? [] : [`suites[${index}].${field}[${i}]`],
+      ),
+    ),
+  );
+  if (missing.length)
+    throw Error(
+      "Missing browser command stdout at " +
+        missing.slice(0, 12).join(", ") +
+        ". Trace the runner and child scripts. Supply exact nonblank output including trailing newlines for each affected command. Preserve all commands, order and coverage.",
+    );
   for (const suite of plan?.suites ?? []) {
     for (const id of suite.tasks) {
       const t = tasks.find((t) => t.id === id);

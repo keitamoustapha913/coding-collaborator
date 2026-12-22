@@ -1109,6 +1109,50 @@ export function finalComponents(root: string, p: Project, t: Task) {
   return result;
 }
 
+function compatibleReplay(final: Task, x: Task, requireSupplement: boolean) {
+  if (
+    x.origin !== "planned" ||
+    !final.depends.includes(x.id) ||
+    x.services?.length ||
+    x.runnerSettings?.length ||
+    x.manualBrowser ||
+    !x.permissions?.includes("workspace-write") ||
+    x.permissions.some(
+      (k) =>
+        !["workspace-write", "local-server"].includes(k) ||
+        !final.permissions?.includes(k),
+    ) ||
+    !x.tools?.some((k) =>
+      ["node", "python", "cmd:node", "cmd:python3"].includes(k),
+    ) ||
+    x.tools.some(
+      (k) =>
+        !final.tools?.includes(k) ||
+        k === "inventory" ||
+        k === "browser" ||
+        k.startsWith("env:") ||
+        k.startsWith("mcp:"),
+    )
+  )
+    return false;
+  return x.suite
+    ? !!(
+        x.suite.isolated &&
+        (!requireSupplement || x.acceptance?.procedure?.supplement) &&
+        includesPrimary(final, x)
+      )
+    : !x.permissions.includes("local-server");
+}
+
+// Before examples exist we can establish compatibility, never evidence or approval.
+export function replayOptions(tasks: Task[]) {
+  const final = tasks.find((t) => t.origin === "integration");
+  if (!final?.suite?.isolated || !localSuitePlan(final)) return [];
+  return tasks
+    .filter((x) => compatibleReplay(final, x, false))
+    .map((x) => x.id);
+}
+
 // Select candidates before approval. A candidate still needs a reviewed,
 // unchanged script and matching effective access at execution time.
 function replayCandidates(tasks: Task[]): string[] {
@@ -1121,46 +1165,11 @@ function replayCandidates(tasks: Task[]): string[] {
     !localSuitePlan(final)
   )
     return [];
-  const eligible = (id: string) => {
-    const x = tasks.find((t) => t.id === id);
-    if (
-      !x ||
-      x.origin !== "planned" ||
-      !final.depends.includes(id) ||
-      x.services?.length ||
-      x.runnerSettings?.length ||
-      x.manualBrowser ||
-      !x.permissions?.includes("workspace-write") ||
-      x.permissions.some(
-        (k) =>
-          !["workspace-write", "local-server"].includes(k) ||
-          !final.permissions?.includes(k),
-      ) ||
-      !x.tools?.some((k) =>
-        ["node", "python", "cmd:node", "cmd:python3"].includes(k),
-      ) ||
-      x.tools.some(
-        (k) =>
-          !final.tools?.includes(k) ||
-          k === "inventory" ||
-          k === "browser" ||
-          k.startsWith("env:") ||
-          k.startsWith("mcp:"),
-      )
-    )
-      return false;
-    return x.suite
-      ? !!(
-          x.suite.isolated &&
-          x.acceptance?.procedure?.supplement &&
-          includesPrimary(final, x)
-        )
-      : !x.permissions.includes("local-server");
-  };
   // Never run a later component ahead of an earlier generated check.
   const ids: string[] = [];
   for (const id of proc.repeatCases ?? []) {
-    if (!eligible(id)) break;
+    const x = tasks.find((t) => t.id === id);
+    if (!x || !compatibleReplay(final, x, true)) break;
     ids.push(id);
   }
   return ids;

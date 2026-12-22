@@ -14030,7 +14030,8 @@ test("Run 41 keeps large fully replayable matrices intact and rejects partial or
   const { tasks } = await prepare();
   const { linkFinalCases, exampleKeys } =
     await import("./delivery/acceptance.ts");
-  const { selectReplays } = await import("./delivery/procedures.ts");
+  const { selectReplays, replayOptions } =
+    await import("./delivery/procedures.ts");
   const f = tasks.at(-1)!;
   for (const x of tasks) {
     x.tools = ["cmd:node"];
@@ -14052,13 +14053,21 @@ test("Run 41 keeps large fully replayable matrices intact and rejects partial or
   }
   const ids = tasks.slice(0, 3).map((x) => x.id);
   const proc = f.acceptance!.procedure!;
+  assert.deepEqual(replayOptions(tasks), ids);
+  const original = tasks[0].acceptance!.procedure;
+  delete tasks[0].acceptance!.procedure;
+  assert.deepEqual(replayOptions(tasks), ids);
   proc.repeatCases = ids;
+  selectReplays(tasks);
+  assert.equal(proc.replayScripts, undefined);
+  tasks[0].acceptance!.procedure = original;
   linkFinalCases(tasks);
   selectReplays(tasks);
   assert.deepEqual(proc.replayScripts, ids);
   assert.equal(f.acceptance!.linkedCases!.length, 37);
   assert.ok(exampleKeys(f.acceptance).includes("linked37"));
   tasks[2].permissions!.push("external-network");
+  assert.ok(!replayOptions(tasks).includes(tasks[2].id));
   assert.throws(() => linkFinalCases(tasks), /37\/24/);
   tasks[2].permissions!.pop();
   for (const x of tasks.slice(0, 3))

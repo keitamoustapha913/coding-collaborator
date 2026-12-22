@@ -3,7 +3,11 @@ import { replayLimits } from "./acceptance.ts";
 import { repairExamples, repairSelection } from "./plan-examples.ts";
 import { featureReportLines } from "./features.ts";
 import { retryGeneration } from "../retry-generation.ts";
-import { canCheckOriginals, selectReplays } from "./procedures.ts";
+import {
+  canCheckOriginals,
+  replayOptions,
+  selectReplays,
+} from "./procedures.ts";
 import {
   checkBaselineInputs,
   planJourneys,
@@ -1010,6 +1014,7 @@ export async function plan(
         ]),
         integrationIds: linkedEdits(tasks),
         interactionRisks: interactionRisks(tasks),
+        replayOptions: replayOptions(tasks),
         existingWrites,
         affected: existingWrites.length
           ? repo.impact(existingWrites)

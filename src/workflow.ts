@@ -36,6 +36,7 @@ import {
   commitments,
   documentSchema,
   blueprintSchema,
+  expandBlueprint,
   resolveChecks,
   markdown,
   validateDraft,
@@ -860,15 +861,20 @@ export async function turn(
               : "") +
             "\n" +
             (spec
-              ? "For each item adopting the specification's exact inputs, actions and expected results, set specCheck to its matching requirement ID and leave action and expected empty. Prefer this over paraphrasing the same test. If the blueprint adds any case, behavior or result, set specCheck to an empty string and give the complete additional test. Follow the checked specification’s architecture and exact region positions. Include implementation guidance for all its pages, states and failure paths. The client attaches the same diagrams."
+              ? "Use implementation keyed by each checked requirement ID. The client preserves all corresponding specification sources. Give detailed implementation guidance as a string to adopt the exact specification check. If adding a case, behavior, result or sources, use the object form with the same guidance in text, only NEW references in extraMessages and extraNotes, and the complete additionalCheck (null only when adopting the exact specification check). Follow the checked specification’s architecture and exact region positions. Include implementation guidance for all its pages, states and failure paths. The client attaches the same diagrams."
               : visualInstructions),
-          spec ? blueprintSchema : documentSchema,
+          spec ? blueprintSchema(spec) : documentSchema,
           (i ? "Repairing " : "Writing ") + name,
         ),
       );
       try {
         const checked = spec
-          ? resolveChecks({ ...d, visuals: spec.visuals }, spec)
+          ? resolveChecks(
+              d?.implementation !== undefined
+                ? expandBlueprint(d, spec)
+                : { ...d, visuals: spec.visuals },
+              spec,
+            )
           : d;
         validateDraft(checked, notes, id, sources, spec, requiredKind);
         if (

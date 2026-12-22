@@ -37,13 +37,85 @@ const fields = {
   },
 };
 export const documentSchema = record({ ...fields, visuals: visualSchema });
-export const blueprintSchema = record({
-  ...fields,
-  items: {
-    type: "array",
-    items: record({ ...fields.items.items.properties, specCheck: str }),
+// A checked specification already owns the IDs, evidence and acceptance
+// examples. Only request new design text and explicitly additional material.
+export function blueprintSchema(spec: Draft) {
+  const { items: _, ...header } = fields;
+  return {
+    ...record({
+      ...header,
+      implementation: record(
+        Object.fromEntries(
+          spec.items.map(({ id }) => [id, { $ref: "#/$defs/design" }]),
+        ),
+      ),
+    }),
+    $defs: {
+      design: {
+        anyOf: [
+          str,
+          record({
+            text: str,
+            extraMessages: ids,
+            extraNotes: ids,
+            additionalCheck: {
+              anyOf: [{ type: "null" }, record({ action: str, expected: str })],
+            },
+          }),
+        ],
+      },
+    },
+  };
+}
+
+type Design =
+  | string
+  | {
+      text: string;
+      extraNotes: number[];
+      extraMessages: number[];
+      additionalCheck: null | { action: string; expected: string };
+    };
+
+export function expandBlueprint(
+  response: Omit<Draft, "items" | "visuals"> & {
+    implementation: Record<string, Design>;
   },
-});
+  spec: Draft,
+): Draft {
+  const { implementation, ...header } = response;
+  if (
+    !implementation ||
+    Object.keys(implementation).length !== spec.items.length ||
+    spec.items.some(({ id }) => !Object.hasOwn(implementation, id))
+  )
+    throw Error("Supply exactly one design per specification ID.");
+  const items = spec.items.map((source) => {
+    const row = implementation[source.id];
+    const simple = typeof row === "string";
+    const extra = simple ? null : row.additionalCheck;
+    if (
+      !simple &&
+      (!Array.isArray(row.extraNotes) ||
+        !Array.isArray(row.extraMessages) ||
+        extra === undefined)
+    )
+      throw Error("Incomplete blueprint additions for " + source.id);
+    return {
+      id: source.id,
+      text: simple ? row : row.text,
+      notes: [...new Set([...source.notes, ...(simple ? [] : row.extraNotes)])],
+      messages: [
+        ...new Set([...source.messages, ...(simple ? [] : row.extraMessages)]),
+      ],
+      ...(extra === null
+        ? { specCheck: source.id, action: "", expected: "" }
+        : { action: extra.action, expected: extra.expected }),
+    };
+  });
+  return { ...header, items, visuals: spec.visuals };
+}
+
 export type Draft = {
   visuals: Visuals;
   overview: string;

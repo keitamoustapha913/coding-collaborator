@@ -931,3 +931,77 @@ test("Run 39 drawing weights stay out of agent context while explicit geometry s
   assert.equal(page.rows[1][1].behavior, "Open details");
   assert.equal(visuals.pages[0].rows[1][1].weight, 3);
 });
+
+test("keyed blueprint inherits verified sources and keeps additional checks in specification order", async (t) => {
+  const { s, id } = project(t);
+  await turn(s, id, "Timer for baking", async () => conversation);
+  await turn(s, id, "Generate both documents", never);
+  const second = { ...item, id: "R-002", text: "Play a sound" };
+  const spec = { ...structuredClone(draft), items: [item, second] };
+  spec.visuals.connections[0].requirements.push(second.id);
+  const implementation = {
+    "R-002": {
+      text: "Connect the sound",
+      extraNotes: [],
+      extraMessages: [1],
+      additionalCheck: { action: "Mute audio", expected: "No sound" },
+    },
+    "R-001": "Use a clock",
+  };
+  const { items, visuals, ...header } = draft;
+  await turn(s, id, "yes", async (input: any, guide, format: any) => {
+    if (input.name === "SPEC") return spec;
+    assert.deepEqual(format.properties.implementation.required, [
+      "R-001",
+      "R-002",
+    ]);
+    assert.equal(format.properties.implementation.additionalProperties, false);
+    return { ...header, implementation };
+  });
+  const result = s.flow(id).blueprint!.items;
+  assert.deepEqual(
+    result.map((x) => x.id),
+    ["R-001", "R-002"],
+  );
+  assert.deepEqual(result[0], {
+    ...item,
+    text: "Use a clock",
+    specCheck: item.id,
+  });
+  assert.deepEqual(result[1], {
+    ...second,
+    text: "Connect the sound",
+    action: "Mute audio",
+    expected: "No sound",
+  });
+  const { expandBlueprint, validateDraft, resolveChecks } =
+    await import("./documents.ts");
+  for (const bad of [
+    {},
+    { "R-001": "only" },
+    { "R-001": "one", "R-003": "unknown" },
+  ]) {
+    assert.throws(
+      () =>
+        expandBlueprint(
+          { ...header, implementation: bad as Record<string, string> },
+          spec,
+        ),
+      /exactly/,
+    );
+  }
+  const invalid = expandBlueprint(
+    {
+      ...header,
+      implementation: {
+        ...implementation,
+        "R-002": { ...implementation["R-002"], extraMessages: [999] },
+      },
+    },
+    spec,
+  );
+  assert.throws(
+    () => validateDraft(resolveChecks(invalid, spec), [], id, [1], spec),
+    /valid user message/,
+  );
+});

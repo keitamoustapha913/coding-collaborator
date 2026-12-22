@@ -45,6 +45,19 @@ export function usesLibrary(c: Check) {
           c.script,
         );
 }
+// A shared import opts every isolated process into comparison reporting.
+// Only flag simple, unaliased imports with no reference left in that process.
+// Dynamic dispatch and the actual observations still need runtime validation.
+export function missingComparison(check: Check) {
+  if (!usesLibrary(check)) return false;
+  const declaration =
+    check.runtime === "python"
+      ? /^[ \t]*from[ \t]+deliberator_checks[ \t]+import[ \t]+(?:until[ \t]*,[ \t]*)?compare(?:[ \t]*,[ \t]*until)?[ \t]*$/m
+      : /\b(?:const|let|var)\s*\{\s*(?:until\s*,\s*)?compare(?:\s*,\s*until)?\s*\}\s*=\s*globalThis\.deliberatorChecks\b/;
+  if (!declaration.test(check.script)) return false;
+  return !/\bcompare\b/.test(check.script.replace(declaration, ""));
+}
+
 export function withLibrary(check: Check, script: string) {
   if (!usesLibrary(check)) return script;
   if (check.runtime === "node") return javascript + script;

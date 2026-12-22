@@ -14393,3 +14393,61 @@ test("large original matrices share identical readings across parallel drafts an
   assert.equal(p.baseline[y.id].originalSources![y.id + ".preserve2"], missing);
   assert.deepEqual(baselineGate(p)(x), []);
 });
+
+test("preflight identifies every isolated process missing a comparison without rejecting shared helpers", async (t) => {
+  const { root, p, x, opts } = await localReviewFixture(t);
+  const { packCases, splitCases } = await import("./delivery/isolated.ts");
+  const { preflight } = await import("./delivery/check-preflight.ts");
+  const { missingComparison } = await import("./delivery/check-library.ts");
+  const source = "from deliberator_checks import compare\n";
+  const check = packCases({ runtime: "python", script: source }, [
+    { id: "S1", body: "print(first)" },
+    { id: "S2", body: "compare('second',second,2)" },
+    { id: "S3", body: "print(third)" },
+  ]);
+  assert.deepEqual(
+    splitCases(check)!.map((c) => missingComparison(c.check)),
+    [true, false, true],
+  );
+  assert.equal(
+    missingComparison({
+      runtime: "python",
+      script: source + "def report(v): compare('count',v,2)\nreport(count)",
+    }),
+    false,
+  );
+  assert.equal(
+    missingComparison({
+      runtime: "python",
+      script:
+        "from deliberator_checks import compare as check\ncheck('count',count,2)",
+    }),
+    false,
+  );
+  const js = "const {compare, until}=globalThis.deliberatorChecks;";
+  assert.equal(
+    missingComparison({ runtime: "node", script: js + "console.log(value)" }),
+    true,
+  );
+  assert.equal(
+    missingComparison({
+      runtime: "node",
+      script: js + "compare('value',value,2)",
+    }),
+    false,
+  );
+  await assert.rejects(
+    preflight(
+      root,
+      x,
+      check,
+      opts.signal,
+      async (_, ctx: any) => {
+        assert.match(ctx.preflight, /isolated cases S1, S3\./);
+        throw Error("caught before replay");
+      },
+      p,
+    ),
+    /caught before replay/,
+  );
+});

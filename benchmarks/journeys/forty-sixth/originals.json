@@ -1,0 +1,169 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "emptyMessage": "No requests yet",
+    "articleCount": 0,
+    "headingBeforeEmpty": true
+  },
+  "R-001.preserve2": {
+    "displayedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "displayedStatuses": [
+      "pending",
+      "pending"
+    ],
+    "historyIds": [
+      2,
+      1
+    ],
+    "historyMembers": [
+      "Ada",
+      "Ada"
+    ],
+    "historyTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "historyStatuses": [
+      "pending",
+      "pending"
+    ]
+  },
+  "R-005.preserve6": {
+    "heading": "My requests",
+    "emptyMessage": "No requests yet",
+    "articleCount": 0,
+    "headingBeforeEmpty": true
+  },
+  "R-005.preserve7": {
+    "displayedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "displayedStatuses": [
+      "pending",
+      "pending"
+    ],
+    "historyIds": [
+      2,
+      1
+    ],
+    "historyMembers": [
+      "Ada",
+      "Ada"
+    ],
+    "historyTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "historyStatuses": [
+      "pending",
+      "pending"
+    ]
+  },
+  "R-005.preserve1": {
+    "accountName": "Ada",
+    "navigationOrder": [
+      "Ada",
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "catalogueHeading": "Catalogue",
+    "atlasTitle": "Atlas",
+    "atlasAuthor": "M. Turner",
+    "requestLabel": "Request",
+    "requestPlacement": [
+      "Atlas",
+      "M. Turner",
+      "Request"
+    ]
+  },
+  "R-005.preserve5": {
+    "pendingReservation": "Reserved",
+    "pendingRequestCount": 0,
+    "approvedReservation": "Reserved",
+    "approvedRequestCount": 0,
+    "bookId": 1,
+    "duplicateStatus": 409,
+    "duplicateBody": {
+      "detail": "Book already reserved"
+    },
+    "adaHistoryBefore": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "approved",
+        "title": "Atlas"
+      }
+    ],
+    "benHistoryBefore": [],
+    "adaHistoryAfter": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "approved",
+        "title": "Atlas"
+      }
+    ],
+    "benHistoryAfter": []
+  },
+  "R-005.preserve3": {
+    "queueHeading": "Pending requests",
+    "queueTitle": "Atlas",
+    "queueMember": "Ada",
+    "approveLabel": "Approve",
+    "approvePlacement": "same article as Atlas",
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "cancelCount": 0
+  },
+  "R-005.preserve8": {
+    "indexedPaths": [
+      "README.md",
+      "api/auth.py",
+      "api/catalog.py",
+      "api/data.py",
+      "api/main.py",
+      "api/requests.py",
+      "api/schema.sql",
+      "tests/journey.mjs",
+      "tests/run.py",
+      "tsconfig.json",
+      "ui/api.ts",
+      "ui/index.html",
+      "ui/list.ts",
+      "ui/main.tsx",
+      "ui/pages/Catalog.tsx",
+      "ui/pages/Login.tsx",
+      "ui/pages/Mine.tsx",
+      "ui/pages/Queue.tsx",
+      "ui/style.css"
+    ],
+    "sourceHashes": [
+      "YpGzgkjKgmgT30TOK+J2pEy/TJcwOs0yr0JpIWVdu5w",
+      "llgsF45Ww8mTkXhbxnxwh+1PBEd1jWBtLf9NwJsNvJY",
+      "9bQbg3YOyHlrhPXP0CDrR6+UD0g+g5iUqv9PFGG8zhU",
+      "E0jBHcZzs1AIHGLw40/se5T6NbL+doOHLVk3a9vrRJk",
+      "tB8SPq1T/SrVtczbx02gku5GDiaauWncVjWRiUhP5a8",
+      "1mRLHVqvCviDPRx9MmXNEQsI/uS+9OLU+8U5nH23OSg",
+      "x+ScMcVyB1/UUuglyZaworX/WHVtSuz+G6IpL3k+ofk",
+      "6x3XHZ4KHhlEtJZ0pASx/s/IceT8wMs98FM6JGF+bfU",
+      "Ecd2k7Aywi+2xQmIQ4tgdreH/uH+fHnbvXl6KSyD7Bc",
+      "JZ0sEcChN9uHrAji2t+mFMQwHg1HurK/cLh5qi1tzWc",
+      "bqJC0hcoUGsMLOUFOeJh3EW7aDoHCyjcvmAg8GdhyGQ",
+      "ZTIhIbxKDmg7F7YN2gnWewrAGmibWTvD2RP5wWnwaQc",
+      "wtWpCDA2wan9LmJ9QDDVA+6xbctodnlywuQx8mUpUKA",
+      "XH262Jp06QHyNunpFkpJZjiWpUdvFT3I9jqjuypVwVM",
+      "6VO21OynhyRyPEPKBO7TiOJV2Jf7mIajqXCcM3659ts",
+      "RCTTDDArjMNNxgfsVuvqwhPMU4/nwB7SbHvwp87z9fw",
+      "vm5u0pqJDyVRku1imdGC4GZScSrcGUeymkQsMw9mLbg",
+      "vC+t+L2UUaCzI5ImaufnvHYadBRS9Pqdx8GXoZF+ijo",
+      "Q2SNlTx22kqk5tdnfYG7RFM6KnLpaq/6d/mIV7INxJ8"
+    ]
+  }
+}

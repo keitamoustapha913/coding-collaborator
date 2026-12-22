@@ -14553,3 +14553,55 @@ test("final draft is single-use, cancels cleanly and rejects stale permissions, 
   assert.equal(cancelled.busy, false);
   assert.equal(await cancelled.take(stamp), undefined);
 });
+
+test("first-draft child comparison repair keeps the exact command, env and failure checks", async (t) => {
+  const { root, p, x, opts } = await localReviewFixture(t);
+  const { packCases } = await import("./delivery/isolated.ts");
+  const { preflight } = await import("./delivery/check-preflight.ts");
+  const { guardRepair } = await import("./delivery/verification-contract.ts");
+  const before = "subprocess.run(['node','fixture.js'],env=child,check=True)";
+  const after =
+    "result = subprocess.run(['node','fixture.js'],env=child,check=True, capture_output=True, text=True)\ncompare('rows',json.loads(result.stdout),[1,2])";
+  const check = packCases(
+    {
+      runtime: "python",
+      script: "import subprocess,json\nfrom deliberator_checks import compare",
+    },
+    [{ id: "S1", body: before }],
+  );
+  x.tools = ["python"];
+  const repair = () =>
+    preflight(
+      root,
+      x,
+      check,
+      opts.signal,
+      async () => ({ edits: [{ before, after }] }),
+      p,
+      true,
+      undefined,
+      false,
+      undefined,
+      true,
+    );
+  const fixed = await repair();
+  assert.ok(fixed.script.includes(after));
+  assert.throws(() => guardRepair(check, fixed), /Restore/);
+  for (const changed of [
+    after.replace("child", "other"),
+    after.replace("fixture.js", "other.js"),
+    after.replace("check=True", "check=False"),
+  ]) {
+    assert.throws(
+      () =>
+        guardRepair(
+          check,
+          { ...check, script: check.script.replace(before, changed) },
+          "capture",
+        ),
+      /Restore/,
+    );
+  }
+  p.evidence.push({ id: x.id } as any);
+  await assert.rejects(repair(), /Restore/);
+});

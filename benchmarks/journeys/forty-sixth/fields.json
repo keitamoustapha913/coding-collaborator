@@ -1,0 +1,66 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "emptyMessage",
+    "articleCount",
+    "headingBeforeEmpty"
+  ],
+  "R-001.preserve2": [
+    "displayedTitles",
+    "displayedStatuses",
+    "historyIds",
+    "historyMembers",
+    "historyTitles",
+    "historyStatuses"
+  ],
+  "R-005.preserve1": [
+    "accountName",
+    "navigationOrder",
+    "catalogueHeading",
+    "atlasTitle",
+    "atlasAuthor",
+    "requestLabel",
+    "requestPlacement"
+  ],
+  "R-005.preserve3": [
+    "queueHeading",
+    "queueTitle",
+    "queueMember",
+    "approveLabel",
+    "approvePlacement",
+    "approvedTitle",
+    "approvedStatus",
+    "cancelCount"
+  ],
+  "R-005.preserve5": [
+    "pendingReservation",
+    "pendingRequestCount",
+    "approvedReservation",
+    "approvedRequestCount",
+    "bookId",
+    "duplicateStatus",
+    "duplicateBody",
+    "adaHistoryBefore",
+    "benHistoryBefore",
+    "adaHistoryAfter",
+    "benHistoryAfter"
+  ],
+  "R-005.preserve6": [
+    "heading",
+    "emptyMessage",
+    "articleCount",
+    "headingBeforeEmpty"
+  ],
+  "R-005.preserve7": [
+    "displayedTitles",
+    "displayedStatuses",
+    "historyIds",
+    "historyMembers",
+    "historyTitles",
+    "historyStatuses"
+  ],
+  "R-005.preserve8": [
+    "indexedPaths",
+    "sourceHashes"
+  ]
+}

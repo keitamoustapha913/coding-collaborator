@@ -305,7 +305,7 @@ export function changeStrategy(t: Task, kind: RepairConflict["kind"]) {
 export function guardRepair(
   before: Check,
   after: Check,
-  setup: boolean | "extend" = false,
+  setup: boolean | "extend" | "capture" = false,
   failed?: string[],
 ) {
   if (
@@ -385,6 +385,21 @@ export function guardRepair(
   const setupPattern =
     /\b(?:configure|config|local_server|start|build|run_path)\s*\(|\[["'](?:configure|config|local_server|start|build)["']\]\s*\(|\b(?:process\.env|os\.environ|env)(?:\.\w+|\[[^\]]+\])?\s*=(?!=)|\b(?:sys\.path|PYTHONPATH|NODE_PATH|TMPDIR|PATH)\b|\benv\s*=|\b(?:from|import)\s+deliberator_runner\b/;
   const protectedText = (text: string) => {
+    // Before the first execution only, allow capturing an existing child's
+    // output without changing its command, arguments, environment or exit check.
+    if (
+      setup === "capture" &&
+      before.runtime === "python" &&
+      /^(?:[a-zA-Z_]\w*\s*=\s*)?subprocess\.run\(.*\)$/.test(text) &&
+      /\bcheck\s*=\s*True\b/.test(text)
+    ) {
+      return text
+        .replace(/^[a-zA-Z_]\w*\s*=\s*/, "")
+        .replace(
+          /,\s*capture_output\s*=\s*True(?:,\s*text\s*=\s*True)?\s*\)$/,
+          ")",
+        );
+    }
     const call =
       /(?:^|;)\s*await\s+(?:start|build|config|configure|local_server|run_path)\s*\([^();\n]*\)\s*;/.exec(
         text,
@@ -398,7 +413,13 @@ export function guardRepair(
       .split("\n")
       .map((x, i) => ({ text: x.trim(), line: i + 1 }))
       .filter(({ text }) => !scenarioFlag(text))
-      .filter(({ text }) => setupPattern.test(text))
+      .filter(
+        ({ text }) =>
+          setupPattern.test(text) ||
+          (setup === "capture" &&
+            before.runtime === "python" &&
+            /\bsubprocess\.run\s*\(/.test(text)),
+      )
       .map((row) => ({ ...row, text: protectedText(row.text) }));
   const a = setupLines(before.script),
     b = setupLines(after.script);

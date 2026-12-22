@@ -1,4 +1,4 @@
-import { missingComparison } from "./check-library.ts";
+import { missingComparison, usesLibrary } from "./check-library.ts";
 import { preparation, routeMethods } from "./behaviour.ts";
 import { caseLayout } from "./case-layout.ts";
 import { guardRepair } from "./verification-contract.ts";
@@ -178,6 +178,7 @@ export async function preflight(
   runtimeProblem?: string,
   specialist = false,
   hashes?: Parameters<typeof bindPlanningHashes>[1],
+  initialSupplement = false,
 ) {
   const procedure = requireSetup ? t.acceptance?.procedure : undefined;
   const calls = procedure?.setupCalls ?? [];
@@ -282,6 +283,21 @@ export async function preflight(
     !(await inspect(check, false));
   const missingSetup =
     /^(?:Case ([-.\w]+): )?Missing required setup calls:/.exec(problem);
+  // There is no working runner to restore on a brand-new supplement.
+  // Never apply this to reused scaffolds, executed checks or evidence repairs.
+  const untried =
+    initialSupplement &&
+    requireSetup &&
+    !runtimeProblem &&
+    !project.evidence.some((e) => e.id === t.id) &&
+    (!!missingSetup ||
+      problem.startsWith("No comparison reference in isolated cases ") ||
+      /Line [0-9]+: call required runner helper/.test(problem));
+  const affected = untried
+    ? splitCases(check)
+        ?.filter((part) => missingComparison(part.check))
+        .map((part) => part.id)
+    : undefined;
   let previousFailure: string | undefined;
   for (let attempt = specialist ? 1 : 0; ; attempt++) {
     signal.throwIfAborted();
@@ -295,7 +311,10 @@ export async function preflight(
           preflight: advisory
             ? problem +
               " This is advisory. Return empty edits if the original wait is intentional or uncertain."
-            : problem,
+            : untried
+              ? problem +
+                " This is an unexecuted draft with a setup defect. Add missing setup calls without deleting existing setup lines. To capture a Python child result, keep its existing subprocess.run arguments and check=True unchanged, assign the result and append capture_output=True, text=True. Keep its approved environment, helpers, runtime, case IDs and every required observation. Report measured JSON values from the parent."
+              : problem,
           ...(attempt === 2 ? { guidanceNeeded: true } : {}),
           ...(specialist || previousFailure
             ? { specialistRepair: true, previousFailure }
@@ -316,9 +335,24 @@ export async function preflight(
       guardRepair(
         check,
         fixed,
-        runtimeProblem ? true : calls.length && missingSetup ? "extend" : false,
+        runtimeProblem
+          ? true
+          : untried && affected?.length
+            ? "capture"
+            : untried || (calls.length && missingSetup)
+              ? "extend"
+              : false,
         missingSetup?.[1] ? [missingSetup[1]] : undefined,
       );
+      if (
+        affected?.length &&
+        splitCases(fixed)?.some(
+          (part) => affected.includes(part.id) && !usesLibrary(part.check),
+        )
+      )
+        throw new InvalidRepair(
+          "Keep independent comparison reporting in each affected process.",
+        );
       if (fixed.bindings)
         await ensureBindings(
           Object.keys(fixed.bindings),

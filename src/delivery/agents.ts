@@ -1917,7 +1917,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
             (j.task?.preEdit?.planningHashes?.length ||
               j.task?.preEdit?.planningHashes?.reviewRef),
         )
-          ? "In Node or Python supplements quote the matching ref from preEdit.planningHashes or __PLAN_SHA256(exact/path)__ for a listed path. The controller inserts the recorded digest before execution. Never transcribe hashes manually. "
+          ? "In Node or Python supplements quote the matching ref from preEdit.planningHashes or __PLAN_SHA256(exact/path)__ for a listed path. The controller inserts the recorded 64-character lowercase hexadecimal SHA-256 digest before execution. Compare raw file bytes with hexdigest() or digest(\"hex\"). Never transcribe hashes manually. "
           : "") +
         (data.reviewedSources
           ? "Treat reviewedSources as historical evidence only. Compare the approved documents against the user's explanations, exceptions, corrections and examples. Preserve the reasons behind decisions and the separate blueprint tests. Never treat a discarded proposal or deferred choice as approval. Surface unresolved conflicts affecting implementation in plan review before any edits. "

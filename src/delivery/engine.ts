@@ -2246,10 +2246,10 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             extra = proposed ?? (await fullRequest());
           } else extra = await fullRequest();
           if (!fresh()) return;
+          const borrowedSetup = extra?.script?.includes("__DELIBERATOR_SETUP_");
           if (!saved) {
             try {
-              if (extra?.script?.includes("__DELIBERATOR_SETUP_"))
-                extra = expandSetup(extra, hints());
+              if (borrowedSetup) extra = expandSetup(extra, hints());
               if (
                 deferred ||
                 setupChecked === extra.script ||
@@ -2309,6 +2309,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 undefined,
                 false,
                 planningHashes,
+                !previous && !template && !fix && !borrowedSetup && !t.finding,
               );
               if (!fresh()) return;
               if (invalid())

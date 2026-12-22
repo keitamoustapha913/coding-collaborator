@@ -14451,3 +14451,105 @@ test("preflight identifies every isolated process missing a comparison without r
     /caught before replay/,
   );
 });
+
+test("an early FINAL draft executes only after independent approval and a matching snapshot", async (t) => {
+  const { s, p, x, opts, ask } = await localReviewFixture(t);
+  const f = p.tasks.at(-1)!;
+  f.tools = x.tools;
+  f.permissions = x.permissions;
+  f.approvedPermissions = x.approvedPermissions;
+  f.suite = structuredClone(x.suite);
+  f.acceptance!.procedure = {
+    ...sampleProcedure,
+    setup: "Open an independent view",
+  };
+  x.changes = ["fixture.js"];
+  p.mode = "autonomous";
+  const log: string[] = [];
+  await run(s, p, {
+    ...opts,
+    draftFinal: true,
+    concurrency: 3,
+    ask: async (role, c: any, signal) => {
+      if (role === "verifier") {
+        log.push(c.draftOnly ? "draft" : "write " + c.task.id);
+        if (!c.draftOnly) await new Promise((r) => setTimeout(r, 40));
+        return { runtime: "node", script: "console.log('" + c.task.id + "')" };
+      }
+      if (role === "reviewer") log.push("review " + c.task.id);
+      return ask(role, c, signal);
+    },
+    verify: async (_, check) => {
+      if (check.runtime === "node") log.push("execute " + check.script);
+      return pass();
+    },
+  });
+  assert.equal(p.status, "complete", JSON.stringify(p.events.slice(-6)));
+  assert.ok(log.includes("draft"), JSON.stringify(log));
+  assert.ok(log.indexOf("draft") < log.indexOf("review " + x.id));
+  assert.ok(!log.includes("write FINAL"), JSON.stringify(log));
+  assert.ok(
+    log.indexOf("execute console.log('FINAL')") > log.indexOf("review " + x.id),
+    JSON.stringify(log),
+  );
+  assert.ok(log.includes("review FINAL"));
+});
+
+test("final draft is single-use, cancels cleanly and rejects stale permissions, evidence, replay order or sources", async (t) => {
+  const { draftCandidate, draftStamp, FinalDraft } =
+    await import("./delivery/final-draft.ts");
+  const { root, p, x, opts } = await localReviewFixture(t);
+  const f = p.tasks.at(-1)!;
+  f.tools = x.tools;
+  f.permissions = x.permissions;
+  f.approvedPermissions = x.approvedPermissions;
+  f.suite = structuredClone(x.suite);
+  f.acceptance!.procedure = { ...sampleProcedure };
+  x.changes = ["fixture.js"];
+  p.mode = "autonomous";
+  assert.equal(draftCandidate(p), f);
+  x.stage = "edit";
+  assert.equal(draftCandidate(p), undefined);
+  x.stage = "verify";
+  const stamp = () => draftStamp(root, p, f, ["first", "second"], { count: 1 });
+  const original = stamp()!;
+  assert.ok(original);
+  assert.notEqual(
+    draftStamp(root, p, f, ["second", "first"], { count: 1 }),
+    original,
+  );
+  assert.notEqual(
+    draftStamp(root, p, f, ["first", "second"], { count: 2 }),
+    original,
+  );
+  f.approvedPermissions = [];
+  assert.equal(draftCandidate(p), undefined);
+  assert.notEqual(stamp(), original);
+  f.approvedPermissions = x.approvedPermissions;
+  assert.equal(stamp(), original);
+  const draft = new FinalDraft();
+  draft.start(opts.signal, async () => ({
+    key: original,
+    check: { runtime: "node", script: "console.log(42)" },
+  }));
+  writeFileSync(join(root, "fixture.js"), "updated");
+  assert.notEqual(stamp(), original);
+  assert.equal(await draft.take(stamp), undefined);
+  assert.equal(await draft.take(() => original), undefined);
+  const cancelled = new FinalDraft();
+  let aborted = false;
+  cancelled.start(
+    opts.signal,
+    (signal) =>
+      new Promise((_, reject) => {
+        signal.addEventListener("abort", () => {
+          aborted = true;
+          reject(Error("cancelled"));
+        });
+      }),
+  );
+  await cancelled.close();
+  assert.equal(aborted, true);
+  assert.equal(cancelled.busy, false);
+  assert.equal(await cancelled.take(stamp), undefined);
+});

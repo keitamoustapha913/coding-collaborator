@@ -567,6 +567,7 @@ export async function delivery(
     c.onState?.(p);
     persist(s, p);
     await run(s, p, {
+      draftFinal: ask === codexAgent,
       beforeOnly,
       manual,
       ask,

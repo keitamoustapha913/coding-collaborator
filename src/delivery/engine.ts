@@ -1,3 +1,4 @@
+import { draftCandidate, draftStamp, FinalDraft } from "./final-draft.ts";
 import { layoutPages } from "../visuals.ts";
 import {
   bindingRequest,
@@ -165,6 +166,7 @@ import {
 } from "./graph.ts";
 
 type RunOptions = {
+  draftFinal?: boolean;
   beforeOnly?: string;
   manual?: { id: string; snapshot: string; ok: boolean; output: string };
   ask: Agent;
@@ -665,6 +667,75 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         t.approvedPermissions,
       ]),
     );
+  const finalDraft = new FinalDraft();
+  function beginDraft(t: Task) {
+    finalDraft.start(stop, async (draftSignal) => {
+      const readiness = await manager.inspect(t.tools ?? [], {
+        pythonPath: t.readiness?.pythonPath,
+        permissions: t.permissions,
+        approvedPermissions: t.approvedPermissions,
+        writes: [],
+        services: t.services,
+        plannedFiles: p.tasks.flatMap((x) => x.writes),
+      });
+      if (
+        draftSignal.aborted ||
+        draftCandidate(p) !== t ||
+        !readiness.access?.authorized ||
+        readiness.missing.length ||
+        readiness.access.pending?.length ||
+        readiness.access.missing.length
+      )
+        return;
+      const task = { ...t, readiness };
+      const setup = task.acceptance!.procedure!;
+      const replay = setup.replayScripts ?? [];
+      const files = scope(p, t);
+      const preEdit = priorEvidence(root, p, files, t.id, [], true);
+      const key = draftStamp(root, p, task, replay, preEdit);
+      if (!key) return;
+      const sources = packet(root, files, 120000);
+      const primary = task.suite!.check;
+      const job = {
+        draftOnly: true,
+        task: { ...stepContext(task), preEdit },
+        sources,
+        supplementFor: primary,
+        sharedJourneys: task.journeys,
+        isolateScenarios: true,
+        runnerBindings: runnerBindings(
+          nativeCheck(primary, task.tools),
+          setup.setup,
+          setup.setupCalls ?? [],
+          sources,
+        ),
+        freshInventory: !!p.inventoryHash || undefined,
+        ...replayContext(task, replay),
+      };
+      say("Drafting final checks while individual reviews continue");
+      const check = await usage.run(
+        { root: s.root, session: p.session, task: t.id, revision: t.revision },
+        () => ask("verifier", structuredClone(job), draftSignal),
+      );
+      return { key, check };
+    });
+  }
+  function replayContext(t: Task, ids: string[]) {
+    return {
+      freshComponents: ids.length
+        ? ids.map((id) => ({
+            id,
+            linked: t.acceptance?.linkedCases?.flatMap((c, i) =>
+              c.source.startsWith(id + ".") ? ["linked" + (i + 1)] : [],
+            ),
+          }))
+        : undefined,
+      remainingReplayOrder:
+        t.origin === "integration"
+          ? t.acceptance?.procedure?.repeatCases?.slice(ids.length)
+          : undefined,
+    };
+  }
   async function step(t: Task, batch?: ReturnType<typeof rendezvous>) {
     const stage = t.stage,
       version = t.revision;
@@ -1936,20 +2007,10 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                   : undefined,
               freshInventory:
                 (t.origin === "integration" && !!p.inventoryHash) || undefined,
-              freshComponents: components.length
-                ? components.map(({ id }) => ({
-                    id,
-                    linked: t.acceptance?.linkedCases?.flatMap((c, i) =>
-                      c.source.startsWith(id + ".") ? ["linked" + (i + 1)] : [],
-                    ),
-                  }))
-                : undefined,
-              remainingReplayOrder:
-                t.origin === "integration"
-                  ? t.acceptance?.procedure?.repeatCases?.slice(
-                      components.length,
-                    )
-                  : undefined,
+              ...replayContext(
+                t,
+                components.map((x) => x.id),
+              ),
               verifiedCorrections: verifiedCorrections(root, p, t),
               peerLessons: !template ? peerLessons(root, p, t) : undefined,
               procedureHints: hints(),
@@ -2152,6 +2213,37 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               extra = patched;
             }
             delete t.repairStrategy;
+          } else if (
+            t.origin === "integration" &&
+            finalDraft.started &&
+            !previous &&
+            !t.finding &&
+            !fix
+          ) {
+            const task = input();
+            const before = task.preEdit;
+            if (
+              before &&
+              "planningHashes" in before &&
+              Array.isArray(before.planningHashes)
+            )
+              planningHashes = before.planningHashes;
+            const proposed = await finalDraft.take(() =>
+              draftStamp(
+                root,
+                p,
+                t,
+                components.map((x) => x.id),
+                before,
+              ),
+            );
+            if (!fresh()) return;
+            if (proposed)
+              label(
+                "Checking the prepared final script against the approved plan",
+              );
+            else label("Preparing final checks from current inputs");
+            extra = proposed ?? (await fullRequest());
           } else extra = await fullRequest();
           if (!fresh()) return;
           if (!saved) {
@@ -3833,7 +3925,23 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               );
             }
           }
-        while (new Set(active.values()).size < limit && candidates.length) {
+        if (
+          opts.draftFinal &&
+          !opts.beforeOnly &&
+          !opts.manual &&
+          !finalDraft.started &&
+          limit >= 3 &&
+          new Set(active.values()).size < limit &&
+          candidates.length
+        ) {
+          const candidate = draftCandidate(p);
+          if (candidate) beginDraft(candidate);
+        }
+        while (
+          new Set(active.values()).size <
+            Math.max(1, limit - Number(finalDraft.busy)) &&
+          candidates.length
+        ) {
           const t = candidates.find((t) =>
             p.mode === "autonomous"
               ? // Allow an in-flight sibling to finish the same isolated check
@@ -3982,6 +4090,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
     await Promise.allSettled(active.values());
     p.status = "paused";
   } finally {
+    await finalDraft.close();
     await pool.close();
     finishCorrections(p);
     monitor(history(), true);

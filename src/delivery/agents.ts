@@ -1853,6 +1853,9 @@ export const codexAgent: Agent = async (role, context, signal) => {
         (role === "reviewer"
           ? "When rejecting for missing evidence, in missingChecks where available give the exact coverage key and the smallest missing observation (actor, starting state, action and expected observable result). Leave it empty otherwise. Check linked setup excerpts and actual outputs before requesting a repeat. Name prerequisite IDs in observe to retrieve omitted records. Never infer truncated values. An excerpt shows test procedure only, never its result. "
           : "") +
+        (role === "verifier" && data.draftOnly
+          ? "Draft only the final supplemental program. Prerequisite reviews are still in progress. The listed fresh components describe scheduled replays. Assume no observations or successes. The controller checks compatibility again before executing any draft after all prerequisites pass. "
+          : "") +
         (role === "verifier" &&
         (data.jobs ?? [data]).some(
           (j: any) => j.task?.partialEvidence?.missingChecks?.length,

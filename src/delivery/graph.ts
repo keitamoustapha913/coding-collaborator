@@ -452,9 +452,16 @@ export function invalidate(
 // A writer keeps exclusive access while changing its sources. Once the
 // edit is complete, isolated checks can read the same snapshot in parallel.
 function localReader(t: Task) {
+  // A no-edit suite starts in analyze. Its first step only selects the
+  // approved procedure. The scheduler checks verifyAfter again at verify.
+  const selecting =
+    t.stage === "analyze" &&
+    !t.writes.length &&
+    !t.finding &&
+    t.suite?.isolated;
   if (
     t.origin !== "planned" ||
-    !["verify", "review"].includes(t.stage) ||
+    (!selecting && !["verify", "review"].includes(t.stage)) ||
     t.manualBrowser ||
     t.services?.length ||
     t.runnerSettings?.length ||

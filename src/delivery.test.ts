@@ -14261,6 +14261,16 @@ test("isolated local checks can read completed edits together but never race a w
   const runnable = () => ready(tasks, new Set([ui.id])).includes(api);
   assert.ok(runnable());
   assert.ok(ready(tasks, new Set([api.id])).includes(ui));
+  const files = ui.writes;
+  ui.writes = [];
+  ui.stage = "analyze";
+  assert.ok(ready(tasks, new Set([api.id])).includes(ui));
+  ui.finding = "Needs another look";
+  assert.ok(!ready(tasks, new Set([api.id])).includes(ui));
+  delete ui.finding;
+  ui.writes = files;
+  assert.ok(!ready(tasks, new Set([api.id])).includes(ui));
+  ui.stage = "verify";
   api.stage = "edit";
   assert.ok(!runnable());
   api.stage = "verify";

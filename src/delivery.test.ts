@@ -14244,3 +14244,32 @@ test("blank browser output targets all affected commands and only reopens browse
     },
   );
 });
+
+test("isolated local checks can read completed edits together but never race a writer", async (t) => {
+  const { prepare, assignments } = setup(t, 2);
+  assignments[1].depends = [];
+  const { tasks } = await prepare();
+  const { ready } = await import("./delivery/graph.ts");
+  const [ui, api] = tasks;
+  ui.reads = [...api.writes];
+  ui.stage = api.stage = "verify";
+  ui.tools = ["cmd:node"];
+  ui.permissions = ui.approvedPermissions = ["workspace-write", "local-server"];
+  ui.suite = { isolated: true, check: { runtime: "command", script: "[]" } };
+  api.tools = ["python"];
+  api.permissions = api.approvedPermissions = ["workspace-write"];
+  const runnable = () => ready(tasks, new Set([ui.id])).includes(api);
+  assert.ok(runnable());
+  assert.ok(ready(tasks, new Set([api.id])).includes(ui));
+  api.stage = "edit";
+  assert.ok(!runnable());
+  api.stage = "verify";
+  ui.suite.isolated = false;
+  assert.ok(!runnable());
+  ui.suite.isolated = true;
+  api.depends = [ui.id];
+  assert.ok(!runnable());
+  api.depends = [];
+  api.permissions = api.approvedPermissions = ["external-network"];
+  assert.ok(!runnable());
+});

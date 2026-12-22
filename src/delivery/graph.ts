@@ -1,3 +1,4 @@
+import { localSuite } from "./suite-runner.ts";
 import type { Briefing } from "./briefing.ts";
 import type { Service } from "./services.ts";
 import type { Permission, Grant } from "./permissions.ts";
@@ -448,6 +449,35 @@ export function invalidate(
   }
   if (p.status === "complete") p.status = "running";
 }
+// A writer keeps exclusive access while changing its sources. Once the
+// edit is complete, isolated checks can read the same snapshot in parallel.
+function localReader(t: Task) {
+  if (
+    t.origin !== "planned" ||
+    !["verify", "review"].includes(t.stage) ||
+    t.manualBrowser ||
+    t.services?.length ||
+    t.runnerSettings?.length ||
+    t.verificationIssue ||
+    t.verificationRepair ||
+    t.permissions?.some((k) => !t.approvedPermissions?.includes(k))
+  )
+    return false;
+  if (t.suite) return !!t.suite.isolated && localSuite(t);
+  return (
+    !!t.tools?.length &&
+    t.tools.every(
+      (k) =>
+        k === "node" ||
+        k === "python" ||
+        k.startsWith("py:") ||
+        k.startsWith("pyroot:"),
+    ) &&
+    t.tools.some((k) => k === "node" || k === "python") &&
+    (t.permissions ?? []).every((k) => k === "workspace-write")
+  );
+}
+
 export function ready(tasks: Task[], active: Set<string>, lookAhead = false) {
   const done = new Set(
     tasks.filter((t) => t.stage === "done").map((t) => t.id),
@@ -487,8 +517,13 @@ export function ready(tasks: Task[], active: Set<string>, lookAhead = false) {
     (t) =>
       !busy.some(
         (b) =>
-          watched(t).some((p) => b.writes.includes(p)) ||
-          t.writes.some((p) => watched(b).includes(p)),
+          (watched(t).some((p) => b.writes.includes(p)) ||
+            t.writes.some((p) => watched(b).includes(p))) &&
+          !(
+            localReader(t) &&
+            localReader(b) &&
+            (t.suite?.isolated || b.suite?.isolated)
+          ),
       ),
   );
 }

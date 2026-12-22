@@ -1,0 +1,8 @@
+call,task,role,choices,repair,reviewIds,helpersOnly,rebuild,focusedRepair,repairTemplate,reportDictionary,sharedReviewData,priorSourceReview,checkSourceScope,preflight,specialistRepair,caseFormatRepair,correctionDelta,repairFeedback,featureSources,originalCases,originalRecovery,freshInventory,freshComponents,finalChecklist,verifiedCorrections,caseRepair,bindingRepair,rebuildSupplement,timeoutRecovery,behaviour,sharedBehaviour
+12,,planner,False,True,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False
+13,,planner,False,True,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False
+14,,planner,False,True,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False
+15,,planner,False,True,False,False,True,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False
+17,,planner,False,True,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False
+19,,planReplay,True,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False
+20,,planReview,False,False,True,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False

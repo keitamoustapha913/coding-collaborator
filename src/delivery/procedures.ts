@@ -9,6 +9,7 @@ import { redact } from "./services.ts";
 export const replayLimits = {
   maxMatrices: 4,
   maxChecks: 24,
+  maxReplayChecks: 48,
   maxCharacters: 12000,
   maxCheckpoints: 12,
 };
@@ -1046,7 +1047,21 @@ export function finalComponents(root: string, p: Project, t: Task) {
     t.readiness.access.pending?.length
   )
     return result;
-  let budget = 32000;
+  // Independent programs execute separately. For a large fully linked
+  // journey reserve up to one approved program per source, never a larger
+  // individual program. All checks still pass replayCheck below.
+  const expanded =
+    (t.acceptance?.linkedCases?.length ?? 0) > replayLimits.maxChecks;
+  let budget = expanded
+    ? Math.max(
+        32000,
+        24000 *
+          Math.min(
+            replayLimits.maxMatrices,
+            procedure.replayScripts?.length ?? 0,
+          ),
+      )
+    : 32000;
   for (const id of procedure.replayScripts ?? []) {
     if (procedure.repeatCases?.[result.length] !== id) break;
     const x = p.tasks.find((x) => x.id === id);
@@ -1096,7 +1111,7 @@ export function finalComponents(root: string, p: Project, t: Task) {
 
 // Select candidates before approval. A candidate still needs a reviewed,
 // unchanged script and matching effective access at execution time.
-export function selectReplays(tasks: Task[]) {
+function replayCandidates(tasks: Task[]): string[] {
   const final = tasks.find((t) => t.origin === "integration");
   const proc = final?.acceptance?.procedure;
   if (
@@ -1105,7 +1120,7 @@ export function selectReplays(tasks: Task[]) {
     proc.repeatFrom ||
     !localSuitePlan(final)
   )
-    return;
+    return [];
   const eligible = (id: string) => {
     const x = tasks.find((t) => t.id === id);
     if (
@@ -1148,8 +1163,28 @@ export function selectReplays(tasks: Task[]) {
     if (!eligible(id)) break;
     ids.push(id);
   }
+  return ids;
+}
+
+export function selectReplays(tasks: Task[]) {
+  const proc = tasks.find((t) => t.origin === "integration")?.acceptance
+    ?.procedure;
+  if (!proc) return;
+  const ids = replayCandidates(tasks);
   if (ids.length) proc.replayScripts = ids;
   else delete proc.replayScripts;
+}
+
+// Price full matrices against actual eligibility, never a proposed list
+// of replayScripts. A partial prefix still needs generated coverage.
+export function linkedCheckLimit(tasks: Task[]) {
+  const ids = tasks.find((t) => t.origin === "integration")?.acceptance
+    ?.procedure?.repeatCases;
+  return ids?.length &&
+    ids.length <= replayLimits.maxMatrices &&
+    replayCandidates(tasks).length === ids.length
+    ? replayLimits.maxReplayChecks
+    : replayLimits.maxChecks;
 }
 
 // Hints have no execution authority. Match the same commands and expected

@@ -1,4 +1,8 @@
-import { allowsSetupCalls, validateProcedure } from "./procedures.ts";
+import {
+  allowsSetupCalls,
+  linkedCheckLimit,
+  validateProcedure,
+} from "./procedures.ts";
 import { retryGeneration } from "../retry-generation.ts";
 import {
   linkFinalCases,
@@ -350,7 +354,7 @@ export function replayBudget(tasks: Task[]) {
   const a = tasks.find((t) => t.origin === "integration")?.acceptance;
   const linked = a?.linkedCases ?? [];
   return {
-    limits: replayLimits,
+    limits: { ...replayLimits, maxChecks: linkedCheckLimit(tasks) },
     checks: linked.length,
     characters: JSON.stringify(linked).length,
     checkpoints: a?.procedure?.checkpoints?.length ?? 0,

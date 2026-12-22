@@ -14024,3 +14024,44 @@ test("long reviewed setup can serve an extended local suite only under the same 
   delete p.evidence.find((e) => e.id === x.id)!.repairKey;
   reject();
 });
+
+test("Run 41 keeps large fully replayable matrices intact and rejects partial or oversized plans", async (t) => {
+  const { prepare } = setup(t, 3);
+  const { tasks } = await prepare();
+  const { linkFinalCases, exampleKeys } =
+    await import("./delivery/acceptance.ts");
+  const { selectReplays } = await import("./delivery/procedures.ts");
+  const f = tasks.at(-1)!;
+  for (const x of tasks) {
+    x.tools = ["cmd:node"];
+    x.permissions = ["workspace-write"];
+    x.suite = {
+      isolated: true,
+      check: {
+        runtime: "command",
+        script: JSON.stringify([{ argv: ["node", "app.js"], stdout: "ok" }]),
+      },
+    };
+    const a = x.acceptance!;
+    a.procedure = { ...sampleProcedure };
+    if (x !== f)
+      a.edgeCases = Array.from({ length: 11 }, (_, i) => ({
+        action: x.id + " boundary " + i,
+        expected: "checked",
+      }));
+  }
+  const ids = tasks.slice(0, 3).map((x) => x.id);
+  const proc = f.acceptance!.procedure!;
+  proc.repeatCases = ids;
+  linkFinalCases(tasks);
+  selectReplays(tasks);
+  assert.deepEqual(proc.replayScripts, ids);
+  assert.equal(f.acceptance!.linkedCases!.length, 37);
+  assert.ok(exampleKeys(f.acceptance).includes("linked37"));
+  tasks[2].permissions!.push("external-network");
+  assert.throws(() => linkFinalCases(tasks), /37\/24/);
+  tasks[2].permissions!.pop();
+  for (const x of tasks.slice(0, 3))
+    for (const e of x.acceptance!.edgeCases!) e.expected = "x".repeat(380);
+  assert.throws(() => linkFinalCases(tasks), /12000 characters/);
+});

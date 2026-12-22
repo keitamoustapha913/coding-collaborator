@@ -1,3 +1,4 @@
+import { linkedCheckLimit } from "./procedures.ts";
 import { exampleKeys, replayLimits } from "./acceptance.ts";
 import type { Task, Project } from "./graph.ts";
 import type { JourneyStep } from "./workspace.ts";
@@ -135,7 +136,7 @@ export function verificationPlan(p: Project) {
               "Final replay · " +
                 (a.linkedCases?.length ?? 0) +
                 "/" +
-                replayLimits.maxChecks +
+                linkedCheckLimit(p.tasks) +
                 " linked examples · " +
                 JSON.stringify(a.linkedCases ?? []).length +
                 "/" +

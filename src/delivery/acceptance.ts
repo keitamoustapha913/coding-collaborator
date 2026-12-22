@@ -1,5 +1,6 @@
 import {
   replayLimits,
+  linkedCheckLimit,
   validateProcedure,
   type Procedure,
 } from "./procedures.ts";
@@ -269,15 +270,13 @@ export function linkFinalCases(tasks: Task[]) {
     }
     const linked = acceptance.linkedCases ?? [];
     const size = JSON.stringify(linked).length;
-    if (
-      linked.length > replayLimits.maxChecks ||
-      size > replayLimits.maxCharacters
-    )
+    const limit = linkedCheckLimit(tasks);
+    if (linked.length > limit || size > replayLimits.maxCharacters)
       throw Error(
         "Narrow repeatCases to the required full matrices. Use checkpoints for individual examples. Expanded " +
           linked.length +
           "/" +
-          replayLimits.maxChecks +
+          limit +
           " examples and " +
           size +
           "/" +

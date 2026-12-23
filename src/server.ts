@@ -284,6 +284,26 @@ export async function exchange(
 }
 
 export function generationDeadline(role: string, input: string) {
+  // A speculative integration draft runs alongside prerequisite checks.
+  // Leave room for a full isolated script without restarting at FINAL.
+  // The independent inactivity timeout and cancellation still apply.
+  if (role === "verifier" && input.includes('"draftOnly"')) {
+    let data;
+    try {
+      data = JSON.parse(input);
+    } catch {
+      return 240000;
+    }
+    if (
+      data?.draftOnly === true &&
+      data.task?.origin === "integration" &&
+      data.isolateScenarios === true &&
+      Array.isArray(data.finalChecklist) &&
+      data.finalChecklist.length &&
+      !data.repairTemplate
+    )
+      return 315000;
+  }
   if (role === "planner") {
     const data = JSON.parse(input);
     if (data.repair && !data.rebuild) return 120000;

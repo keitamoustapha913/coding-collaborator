@@ -1984,7 +1984,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
           ? "When rejecting for missing evidence, in missingChecks where available give the exact coverage key and the smallest missing observation (actor, starting state, action and expected observable result). Where offered, use the supplement key for missing observations in the designated supplement case. Do not select a key bound to a different case just because it describes the general outcome. Leave it empty otherwise. Check linked setup excerpts and actual outputs before requesting a repeat. Name prerequisite IDs in observe to retrieve omitted records. Never infer truncated values. An excerpt shows test procedure only, never its result. "
           : "") +
         (role === "verifier" && data.draftOnly
-          ? "Draft only the assigned supplemental program. Prerequisite reviews are still in progress. The listed fresh components describe scheduled replays. Assume no observations or successes. The controller checks compatibility again before executing any draft after all prerequisites pass. "
+          ? "Draft only the assigned supplemental program. Aim for 16000 characters using shared helpers and data-driven scenarios. Keep each action and assertion on its own editable line. Never omit required cases for size. Do not duplicate independently scheduled fresh components. Prerequisite reviews are still in progress. The listed fresh components describe scheduled replays. Assume no observations or successes. The controller checks compatibility again before executing any draft after all prerequisites pass. "
           : "") +
         (role === "verifier" &&
         (data.jobs ?? [data]).some(

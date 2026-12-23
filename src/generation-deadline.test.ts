@@ -95,3 +95,24 @@ readline.createInterface({input:process.stdin}).on("line",line=>{
   });
   assert.ok(released);
 });
+
+test("only isolated background final authoring receives the longer bounded deadline", () => {
+  const job = {
+    draftOnly: true,
+    task: { origin: "integration" },
+    isolateScenarios: true,
+    finalChecklist: ["change"],
+  };
+  const deadline = (fields: object) =>
+    generationDeadline("verifier", JSON.stringify({ ...job, ...fields }));
+  assert.equal(deadline({}), 315000);
+  for (const fields of [
+    { draftOnly: false },
+    { task: { origin: "planned" } },
+    { isolateScenarios: false },
+    { finalChecklist: [] },
+    { repairTemplate: {} },
+  ])
+    assert.equal(deadline(fields), 240000);
+  assert.equal(generationDeadline("reviewer", JSON.stringify(job)), 240000);
+});

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   capacity,
+  draftingCapacity,
   meter,
   readings,
   usage,
@@ -54,6 +55,19 @@ test("parallel agent usage is isolated, cumulative samples count once and raw me
   assert.equal(capacity(rows), 1);
   const small = rows.find((r) => r.task === "B")!;
   assert.equal(capacity([]), 2);
+  const healthy = [small, small, small, small];
+  assert.equal(draftingCapacity(healthy, 4), 6);
+  assert.equal(draftingCapacity(healthy, 4, 4), 4);
+  assert.equal(draftingCapacity(healthy, 2), 2);
+  assert.equal(draftingCapacity(healthy.slice(1), 4), 4);
+  for (const change of [
+    { peak: 20 },
+    { ok: false },
+    { compactions: 1 },
+    { tokens: undefined },
+    { window: undefined },
+  ])
+    assert.equal(draftingCapacity([...healthy, { ...small, ...change }], 4), 4);
   assert.equal(capacity([small, small]), 4);
   assert.equal(capacity([{ ...small, peak: 93 }]), 1);
   assert.equal(capacity([...rows, small, small, small, small]), 4);

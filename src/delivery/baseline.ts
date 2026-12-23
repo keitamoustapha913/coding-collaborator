@@ -203,7 +203,7 @@ export async function captureBaselines(
   if (p.status !== "running" || p.reviewIssue)
     throw Error("Approve the plan before baseline checks.");
   const extra = new Map<Task, import("./environment.ts").Readiness>();
-  const slots = Math.max(1, Math.min(4, Math.floor(concurrency || 4)));
+  const slots = Math.max(1, Math.min(6, Math.floor(concurrency || 4)));
   // These approved, standalone checks run in disposable copies. Their
   // source snapshots and permissions are still checked in captureRows.
   const separate = new Set(

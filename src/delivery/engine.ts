@@ -130,7 +130,7 @@ import {
 } from "../routing.ts";
 import { suiteReview, suitePeers } from "./review-sharing.ts";
 import { groupFor, rendezvous } from "./groups.ts";
-import { capacity, readings, usage } from "../usage.ts";
+import { capacity, draftingCapacity, readings, usage } from "../usage.ts";
 import { mergeServices, redact } from "./services.ts";
 import { required } from "./permissions.ts";
 import {
@@ -4020,7 +4020,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           say,
           opts.verify,
           opts.beforeOnly,
-          opts.concurrency || (capacity(history()) === 1 ? 1 : 4),
+          opts.concurrency ||
+            (capacity(history()) === 1 ? 1 : draftingCapacity(history(), 4)),
         ),
       );
     const eligibleWork = (lookAhead = false) => {
@@ -4045,6 +4046,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             "Project manager · up to " + limit + " independent steps at once",
           );
         }
+        const draftLimit = draftingCapacity(rows, limit, opts.concurrency);
+        const foreground = () =>
+          Math.max(1, Math.min(limit, draftLimit - busyDrafts()));
         let candidates = eligibleWork(true);
         if (p.mode === "autonomous")
           for (const t of candidates) {
@@ -4069,7 +4073,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           if (candidate) beginDraft(candidate);
         }
         while (
-          new Set(active.values()).size < Math.max(1, limit - busyDrafts()) &&
+          new Set(active.values()).size < foreground() &&
           candidates.length
         ) {
           const t = candidates.find((t) =>
@@ -4184,7 +4188,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           active.size &&
           limit >= 3 &&
           !candidates.length &&
-          new Set(active.values()).size + busyDrafts() < limit
+          new Set(active.values()).size + busyDrafts() < draftLimit
         ) {
           for (const candidate of dependentCandidates(p)) {
             if (dependentDrafts.has(candidate.id) || active.has(candidate.id))
@@ -4192,7 +4196,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             const draft = new FinalDraft();
             dependentDrafts.set(candidate.id, draft);
             beginDraft(candidate, draft);
-            if (new Set(active.values()).size + busyDrafts() >= limit) break;
+            if (new Set(active.values()).size + busyDrafts() >= draftLimit)
+              break;
           }
         }
       }

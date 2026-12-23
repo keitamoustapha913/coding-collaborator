@@ -293,7 +293,7 @@ export async function collectOriginals(
   // Split only independent, structured examples on disposable suites.
   // Partition after deduplication so one observation still serves all its
   // consumers. Keep neighboring examples together to share their setup.
-  const limit = Math.max(1, Math.min(3, Math.floor(workers || 1)));
+  const limit = Math.max(1, Math.min(5, Math.floor(workers || 1)));
   const batches: { task: Task; cases: OriginalCase[] }[][] = [];
   for (const group of groups.values()) {
     for (let i = 0; i < group.length; i += 6) {

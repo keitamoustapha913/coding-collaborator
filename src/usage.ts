@@ -197,6 +197,28 @@ export function capacity(rows: Reading[]) {
   return 2;
 }
 
+// Two additional slots for model-only script authors, never commands,
+// edits or approvals. A caller-specified concurrency cap remains absolute.
+export function draftingCapacity(
+  rows: Reading[],
+  limit: number,
+  explicit?: number,
+) {
+  const recent = rows.slice(-4);
+  if (explicit || limit !== 4 || recent.length !== 4) return limit;
+  return recent.every(
+    (r) =>
+      r.ok &&
+      !r.compactions &&
+      r.tokens &&
+      r.window &&
+      r.peak &&
+      pressure(r) < 0.2,
+  )
+    ? 6
+    : limit;
+}
+
 export function usageSummary(rows: Reading[]) {
   const measured = rows.filter((r) => r.tokens);
   const priced = rows.filter((r) => r.estimatedUSD != null);

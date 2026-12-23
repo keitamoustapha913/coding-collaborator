@@ -110,6 +110,7 @@ export function linkedEvidence(
       t.action,
       t.expected,
       t.instructions,
+      t.acceptance?.procedure?.timing,
       t.acceptance?.procedure?.supplement,
     ].join(" "),
   );

@@ -4083,6 +4083,16 @@ test("linked evidence binds approved transitive results to live files, redacts a
     linkedEvidence(root, p, { ...peer, verifyAfter: [b.id] }),
     undefined,
   );
+  peer.acceptance.procedure.supplement = "";
+  peer.acceptance.procedure.timing =
+    "Inspect current " +
+    b.id +
+    " results after running the registered commands";
+  assert.deepEqual(
+    linkedEvidence(root, p, peer)?.map((e) => e.id),
+    [b.id],
+  );
+  peer.acceptance.procedure.timing = "Inspect " + a.id;
   const entries = linkedEvidence(root, p, final)!;
   assert.equal(entries.length, 3);
   assert.deepEqual(entries[1], {

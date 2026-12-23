@@ -1,0 +1,230 @@
+{
+  "R-001.preserve1": {
+    "entryHeading": "My requests",
+    "emptyText": "No requests yet",
+    "navigationAboveHeading": true,
+    "headingAboveEmpty": true,
+    "exitHeading": "Catalogue",
+    "catalogueTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ]
+  },
+  "R-001.preserve2": {
+    "heading": "My requests",
+    "headingAboveRows": true,
+    "requestIds": [
+      2,
+      1
+    ],
+    "bookIds": [
+      2,
+      1
+    ],
+    "titles": [
+      "Birch",
+      "Atlas"
+    ],
+    "statuses": [
+      "pending",
+      "approved"
+    ],
+    "articleOrder": [
+      "Birch",
+      "Atlas"
+    ],
+    "historyOrder": [
+      "Birch",
+      "Atlas"
+    ]
+  },
+  "R-001.preserve3": {
+    "failedPath": "/api/mine",
+    "alertText": "Failed to fetch",
+    "emptyText": "No requests yet",
+    "heading": "My requests",
+    "reopenedTitles": [
+      "Atlas"
+    ],
+    "reopenedStatuses": [
+      "pending"
+    ],
+    "remainingAlerts": 0
+  },
+  "R-006.preserve3": {
+    "formHeading": "Member and librarian sign in",
+    "fieldLabels": [
+      "Name",
+      "Password"
+    ],
+    "submitPosition": {
+      "insideForm": true,
+      "relativeToFields": [
+        "right",
+        "right"
+      ]
+    },
+    "failureStatus": 401,
+    "failureText": "Sign-in failed",
+    "signedInName": "Ada",
+    "navigationOrder": [
+      "Ada",
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationAboveCatalogue": true,
+    "entryHeading": "Catalogue"
+  },
+  "R-006.preserve7": {
+    "heading": "Catalogue",
+    "loadingRows": 0,
+    "loadingText": [],
+    "emptyRows": 0,
+    "emptyText": [],
+    "errorText": "Failed to fetch",
+    "restoredTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "authors": [
+      "M. Turner",
+      "L. Day",
+      "E. Cole",
+      "V. Shaw"
+    ],
+    "requestControls": 4,
+    "navigationAboveRows": true,
+    "controlPositions": [
+      {
+        "title": "Atlas",
+        "titleRelative": {
+          "left": false,
+          "right": true,
+          "above": false,
+          "below": false,
+          "centerY": 0
+        },
+        "authorRelative": {
+          "left": false,
+          "right": true,
+          "above": false,
+          "below": false,
+          "centerY": 0
+        }
+      },
+      {
+        "title": "Birch",
+        "titleRelative": {
+          "left": false,
+          "right": true,
+          "above": false,
+          "below": false,
+          "centerY": 0
+        },
+        "authorRelative": {
+          "left": false,
+          "right": true,
+          "above": false,
+          "below": false,
+          "centerY": 0
+        }
+      },
+      {
+        "title": "Coral",
+        "titleRelative": {
+          "left": false,
+          "right": true,
+          "above": false,
+          "below": false,
+          "centerY": 0
+        },
+        "authorRelative": {
+          "left": false,
+          "right": true,
+          "above": false,
+          "below": false,
+          "centerY": 0
+        }
+      },
+      {
+        "title": "Delta",
+        "titleRelative": {
+          "left": false,
+          "right": true,
+          "above": false,
+          "below": false,
+          "centerY": 0
+        },
+        "authorRelative": {
+          "left": false,
+          "right": true,
+          "above": false,
+          "below": false,
+          "centerY": 0
+        }
+      }
+    ]
+  },
+  "R-006.preserve8": {
+    "heading": "Pending requests",
+    "loadingText": [
+      "Queue empty"
+    ],
+    "loadingRows": 0,
+    "emptyText": [
+      "Queue empty"
+    ],
+    "errorText": "Failed to fetch",
+    "restoredTitle": "Atlas",
+    "restoredMember": "Ada",
+    "approveCount": 1,
+    "headingAboveRows": true,
+    "approvePosition": {
+      "titleRelative": {
+        "left": false,
+        "right": true,
+        "above": false,
+        "below": false,
+        "centerY": 0
+      },
+      "memberRelative": {
+        "left": false,
+        "right": true,
+        "above": false,
+        "below": false,
+        "centerY": 0
+      }
+    }
+  },
+  "R-006.preserve4": {
+    "pendingAvailability": "Reserved",
+    "pendingRequestCount": 0,
+    "approvedAvailability": "Reserved",
+    "approvedRequestCount": 0,
+    "duplicateStatus": 409,
+    "duplicateDetail": "Book already reserved",
+    "owner": "Ada",
+    "requestId": 1,
+    "storedStatus": "approved"
+  },
+  "R-006.preserve5": {
+    "title": "Atlas",
+    "status": "approved",
+    "cancelCount": 0
+  },
+  "R-006.preserve6": {
+    "logoutStatus": 200,
+    "logoutBody": {
+      "ok": true
+    },
+    "meStatus": 401,
+    "meDetail": "Please sign in",
+    "reloadedHeading": "Member and librarian sign in",
+    "memberNavigationCount": 0
+  }
+}

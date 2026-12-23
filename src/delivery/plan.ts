@@ -841,7 +841,9 @@ export async function plan(
         proposal.browserPlan,
       );
       if (audited.some((a, n) => a !== proposal.tasks[n])) {
-        notify("Removed unused permissions from read-only inventory checks.");
+        notify(
+          "Prepared read-only inventory checks with prerequisite files and no extra permissions.",
+        );
         previousProposal = proposal = { ...proposal, tasks: audited };
       }
       const rules = sharedRules(proposal.sharedDecisions, ids);

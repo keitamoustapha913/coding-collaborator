@@ -8633,6 +8633,25 @@ test("in-process Python import failure repairs only the generated check and reru
   assert.equal(p.evidence[2].observation.ok, true);
 });
 
+test("inventory review includes prerequisite edits without unrelated files or grants", async (t) => {
+  const { assignments } = setup(t, 4);
+  const { auditAssignments } = await import("./delivery/plan-repair.ts");
+  const [a, b, , audit] = assignments;
+  Object.assign(a, { writes: ["a.ts"] });
+  Object.assign(b, { writes: ["b.py"] });
+  Object.assign(audit, {
+    tools: ["inventory"],
+    reads: [],
+    writes: [],
+    depends: [a.id, b.id],
+    permissions: ["workspace-write"],
+  });
+  const result = auditAssignments(assignments);
+  assert.deepEqual(result[3].reads, ["a.ts", "b.py"]);
+  assert.deepEqual(result[3].permissions, []);
+  assert.equal(auditAssignments(result)[3], result[3]);
+});
+
 test("inventory planning removes unused grants and repairs only the conflicting task before review", async (t) => {
   const { assignments, prepare, ask } = setup(t, 3);
   Object.assign(assignments[0], {

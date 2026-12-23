@@ -1,0 +1,89 @@
+{
+  "R-001.preserve1": [
+    "entryHeading",
+    "emptyText",
+    "navigationAboveHeading",
+    "headingAboveEmpty",
+    "exitHeading",
+    "catalogueTitles"
+  ],
+  "R-001.preserve2": [
+    "heading",
+    "headingAboveRows",
+    "requestIds",
+    "bookIds",
+    "titles",
+    "statuses",
+    "articleOrder",
+    "historyOrder"
+  ],
+  "R-001.preserve3": [
+    "failedPath",
+    "alertText",
+    "emptyText",
+    "heading",
+    "reopenedTitles",
+    "reopenedStatuses",
+    "remainingAlerts"
+  ],
+  "R-006.preserve3": [
+    "formHeading",
+    "fieldLabels",
+    "submitPosition",
+    "failureStatus",
+    "failureText",
+    "signedInName",
+    "navigationOrder",
+    "navigationAboveCatalogue",
+    "entryHeading"
+  ],
+  "R-006.preserve4": [
+    "pendingAvailability",
+    "pendingRequestCount",
+    "approvedAvailability",
+    "approvedRequestCount",
+    "duplicateStatus",
+    "duplicateDetail",
+    "owner",
+    "requestId",
+    "storedStatus"
+  ],
+  "R-006.preserve5": [
+    "title",
+    "status",
+    "cancelCount"
+  ],
+  "R-006.preserve6": [
+    "logoutStatus",
+    "logoutBody",
+    "meStatus",
+    "meDetail",
+    "reloadedHeading",
+    "memberNavigationCount"
+  ],
+  "R-006.preserve7": [
+    "heading",
+    "loadingRows",
+    "loadingText",
+    "emptyRows",
+    "emptyText",
+    "errorText",
+    "restoredTitles",
+    "authors",
+    "requestControls",
+    "navigationAboveRows",
+    "controlPositions"
+  ],
+  "R-006.preserve8": [
+    "heading",
+    "loadingText",
+    "loadingRows",
+    "emptyText",
+    "errorText",
+    "restoredTitle",
+    "restoredMember",
+    "approveCount",
+    "headingAboveRows",
+    "approvePosition"
+  ]
+}

@@ -147,7 +147,23 @@ export function auditAssignments(
       ids.push(t.id);
       return t;
     }
-    return t.permissions?.length ? { ...t, permissions: [] } : t;
+    // A list of changed paths cannot establish what changed inside each file.
+    // Include the agreed prerequisite edits in both snapshots before approval.
+    const reads = [
+      ...new Set([
+        ...tasks
+          .filter((a) => t.depends?.includes(a.id))
+          .flatMap((a) => a.writes),
+        ...t.reads,
+      ]),
+    ];
+    if (
+      !t.permissions?.length &&
+      reads.length === t.reads.length &&
+      reads.every((path, i) => path === t.reads[i])
+    )
+      return t;
+    return { ...t, reads, permissions: [] };
   });
   const final = journeyTools.includes("inventory");
   if (ids.length || final)

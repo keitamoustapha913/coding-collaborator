@@ -1,0 +1,172 @@
+{
+  "R-001.preserve1": [
+    "entryHeading",
+    "entryEmptyText",
+    "navigationOrder",
+    "catalogueHeading",
+    "returnHeading",
+    "returnEmptyText"
+  ],
+  "R-001.preserve2": [
+    "responseStatus",
+    "responseDetail",
+    "visibleAlert",
+    "historyHeading"
+  ],
+  "R-003.preserve1": [
+    "heading",
+    "loadingText",
+    "navigationOrder",
+    "responseStatus",
+    "requestIds",
+    "rowOrder",
+    "titles",
+    "statuses",
+    "titleStatusPlacement"
+  ],
+  "R-003.preserve2": [
+    "errorStatus",
+    "errorDetail",
+    "visibleAlert",
+    "reentryStatus",
+    "reentryRows",
+    "visibleTitles",
+    "visibleStatuses"
+  ],
+  "R-004.preserve1": [
+    "atlasId",
+    "birchId",
+    "heading",
+    "rowOrder",
+    "titles",
+    "statuses"
+  ],
+  "R-005.preserve1": [
+    "heading",
+    "queuedIds",
+    "queueOrder",
+    "owners",
+    "approvePlacement",
+    "selectedId",
+    "approvalStatus",
+    "approvalBody",
+    "remainingIds",
+    "remainingControls"
+  ],
+  "R-005.preserve2": [
+    "heading",
+    "loadingText",
+    "errorStatus",
+    "errorDetail",
+    "visibleAlert",
+    "reentryStatus",
+    "reentryRows",
+    "emptyText"
+  ],
+  "R-006.preserve3": [
+    "signedOutHeading",
+    "formPlacement",
+    "failureStatus",
+    "failureDetail",
+    "failureAlert",
+    "recoveryStatus",
+    "identity",
+    "navigationOrder",
+    "signOutPlacement"
+  ],
+  "R-006.preserve4": [
+    "heading",
+    "loadingRows",
+    "emptyRows",
+    "errorStatus",
+    "errorDetail",
+    "errorAlert",
+    "titles",
+    "authors",
+    "titleAuthorPlacement",
+    "requestPlacement",
+    "navigationOrder"
+  ],
+  "R-006.preserve5": [
+    "heading",
+    "loadingText",
+    "emptyText",
+    "errorStatus",
+    "errorDetail",
+    "errorAlert",
+    "navigationOrder",
+    "atlasId",
+    "birchId",
+    "rowOrder",
+    "titles",
+    "statuses",
+    "titleStatusPlacement"
+  ],
+  "R-006.preserve6": [
+    "heading",
+    "loadingText",
+    "emptyText",
+    "errorStatus",
+    "errorDetail",
+    "errorAlert",
+    "atlasId",
+    "birchId",
+    "queueOrder",
+    "owners",
+    "approvePlacement"
+  ],
+  "R-006.preserve7": [
+    "failureStatus",
+    "failureDetail",
+    "alert",
+    "failedRows",
+    "atlasEnabled",
+    "birchEnabled",
+    "retryStatus",
+    "retryBody",
+    "atlasId",
+    "atlasStatus",
+    "atlasAvailability",
+    "birchAvailability"
+  ],
+  "R-006.preserve8": [
+    "atlasId",
+    "birchId",
+    "failureStatus",
+    "failureDetail",
+    "alert",
+    "failedQueue",
+    "atlasEnabled",
+    "birchEnabled",
+    "retryStatus",
+    "retryBody",
+    "approvedId",
+    "atlasStatus",
+    "birchStatus",
+    "remainingQueue"
+  ],
+  "R-006.preserve9": [
+    "approvedId",
+    "approvedOwner",
+    "approvedStatus",
+    "cancelCount",
+    "benPresentation",
+    "requestCount",
+    "duplicateStatus",
+    "duplicateDetail",
+    "rowsBefore",
+    "rowsAfter",
+    "availability"
+  ],
+  "R-006.preserve10": [
+    "requestId",
+    "logoutStatus",
+    "logoutBody",
+    "signedOutHeading",
+    "sessionStatus",
+    "sessionDetail",
+    "reentryIdentity",
+    "retainedId",
+    "retainedStatus"
+  ]
+}

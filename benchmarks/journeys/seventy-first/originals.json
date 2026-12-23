@@ -1,0 +1,345 @@
+{
+  "R-001.preserve1": {
+    "entryHeading": "My requests",
+    "entryEmptyText": "No requests yet",
+    "navigationOrder": [
+      "My requests",
+      "Catalogue",
+      "My requests"
+    ],
+    "catalogueHeading": "Catalogue",
+    "returnHeading": "My requests",
+    "returnEmptyText": "No requests yet"
+  },
+  "R-001.preserve2": {
+    "responseStatus": 503,
+    "responseDetail": "Controlled history unavailable",
+    "visibleAlert": "Controlled history unavailable",
+    "historyHeading": "My requests"
+  },
+  "R-003.preserve2": {
+    "errorStatus": 503,
+    "errorDetail": "History unavailable",
+    "visibleAlert": true,
+    "reentryStatus": 200,
+    "reentryRows": 1,
+    "visibleTitles": [
+      "Atlas"
+    ],
+    "visibleStatuses": [
+      "pending"
+    ]
+  },
+  "R-003.preserve1": {
+    "heading": "My requests",
+    "loadingText": "No requests yet",
+    "navigationOrder": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "responseStatus": 200,
+    "requestIds": [
+      2,
+      1
+    ],
+    "rowOrder": [
+      "Birch",
+      "Atlas"
+    ],
+    "titles": [
+      "Birch",
+      "Atlas"
+    ],
+    "statuses": [
+      "approved",
+      "pending"
+    ],
+    "titleStatusPlacement": [
+      "right",
+      "right"
+    ]
+  },
+  "R-004.preserve1": {
+    "atlasId": 1,
+    "birchId": 2,
+    "heading": "My requests",
+    "rowOrder": [
+      2,
+      1
+    ],
+    "titles": [
+      "Birch",
+      "Atlas"
+    ],
+    "statuses": [
+      "pending",
+      "pending"
+    ]
+  },
+  "R-005.preserve2": {
+    "heading": "Pending requests",
+    "loadingText": "Chapter House | Liv | Sign out | Pending requests | Queue empty",
+    "errorStatus": 503,
+    "errorDetail": "Read unavailable",
+    "visibleAlert": "Read unavailable",
+    "reentryStatus": 200,
+    "reentryRows": 0,
+    "emptyText": "Queue empty"
+  },
+  "R-005.preserve1": {
+    "heading": "Pending requests",
+    "queuedIds": [
+      1,
+      2
+    ],
+    "queueOrder": [
+      1,
+      2
+    ],
+    "owners": [
+      "Ada",
+      "Ben"
+    ],
+    "approvePlacement": [
+      {
+        "title": "Atlas",
+        "inside": true
+      },
+      {
+        "title": "Birch",
+        "inside": true
+      }
+    ],
+    "selectedId": 1,
+    "approvalStatus": 200,
+    "approvalBody": {
+      "id": 1,
+      "status": "approved"
+    },
+    "remainingIds": [
+      2
+    ],
+    "remainingControls": 1
+  },
+  "R-006.preserve3": {
+    "signedOutHeading": "Member and librarian sign in",
+    "formPlacement": "below",
+    "failureStatus": 401,
+    "failureDetail": "Sign-in failed",
+    "failureAlert": "Sign-in failed",
+    "recoveryStatus": 200,
+    "identity": "Ada",
+    "navigationOrder": [
+      "Ada",
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "signOutPlacement": {
+      "relativeToMyRequests": "right",
+      "relativeToCatalogue": "right"
+    }
+  },
+  "R-006.preserve4": {
+    "heading": "Catalogue",
+    "loadingRows": 0,
+    "emptyRows": 0,
+    "errorStatus": 503,
+    "errorDetail": "Read unavailable",
+    "errorAlert": "Read unavailable",
+    "titles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "authors": [
+      "M. Turner",
+      "L. Day",
+      "E. Cole",
+      "V. Shaw"
+    ],
+    "titleAuthorPlacement": [
+      "right",
+      "right",
+      "right",
+      "right"
+    ],
+    "requestPlacement": [
+      "right",
+      "right",
+      "right",
+      "right"
+    ],
+    "navigationOrder": [
+      "Ada",
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ]
+  },
+  "R-006.preserve5": {
+    "heading": "My requests",
+    "loadingText": "No requests yet",
+    "emptyText": "No requests yet",
+    "errorStatus": 503,
+    "errorDetail": "Service unavailable",
+    "errorAlert": "Service unavailable",
+    "navigationOrder": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "atlasId": 1,
+    "birchId": 2,
+    "rowOrder": [
+      "Birch",
+      "Atlas"
+    ],
+    "titles": [
+      "Birch",
+      "Atlas"
+    ],
+    "statuses": [
+      "approved",
+      "pending"
+    ],
+    "titleStatusPlacement": [
+      [
+        "Birch",
+        {
+          "right": true,
+          "sameRow": true
+        }
+      ],
+      [
+        "Atlas",
+        {
+          "right": true,
+          "sameRow": true
+        }
+      ]
+    ]
+  },
+  "R-006.preserve9": {
+    "approvedId": 1,
+    "approvedOwner": "Ada",
+    "approvedStatus": "approved",
+    "cancelCount": 0,
+    "benPresentation": "Reserved",
+    "requestCount": 0,
+    "duplicateStatus": 409,
+    "duplicateDetail": "Book already reserved",
+    "rowsBefore": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "approved",
+        "title": "Atlas"
+      }
+    ],
+    "rowsAfter": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "approved",
+        "title": "Atlas"
+      }
+    ],
+    "availability": 0
+  },
+  "R-006.preserve6": {
+    "heading": "Pending requests",
+    "loadingText": "Queue empty",
+    "emptyText": "Queue empty",
+    "errorStatus": 503,
+    "errorDetail": "Service unavailable",
+    "errorAlert": "Service unavailable",
+    "atlasId": 1,
+    "birchId": 2,
+    "queueOrder": [
+      "Atlas",
+      "Birch"
+    ],
+    "owners": [
+      "Ada",
+      "Ada"
+    ],
+    "approvePlacement": [
+      [
+        "Atlas",
+        {
+          "right": true,
+          "sameRow": true
+        }
+      ],
+      [
+        "Birch",
+        {
+          "right": true,
+          "sameRow": true
+        }
+      ]
+    ]
+  },
+  "R-006.preserve10": {
+    "requestId": 1,
+    "logoutStatus": 200,
+    "logoutBody": {
+      "ok": true
+    },
+    "signedOutHeading": "Member and librarian sign in",
+    "sessionStatus": 401,
+    "sessionDetail": "Please sign in",
+    "reentryIdentity": {
+      "name": "Ada",
+      "role": "member"
+    },
+    "retainedId": 1,
+    "retainedStatus": "approved"
+  },
+  "R-006.preserve7": {
+    "failureStatus": 503,
+    "failureDetail": "Service unavailable",
+    "alert": "Service unavailable",
+    "failedRows": [],
+    "atlasEnabled": true,
+    "birchEnabled": true,
+    "retryStatus": 200,
+    "retryBody": {
+      "id": 1,
+      "status": "pending"
+    },
+    "atlasId": 1,
+    "atlasStatus": "pending",
+    "atlasAvailability": 0,
+    "birchAvailability": 1
+  },
+  "R-006.preserve8": {
+    "atlasId": 1,
+    "birchId": 2,
+    "failureStatus": 409,
+    "failureDetail": "Request no longer pending",
+    "alert": "Request no longer pending",
+    "failedQueue": [
+      "Atlas",
+      "Birch"
+    ],
+    "atlasEnabled": true,
+    "birchEnabled": true,
+    "retryStatus": 200,
+    "retryBody": {
+      "id": 1,
+      "status": "approved"
+    },
+    "approvedId": 1,
+    "atlasStatus": "approved",
+    "birchStatus": "pending",
+    "remainingQueue": [
+      "Birch"
+    ]
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "headingAboveRows",
+    "orderedRequestIds",
+    "orderedTitles",
+    "orderedStatuses",
+    "navigationLabels",
+    "signOutPosition"
+  ],
+  "R-001.preserve2": [
+    "adaIdentity",
+    "adaRequestIds",
+    "adaTitles",
+    "adaStatuses",
+    "benIdentity",
+    "benRequestIds",
+    "benTitles",
+    "benStatuses"
+  ],
+  "R-001.preserve3": [
+    "historyStatus",
+    "historyBody",
+    "heading",
+    "emptyText",
+    "rowCount"
+  ],
+  "R-001.preserve4": [
+    "responseStatus",
+    "responseDetail",
+    "alertRole",
+    "alertText",
+    "heading"
+  ],
+  "R-006.preserve1": [
+    "signInHeading",
+    "entryControls",
+    "adaIdentity",
+    "adaNavigation",
+    "benIdentity",
+    "benNavigation",
+    "livIdentity",
+    "livHeading",
+    "livNavigation"
+  ],
+  "R-006.preserve3": [
+    "requestHttpStatus",
+    "requestBody",
+    "pendingHistoryId",
+    "pendingQueueId",
+    "approvalHttpStatus",
+    "approvalBody",
+    "approvedHistoryId",
+    "approvedHistoryStatus",
+    "queueAfterApproval"
+  ],
+  "R-006.preserve5": [
+    "adaTitle",
+    "adaStatus",
+    "adaCancelCount",
+    "benTitle",
+    "benAvailabilityText",
+    "benRequestCount"
+  ],
+  "R-006.preserve6": [
+    "catalogueHeading",
+    "catalogueNavigation",
+    "catalogueTitles",
+    "catalogueAuthors",
+    "catalogueControls",
+    "queueHeading",
+    "initialEmptyText",
+    "finalEmptyText"
+  ],
+  "R-006.preserve7": [
+    "logoutStatus",
+    "logoutBody",
+    "signedOutHeading",
+    "meStatusAfterReload",
+    "signInVisible",
+    "memberNavigationCount"
+  ],
+  "R-008.preserve2": [
+    "adaTitle",
+    "adaStatus",
+    "adaCancelCount",
+    "benTitle",
+    "benAvailabilityText",
+    "benRequestCount"
+  ]
+}

@@ -15852,6 +15852,42 @@ test("an isolated Python case cannot borrow another process's import", async (t)
   await inspect("from temporary_module import start_service as launch\n");
   await inspect("def launch(): return 1\n");
 });
+test("ordered isolated checks wait for parallel siblings and retain their original evidence IDs", async () => {
+  const { isolatedRunner, packCases } = await import("./delivery/isolated.ts");
+  for (const runtime of ["python", "node"] as const) {
+    const comment = runtime === "python" ? "#" : "//";
+    const script = packCases({ runtime, script: comment + " setup" }, [
+      { id: "S1", body: "first()" },
+      { id: "S2", body: comment + " @after-others\nlast()" },
+      { id: "S3", body: "second()" },
+    ]);
+    const runner = isolatedRunner();
+    for (const width of [3, 1]) {
+      const completed: string[] = [];
+      const observation = await runner(
+        script,
+        async (check) => {
+          const name = check.script.split("\n").at(-1)!;
+          if (name === "last()")
+            assert.deepEqual(completed.sort(), ["first()", "second()"]);
+          if (name === "first()")
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          completed.push(name);
+          return { ok: true, exit: 0, output: name };
+        },
+        new AbortController().signal,
+        undefined,
+        width,
+      );
+      assert.equal(
+        observation.output,
+        "Case S1\nfirst()\nCase S3\nsecond()\nCase S2\nlast()",
+      );
+      assert.deepEqual(script.caseIds, ["S1", "S2", "S3"]);
+    }
+  }
+});
+
 test("fresh isolated case workers preserve serial results and proofs while bounding parallelism", async () => {
   const { isolatedRunner, packCases } = await import("./delivery/isolated.ts");
   const check = packCases(

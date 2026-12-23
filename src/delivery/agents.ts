@@ -2152,6 +2152,9 @@ export const codexAgent: Agent = async (role, context, signal) => {
         )
           ? "Each __DELIBERATOR_CASE__ line starts a separate body executed with the common prefix in a new process. Preserve separators, IDs and all required assertions. Keep each named scenario invocation in its own case exactly once. Move a misplaced call by replacing its destination placeholder and deleting the source line in the same edit set. No empty or pass-only bodies. caseRepair refers to original lines. Follow exactMove alone when present. Otherwise preserve the bodies listed in keepVerbatim. "
           : "") +
+        (["verifier", "reviewer", "repairAdvice"].includes(role)
+          ? "Isolated cases may overlap. When the approved procedure requires a case to run last, prefix that body with its own first line # @after-others (Node: // @after-others). Marked cases run serially after all unmarked cases in declaration order. Check actual log order. Never move or rename case separators. "
+          : "") +
         (role === "verifier" &&
         (data.jobs ?? [data]).some(
           (j: any) => j.originalCases || j.isolateScenarios,

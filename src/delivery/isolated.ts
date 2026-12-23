@@ -73,7 +73,14 @@ export function splitCases(check: Check) {
     const body = pieces[2 * i + 2];
     if (pieces[2 * i + 1] !== id || !body.trim())
       throw Error("Do not remove, reorder or rename an independent case.");
-    return { id, check: { ...base, script: pieces[0] + "\n" + body } };
+    const last =
+      body.trimStart().split(/\r?\n/, 1)[0].trimEnd() ===
+      (check.runtime === "python" ? "#" : "//") + " @after-others";
+    return {
+      id,
+      ...(last ? { last: true } : {}),
+      check: { ...base, script: pieces[0] + "\n" + body },
+    };
   });
 }
 
@@ -94,7 +101,13 @@ export function isolatedRunner() {
     if (!cases) return run(script);
     const layout = caseLayout(script);
     if (layout) throw Error(layout.issue);
-    const previous = key ? pending.get(key) : undefined;
+    // Case IDs and source boundaries stay stable during literal repairs.
+    // Complete ordinary cases including serial launch retries before
+    // starting the ordered tail. Neither phase may reuse a previous run.
+    const ordered = cases.some((c) => c.last);
+    if (ordered) cases.sort((a, b) => Number(!!a.last) - Number(!!b.last));
+    const parallelCount = cases.filter((c) => !c.last).length;
+    const previous = key && !ordered ? pending.get(key) : undefined;
     if (key) pending.delete(key);
     const successes = new Map<string, Observation>(),
       logs: string[] = [];
@@ -137,9 +150,9 @@ export function isolatedRunner() {
           throw error;
         }
       }
-      while (next < cases.length) {
+      while (next < parallelCount) {
         end = next + 1;
-        if (!scans[next]) while (end < cases.length && !scans[end]) end++;
+        if (!scans[next]) while (end < parallelCount && !scans[end]) end++;
         const workers = await Promise.allSettled(
           Array.from({ length: Math.min(width, end - next) }, worker),
         );
@@ -161,7 +174,11 @@ export function isolatedRunner() {
           .sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0));
       const stamp = hash(JSON.stringify([id, { ...check, bindings: own }]));
       const saved = previous?.get(stamp);
-      let o = saved ?? (width > 1 ? results[index] : await run(check));
+      let o =
+        saved ??
+        (width > 1 && index < parallelCount
+          ? results[index]
+          : await run(check));
       // All parallel children have drained. A launch failure has no
       // product evidence. Repeat once in serial under the identical grant.
       if (
@@ -224,7 +241,8 @@ export function isolatedRunner() {
         output:
           "Combined observations exceed the capture limit. Report compact per-case observations and preserve errors. Rerun all checks.",
       };
-    if (key && failed && successes.size) pending.set(key, successes);
+    if (key && !ordered && failed && successes.size)
+      pending.set(key, successes);
     return {
       ok: !failed,
       ...(!failed && storage.newScratchSQLiteFiles ? { storage } : {}),

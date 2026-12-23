@@ -6,7 +6,7 @@ import { InvalidRepair } from "./repair-lines.ts";
 import { splitCases } from "./isolated.ts";
 import { browserProblem, embeddedScripts } from "./browser-preflight.ts";
 import { execute } from "./environment.ts";
-import type { Check } from "./workspace.ts";
+import { verificationScriptLimit, type Check } from "./workspace.ts";
 import type { Task, Project } from "./graph.ts";
 import {
   bindPlanningHashes,
@@ -55,6 +55,13 @@ export async function scriptProblem(
     return browserProblem([[1, check.script]], controls, landing, methods);
   }
   if (check.runtime !== "python") return;
+  const setup = t.acceptance?.procedure?.setup ?? "";
+  const bySpec =
+    calls.length &&
+    /\bimportlib\.util\b/.test(setup) &&
+    !/runpy|(?:without|avoid|do not use)\s+importlib/i.test(setup)
+      ? (setup.match(/[\w./-]+\.py\b/g) ?? [])
+      : [];
   const script = `import ast
 source=${JSON.stringify(check.script)}
 try:
@@ -93,6 +100,16 @@ else:
     # invokes the same runner entry point without introducing an alias.
     imported=any(isinstance(n,ast.Import) and any(a.name=="runpy" and not a.asname for a in n.names) for n in tree.body)
     required=${JSON.stringify(calls)}
+    spec_paths=${JSON.stringify(bySpec)}
+    if imported and spec_paths:
+        for stmt in tree.body:
+            if not isinstance(stmt,ast.Assign) or stmt.lineno!=stmt.end_lineno: continue
+            expr=stmt.value
+            if (isinstance(expr,ast.Call) and isinstance(expr.func,ast.Attribute)
+                and expr.func.attr=="run_path" and getattr(expr.func.value,"id",None)=="runpy"
+                and len(expr.args)==1 and not expr.keywords and isinstance(expr.args[0],ast.Constant)
+                and expr.args[0].value in spec_paths):
+                print("Line %d: approved loader requires importlib.util instead of runpy.run_path. Load the same file with spec_from_file_location, module_from_spec and exec_module. Keep the approved calls and all observations."%stmt.lineno)
     if imported and required:
         # A direct call on one branch cannot validate aliased setup on another.
         # Inspect calls only within the block owning the run_path assignment.
@@ -389,7 +406,51 @@ export async function preflight(
         ". The Python parent defines the helper but never calls it. Child output alone cannot register comparisons. After verifying child success, parse its measured readings and call compare in the parent with independent expectations for each affected case. Preserve every assertion and keep working comparisons."
       );
   }
-  const problem = runtimeProblem ?? (await inspect(check, true, true));
+  let problem = runtimeProblem ?? (await inspect(check, true, true));
+  // Normalize only an AST-confirmed single assignment on an unexecuted
+  // draft. Keep its exact path, namespace consumers and setup calls.
+  const wrongLoader =
+    initialSupplement &&
+    !runtimeProblem &&
+    problem &&
+    !project.evidence.some((e) => e.id === t.id) &&
+    /^(?:Case [-.\w]+: )?Line (\d+): approved loader requires importlib\.util/.exec(
+      problem,
+    );
+  if (
+    wrongLoader &&
+    !check.script.includes("_delib_loader") &&
+    unchangedScript(project, check.script)
+  ) {
+    const lines = check.script.split("\n");
+    const index = Number(wrongLoader[1]) - 1;
+    const match =
+      /^(\w+)\s*=\s*runpy\.run_path\(\s*(['"])([\w./-]+\.py)\2\s*\)\s*$/.exec(
+        lines[index],
+      );
+    if (
+      match &&
+      !Object.values(check.bindings ?? {}).some((v) => lines[index].includes(v))
+    ) {
+      const path = JSON.stringify(match[3]);
+      lines[index] = [
+        "import importlib.util as _delib_loader, sys as _delib_loader_sys",
+        '_delib_loader_spec = _delib_loader.spec_from_file_location("_delib_loader_runner", ' +
+          path +
+          ")",
+        "_delib_loader_module = _delib_loader.module_from_spec(_delib_loader_spec)",
+        "_delib_loader_sys.modules[_delib_loader_spec.name] = _delib_loader_module",
+        "_delib_loader_spec.loader.exec_module(_delib_loader_module)",
+        match[1] + " = vars(_delib_loader_module)",
+      ].join("\n");
+      const normalized = { ...check, script: lines.join("\n") };
+      if (normalized.script.length <= verificationScriptLimit) {
+        check = normalized;
+        missingSetupCases.length = unusedCases.length = 0;
+        problem = await inspect(check, true, true);
+      }
+    }
+  }
   if (!problem) return bindPlanningHashes(check, hashes);
   if (!unchangedScript(project, check.script))
     throw Error("Generated check requires redaction before repair.");

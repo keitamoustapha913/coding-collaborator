@@ -13200,6 +13200,71 @@ test("Run 34 setup recognizes literal runner calls without weakening setup prote
     calls.map((n) => 'loader["' + n + '"]()').join("\n");
   const inspect = (script: string) =>
     scriptProblem(root, { runtime: "python", script }, x, opts.signal, calls);
+  const bySpec = {
+    ...x,
+    acceptance: {
+      ...x.acceptance!,
+      procedure: { ...sampleProcedure, setup: spec, setupCalls: calls },
+    },
+  };
+  const incorrect =
+    'import runpy\nrunner=runpy.run_path("tools/session.py")\nconfig(); build(); start()';
+  assert.match(
+    (await scriptProblem(
+      root,
+      { runtime: "python", script: incorrect },
+      bySpec,
+      opts.signal,
+      calls,
+    ))!,
+    /Line 2:.*importlib.util/,
+  );
+  assert.equal(
+    await scriptProblem(
+      root,
+      {
+        runtime: "python",
+        script: incorrect.replace("session.py", "other.py"),
+      },
+      bySpec,
+      opts.signal,
+      calls,
+    ),
+    undefined,
+  );
+  assert.equal(
+    await scriptProblem(
+      root,
+      {
+        runtime: "python",
+        script: moduleRecipe + "\nconfig(); build(); start()",
+      },
+      bySpec,
+      opts.signal,
+      calls,
+    ),
+    undefined,
+  );
+  const { preflight } = await import("./delivery/check-preflight.ts");
+  const fixed = await preflight(
+    root,
+    bySpec,
+    { runtime: "python", script: incorrect },
+    opts.signal,
+    async () => assert.fail("single loader replacement needs no model"),
+    { ...(await prepare()), evidence: [] },
+    true,
+    undefined,
+    false,
+    undefined,
+    true,
+  );
+  assert.ok(fixed?.script.includes("exec_module"));
+  assert.ok(
+    fixed?.script.endsWith(
+      "runner = vars(_delib_loader_module)\nconfig(); build(); start()",
+    ),
+  );
   const twoRoots = [
     "import runpy",
     "def site(project):",

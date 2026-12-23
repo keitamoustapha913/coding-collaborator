@@ -16209,6 +16209,27 @@ test("an isolated Python case cannot borrow another process's import", async (t)
   await assert.rejects(inspect(""), /import gap/);
   await inspect("from temporary_module import start_service as launch\n");
   await inspect("def launch(): return 1\n");
+  const literal = "payload=r'''value'''";
+  const run = (shared: boolean) =>
+    preflight(
+      root,
+      x,
+      packCases({ runtime: "python", script: shared ? literal : "# setup" }, [
+        { id: "S1", body: (shared ? "" : literal + "\n") + "print(payload)" },
+        { id: "S2", body: "print('second:'+payload)" },
+      ]),
+      opts.signal,
+      async (_, c: any) => {
+        assert.match(
+          c.preflight,
+          /Case S2: Line \d+: payload is assigned a script literal/,
+        );
+        throw Error("literal gap");
+      },
+      p,
+    );
+  await assert.rejects(run(false), /literal gap/);
+  await run(true);
 });
 test("explicit journey order overrides partial tail markers on every fresh attempt", async () => {
   const { isolatedRunner, packCases } = await import("./delivery/isolated.ts");

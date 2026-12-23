@@ -27,6 +27,7 @@ export async function scriptProblem(
   landing: string[] = [],
   methods?: ReadonlyMap<string, string>,
   caseImports: string[] = [],
+  caseLiterals: string[] = [],
 ) {
   if (check.runtime !== "python" && check.runtime !== "node")
     return calls.length
@@ -185,7 +186,8 @@ else:
                 if peer_scope(child): return True
         peer_scope(module)
     sibling_names=set(${JSON.stringify(caseImports)})
-    if sibling_names:
+    sibling_literals=set(${JSON.stringify(caseLiterals)})
+    if sibling_names or sibling_literals:
         import builtins
         bound=set(dir(builtins))
         for n in ast.walk(tree):
@@ -195,6 +197,9 @@ else:
             elif isinstance(n,ast.alias): bound.add(n.asname or n.name.split('.')[0])
         if '*' not in bound and not any(token in source for token in ('exec(', 'globals(', 'locals(')):
             for n in ast.walk(tree):
+                if isinstance(n,ast.Name) and isinstance(n.ctx,ast.Load) and n.id in sibling_literals-bound:
+                    print("Line %d: %s is assigned a script literal in another isolated case. Move only the shared literal definition into common setup before the first case separator. Keep each invocation and assertions in its own case."%(n.lineno,n.id))
+                    break
                 if isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id in sibling_names-bound:
                     print("Line %d: %s is imported in another isolated case. Each case runs separately. Import it in this case or in shared setup and retain all assertions."%(n.lineno,n.func.id))
                     break
@@ -375,6 +380,15 @@ export async function preflight(
             ),
           ]
         : [];
+    const caseLiterals =
+      input.runtime === "python"
+        ? Array.from(
+            input.script.matchAll(
+              /^([a-zA-Z_]\w*)[ \t]*=[ \t]*[rR]?(?:"""|'{3})/gm,
+            ),
+            (m) => m[1],
+          )
+        : [];
     for (const [i, part] of cases.entries()) {
       const issue = await scriptProblem(
         root,
@@ -386,6 +400,7 @@ export async function preflight(
         views,
         useHints ? methods : undefined,
         caseImports,
+        caseLiterals,
       );
       if (issue?.startsWith("Unused comparison wrapper:")) {
         if (input === check) unusedCases.push(part.id);

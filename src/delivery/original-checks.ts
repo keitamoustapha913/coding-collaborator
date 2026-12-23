@@ -92,6 +92,40 @@ export function missingFields(c: OriginalCase, reading?: string) {
     );
   });
 }
+// Diagnose missing evidence by shape without forwarding observed contents.
+// Empty text can be a legitimate UI state but cannot alone prove absence.
+export function fieldProblem(id: string, keys: string[], reading: string) {
+  let row: unknown;
+  try {
+    row = JSON.parse(reading);
+  } catch {}
+  const record =
+    row && typeof row === "object" && !Array.isArray(row)
+      ? (row as Record<string, unknown>)
+      : undefined;
+  const labels = keys.map((key) => {
+    const value = record?.[key];
+    const reason = !record
+      ? "expected object"
+      : !Object.hasOwn(record, key)
+        ? "omitted"
+        : value == null
+          ? "null"
+          : typeof value === "string" && !value.trim()
+            ? "blank"
+            : JSON.stringify(value).includes("[redacted]")
+              ? "redacted"
+              : "placeholder";
+    return key + " (" + reason + ")";
+  });
+  return (
+    id +
+    " missing original values: " +
+    labels.join(", ") +
+    ". Re-observe the whole case. For expected absence wait for settled state and measure a count, visibility boolean or list (0, false or [] allowed). For genuinely empty text capture its measured length. Never invent defaults or expose secrets."
+  );
+}
+
 export function completeOriginal(
   c: OriginalCase,
   readings?: Record<string, string>,
@@ -360,7 +394,13 @@ export async function collectOriginals(
         }
       };
       notify("Checking original examples · " + ids);
-      let issue = "Incomplete original observations";
+      const priorIssue = entries.find(
+        ({ b, cases }) =>
+          b.originalIssue && cases.some((c) => b.originalIssue!.includes(c.id)),
+      )?.b.originalIssue;
+      let issue = priorIssue
+        ? redact(priorIssue, services).slice(0, 600)
+        : "Incomplete original observations";
       const reason = (error: unknown) =>
         redact(String(error), services).slice(0, 240);
       try {
@@ -449,7 +489,9 @@ export async function collectOriginals(
                     ...(attempt === 2 ? { originalRecovery: true } : {}),
                     originalCommand: t.suite!.before,
                     sources,
-                    ...(attempt ? { previousFailure: issue } : {}),
+                    ...(attempt || priorIssue
+                      ? { previousFailure: issue }
+                      : {}),
                   },
                   signal,
                 ),
@@ -570,12 +612,7 @@ export async function collectOriginals(
                 const clean = redact(value, services);
                 const absent = missingFields(original, clean);
                 if (absent.length) {
-                  problems.push(
-                    id +
-                      " missing original values: " +
-                      absent.join(", ") +
-                      ". Re-observe this whole case including these fields.",
-                  );
+                  problems.push(fieldProblem(id, absent, clean));
                   continue;
                 }
                 (b.originals ??= {})[id] = clean;

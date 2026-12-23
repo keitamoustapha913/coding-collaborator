@@ -9371,6 +9371,7 @@ test("missing originals hold only affected writes, escalate, then resume after i
   let recovered = false;
   const agent: Agent = async (role, c: any, signal) => {
     if (!c.originalCases) return ask(role, c, signal);
+    if (recovered) assert.match(c.previousFailure, /R-001\.preserve1/);
     requests.push(profile(role, JSON.stringify(c)).model);
     return packCases({ runtime: "node", script: "" }, [
       { id: key, body: "console.log('read')" },
@@ -15632,4 +15633,39 @@ test("planner schemas keep shared decision references inside the full approved a
       .properties.tasks.items.enum,
     ["A", "B"],
   );
+});
+test("missing original feedback distinguishes absent fields from measured negative results", async () => {
+  const { fieldProblem, missingFields } =
+    await import("./delivery/original-checks.ts");
+  const keys = [
+    "unreported",
+    "blank",
+    "unset",
+    "placeholder",
+    "private",
+    "count",
+    "visible",
+    "matches",
+  ];
+  const reading = JSON.stringify({
+    blank: " ",
+    unset: null,
+    placeholder: "unknown",
+    private: "sensitive [redacted]",
+    count: 0,
+    visible: false,
+    matches: [],
+  });
+  const missing = missingFields(
+    { original: { requiredFields: keys } } as any,
+    reading,
+  );
+  assert.deepEqual(missing, keys.slice(0, 5));
+  const issue = fieldProblem("T", missing, reading);
+  assert.match(
+    issue,
+    /unreported \(omitted\).*blank \(blank\).*unset \(null\).*placeholder \(placeholder\).*private \(redacted\)/,
+  );
+  assert.doesNotMatch(issue, /sensitive/);
+  assert.match(issue, /0, false or \[\]/);
 });

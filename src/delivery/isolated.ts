@@ -1,5 +1,10 @@
 import { caseLayout } from "./case-layout.ts";
-import { hash, type Check, type Observation } from "./workspace.ts";
+import {
+  verificationScriptLimit,
+  hash,
+  type Check,
+  type Observation,
+} from "./workspace.ts";
 
 // Keep a single editable source for literal repairs. The controller creates
 // the separators and checks their identity again after every repair.
@@ -44,8 +49,12 @@ export function packCases(
     rows
       .map((r) => "\n" + comment + " " + token + " " + r.id + "\n" + r.body)
       .join("");
-  if (script.length > 32000)
-    throw Error("Keep the shared setup and cases within 32000 characters.");
+  if (script.length > verificationScriptLimit)
+    throw Error(
+      "Keep the shared setup and cases within " +
+        verificationScriptLimit +
+        " characters.",
+    );
   return { ...check, script, caseIds: ids };
 }
 export function splitCases(check: Check) {

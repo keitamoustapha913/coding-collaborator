@@ -1,6 +1,6 @@
 import type { Check } from "./workspace.ts";
 import type { Task, Project } from "./graph.ts";
-import { hash, signature } from "./workspace.ts";
+import { verificationScriptLimit, hash, signature } from "./workspace.ts";
 import { watched } from "./graph.ts";
 import { nativeCheck } from "./environment.ts";
 import { currentReuse, localSuite, localSuitePlan } from "./suite-runner.ts";
@@ -286,7 +286,7 @@ export function rememberSupplement(p: Project, t: Task) {
     !t.observation.output.trim() ||
     !t.readiness?.access?.authorized ||
     t.check?.script !== t.suite.check.script ||
-    check.script.length > 24000 ||
+    check.script.length > verificationScriptLimit ||
     !unchangedScript(p, check.script)
   )
     return;
@@ -354,7 +354,10 @@ export function expandSetup(
       "Setup reference must match a current offered runner and independent cases.",
     );
   const script = [offer.setup, ...rest].join("\n");
-  if (script.includes("__DELIBERATOR_SETUP_") || script.length > 32000)
+  if (
+    script.includes("__DELIBERATOR_SETUP_") ||
+    script.length > verificationScriptLimit
+  )
     throw Error("Invalid or oversized expanded setup");
   return { ...check, script };
 }
@@ -688,7 +691,7 @@ export function standaloneStamp(p: Project, t: Task, check: Check) {
     access.missing.length ||
     t.readiness?.missing.length ||
     !check.script?.trim() ||
-    check.script.length > 32000 ||
+    check.script.length > verificationScriptLimit ||
     !unchangedScript(p, check.script)
   )
     return;
@@ -727,7 +730,7 @@ export function repairStamp(p: Project, t: Task, check: Check) {
     !t.readiness?.access?.authorized ||
     t.readiness.access.pending?.length ||
     t.readiness.access.missing.length ||
-    check.script.length > 32000 ||
+    check.script.length > verificationScriptLimit ||
     !unchangedScript(p, check.script)
   )
     return;
@@ -842,7 +845,11 @@ export function patchProcedure(
     script = script.slice(0, index) + after + script.slice(end);
     limit = index;
   }
-  if (!script.trim() || script === base.script || script.length > 32000)
+  if (
+    !script.trim() ||
+    script === base.script ||
+    script.length > verificationScriptLimit
+  )
     throw Error("Invalid repaired verification procedure.");
   return { ...base, script };
 }
@@ -948,7 +955,10 @@ export function bindPlanningHashes(
       return digest;
     },
   );
-  if (/__PLAN_(?:SHA256\(|HASH_)/.test(script) || script.length > 32000)
+  if (
+    /__PLAN_(?:SHA256\(|HASH_)/.test(script) ||
+    script.length > verificationScriptLimit
+  )
     throw Error("Invalid or oversized planning hash substitution.");
   return { ...check, script };
 }
@@ -1076,7 +1086,7 @@ export function replayCheck(root: string, p: Project, x: Task) {
     !currentReuse(root, { ...x, observation: e.observation }) ||
     JSON.stringify(x.suite ? e.supplement : e.check) !== JSON.stringify(c) ||
     !["python", "node"].includes(c.runtime) ||
-    c.script.length > 32000 ||
+    c.script.length > verificationScriptLimit ||
     // Only a supplement bound to its exact pre-execution bytes can
     // distinguish a literal masking string from a redacted transcript.
     (c.script.includes("[redacted]") &&

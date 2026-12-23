@@ -9,7 +9,7 @@ import {
   checkDirection,
 } from "./verification-contract.ts";
 
-import type { Check } from "./workspace.ts";
+import { verificationScriptLimit, type Check } from "./workspace.ts";
 import { repairLines } from "./repair-lines.ts";
 import { packCases, scenarioLimit } from "./isolated.ts";
 import {
@@ -185,7 +185,7 @@ export async function ensureBindings(
       const script = lines
         .map((l, i) => (appended.has(i) ? l + "\n" + appended.get(i) : l))
         .join("\n");
-      if (script.length > 32000)
+      if (script.length > verificationScriptLimit)
         throw Error("Invalid repaired verification procedure.");
       fixed = { ...check, script };
       guardRepair(check, fixed);
@@ -1928,7 +1928,9 @@ export const codexAgent: Agent = async (role, context, signal) => {
           : "") +
         (["verifier", "reviewer"].includes(role) &&
         (data.jobs ?? [data]).some((j: any) => j.task?.standaloneReplay)
-          ? "For standaloneReplay tasks FINAL will execute this script afresh. Preserve working cases in a single self-contained script under 24000 characters. Earlier attempts guide repairs only. Require every assigned observation in the current run. "
+          ? "For standaloneReplay tasks FINAL will execute this script afresh. Preserve working cases in a single self-contained script of at most " +
+            verificationScriptLimit +
+            " characters including setup and case markers. Earlier attempts guide repairs only. Require every assigned observation in the current run. "
           : "") +
         (role === "planReview" && data.missingLibraries?.length
           ? "For missingLibraries, if an optional verification helper can be replaced by an equivalent installed facility, reject with an exact scoped correction naming the library and all affected tasks/sections. Preserve every example, declared production dependency, permission boundary and decision. Keep unavoidable missing setup explicit. "

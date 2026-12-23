@@ -1,6 +1,6 @@
 import type { Project, Task } from "./graph.ts";
 import { fingerprint, localSuite } from "./suite-runner.ts";
-import { hash, type Check } from "./workspace.ts";
+import { verificationScriptLimit, hash, type Check } from "./workspace.ts";
 
 // This is a draft of code only. No prerequisite verdict, observation or
 // permission can be supplied by a draft. Use once, in this run only.
@@ -207,7 +207,7 @@ export class FinalDraft {
       !this.transitions.length ||
       !value.caseIds?.length ||
       !["node", "python"].includes(value.runtime) ||
-      value.script.length > 32000
+      value.script.length > verificationScriptLimit
     )
       return;
     let key = this.key;

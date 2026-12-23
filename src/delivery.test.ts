@@ -5391,6 +5391,23 @@ test("supplemented suites collect both checks before one review, replay fresh an
     await import("./delivery/procedures.ts");
   const e = p.evidence.findLast((row) => row.id === a.id)!;
   assert.ok(e.repairKey);
+  const { sealComponent, replayCheck } =
+    await import("./delivery/procedures.ts");
+  for (const size of [24001, 32000, 32001]) {
+    const project = structuredClone(p);
+    const source = project.tasks[0];
+    const record = project.evidence.findLast((r) => r.id === source.id)!;
+    project.tasks.at(-1)!.acceptance!.procedure!.replayScripts = [source.id];
+    source.supplement!.script = source.supplement!.script.padEnd(size);
+    record.supplement = structuredClone(source.supplement);
+    record.repairKey = repairStamp(project, source, source.supplement!);
+    rememberSupplement(project, source);
+    sealComponent(project, source);
+    assert.equal(
+      replayCheck(root, project, source)?.script.length,
+      size <= 32000 ? size : undefined,
+    );
+  }
   const unknown = { ...p, evidence: [] };
   const copy = structuredClone(a);
   rememberSupplement(unknown, copy);

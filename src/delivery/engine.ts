@@ -91,7 +91,7 @@ import {
 } from "./suite-runner.ts";
 import { playWalk, eligible, compactWalk } from "./walkthrough.ts";
 import { fixtureEvidence, recordedActivity } from "./records.ts";
-import { hash as digest } from "./workspace.ts";
+import { hash as digest, verificationScriptLimit } from "./workspace.ts";
 import { captureBaselines, priorEvidence, editorOriginal } from "./baseline.ts";
 import {
   reportedSteps,
@@ -4037,7 +4037,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           sealComponent(p, candidate);
           if (!replayCheck(root, p, candidate)) {
             const issue =
-              "FINAL needs a self-contained replay. Rerun every required case in one approved script (at most 24000 characters), preserving setup and all working assertions. Use fresh observations only.";
+              "FINAL needs a self-contained replay. Rerun every required case in one approved script (at most " +
+              verificationScriptLimit +
+              " characters), preserving setup and all working assertions. Use fresh observations only.";
             evidence.diagnosis = issue;
             classifyFailure(t, "verification", issue);
             label(issue);

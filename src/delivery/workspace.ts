@@ -16,6 +16,7 @@ import { dirname, join, extname } from "node:path";
 export const hash = (s: string | Buffer) =>
   createHash("sha256").update(s).digest("hex");
 export type Edit = { path: string; before: string; after: string };
+export const verificationScriptLimit = 32000;
 export type Check = {
   bindings?: Record<string, string>;
   caseIds?: string[];

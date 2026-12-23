@@ -1,0 +1,135 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "articleCount": 0,
+    "historyStatus": 200,
+    "historyRows": []
+  },
+  "R-001.preserve2": {
+    "heading": "My requests",
+    "headingAboveList": true,
+    "historyIds": [
+      2,
+      1
+    ],
+    "historyOwners": [
+      "Ada",
+      "Ada"
+    ],
+    "articleTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "articleStatuses": [
+      "pending",
+      "pending"
+    ],
+    "articleOrder": [
+      "Birch",
+      "Atlas"
+    ]
+  },
+  "R-001.preserve3": {
+    "title": "Atlas",
+    "status": "approved",
+    "cancelCount": 0
+  },
+  "R-001.preserve4": {
+    "responseStatus": 503,
+    "responseDetail": "History unavailable",
+    "alertText": "History unavailable",
+    "articleCount": 0
+  },
+  "R-002.preserve2": {
+    "initialHeading": "Pending requests",
+    "initialEmptyText": "Queue empty",
+    "initialQueueRows": 0,
+    "refreshedHeading": "Pending requests",
+    "requestId": 1,
+    "title": "Atlas",
+    "member": "Ada",
+    "approveCount": 1
+  },
+  "R-002.preserve3": {
+    "requestId": 1,
+    "requestStatus": "pending",
+    "benTitle": "Atlas",
+    "benAvailability": "Reserved",
+    "benRequestCount": 0
+  },
+  "R-002.preserve1": {
+    "navigationLabels": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationAboveList": true,
+    "articleTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "requestControls": [
+      "Request",
+      "Request"
+    ],
+    "controlsBesideTitles": [
+      true,
+      true
+    ]
+  },
+  "R-005.preserve3": {
+    "title": "Atlas",
+    "status": "approved",
+    "cancelCount": 0
+  },
+  "R-005.preserve1": {
+    "signInHeading": "Member and librarian sign in",
+    "formLabels": [
+      "Name",
+      "Password"
+    ],
+    "formOrder": [
+      "Name",
+      "Password",
+      "Sign in"
+    ],
+    "signInButton": "Sign in",
+    "adaHeading": "Catalogue",
+    "adaNavigation": [
+      "Ada",
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "benHeading": "Catalogue",
+    "benNavigation": [
+      "Ben",
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "livHeading": "Pending requests",
+    "livNavigation": [
+      "Liv",
+      "Sign out"
+    ]
+  },
+  "R-005.preserve4": {
+    "benTitle": "Atlas",
+    "benAvailability": "Reserved",
+    "benRequestCount": 0
+  },
+  "R-005.preserve6": {
+    "logoutStatus": 200,
+    "logoutBody": {
+      "ok": true
+    },
+    "signInVisible": true,
+    "navigationVisible": false,
+    "sessionStatus": 401,
+    "sessionDetail": "Please sign in"
+  }
+}

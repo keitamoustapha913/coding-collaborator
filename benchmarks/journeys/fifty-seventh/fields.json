@@ -1,0 +1,83 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "emptyText",
+    "articleCount",
+    "historyStatus",
+    "historyRows"
+  ],
+  "R-001.preserve2": [
+    "heading",
+    "headingAboveList",
+    "historyIds",
+    "historyOwners",
+    "articleTitles",
+    "articleStatuses",
+    "articleOrder"
+  ],
+  "R-001.preserve3": [
+    "title",
+    "status",
+    "cancelCount"
+  ],
+  "R-001.preserve4": [
+    "responseStatus",
+    "responseDetail",
+    "alertText",
+    "articleCount"
+  ],
+  "R-002.preserve1": [
+    "navigationLabels",
+    "navigationAboveList",
+    "articleTitles",
+    "requestControls",
+    "controlsBesideTitles"
+  ],
+  "R-002.preserve2": [
+    "initialHeading",
+    "initialEmptyText",
+    "initialQueueRows",
+    "refreshedHeading",
+    "requestId",
+    "title",
+    "member",
+    "approveCount"
+  ],
+  "R-002.preserve3": [
+    "requestId",
+    "requestStatus",
+    "benTitle",
+    "benAvailability",
+    "benRequestCount"
+  ],
+  "R-005.preserve1": [
+    "signInHeading",
+    "formLabels",
+    "formOrder",
+    "signInButton",
+    "adaHeading",
+    "adaNavigation",
+    "benHeading",
+    "benNavigation",
+    "livHeading",
+    "livNavigation"
+  ],
+  "R-005.preserve3": [
+    "title",
+    "status",
+    "cancelCount"
+  ],
+  "R-005.preserve4": [
+    "benTitle",
+    "benAvailability",
+    "benRequestCount"
+  ],
+  "R-005.preserve6": [
+    "logoutStatus",
+    "logoutBody",
+    "signInVisible",
+    "navigationVisible",
+    "sessionStatus",
+    "sessionDetail"
+  ]
+}

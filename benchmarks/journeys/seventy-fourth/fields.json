@@ -1,0 +1,94 @@
+{
+  "R-001.preserve1": [
+    "navigation",
+    "heading",
+    "navigationAboveList",
+    "headingAboveList",
+    "requestIds",
+    "titles",
+    "statuses"
+  ],
+  "R-001.preserve2": [
+    "loadingHeading",
+    "loadingText",
+    "emptyHeading",
+    "emptyText",
+    "rowCount"
+  ],
+  "R-001.preserve3": [
+    "alertText",
+    "emptyText",
+    "rowCount",
+    "heading"
+  ],
+  "R-003.preserve1": [
+    "navigation",
+    "heading",
+    "navigationAboveList",
+    "titles",
+    "authors",
+    "requestLabels",
+    "controlsBesideTitles"
+  ],
+  "R-003.preserve2": [
+    "loadingHeading",
+    "loadingText",
+    "loadingRows",
+    "emptyHeading",
+    "emptyText",
+    "emptyRows"
+  ],
+  "R-003.preserve3": [
+    "heading",
+    "alertText",
+    "rowCount"
+  ],
+  "R-003.preserve4": [
+    "navigation",
+    "heading",
+    "navigationAboveList",
+    "requestIds",
+    "titles",
+    "members",
+    "approveLabels",
+    "controlsBesideTitles"
+  ],
+  "R-003.preserve5": [
+    "loadingHeading",
+    "loadingText",
+    "emptyHeading",
+    "emptyText",
+    "rowCount"
+  ],
+  "R-003.preserve6": [
+    "heading",
+    "alertText",
+    "emptyText",
+    "rowCount"
+  ],
+  "R-006.preserve1": [
+    "signedOutHeading",
+    "formLabels",
+    "controlOrder",
+    "submitPlacement",
+    "failureAlert",
+    "failedSessionState",
+    "signedInName",
+    "sessionControls"
+  ],
+  "R-006.preserve4": [
+    "adaTitle",
+    "adaStatus",
+    "adaCancelCount",
+    "benTitle",
+    "benReservation",
+    "benRequestCount"
+  ],
+  "R-006.preserve5": [
+    "signOutResponse",
+    "signedOutHeading",
+    "signInVisible",
+    "sessionNavigationCount",
+    "reloadedSessionStatus"
+  ]
+}

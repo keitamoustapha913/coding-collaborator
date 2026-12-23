@@ -1,0 +1,166 @@
+{
+  "R-001.preserve1": {
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "heading": "My requests",
+    "navigationAboveList": true,
+    "headingAboveList": true,
+    "requestIds": [
+      2,
+      1
+    ],
+    "titles": [
+      "Birch",
+      "Atlas"
+    ],
+    "statuses": [
+      "pending",
+      "pending"
+    ]
+  },
+  "R-001.preserve2": {
+    "loadingHeading": "My requests",
+    "loadingText": "No requests yet",
+    "emptyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "rowCount": 0
+  },
+  "R-001.preserve3": {
+    "alertText": "History unavailable",
+    "emptyText": "No requests yet",
+    "rowCount": 0,
+    "heading": "My requests"
+  },
+  "R-003.preserve1": {
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "heading": "Catalogue",
+    "navigationAboveList": true,
+    "titles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "authors": [
+      "M. Turner",
+      "L. Day",
+      "E. Cole",
+      "V. Shaw"
+    ],
+    "requestLabels": [
+      "Request",
+      "Request",
+      "Request",
+      "Request"
+    ],
+    "controlsBesideTitles": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "R-003.preserve2": {
+    "loadingHeading": "Catalogue",
+    "loadingText": "Chapter House\nAda\nCatalogue\nMy requests\nSign out\nCatalogue",
+    "loadingRows": 0,
+    "emptyHeading": "Catalogue",
+    "emptyText": "Chapter House\nAda\nCatalogue\nMy requests\nSign out\nCatalogue",
+    "emptyRows": 0
+  },
+  "R-003.preserve3": {
+    "heading": "Catalogue",
+    "alertText": "Books unavailable",
+    "rowCount": 0
+  },
+  "R-003.preserve4": {
+    "navigation": "Liv\nSign out",
+    "heading": "Pending requests",
+    "navigationAboveList": true,
+    "requestIds": [
+      1,
+      2
+    ],
+    "titles": [
+      "Atlas",
+      "Birch"
+    ],
+    "members": [
+      "Ada",
+      "Ada"
+    ],
+    "approveLabels": [
+      "Approve",
+      "Approve"
+    ],
+    "controlsBesideTitles": [
+      true,
+      true
+    ]
+  },
+  "R-003.preserve5": {
+    "loadingHeading": "Pending requests",
+    "loadingText": "Queue empty",
+    "emptyHeading": "Pending requests",
+    "emptyText": "Queue empty",
+    "rowCount": 0
+  },
+  "R-003.preserve6": {
+    "heading": "Pending requests",
+    "alertText": "Queue unavailable",
+    "emptyText": "Queue empty",
+    "rowCount": 0
+  },
+  "R-006.preserve1": {
+    "signedOutHeading": "Member and librarian sign in",
+    "formLabels": [
+      "Name",
+      "Password"
+    ],
+    "controlOrder": [
+      "name",
+      "password",
+      "Sign in"
+    ],
+    "submitPlacement": {
+      "insideForm": true,
+      "relativeToPassword": {
+        "rightOf": true,
+        "below": false
+      },
+      "relativeToName": {
+        "rightOf": true,
+        "below": false
+      }
+    },
+    "failureAlert": "Sign-in failed",
+    "failedSessionState": {
+      "meStatus": 401,
+      "signInVisible": true,
+      "navigationCount": 0
+    },
+    "signedInName": "Ada",
+    "sessionControls": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ]
+  },
+  "R-006.preserve4": {
+    "adaTitle": "Atlas",
+    "adaStatus": "approved",
+    "adaCancelCount": 0,
+    "benTitle": "Atlas",
+    "benReservation": "Reserved",
+    "benRequestCount": 0
+  },
+  "R-006.preserve5": {
+    "signOutResponse": {
+      "status": 200,
+      "ok": true
+    },
+    "signedOutHeading": "Member and librarian sign in",
+    "signInVisible": true,
+    "sessionNavigationCount": 0,
+    "reloadedSessionStatus": 401
+  }
+}

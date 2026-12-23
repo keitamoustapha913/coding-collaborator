@@ -9522,6 +9522,16 @@ def run(body):
 run(r"""
 ${body}
 """)`;
+  const pairs = `import subprocess
+js="async function cleanup(){if(d)try{await d.close()}finally{await close()};else await close()}"
+def run(body):
+    source=js+";"+body
+    subprocess.run(["node"], input=source, text=True)
+for sourceName,target in [('left','right'),('right','left')]:
+    run('const sourceName='+repr(sourceName)+',target='+repr(target)+';')`;
+  assert.match((await inspect(pairs))!, /Line 2.*else/);
+  assert.equal(await inspect(pairs.replace(";else", "else")), undefined);
+  assert.equal(await inspect(pairs.replace("'left'", "dynamic()")), undefined);
   const bad =
     "const [r]=await Promise.all([page.waitForResponse('url'),click()]);\nreturn r.status;";
   assert.match((await inspect(runner(bad)))!, /Line 9.*status\(\)/);

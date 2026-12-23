@@ -21,6 +21,31 @@ export const embeddedScripts = String.raw`
         elif isinstance(n,ast.BinOp) and isinstance(n.op,ast.Add):
             yield from resolve(n.left,args,depth+1)
             yield from resolve(n.right,args,depth+1)
+        elif (isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id=="repr"
+              and len(n.args)==1 and not n.keywords and isinstance(n.args[0],ast.Name)):
+            # Only literal tuple rows and simple assignment positions. Never
+            # call a generated function or substitute an arbitrary expression.
+            if "repr" in functions or "repr" in bindings: raise ValueError()
+            name=n.args[0].id
+            loops=[loop for loop in nodes if isinstance(loop,ast.For)
+                   and isinstance(loop.target,(ast.List,ast.Tuple))
+                   and isinstance(loop.iter,(ast.List,ast.Tuple))
+                   and len(loop.body)==1 and isinstance(loop.body[0],ast.Expr)
+                   and loop.lineno<=n.lineno<=loop.end_lineno]
+            if len(loops)!=1: raise ValueError()
+            loop=loops[0]
+            names=[getattr(x,'id',None) for x in loop.target.elts]
+            if None in names or names.count(name)!=1 or not loop.iter.elts: raise ValueError()
+            left=next((expr.left for expr in nodes if isinstance(expr,ast.BinOp)
+                       and isinstance(expr.op,ast.Add) and expr.right is n),None)
+            if isinstance(left,ast.BinOp) and isinstance(left.op,ast.Add): left=left.right
+            if not (isinstance(left,ast.Constant) and isinstance(left.value,str)
+                    and left.value.rstrip().endswith(name+'=')): raise ValueError()
+            for row in loop.iter.elts:
+                if not isinstance(row,(ast.List,ast.Tuple)) or len(row.elts)!=len(names): raise ValueError()
+                if not all(isinstance(v,ast.Constant) and isinstance(v.value,str) and v.value.isascii()
+                           and v.value.isprintable() for v in row.elts): raise ValueError()
+            yield [n.lineno,repr(loop.iter.elts[0].elts[names.index(name)].value)]
         elif (isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute)
               and getattr(n.func.value,'id',None)=='json' and n.func.attr=='dumps'
               and len(n.args)==1 and not n.keywords and isinstance(n.args[0],ast.Name)):
@@ -98,6 +123,7 @@ export function browserProblem(
         (error as Error).stack ?? "",
       )?.[1] ?? 1,
     );
+    let diagnostic = (error as Error).stack ?? "";
     let issue = String(error);
     if (
       /^\s*(?:import\s*(?:["'{*]|[\w$])|export\b)/m.test(source) ||
@@ -111,11 +137,30 @@ export function browserProblem(
       );
       if (result.status === 0) issue = "";
       else if (result.stderr) {
+        diagnostic = result.stderr;
         n = Number(/\[stdin\]:(\d+)/.exec(result.stderr)?.[1] ?? n);
         issue = result.stderr.match(/SyntaxError:.*/)?.[0] ?? issue;
       }
     }
-    if (issue) return "Line " + line(n) + ": " + issue.slice(0, 240);
+    if (issue) {
+      // A single JS line can cross several Python source fragments.
+      const column = diagnostic.split("\n")[2]?.indexOf("^") ?? -1;
+      let location = line(n);
+      if (column >= 0) {
+        let offset = source
+          .split("\n")
+          .slice(0, n - 1)
+          .reduce((sum, s) => sum + s.length + 1, column);
+        for (const [start, text] of parts) {
+          if (offset < text.length) {
+            location = start + text.slice(0, offset).split("\n").length - 1;
+            break;
+          }
+          offset -= text.length;
+        }
+      }
+      return "Line " + location + ": " + issue.slice(0, 240);
+    }
   }
   // A DOM collection is not its first element. Select the intended member
   // explicitly before reading text, properties or invoking an action.

@@ -550,9 +550,29 @@ export function ready(tasks: Task[], active: Set<string>, lookAhead = false) {
   const weight = new Map(
     order.map((t) => [t.id, dependents(tasks, [t.id]).size]),
   );
+  // Finish ready edits that unlock other checks before a competing
+  // review can reserve their inputs. Leave dependency and lock gates intact.
+  const gateWriters = new Set(
+    lookAhead
+      ? tasks
+          .filter(
+            (t) =>
+              t.origin === "planned" && !["done", "blocked"].includes(t.stage),
+          )
+          .flatMap((t) => t.verifyAfter ?? [])
+          .filter((id) => pending.has(id))
+      : [],
+  );
+  const unblocks = (t: Task) =>
+    t.origin === "planned" &&
+    gateWriters.has(t.id) &&
+    (t.stage === "analyze" || t.stage === "edit") &&
+    !t.failures &&
+    !t.escalations;
   order.sort(
     (a, b) =>
       Number(upcoming(a)) - Number(upcoming(b)) ||
+      Number(unblocks(b)) - Number(unblocks(a)) ||
       weight.get(b.id)! - weight.get(a.id)!,
   );
   const busy = tasks.filter((t) => active.has(t.id));

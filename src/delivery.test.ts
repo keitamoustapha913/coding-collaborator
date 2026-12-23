@@ -15115,6 +15115,26 @@ test("blank browser output targets all affected commands and only reopens browse
   );
 });
 
+test("ready writers unblock waiting checks before a conflicting review reserves their inputs", async (t) => {
+  const { prepare, assignments } = setup(t, 3);
+  assignments[1].depends = [];
+  assignments[2].depends = [];
+  const { tasks } = await prepare();
+  const { ready } = await import("./delivery/graph.ts");
+  const [api, ui, consumer] = tasks;
+  api.stage = "verify";
+  ui.stage = "analyze";
+  ui.reads = [...api.writes];
+  consumer.stage = "verify";
+  consumer.writes = [];
+  consumer.verifyAfter = [ui.id];
+  assert.deepEqual(ready(tasks, new Set(), true), [ui, api]);
+  assert.deepEqual(ready(tasks, new Set([api.id]), true), []);
+  ui.stage = "edit";
+  assert.deepEqual(ready(tasks, new Set(), true), [ui, api]);
+  ui.depends = [api.id];
+  assert.deepEqual(ready(tasks, new Set(), true), [api]);
+});
 test("isolated local checks can read completed edits together but never race a writer", async (t) => {
   const { prepare, assignments } = setup(t, 2);
   assignments[1].depends = [];

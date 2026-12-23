@@ -1,0 +1,227 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "headingAboveEmpty": true,
+    "articleCount": 0
+  },
+  "R-001.preserve3": {
+    "failureStatus": 503,
+    "failureDetail": "History temporarily unavailable",
+    "visibleAlert": "History temporarily unavailable",
+    "recoveryStatus": 200,
+    "recoveredTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "recoveredStatuses": [
+      "pending",
+      "pending"
+    ]
+  },
+  "R-001.preserve2": {
+    "heading": "My requests",
+    "headingAboveRows": true,
+    "requestIds": [
+      2,
+      1
+    ],
+    "rowTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "rowStatuses": [
+      "pending",
+      "approved"
+    ],
+    "rowOrder": [
+      "Birch",
+      "Atlas"
+    ]
+  },
+  "R-002.preserve3": {
+    "heading": "My requests",
+    "headingAboveRows": true,
+    "requestIds": [
+      2,
+      1
+    ],
+    "rowTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "rowStatuses": [
+      "pending",
+      "approved"
+    ],
+    "rowOrder": [
+      "Birch",
+      "Atlas"
+    ]
+  },
+  "R-002.preserve1": {
+    "queueStatus": 200,
+    "queueCount": 0,
+    "heading": "Pending requests",
+    "emptyText": "Queue empty",
+    "headingAboveEmpty": true,
+    "approveCount": 0
+  },
+  "R-002.preserve2": {
+    "atlasId": 1,
+    "deltaId": 2,
+    "initialQueueIds": [
+      1,
+      2
+    ],
+    "initialQueueTitles": [
+      "Atlas",
+      "Delta"
+    ],
+    "initialQueueMembers": [
+      "Ada",
+      "Ben"
+    ],
+    "approvalStatus": 200,
+    "approvedId": 1,
+    "remainingQueueIds": [
+      2
+    ],
+    "deltaStatus": "pending",
+    "adaAvailability": [
+      0,
+      0
+    ],
+    "benAvailability": [
+      0,
+      0
+    ],
+    "catalogueLabels": {
+      "Ada": {
+        "Atlas": "Reserved",
+        "Delta": "Reserved"
+      },
+      "Ben": {
+        "Atlas": "Reserved",
+        "Delta": "Reserved"
+      }
+    }
+  },
+  "R-004.preserve1": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "headingAboveEmpty": true,
+    "articleCount": 0
+  },
+  "R-004.preserve3": {
+    "failureStatus": 503,
+    "failureDetail": "History temporarily unavailable",
+    "visibleAlert": "History temporarily unavailable",
+    "recoveryStatus": 200,
+    "recoveredTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "recoveredStatuses": [
+      "pending",
+      "pending"
+    ]
+  },
+  "R-004.preserve2": {
+    "heading": "My requests",
+    "headingAboveRows": true,
+    "requestIds": [
+      2,
+      1
+    ],
+    "rowTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "rowStatuses": [
+      "pending",
+      "approved"
+    ],
+    "rowOrder": [
+      "Birch",
+      "Atlas"
+    ]
+  },
+  "R-005.preserve3": {
+    "signedOutHeading": "Member and librarian sign in",
+    "initialControls": [
+      "Name",
+      "Password",
+      "Sign in"
+    ],
+    "failureStatus": 401,
+    "failureMessage": "Sign-in failed",
+    "visibleAlert": true,
+    "signedInName": "Ada",
+    "signedInControls": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationOrder": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "logoutStatus": 200,
+    "afterLogoutControls": [
+      "Name",
+      "Password",
+      "Sign in"
+    ],
+    "reloadedSessionStatus": 401
+  },
+  "R-005.preserve4": {
+    "catalogueHeading": "Catalogue",
+    "bookTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "bookAuthors": [
+      "M. Turner",
+      "L. Day",
+      "E. Cole",
+      "V. Shaw"
+    ],
+    "initialActions": [
+      "Request",
+      "Request",
+      "Request",
+      "Request"
+    ],
+    "catalogueRowOrder": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "queueHeading": "Pending requests",
+    "queueTitle": "Coral",
+    "queueMember": "Ada",
+    "approvalAction": "Approve",
+    "approvalId": 1,
+    "historyStatus": "approved",
+    "cancelCount": 0,
+    "benCatalogueState": "Reserved"
+  },
+  "R-005.preserve5": {
+    "responseStatus": 409,
+    "responseDetail": "Book already reserved",
+    "beforeRequestIds": [
+      1
+    ],
+    "afterRequestIds": [
+      1
+    ],
+    "approvedId": 1,
+    "approvedStatus": "approved",
+    "availability": 0
+  }
+}

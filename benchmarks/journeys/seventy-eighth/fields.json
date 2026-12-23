@@ -1,0 +1,113 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "emptyText",
+    "headingAboveEmpty",
+    "articleCount"
+  ],
+  "R-001.preserve2": [
+    "heading",
+    "headingAboveRows",
+    "requestIds",
+    "rowTitles",
+    "rowStatuses",
+    "rowOrder"
+  ],
+  "R-001.preserve3": [
+    "failureStatus",
+    "failureDetail",
+    "visibleAlert",
+    "recoveryStatus",
+    "recoveredTitles",
+    "recoveredStatuses"
+  ],
+  "R-002.preserve1": [
+    "queueStatus",
+    "queueCount",
+    "heading",
+    "emptyText",
+    "headingAboveEmpty",
+    "approveCount"
+  ],
+  "R-002.preserve2": [
+    "atlasId",
+    "deltaId",
+    "initialQueueIds",
+    "initialQueueTitles",
+    "initialQueueMembers",
+    "approvalStatus",
+    "approvedId",
+    "remainingQueueIds",
+    "deltaStatus",
+    "adaAvailability",
+    "benAvailability",
+    "catalogueLabels"
+  ],
+  "R-002.preserve3": [
+    "heading",
+    "headingAboveRows",
+    "requestIds",
+    "rowTitles",
+    "rowStatuses",
+    "rowOrder"
+  ],
+  "R-004.preserve1": [
+    "heading",
+    "emptyText",
+    "headingAboveEmpty",
+    "articleCount"
+  ],
+  "R-004.preserve2": [
+    "heading",
+    "headingAboveRows",
+    "requestIds",
+    "rowTitles",
+    "rowStatuses",
+    "rowOrder"
+  ],
+  "R-004.preserve3": [
+    "failureStatus",
+    "failureDetail",
+    "visibleAlert",
+    "recoveryStatus",
+    "recoveredTitles",
+    "recoveredStatuses"
+  ],
+  "R-005.preserve3": [
+    "signedOutHeading",
+    "initialControls",
+    "failureStatus",
+    "failureMessage",
+    "visibleAlert",
+    "signedInName",
+    "signedInControls",
+    "navigationOrder",
+    "logoutStatus",
+    "afterLogoutControls",
+    "reloadedSessionStatus"
+  ],
+  "R-005.preserve4": [
+    "catalogueHeading",
+    "bookTitles",
+    "bookAuthors",
+    "initialActions",
+    "catalogueRowOrder",
+    "queueHeading",
+    "queueTitle",
+    "queueMember",
+    "approvalAction",
+    "approvalId",
+    "historyStatus",
+    "cancelCount",
+    "benCatalogueState"
+  ],
+  "R-005.preserve5": [
+    "responseStatus",
+    "responseDetail",
+    "beforeRequestIds",
+    "afterRequestIds",
+    "approvedId",
+    "approvedStatus",
+    "availability"
+  ]
+}

@@ -16693,6 +16693,30 @@ test("standalone repairs follow a moved assertion label without changing unrelat
   }
 });
 
+test("standalone repairs follow only the unique replacement of a named scenario call", async () => {
+  const { followMovedLabels } =
+    await import("./delivery/verification-contract.ts");
+  const old = "await exercise('edge2', original)";
+  const next = "await exercise('edge2', separate)";
+  const base = {
+    runtime: "python" as const,
+    script: "check(a, b) # @checks change,edge2\n" + old,
+    bindings: { edge2: old },
+  };
+  for (const suffix of [
+    next,
+    old + "\n" + next,
+    next + "\n" + next,
+    "await other('edge2', separate)",
+    "# " + next,
+  ]) {
+    const updated = { ...base, script: base.script.replace(old, suffix) };
+    followMovedLabels(base, updated);
+    assert.equal(updated.bindings.edge2, suffix === next ? next : old);
+    assert.equal(base.bindings.edge2, old);
+  }
+});
+
 test("an incomplete early integration handoff waits once for approval before analysis resumes", async (t) => {
   const { s, prepare, opts, ask } = setup(t, 2);
   const p = await prepare();

@@ -148,7 +148,7 @@ export function followMovedLabels(base: Check, updated: Check) {
     !base.bindings ||
     !updated.bindings ||
     base.caseIds?.length ||
-    !base.script.includes("@check")
+    !["python", "node"].includes(base.runtime)
   )
     return;
   const keys = Object.keys(base.bindings);
@@ -170,10 +170,42 @@ export function followMovedLabels(base: Check, updated: Check) {
         : undefined;
     };
   }
+  // A named dispatcher invocation can change callbacks while the
+  // former callback still contains the original assertion annotation.
+  const call =
+    /^(?:await\s+)?([\w$.]+)\(\s*(['"])(\w+)\2\s*,\s*[\w$.]+\s*\);?$/;
+  function named(check: Check) {
+    const rows = new Map<string, string[]>();
+    for (const line of check.script.split("\n")) {
+      const match = call.exec(line.trim());
+      if (match) rows.set(match[3], [...(rows.get(match[3]) ?? []), match[0]]);
+    }
+    return rows;
+  }
+  const oldCalls = named(base),
+    newCalls = named(updated);
   const before = tagged(base),
     after = tagged(updated);
   const bindings = { ...updated.bindings };
   for (const [key, ref] of Object.entries(base.bindings)) {
+    const previous = oldCalls.get(key),
+      replacements = newCalls.get(key);
+    if (
+      previous?.length === 1 &&
+      replacements?.length === 1 &&
+      previous[0] === ref &&
+      ref === bindings[key] &&
+      replacements[0] !== ref &&
+      call.exec(ref)?.[1] === call.exec(replacements[0])?.[1] &&
+      missingBindings([key], updated).length &&
+      !missingBindings([key], {
+        ...updated,
+        bindings: { [key]: replacements[0] },
+      }).length
+    ) {
+      bindings[key] = replacements[0];
+      continue;
+    }
     const old = before(key),
       next = after(key);
     if (

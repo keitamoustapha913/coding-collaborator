@@ -170,6 +170,23 @@ else:
                 if isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id in sibling_names-bound:
                     print("Line %d: %s is imported in another isolated case. Each case runs separately. Import it in this case or in shared setup and retain all assertions."%(n.lineno,n.func.id))
                     break
+    if "deliberator_asgi" in source and "json.loads" in source and any(
+            isinstance(c,ast.Compare) and any(isinstance(v,ast.Constant) and v.value==500 for v in c.comparators)
+            for c in ast.walk(tree)):
+        for fn in ast.walk(tree):
+            if not isinstance(fn,ast.AsyncFunctionDef): continue
+            for get,ret in zip(fn.body,fn.body[1:]):
+                if not (isinstance(get,ast.Assign) and len(get.targets)==1 and isinstance(get.targets[0],ast.Tuple)
+                        and len(get.targets[0].elts)==3 and isinstance(get.value,ast.Await)
+                        and isinstance(get.value.value,ast.Call) and getattr(get.value.value.func,"attr",None)=="request"
+                        and isinstance(ret,ast.Return) and isinstance(ret.value,ast.Tuple)): continue
+                status,headers,raw=get.targets[0].elts
+                if not all(isinstance(v,ast.Name) for v in (status,headers,raw)): continue
+                for item in ret.value.elts:
+                    if isinstance(item,ast.IfExp) and getattr(item.test,"id",None)==raw.id: item=item.body
+                    if (isinstance(item,ast.Call) and isinstance(item.func,ast.Attribute) and item.func.attr=="loads"
+                            and getattr(item.func.value,"id",None)=="json" and item.args and getattr(item.args[0],"id",None)==raw.id):
+                        print("Line %d: HTTP 500 may have a plain-text body. Use from deliberator_asgi import decode_body and decode_body(%s,%s) for mixed responses or explicitly validate the JSON media type before decoding. Keep all status, body and persistence checks."%(item.lineno,headers.id,raw.id))
     for n in ast.walk(tree):
         if (isinstance(n,ast.Await) and isinstance(n.value,ast.Call) and isinstance(n.value.func,(ast.Name,ast.Attribute))
                 and [getattr(arg,"id",None) for arg in n.value.args]==["scope","receive","send"]

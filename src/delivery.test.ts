@@ -15461,8 +15461,14 @@ test("ASGI sessions apply rotation, path rules, failure and logout independently
     {
       runtime: "python",
       script: `
-from deliberator_asgi import Session
+from deliberator_asgi import Session,decode_body
 import asyncio
+assert decode_body([(b"Content-Type",b"application/problem+json; charset=UTF-8")],b'{"ok":false}')=={"ok":False}
+assert decode_body([(b"content-type",b"text/plain")],b"error")==b"error"
+assert decode_body([],b"")==b""
+try: decode_body([(b"content-type",b"application/json")],b"invalid")
+except ValueError: pass
+else: raise AssertionError("malformed JSON accepted")
 async def app(scope,receive,send):
     path=scope["path"]
     headers=dict(scope["headers"])
@@ -16762,4 +16768,32 @@ test("a successful isolated original offers only its setup to the same live task
   assert.ok(offer());
   x.acceptance!.procedure.setup = "different";
   assert.throws(() => expandSetup(check, offer()), /current offered/);
+});
+
+test("preflight flags unconditional JSON parsing on mixed ASGI error paths", async (t) => {
+  const { root, opts, prepare } = setup(t, 1);
+  const task = (await prepare()).tasks[0];
+  task.tools = ["python"];
+  const { scriptProblem } = await import("./delivery/check-preflight.ts");
+  const inspect = (script: string) =>
+    scriptProblem(root, { runtime: "python", script }, task, opts.signal);
+  const s = `from deliberator_asgi import Session,decode_body
+import json
+async def call(actor):
+    code,headers,raw=await actor.request("GET","/")
+    return code,json.loads(raw) if raw else None
+assert code==500`;
+  assert.match(
+    (await inspect(s))!,
+    /Line 5: HTTP 500.*decode_body\(headers,raw\)/,
+  );
+  assert.equal(await inspect(s.replace("500", "200")), undefined);
+  assert.equal(
+    await inspect(s.replace("json.loads(raw)", "decode_body(headers,raw)")),
+    undefined,
+  );
+  assert.equal(
+    await inspect(s.replace("if raw", "if code==200 and raw")),
+    undefined,
+  );
 });

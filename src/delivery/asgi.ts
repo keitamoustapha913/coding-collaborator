@@ -19,8 +19,14 @@ export function pythonScript(script: string) {
   )
     return script;
   const helper = String.raw`
-import asyncio,weakref
+import asyncio,weakref,json
 from urllib.parse import urlsplit,unquote
+def decode_body(headers,body):
+    media=next((v.split(b";",1)[0].strip().lower() for k,v in headers if k.lower()==b"content-type"),b"")
+    if body and (media==b"application/json" or media.endswith(b"+json")):
+        return json.loads(body)
+    return body
+
 async def request(app, method, url, body=b"", headers=()):
     target=urlsplit(url)
     path=target.path or "/"

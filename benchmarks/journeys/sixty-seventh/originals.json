@@ -1,0 +1,195 @@
+{
+  "R-003.preserve1": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "headingAboveEmpty": true,
+    "articleCount": 0
+  },
+  "R-003.preserve2": {
+    "heading": "My requests",
+    "headingAboveArticle": true,
+    "title": "Atlas",
+    "status": "pending",
+    "sameArticle": true
+  },
+  "R-003.preserve3": {
+    "heading": "My requests",
+    "alertVisible": true,
+    "alertText": "Failed to fetch",
+    "navigationLabels": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ]
+  },
+  "R-004.preserve1": {
+    "heading": "My requests",
+    "headingAboveArticle": true,
+    "title": "Atlas",
+    "status": "pending",
+    "sameArticle": true
+  },
+  "R-005.preserve2": {
+    "heading": "Pending requests",
+    "initialEmptyText": "Queue empty",
+    "title": "Atlas",
+    "member": "Ada",
+    "sameArticle": true,
+    "approveLabel": "Approve",
+    "approveRelativePosition": {
+      "title": {
+        "x": 249,
+        "y": 306.21875,
+        "width": 51.578125,
+        "height": 21
+      },
+      "member": {
+        "x": 885.625,
+        "y": 306.21875,
+        "width": 34.453125,
+        "height": 21
+      },
+      "approve": {
+        "x": 934.078125,
+        "y": 295.21875,
+        "width": 96.921875,
+        "height": 43
+      },
+      "afterTitle": true,
+      "afterMember": true
+    },
+    "finalEmptyText": "Queue empty"
+  },
+  "R-006.preserve1": {
+    "formHeading": "Member and librarian sign in",
+    "fieldLabels": [
+      "Name",
+      "Password"
+    ],
+    "submitLabel": "Sign in",
+    "failureStatus": 401,
+    "failureText": "Sign-in failed",
+    "adaDestination": "Catalogue",
+    "benDestination": "Catalogue",
+    "livDestination": "Pending requests",
+    "accountNames": [
+      "Ada",
+      "Ben",
+      "Liv"
+    ],
+    "signOutLabels": [
+      "Sign out",
+      "Sign out",
+      "Sign out"
+    ],
+    "accountNavPosition": [
+      {
+        "name": "Ada",
+        "nav": {
+          "x": 230,
+          "y": 157.40625,
+          "width": 820,
+          "height": 43
+        },
+        "account": {
+          "x": 230,
+          "y": 168.40625,
+          "width": 34.453125,
+          "height": 21
+        },
+        "signOut": {
+          "x": 551.78125,
+          "y": 157.40625,
+          "width": 96.46875,
+          "height": 43
+        }
+      },
+      {
+        "name": "Ben",
+        "nav": {
+          "x": 230,
+          "y": 157.40625,
+          "width": 820,
+          "height": 43
+        },
+        "account": {
+          "x": 230,
+          "y": 168.40625,
+          "width": 34.84375,
+          "height": 21
+        },
+        "signOut": {
+          "x": 552.171875,
+          "y": 157.40625,
+          "width": 96.46875,
+          "height": 43
+        }
+      },
+      {
+        "name": "Liv",
+        "nav": {
+          "x": 230,
+          "y": 157.40625,
+          "width": 820,
+          "height": 43
+        },
+        "account": {
+          "x": 230,
+          "y": 168.40625,
+          "width": 25.6875,
+          "height": 21
+        },
+        "signOut": {
+          "x": 269.6875,
+          "y": 157.40625,
+          "width": 96.46875,
+          "height": 43
+        }
+      }
+    ]
+  },
+  "R-006.preserve2": {
+    "initialHeading": "Catalogue",
+    "historyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "returnHeading": "Catalogue",
+    "atlasTitle": "Atlas",
+    "atlasRequestLabel": "Request"
+  },
+  "R-006.preserve4": {
+    "requestId": 1,
+    "approvalStatus": 200,
+    "approvalBodyId": 1,
+    "approvalBodyStatus": "approved",
+    "historyId": 1,
+    "historyStatus": "approved",
+    "cancelCount": 0,
+    "queueCount": 0,
+    "catalogueState": "Reserved"
+  },
+  "R-006.preserve5": {
+    "logoutStatus": 200,
+    "logoutBody": {
+      "ok": true
+    },
+    "formHeading": "Member and librarian sign in",
+    "signInVisible": true,
+    "meStatus": 401,
+    "meDetail": "Please sign in",
+    "reloadedHeading": "Member and librarian sign in",
+    "signedInControlsCount": 0
+  },
+  "R-006.preserve6": {
+    "bookId": 1,
+    "displayedAvailability": "Reserved",
+    "requestCount": 0,
+    "responseStatus": 409,
+    "responseDetail": "Book already reserved",
+    "benRowsBefore": [],
+    "benRowsAfter": [],
+    "adaRequestId": 1,
+    "adaStatusBefore": "approved",
+    "adaStatusAfter": "approved",
+    "availabilityAfter": 0
+  }
+}

@@ -1,0 +1,93 @@
+{
+  "R-003.preserve1": [
+    "heading",
+    "emptyText",
+    "headingAboveEmpty",
+    "articleCount"
+  ],
+  "R-003.preserve2": [
+    "heading",
+    "headingAboveArticle",
+    "title",
+    "status",
+    "sameArticle"
+  ],
+  "R-003.preserve3": [
+    "heading",
+    "alertVisible",
+    "alertText",
+    "navigationLabels"
+  ],
+  "R-004.preserve1": [
+    "heading",
+    "headingAboveArticle",
+    "title",
+    "status",
+    "sameArticle"
+  ],
+  "R-005.preserve2": [
+    "heading",
+    "initialEmptyText",
+    "title",
+    "member",
+    "sameArticle",
+    "approveLabel",
+    "approveRelativePosition",
+    "finalEmptyText"
+  ],
+  "R-006.preserve1": [
+    "formHeading",
+    "fieldLabels",
+    "submitLabel",
+    "failureStatus",
+    "failureText",
+    "adaDestination",
+    "benDestination",
+    "livDestination",
+    "accountNames",
+    "signOutLabels",
+    "accountNavPosition"
+  ],
+  "R-006.preserve2": [
+    "initialHeading",
+    "historyHeading",
+    "emptyText",
+    "returnHeading",
+    "atlasTitle",
+    "atlasRequestLabel"
+  ],
+  "R-006.preserve4": [
+    "requestId",
+    "approvalStatus",
+    "approvalBodyId",
+    "approvalBodyStatus",
+    "historyId",
+    "historyStatus",
+    "cancelCount",
+    "queueCount",
+    "catalogueState"
+  ],
+  "R-006.preserve5": [
+    "logoutStatus",
+    "logoutBody",
+    "formHeading",
+    "signInVisible",
+    "meStatus",
+    "meDetail",
+    "reloadedHeading",
+    "signedInControlsCount"
+  ],
+  "R-006.preserve6": [
+    "bookId",
+    "displayedAvailability",
+    "requestCount",
+    "responseStatus",
+    "responseDetail",
+    "benRowsBefore",
+    "benRowsAfter",
+    "adaRequestId",
+    "adaStatusBefore",
+    "adaStatusAfter",
+    "availabilityAfter"
+  ]
+}

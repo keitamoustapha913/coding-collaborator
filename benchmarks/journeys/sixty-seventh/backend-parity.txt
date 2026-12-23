@@ -1,0 +1,11 @@
+guest mine 401
+Ada login 200
+Liv login 200
+Ada queue 403
+Liv mine 403
+Ada books/1/request 200
+Ada books/1/request 409
+Liv requests/1/approve 200
+Liv requests/1/approve 409
+Liv queue 200
+Ada mine 200

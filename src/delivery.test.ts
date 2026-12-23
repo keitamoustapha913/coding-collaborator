@@ -16397,6 +16397,47 @@ test("draft stamps tolerate original record priority only, never changed reading
   assert.notEqual(first, stamp([a]));
   assert.notEqual(stamp([a, b, a]), stamp([b, a, a]));
 });
+test("preparation retries only a classified launch failure once and respects cancellation", async () => {
+  const { prepareExecution } = await import("./delivery/environment.ts");
+  const signal = new AbortController();
+  const mount = {
+    ok: false,
+    exit: 1,
+    launchFailure: "missing-remount" as const,
+    output: "failed to launch",
+  };
+  let tries = 0;
+  const execute = async () => {
+    tries++;
+    return mount;
+  };
+  assert.equal(await prepareExecution(signal.signal, execute), mount);
+  assert.equal(tries, 2);
+  tries = 0;
+  assert.ok(
+    (
+      await prepareExecution(signal.signal, async () =>
+        ++tries === 1 ? mount : pass(),
+      )
+    ).ok,
+  );
+  assert.equal(tries, 2);
+  tries = 0;
+  await prepareExecution(signal.signal, async () => {
+    tries++;
+    return { ...mount, launchFailure: undefined };
+  });
+  assert.equal(tries, 1);
+  await assert.rejects(
+    prepareExecution(signal.signal, async () => {
+      signal.abort();
+      return execute();
+    }),
+    /abort/i,
+  );
+  assert.equal(tries, 2);
+});
+
 test("only a missing Codex remount gets one serial replay after concurrent children exit", async () => {
   const { missingRemount } = await import("./delivery/environment.ts");
   const { packCases, isolatedRunner } = await import("./delivery/isolated.ts");

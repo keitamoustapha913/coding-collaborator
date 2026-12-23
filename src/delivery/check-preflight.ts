@@ -5,7 +5,7 @@ import { guardRepair } from "./verification-contract.ts";
 import { InvalidRepair } from "./repair-lines.ts";
 import { splitCases } from "./isolated.ts";
 import { browserProblem, embeddedScripts } from "./browser-preflight.ts";
-import { execute } from "./environment.ts";
+import { execute, prepareExecution } from "./environment.ts";
 import { verificationScriptLimit, type Check } from "./workspace.ts";
 import type { Task, Project } from "./graph.ts";
 import {
@@ -241,12 +241,14 @@ else:
         inspect_statement(statement)
 ${embeddedScripts}
     print("parsed")`;
-  const result = await execute(
-    root,
-    { runtime: "python", script },
-    signal,
-    t.readiness?.access,
-    t.tools,
+  const result = await prepareExecution(signal, () =>
+    execute(
+      root,
+      { runtime: "python", script },
+      signal,
+      t.readiness?.access,
+      t.tools,
+    ),
   );
   if (!result.ok || result.exit !== 0)
     throw Error("Could not check Python syntax: " + result.output.slice(-240));

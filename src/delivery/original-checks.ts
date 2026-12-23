@@ -10,7 +10,7 @@ import { packCases, splitCases } from "./isolated.ts";
 import { ready, type Task, type Project } from "./graph.ts";
 import type { Agent } from "./agents.ts";
 import { localSuite, localSuitePlan } from "./suite-runner.ts";
-import { execute, type Readiness } from "./environment.ts";
+import { execute, prepareExecution, type Readiness } from "./environment.ts";
 import {
   signature,
   packet,
@@ -597,7 +597,10 @@ export async function collectOriginals(
                 current();
                 return verify
                   ? verify(root, fixed, signal)
-                  : execute(root, fixed, signal, r.access, t.tools);
+                  : prepareExecution(signal, () => {
+                      current();
+                      return execute(root, fixed, signal, r.access, t.tools);
+                    });
               });
               execution = run.then(
                 () => {},

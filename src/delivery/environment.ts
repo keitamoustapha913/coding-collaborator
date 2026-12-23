@@ -479,6 +479,24 @@ fs.unlinkSync(file);fs.rmdirSync(dir);console.log("ready")`,
   }
 }
 
+// Preparation has no isolated worker pool to retry a failed Codex launch.
+// Do not inspect command text or retry assertions or missing permissions.
+export async function prepareExecution(
+  signal: AbortSignal,
+  run: () => Promise<Observation>,
+) {
+  signal.throwIfAborted();
+  const result = await run();
+  if (
+    result.ok ||
+    result.exit !== 1 ||
+    result.launchFailure !== "missing-remount"
+  )
+    return result;
+  signal.throwIfAborted();
+  return run();
+}
+
 export async function execute(
   root: string,
   check: Check,

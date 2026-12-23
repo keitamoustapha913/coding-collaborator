@@ -17020,6 +17020,17 @@ test("multi-component final review receives only complete matching fresh scripts
     initialReplaySources(current.slice(0, 1), executed.slice(0, 1)),
     undefined,
   );
+  const single = [
+    { ...current[0], check: { ...current[0].check, caseIds: ["A", "B"] } },
+  ];
+  assert.equal(
+    initialReplaySources(single, executed.slice(0, 1))?.[0].script,
+    single[0].check.script,
+  );
+  assert.equal(
+    initialReplaySources(single, [{ ...executed[0], digest: "stale" }]),
+    undefined,
+  );
   current[0].check.script = "y".repeat(18000);
   current[0].digest = executed[0].digest = hash(current[0].check.script);
   assert.equal(initialReplaySources(current, executed), undefined);

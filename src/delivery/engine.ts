@@ -3787,7 +3787,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         )?.components;
         const initialSources =
           t.origin === "integration" &&
-          (freshComponents?.length ?? 0) > 1 &&
+          (freshComponents?.length ?? 0) > 0 &&
           fresh()
             ? initialReplaySources(finalComponents(root, p, t), freshComponents)
             : undefined;

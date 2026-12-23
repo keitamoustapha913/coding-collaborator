@@ -1217,7 +1217,7 @@ export function replayCheck(root: string, p: Project, x: Task) {
   return c;
 }
 
-// A multi-component final review needs to distinguish assertions that
+// Multi-component and isolated multi-case reviews distinguish assertions that
 // run in separate processes. Supply a complete bounded set or use the
 // existing on-demand path. Never send partial scripts as proof.
 export function initialReplaySources(
@@ -1225,7 +1225,7 @@ export function initialReplaySources(
   executed: Project["evidence"][number]["components"],
 ) {
   if (
-    current.length < 2 ||
+    (current.length < 2 && (current[0]?.check.caseIds?.length ?? 0) < 2) ||
     !sameReplay(current, executed) ||
     current.some((x) => x.check.script.length > verificationScriptLimit) ||
     current.reduce((sum, x) => sum + x.check.script.length, 0) > 48000

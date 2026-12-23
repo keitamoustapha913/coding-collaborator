@@ -1,0 +1,96 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "emptyText",
+    "articleCount"
+  ],
+  "R-003.preserve1": [
+    "heading",
+    "emptyText",
+    "articleCount"
+  ],
+  "R-003.preserve2": [
+    "heading",
+    "headingBeforeArticles",
+    "orderedTitles",
+    "orderedStatuses",
+    "articleCount"
+  ],
+  "R-003.preserve3": [
+    "heading",
+    "alertRole",
+    "alertText",
+    "articleCount",
+    "emptyText"
+  ],
+  "R-005.preserve1": [
+    "queueHeading",
+    "orderedRequestIds",
+    "orderedTitles",
+    "orderedMembers",
+    "orderedStatuses",
+    "approveCounts",
+    "approveEnabled"
+  ],
+  "R-006.preserve1": [
+    "loginStatuses",
+    "loginBodies",
+    "sessionNames",
+    "sessionRoles",
+    "navigationLabels"
+  ],
+  "R-006.preserve2": [
+    "requestStatus",
+    "requestBody",
+    "requestId",
+    "catalogueState",
+    "historyId",
+    "historyStatus",
+    "queueId",
+    "queueMember",
+    "approveEnabled"
+  ],
+  "R-006.preserve3": [
+    "approvalStatus",
+    "approvalBody",
+    "approvalId",
+    "queueRows",
+    "queueEmptyText",
+    "historyId",
+    "historyStatus",
+    "cancelCount"
+  ],
+  "R-006.preserve4": [
+    "title",
+    "reservedText",
+    "requestCount",
+    "available"
+  ],
+  "R-006.preserve5": [
+    "logoutStatus",
+    "logoutBody",
+    "signInVisible",
+    "signOutCount",
+    "sessionStatus",
+    "sessionBody"
+  ],
+  "R-006.preserve6": [
+    "heading",
+    "emptyText",
+    "articleCount"
+  ],
+  "R-006.preserve7": [
+    "heading",
+    "headingBeforeArticles",
+    "orderedTitles",
+    "orderedStatuses",
+    "articleCount"
+  ],
+  "R-006.preserve8": [
+    "heading",
+    "alertRole",
+    "alertText",
+    "articleCount",
+    "emptyText"
+  ]
+}

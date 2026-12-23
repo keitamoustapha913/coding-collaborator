@@ -1,0 +1,188 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "articleCount": 0
+  },
+  "R-003.preserve1": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "articleCount": 0
+  },
+  "R-003.preserve2": {
+    "heading": "My requests",
+    "headingBeforeArticles": true,
+    "orderedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "orderedStatuses": [
+      "pending",
+      "pending"
+    ],
+    "articleCount": 2
+  },
+  "R-003.preserve3": {
+    "heading": "My requests",
+    "alertRole": "alert",
+    "alertText": "Failed to fetch",
+    "articleCount": 0,
+    "emptyText": [
+      "No requests yet"
+    ]
+  },
+  "R-005.preserve1": {
+    "queueHeading": "Pending requests",
+    "orderedRequestIds": [
+      1,
+      2
+    ],
+    "orderedTitles": [
+      "Atlas",
+      "Birch"
+    ],
+    "orderedMembers": [
+      "Ada",
+      "Ada"
+    ],
+    "orderedStatuses": [
+      "pending",
+      "pending"
+    ],
+    "approveCounts": [
+      1,
+      1
+    ],
+    "approveEnabled": [
+      true,
+      true
+    ]
+  },
+  "R-006.preserve6": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "articleCount": 0
+  },
+  "R-006.preserve7": {
+    "heading": "My requests",
+    "headingBeforeArticles": true,
+    "orderedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "orderedStatuses": [
+      "pending",
+      "pending"
+    ],
+    "articleCount": 2
+  },
+  "R-006.preserve8": {
+    "heading": "My requests",
+    "alertRole": "alert",
+    "alertText": "Failed to fetch",
+    "articleCount": 0,
+    "emptyText": [
+      "No requests yet"
+    ]
+  },
+  "R-006.preserve1": {
+    "loginStatuses": {
+      "Ada": 200,
+      "Ben": 200,
+      "Liv": 200
+    },
+    "loginBodies": {
+      "Ada": {
+        "name": "Ada",
+        "role": "member"
+      },
+      "Ben": {
+        "name": "Ben",
+        "role": "member"
+      },
+      "Liv": {
+        "name": "Liv",
+        "role": "librarian"
+      }
+    },
+    "sessionNames": {
+      "Ada": "Ada",
+      "Ben": "Ben",
+      "Liv": "Liv"
+    },
+    "sessionRoles": {
+      "Ada": "member",
+      "Ben": "member",
+      "Liv": "librarian"
+    },
+    "navigationLabels": {
+      "Ada": {
+        "text": "Ada\nCatalogue\nMy requests\nSign out",
+        "buttons": [
+          "Catalogue",
+          "My requests",
+          "Sign out"
+        ]
+      },
+      "Ben": {
+        "text": "Ben\nCatalogue\nMy requests\nSign out",
+        "buttons": [
+          "Catalogue",
+          "My requests",
+          "Sign out"
+        ]
+      },
+      "Liv": {
+        "text": "Liv\nSign out",
+        "buttons": [
+          "Sign out"
+        ]
+      }
+    }
+  },
+  "R-006.preserve2": {
+    "requestStatus": 200,
+    "requestBody": {
+      "id": 1,
+      "status": "pending"
+    },
+    "requestId": 1,
+    "catalogueState": "Reserved",
+    "historyId": 1,
+    "historyStatus": "pending",
+    "queueId": 1,
+    "queueMember": "Ada",
+    "approveEnabled": true
+  },
+  "R-006.preserve3": {
+    "approvalStatus": 200,
+    "approvalBody": {
+      "id": 1,
+      "status": "approved"
+    },
+    "approvalId": 1,
+    "queueRows": 0,
+    "queueEmptyText": "Queue empty",
+    "historyId": 1,
+    "historyStatus": "approved",
+    "cancelCount": 0
+  },
+  "R-006.preserve4": {
+    "title": "Atlas",
+    "reservedText": "Reserved",
+    "requestCount": 0,
+    "available": 0
+  },
+  "R-006.preserve5": {
+    "logoutStatus": 200,
+    "logoutBody": {
+      "ok": true
+    },
+    "signInVisible": true,
+    "signOutCount": 0,
+    "sessionStatus": 401,
+    "sessionBody": {
+      "detail": "Please sign in"
+    }
+  }
+}

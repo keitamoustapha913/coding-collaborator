@@ -1,0 +1,107 @@
+{
+  "R-001.preserve1": [
+    "historyHeading",
+    "accountNavigation",
+    "articleLayout",
+    "titles",
+    "statuses",
+    "requestIds",
+    "statusAlignment",
+    "approvedCancelPresent"
+  ],
+  "R-001.preserve2": [
+    "historyHeading",
+    "emptyText",
+    "personalRows",
+    "adaEntriesPresent",
+    "cancelPresent"
+  ],
+  "R-005.preserve1": [
+    "fieldOrder",
+    "controlLabel",
+    "failureStatus",
+    "failureBody",
+    "alertText",
+    "signedOutAfterFailure",
+    "retryStatus",
+    "memberName",
+    "landingHeading"
+  ],
+  "R-005.preserve2": [
+    "adaNavigation",
+    "benNavigation",
+    "livNavigation",
+    "adaLanding",
+    "benLanding",
+    "livLanding",
+    "historyHeading",
+    "historyLayout",
+    "catalogueHeading"
+  ],
+  "R-005.preserve4": [
+    "pendingRequestId",
+    "approvalStatus",
+    "approvalBody",
+    "queueEmpty",
+    "historyRequestId",
+    "historyStatus",
+    "cancelPresent",
+    "catalogueReservation"
+  ],
+  "R-005.preserve5": [
+    "pendingStage",
+    "pendingResponseStatus",
+    "pendingResponseBody",
+    "pendingOwner",
+    "pendingRequestId",
+    "pendingStoredStatus",
+    "pendingRowsBefore",
+    "pendingRowsAfter",
+    "approvedStage",
+    "approvedResponseStatus",
+    "approvedResponseBody",
+    "approvedOwner",
+    "approvedRequestId",
+    "approvedStoredStatus",
+    "approvedRowsBefore",
+    "approvedRowsAfter"
+  ],
+  "R-005.preserve6": [
+    "pendingBookId",
+    "pendingTitle",
+    "pendingAuthor",
+    "pendingAvailability",
+    "pendingReservation",
+    "pendingRequestPresent",
+    "approvedBookId",
+    "approvedTitle",
+    "approvedAuthor",
+    "approvedAvailability",
+    "approvedReservation",
+    "approvedRequestPresent"
+  ],
+  "R-005.preserve7": [
+    "initialAvailability",
+    "initialRequestEnabled",
+    "pendingAvailability",
+    "pendingRequestEnabled",
+    "approvedAvailability",
+    "approvedRequestEnabled",
+    "birchRequestStatus",
+    "birchRequestId",
+    "atlasOwnerBefore",
+    "atlasIdBefore",
+    "atlasStatusBefore",
+    "atlasOwnerAfter",
+    "atlasIdAfter",
+    "atlasStatusAfter"
+  ],
+  "R-005.preserve8": [
+    "logoutStatus",
+    "logoutBody",
+    "signInVisible",
+    "accountNavigationVisible",
+    "historyResponseStatus",
+    "historyResponseBody"
+  ]
+}

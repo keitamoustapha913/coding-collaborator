@@ -1,0 +1,197 @@
+{
+  "R-001.preserve1": {
+    "historyHeading": "My requests",
+    "accountNavigation": {
+      "text": "Ada\nCatalogue\nMy requests\nSign out",
+      "buttons": [
+        "Catalogue",
+        "My requests",
+        "Sign out"
+      ]
+    },
+    "articleLayout": [
+      [
+        "STRONG",
+        "SPAN"
+      ],
+      [
+        "STRONG",
+        "SPAN"
+      ]
+    ],
+    "titles": [
+      "Birch",
+      "Atlas"
+    ],
+    "statuses": [
+      "pending",
+      "approved"
+    ],
+    "requestIds": [
+      2,
+      1
+    ],
+    "statusAlignment": [
+      {
+        "title": "Birch",
+        "status": "pending",
+        "matches": true
+      },
+      {
+        "title": "Atlas",
+        "status": "approved",
+        "matches": true
+      }
+    ],
+    "approvedCancelPresent": false
+  },
+  "R-001.preserve2": {
+    "historyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "personalRows": 0,
+    "adaEntriesPresent": false,
+    "cancelPresent": false
+  },
+  "R-005.preserve2": {
+    "adaNavigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "benNavigation": "Ben\nCatalogue\nMy requests\nSign out",
+    "livNavigation": "Liv\nSign out",
+    "adaLanding": "My requests",
+    "benLanding": "Catalogue",
+    "livLanding": "Pending requests",
+    "historyHeading": "My requests",
+    "historyLayout": [
+      {
+        "tag": "strong",
+        "text": "Atlas"
+      },
+      {
+        "tag": "span",
+        "text": "pending"
+      }
+    ],
+    "catalogueHeading": "Catalogue"
+  },
+  "R-005.preserve4": {
+    "pendingRequestId": 1,
+    "approvalStatus": 200,
+    "approvalBody": {
+      "id": 1,
+      "status": "approved"
+    },
+    "queueEmpty": true,
+    "historyRequestId": 1,
+    "historyStatus": "approved",
+    "cancelPresent": false,
+    "catalogueReservation": "Reserved"
+  },
+  "R-005.preserve5": {
+    "pendingStage": "pending",
+    "pendingResponseStatus": 409,
+    "pendingResponseBody": {
+      "detail": "Book already reserved"
+    },
+    "pendingOwner": "Ada",
+    "pendingRequestId": 1,
+    "pendingStoredStatus": "pending",
+    "pendingRowsBefore": [
+      {
+        "id": 1,
+        "book": 1,
+        "member": "Ada",
+        "status": "pending"
+      }
+    ],
+    "pendingRowsAfter": [
+      {
+        "id": 1,
+        "book": 1,
+        "member": "Ada",
+        "status": "pending"
+      }
+    ],
+    "approvedStage": "approved",
+    "approvedResponseStatus": 409,
+    "approvedResponseBody": {
+      "detail": "Book already reserved"
+    },
+    "approvedOwner": "Ada",
+    "approvedRequestId": 1,
+    "approvedStoredStatus": "approved",
+    "approvedRowsBefore": [
+      {
+        "id": 1,
+        "book": 1,
+        "member": "Ada",
+        "status": "approved"
+      }
+    ],
+    "approvedRowsAfter": [
+      {
+        "id": 1,
+        "book": 1,
+        "member": "Ada",
+        "status": "approved"
+      }
+    ]
+  },
+  "R-005.preserve1": {
+    "fieldOrder": [
+      "Name",
+      "Password",
+      "Sign in"
+    ],
+    "controlLabel": "Sign in",
+    "failureStatus": 401,
+    "failureBody": {
+      "detail": "Sign-in failed"
+    },
+    "alertText": "Sign-in failed",
+    "signedOutAfterFailure": true,
+    "retryStatus": 200,
+    "memberName": "Ada",
+    "landingHeading": "Catalogue"
+  },
+  "R-005.preserve6": {
+    "pendingBookId": 1,
+    "pendingTitle": "Atlas",
+    "pendingAuthor": "M. Turner",
+    "pendingAvailability": 0,
+    "pendingReservation": "Reserved",
+    "pendingRequestPresent": false,
+    "approvedBookId": 1,
+    "approvedTitle": "Atlas",
+    "approvedAuthor": "M. Turner",
+    "approvedAvailability": 0,
+    "approvedReservation": "Reserved",
+    "approvedRequestPresent": false
+  },
+  "R-005.preserve7": {
+    "initialAvailability": 1,
+    "initialRequestEnabled": true,
+    "pendingAvailability": 1,
+    "pendingRequestEnabled": true,
+    "approvedAvailability": 1,
+    "approvedRequestEnabled": true,
+    "birchRequestStatus": "pending",
+    "birchRequestId": 2,
+    "atlasOwnerBefore": "Ada",
+    "atlasIdBefore": 1,
+    "atlasStatusBefore": "approved",
+    "atlasOwnerAfter": "Ada",
+    "atlasIdAfter": 1,
+    "atlasStatusAfter": "approved"
+  },
+  "R-005.preserve8": {
+    "logoutStatus": 200,
+    "logoutBody": {
+      "ok": true
+    },
+    "signInVisible": true,
+    "accountNavigationVisible": false,
+    "historyResponseStatus": 401,
+    "historyResponseBody": {
+      "detail": "Please sign in"
+    }
+  }
+}

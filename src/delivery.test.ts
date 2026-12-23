@@ -16147,6 +16147,19 @@ test("interception instructions follow approved overlapping browser scenarios on
     task: { action: "Use Chrome with two requests in flight" },
   };
   assert.match(interceptionGuide(job), /persistent route dispatcher/);
+  for (const setup of [
+    "Use Chrome debugging pipe and CDP",
+    "Use Selenium",
+    "without Playwright",
+  ]) {
+    const advice = interceptionGuide({
+      ...job,
+      task: { ...job.task, acceptance: { procedure: { setup } } },
+      repairTemplate: { script: "p.route(path, handler)" },
+    });
+    assert.match(advice, /approved browser driver/);
+    assert.doesNotMatch(advice, /Playwright|route\./);
+  }
   assert.match(
     interceptionGuide({
       repairTemplate: { script: "await p.route(pattern,handler)" },

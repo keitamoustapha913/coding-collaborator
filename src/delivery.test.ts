@@ -7034,9 +7034,16 @@ test("ASGI dispatch catches raw deadlines and bounds reusable custom callbacks",
     "asyncio.wait_for(app(scope, receive, send),timeout=10)",
     "handler(scope, receive, send)",
   );
-  assert.ok(customAsgi(direct));
   const inspect = (script: string) =>
     scriptProblem(root, { runtime: "python", script }, x, opts.signal);
+  const bound = direct.replace("handler(", "self.app(");
+  assert.ok(customAsgi(bound));
+  assert.match((await inspect(bound))!, /invoke\(self\.app,scope,receive,send/);
+  assert.equal(
+    await inspect(bound.replace("self.app(", "invoke(self.app,")),
+    undefined,
+  );
+  assert.ok(customAsgi(direct));
   assert.match((await inspect(direct))!, /invoke\(handler,scope,receive,send/);
   assert.equal(
     await inspect(

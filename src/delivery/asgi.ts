@@ -3,7 +3,7 @@
 export function customAsgi(script: string) {
   return (
     /http\.(request|response)/.test(script) &&
-    /(?:\bwait_for\s*\(|\bawait\s+\w+\s*\(\s*scope\s*,\s*receive\s*,\s*send\s*\))/.test(
+    /(?:\bwait_for\s*\(|\bawait\s+\w+(?:\s*\.\s*\w+)*\s*\(\s*scope\s*,\s*receive\s*,\s*send\s*\))/.test(
       script,
     )
   );

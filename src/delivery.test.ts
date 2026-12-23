@@ -16709,7 +16709,7 @@ test("a shared writer can verify an already implemented outcome without inventin
   assert.equal(p.status, "complete");
 });
 
-test("a successful isolated original offers only its setup to the same live task", async (t) => {
+async function singleOriginalFixture(t: TestContext) {
   const { root, p, x, opts } = await localReviewFixture(t);
   const { collectOriginals } = await import("./delivery/original-checks.ts");
   const { baselinePlan } = await import("./delivery/baseline.ts");
@@ -16735,11 +16735,39 @@ test("a successful isolated original offers only its setup to the same live task
     approvedPermissions: x.approvedPermissions,
   });
   const id = x.id + ".preserve1";
+  return {
+    root,
+    p,
+    x,
+    opts,
+    collectOriginals,
+    packCases,
+    b,
+    id,
+    procedureHints,
+    expandSetup,
+    readiness: x.readiness,
+  };
+}
+test("a successful isolated original offers only its setup to the same live task", async (t) => {
+  const {
+    root,
+    p,
+    x,
+    opts,
+    collectOriginals,
+    packCases,
+    b,
+    id,
+    procedureHints,
+    expandSetup,
+    readiness,
+  } = await singleOriginalFixture(t);
   const prefix = "function count(){return 2}\n//" + "x".repeat(400);
   await collectOriginals(
     root,
     p,
-    new Map([[x, x.readiness]]),
+    new Map([[x, readiness]]),
     async () =>
       packCases(
         { runtime: "node", script: prefix },
@@ -16771,7 +16799,7 @@ test("a successful isolated original offers only its setup to the same live task
   assert.equal(offer(), undefined);
   x.approvedPermissions = ["workspace-write"];
   assert.ok(offer());
-  x.acceptance!.procedure.setup = "different";
+  x.acceptance!.procedure!.setup = "different";
   assert.throws(() => expandSetup(check, offer()), /current offered/);
 });
 
@@ -16802,3 +16830,70 @@ assert code==500`;
     undefined,
   );
 });
+
+for (const recovered of [true, false])
+  test(
+    "one final original response timeout repair " +
+      (recovered ? "collects the real reading" : "still blocks on failure"),
+    async (t) => {
+      const {
+        root,
+        p,
+        x,
+        opts,
+        collectOriginals,
+        packCases,
+        b,
+        id,
+        readiness,
+      } = await singleOriginalFixture(t);
+      let calls = 0,
+        runs = 0;
+      await collectOriginals(
+        root,
+        p,
+        new Map([[x, readiness]]),
+        async (_, job: any) => {
+          calls++;
+          if (calls === 4) {
+            assert.match(job.preflight, /active view/);
+            assert.equal(job.focusedRepair, true);
+            assert.match(job.repairTemplate.script, /waitForResponse/);
+            return {
+              edits: [{ before: "page.click()", after: "page.reload()" }],
+            };
+          }
+          return packCases(
+            {
+              runtime: "node",
+              script: "//" + "x".repeat(calls === 3 ? 2600 : 20),
+            },
+            [{ id, body: "page.waitForResponse('/feed'); page.click()" }],
+            [id],
+          );
+        },
+        opts.signal,
+        noop,
+        noop,
+        async (_, check) => {
+          runs++;
+          if (recovered && check.script.includes("page.reload()"))
+            return {
+              ok: true,
+              exit: 0,
+              output: JSON.stringify({ [id]: { count: 2 } }),
+            };
+          return {
+            ok: false,
+            exit: 1,
+            output:
+              'page.waitForResponse: Timeout 10000ms exceeded while waiting for event "response"',
+          };
+        },
+      );
+      assert.equal(calls, 4);
+      assert.equal(runs, 4);
+      assert.equal(!!b.originalIssue, !recovered);
+      assert.equal(b.originals?.[id], recovered ? '{"count":2}' : undefined);
+    },
+  );

@@ -453,7 +453,9 @@ export async function collectOriginals(
           }
         }
         let rejected: Check | undefined;
-        for (let attempt = 0; attempt < 3 && missing().length; attempt++) {
+        let responseRepair: Check | undefined;
+        for (let attempt = 0; attempt < 4 && missing().length; attempt++) {
+          if (attempt === 3 && !responseRepair) break;
           current();
           const outstanding = missing();
           const groups = groupOriginals(outstanding);
@@ -479,12 +481,14 @@ export async function collectOriginals(
           // Failed bodies keep their exact setup. Remove successful cases
           // from the editable program and from the subsequent execution.
           const template =
-            attempt === 1 && rejected
-              ? originalTemplate(
-                  rejected,
-                  cases.map((c) => c.id),
-                )
-              : undefined;
+            attempt === 3
+              ? responseRepair
+              : attempt === 1 && rejected
+                ? originalTemplate(
+                    rejected,
+                    cases.map((c) => c.id),
+                  )
+                : undefined;
           let check: Check;
           try {
             const proposal = await usage.run(
@@ -511,6 +515,13 @@ export async function collectOriginals(
                         }
                       : {}),
                     ...(attempt === 2 ? { originalRecovery: true } : {}),
+                    ...(attempt === 3
+                      ? {
+                          preflight:
+                            issue +
+                            " Inspect the actual navigation and request trigger in sources. Register the matching wait before the action. Re-selecting an active view may not send a request. Use a genuine refresh after cross-session changes only when allowed. Preserve actor identity, timing, all measurements and bounded failure. Do not just increase timeouts.",
+                        }
+                      : {}),
                     originalCommand: t.suite!.before,
                     sources,
                     ...(attempt || priorIssue
@@ -657,6 +668,18 @@ export async function collectOriginals(
             current();
             save();
           }
+          // A replacement may introduce a new browser race. Only patch a
+          // single failed response wait in that exact replacement once.
+          if (
+            attempt === 2 &&
+            parts &&
+            problems.length === 1 &&
+            cases.length === 1 &&
+            /waitForResponse: Timeout \d+ms exceeded/.test(problems[0]) &&
+            check.script.includes(".waitForResponse(") &&
+            unchangedScript(p, check.script)
+          )
+            responseRepair = originalTemplate(check, [cases[0].id]);
           if (parts && !problems.length && !missing().length)
             for (const task of tasks)
               rememberOriginalSetup(

@@ -1,0 +1,118 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "headingAboveList": true,
+    "orderedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "orderedStatuses": [
+      "pending",
+      "pending"
+    ],
+    "orderedRequestIds": [
+      2,
+      1
+    ]
+  },
+  "R-001.preserve2": {
+    "historyResponseStatus": 503,
+    "historyResponseDetail": "History unavailable",
+    "alertRole": "alert",
+    "alertText": "History unavailable",
+    "emptyText": "No requests yet"
+  },
+  "R-002.preserve1": {
+    "queueHeading": "Pending requests",
+    "memberName": "Ada",
+    "title": "Atlas",
+    "approveLabel": "Approve",
+    "approvalStatus": "approved",
+    "emptyQueueText": "Queue empty"
+  },
+  "R-002.preserve2": {
+    "title": "Atlas",
+    "initialAction": "Request",
+    "approvedAvailability": "Reserved",
+    "approvedRequestCount": 0
+  },
+  "R-005.preserve5": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "headingAboveList": true,
+    "orderedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "orderedStatuses": [
+      "pending",
+      "pending"
+    ],
+    "orderedRequestIds": [
+      2,
+      1
+    ]
+  },
+  "R-005.preserve6": {
+    "historyResponseStatus": 503,
+    "historyResponseDetail": "History unavailable",
+    "alertRole": "alert",
+    "alertText": "History unavailable",
+    "emptyText": "No requests yet"
+  },
+  "R-005.preserve7": {
+    "queueHeading": "Pending requests",
+    "memberName": "Ada",
+    "title": "Atlas",
+    "approveLabel": "Approve",
+    "approvalStatus": "approved",
+    "emptyQueueText": "Queue empty"
+  },
+  "R-005.preserve8": {
+    "title": "Atlas",
+    "initialAction": "Request",
+    "approvedAvailability": "Reserved",
+    "approvedRequestCount": 0
+  },
+  "R-005.preserve1": {
+    "signedInName": "Ada",
+    "navigationLabels": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationAboveCatalogue": true,
+    "historyHeading": "My requests",
+    "returnedHeading": "Catalogue"
+  },
+  "R-005.preserve4": {
+    "title": "Atlas",
+    "status": "approved",
+    "cancelCount": 0
+  },
+  "R-005.preserve9": {
+    "formHeading": "Member and librarian sign in",
+    "fieldLabels": [
+      "Name",
+      "Password"
+    ],
+    "submitLabel": "Sign in",
+    "failureStatus": 401,
+    "failureText": "Sign-in failed",
+    "signedInNavigation": {
+      "name": "Ada",
+      "labels": [
+        "Catalogue",
+        "My requests",
+        "Sign out"
+      ]
+    },
+    "signedOutHeading": "Member and librarian sign in"
+  },
+  "R-007.preserve3": {
+    "title": "Atlas",
+    "status": "approved",
+    "cancelCount": 0
+  }
+}

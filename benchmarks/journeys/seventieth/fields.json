@@ -1,0 +1,86 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "emptyText",
+    "headingAboveList",
+    "orderedTitles",
+    "orderedStatuses",
+    "orderedRequestIds"
+  ],
+  "R-001.preserve2": [
+    "historyResponseStatus",
+    "historyResponseDetail",
+    "alertRole",
+    "alertText",
+    "emptyText"
+  ],
+  "R-002.preserve1": [
+    "queueHeading",
+    "memberName",
+    "title",
+    "approveLabel",
+    "approvalStatus",
+    "emptyQueueText"
+  ],
+  "R-002.preserve2": [
+    "title",
+    "initialAction",
+    "approvedAvailability",
+    "approvedRequestCount"
+  ],
+  "R-005.preserve1": [
+    "signedInName",
+    "navigationLabels",
+    "navigationAboveCatalogue",
+    "historyHeading",
+    "returnedHeading"
+  ],
+  "R-005.preserve4": [
+    "title",
+    "status",
+    "cancelCount"
+  ],
+  "R-005.preserve5": [
+    "heading",
+    "emptyText",
+    "headingAboveList",
+    "orderedTitles",
+    "orderedStatuses",
+    "orderedRequestIds"
+  ],
+  "R-005.preserve6": [
+    "historyResponseStatus",
+    "historyResponseDetail",
+    "alertRole",
+    "alertText",
+    "emptyText"
+  ],
+  "R-005.preserve7": [
+    "queueHeading",
+    "memberName",
+    "title",
+    "approveLabel",
+    "approvalStatus",
+    "emptyQueueText"
+  ],
+  "R-005.preserve8": [
+    "title",
+    "initialAction",
+    "approvedAvailability",
+    "approvedRequestCount"
+  ],
+  "R-005.preserve9": [
+    "formHeading",
+    "fieldLabels",
+    "submitLabel",
+    "failureStatus",
+    "failureText",
+    "signedInNavigation",
+    "signedOutHeading"
+  ],
+  "R-007.preserve3": [
+    "title",
+    "status",
+    "cancelCount"
+  ]
+}

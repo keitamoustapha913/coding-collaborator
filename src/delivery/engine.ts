@@ -821,7 +821,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         ) &&
         expanded.script.length <= verificationScriptLimit &&
         !/__PLAN_(?:SHA256\(|HASH_)/.test(expanded.script) &&
-        task.depends.some((id) =>
+        [...task.depends, ...(task.verifyAfter ?? [])].some((id) =>
           p.tasks.some((x) => x.id === id && x.stage !== "done"),
         ) &&
         current()
@@ -4531,7 +4531,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           !opts.manual &&
           active.size &&
           limit >= 3 &&
-          !candidates.length &&
+          (!candidates.length || new Set(active.values()).size >= limit) &&
           new Set(active.values()).size + busyDrafts() < draftLimit
         ) {
           for (const candidate of dependentCandidates(p)) {

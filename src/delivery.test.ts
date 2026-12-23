@@ -15718,6 +15718,20 @@ test("spare slots draft a blocked dependent but never execute it before approval
   p.mode = "autonomous";
   const { dependentCandidates } = await import("./delivery/final-draft.ts");
   assert.deepEqual(dependentCandidates(p), [y]);
+  const queued: typeof x = {
+    ...y,
+    id: "R-003",
+    stage: "verify",
+    depends: [],
+    verifyAfter: [x.id],
+  };
+  p.tasks.splice(2, 0, queued);
+  f.depends.push(queued.id);
+  assert.deepEqual(dependentCandidates(p), [y, queued]);
+  queued.verifyAfter = [];
+  assert.deepEqual(dependentCandidates(p), [y]);
+  p.tasks.splice(2, 1);
+  f.depends.pop();
   y.writes = ["other.ts"];
   assert.deepEqual(dependentCandidates(p), []);
   y.writes = [];

@@ -64,9 +64,15 @@ export function dependentCandidates(p: Project) {
       !t.finding &&
       !t.check &&
       !t.verificationIssue &&
-      t.depends.some((id) =>
+      (t.depends.some((id) =>
         p.tasks.some((x) => x.id === id && x.stage !== "done"),
-      ) &&
+      ) ||
+        (t.stage === "verify" &&
+          t.verifyAfter?.some((id) =>
+            p.tasks.some(
+              (x) => x.id === id && ["verify", "review"].includes(x.stage),
+            ),
+          ))) &&
       t.suite?.isolated &&
       t.suite.check.runtime === "command" &&
       localSuite(t) &&
@@ -136,6 +142,7 @@ export function draftStamp(
         x.origin,
         x.revision,
         x.depends,
+        x.verifyAfter,
         x.reads,
         x.writes,
         x.action,

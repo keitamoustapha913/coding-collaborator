@@ -64,6 +64,16 @@ except SyntaxError as e:
     print("Line %s: %s" % (e.lineno,e.msg))
 else:
     calls={getattr(n.func,"id",getattr(n.func,"attr","")) for n in ast.walk(tree) if isinstance(n,ast.Call)}
+    helpers={a.asname or a.name for imp in ast.walk(tree) if isinstance(imp,ast.ImportFrom)
+             and imp.module=="deliberator_checks" and not imp.level for a in imp.names if a.name=="compare"}
+    for node in ast.walk(tree):
+        if not (isinstance(node,ast.Call) and isinstance(node.func,ast.Name)
+                and node.func.id in helpers and len(node.args)==3): continue
+        actual,expected=node.args[1:]
+        if (isinstance(actual,ast.Constant) and isinstance(expected,ast.Constant)
+                or isinstance(actual,ast.Name) and isinstance(expected,ast.Name) and actual.id==expected.id):
+            print("Line %d: comparison has no independent observation. Pass actual application readings and separately derived expectations, never two constants or the same variable. Retain the underlying assertions and report the measured values."%node.lineno)
+            break
     # run_path returns a namespace. A literal namespace["helper"](...)
     # invokes the same runner entry point without introducing an alias.
     imported=any(isinstance(n,ast.Import) and any(a.name=="runpy" and not a.asname for a in n.names) for n in tree.body)

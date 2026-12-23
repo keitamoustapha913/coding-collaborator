@@ -14575,6 +14575,35 @@ test("large original matrices share identical readings across parallel drafts an
   assert.deepEqual(baselineGate(p)(x), []);
 });
 
+test("preflight rejects constant and self comparisons in generated evidence helpers", async (t) => {
+  const { root, prepare, opts } = setup(t, 1);
+  const task = (await prepare()).tasks[0];
+  task.tools = ["python", "node"];
+  const { scriptProblem } = await import("./delivery/check-preflight.ts");
+  for (const runtime of ["python", "node"] as const) {
+    const start =
+      runtime === "python"
+        ? "from deliberator_checks import compare as check"
+        : "const {compare:check}=globalThis.deliberatorChecks;";
+    const inspect = (body: string) =>
+      scriptProblem(
+        root,
+        { runtime, script: start + "\n" + body },
+        task,
+        opts.signal,
+      );
+    for (const args of [
+      runtime === "python" ? "True,True" : "true,true",
+      "actual,actual",
+    ])
+      assert.match(
+        (await inspect("check('result'," + args + ")"))!,
+        /Line 2.*independent observation/,
+      );
+    assert.equal(await inspect("check('result',actual,expected)"), undefined);
+    assert.equal(await inspect("check('result',read(),1)"), undefined);
+  }
+});
 test("preflight identifies every isolated process missing a comparison without rejecting shared helpers", async (t) => {
   const { root, p, x, opts } = await localReviewFixture(t);
   const { packCases, splitCases } = await import("./delivery/isolated.ts");

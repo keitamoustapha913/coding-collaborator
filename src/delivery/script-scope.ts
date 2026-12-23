@@ -7,7 +7,8 @@ const require = createRequire(import.meta.url);
 export function scopeProblem(source: string, line: (n: number) => number) {
   if (
     source.length > 48000 ||
-    !/(?:\.launch\s*\(|\bnew\s+Promise\s*\()/.test(source)
+    (!source.includes("deliberatorChecks") &&
+      !/(?:\.launch\s*\(|\bnew\s+Promise\s*\()/.test(source))
   )
     return;
   try {
@@ -44,7 +45,44 @@ export function scopeProblem(source: string, line: (n: number) => number) {
       },
     );
     const declarations = new Map<string, VariableDeclaration[]>();
+    let invalidComparison: number | undefined;
     function collect(node: Node) {
+      if (
+        source.includes("deliberatorChecks") &&
+        invalidComparison === undefined &&
+        ts.isCallExpression(node) &&
+        node.arguments.length === 3
+      ) {
+        const [, a, b] = node.arguments;
+        const literal = (v: Node) =>
+          ts.isStringLiteralLike(v) ||
+          ts.isNumericLiteral(v) ||
+          [
+            ts.SyntaxKind.TrueKeyword,
+            ts.SyntaxKind.FalseKeyword,
+            ts.SyntaxKind.NullKeyword,
+          ].includes(v.kind);
+        if (
+          (literal(a) && literal(b)) ||
+          (ts.isIdentifier(a) && ts.isIdentifier(b) && a.text === b.text)
+        ) {
+          const callee = node.expression;
+          const binding =
+            ts.isIdentifier(callee) &&
+            program.getTypeChecker().getSymbolAtLocation(callee)
+              ?.valueDeclaration;
+          const helper =
+            callee.getText(file) === "globalThis.deliberatorChecks.compare" ||
+            (binding &&
+              ts.isBindingElement(binding) &&
+              (binding.propertyName ?? binding.name).getText(file) ===
+                "compare" &&
+              ts.isVariableDeclaration(binding.parent.parent) &&
+              binding.parent.parent.initializer?.getText(file) ===
+                "globalThis.deliberatorChecks");
+          if (helper) invalidComparison = node.getStart(file);
+        }
+      }
       if (
         ts.isVariableDeclaration(node) &&
         ts.isIdentifier(node.name) &&
@@ -58,6 +96,12 @@ export function scopeProblem(source: string, line: (n: number) => number) {
     collect(file);
     const at = (pos: number) =>
       line(file.getLineAndCharacterOfPosition(pos).line + 1);
+    if (invalidComparison !== undefined)
+      return (
+        "Line " +
+        at(invalidComparison) +
+        ": comparison has no independent observation. Pass actual application readings and separately derived expectations, never two constants or the same variable. Retain the assertions and measured values."
+      );
     for (const d of program.getSemanticDiagnostics(file)) {
       if (
         d.start === undefined ||

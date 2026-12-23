@@ -1,0 +1,271 @@
+{
+  "R-001.preserve1": {
+    "historyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "navigationOrder": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationPlacement": true,
+    "returnedHeading": "Catalogue",
+    "bookControls": [
+      {
+        "title": "Atlas",
+        "buttons": [
+          "Request"
+        ]
+      },
+      {
+        "title": "Birch",
+        "buttons": [
+          "Request"
+        ]
+      },
+      {
+        "title": "Coral",
+        "buttons": [
+          "Request"
+        ]
+      },
+      {
+        "title": "Delta",
+        "buttons": [
+          "Request"
+        ]
+      }
+    ]
+  },
+  "R-001.preserve2": {
+    "historyHeading": "My requests",
+    "initialIds": [
+      2,
+      1
+    ],
+    "initialTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "initialStatuses": [
+      "pending",
+      "approved"
+    ],
+    "reloadedIds": [
+      2,
+      1
+    ],
+    "reloadedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "reloadedStatuses": [
+      "pending",
+      "approved"
+    ]
+  },
+  "R-003.preserve1": {
+    "pendingId": 1,
+    "queueHeading": "Pending requests",
+    "queueTitle": "Atlas",
+    "queueMember": "Ada",
+    "approvePlacement": {
+      "label": "Approve",
+      "sameRecord": true
+    },
+    "approvalStatus": "approved",
+    "finalEmptyText": "Queue empty"
+  },
+  "R-003.preserve2": {
+    "navigationOrder": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationPlacement": true,
+    "bookRowOrder": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "requestPlacement": [
+      {
+        "title": "Atlas",
+        "button": "Request",
+        "alongside": true
+      },
+      {
+        "title": "Birch",
+        "button": "Request",
+        "alongside": true
+      },
+      {
+        "title": "Coral",
+        "button": "Request",
+        "alongside": true
+      },
+      {
+        "title": "Delta",
+        "button": "Request",
+        "alongside": true
+      }
+    ],
+    "availableTitle": "Birch",
+    "reservedTitle": "Atlas",
+    "reservedText": "Reserved",
+    "reservedRequestCount": 0
+  },
+  "R-004.preserve1": {
+    "historyHeading": "My requests",
+    "initialIds": [
+      1
+    ],
+    "initialTitles": [
+      "Atlas"
+    ],
+    "initialStatuses": [
+      "pending"
+    ],
+    "navigationOrder": [
+      "My requests",
+      "Catalogue",
+      "My requests"
+    ],
+    "catalogueHeading": "Catalogue",
+    "returnedIds": [
+      1
+    ],
+    "returnedTitles": [
+      "Atlas"
+    ],
+    "returnedStatuses": [
+      "pending"
+    ]
+  },
+  "R-005.preserve2": {
+    "historyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "navigationOrder": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationPlacement": true,
+    "returnedHeading": "Catalogue",
+    "bookControls": [
+      {
+        "title": "Atlas",
+        "buttons": [
+          "Request"
+        ]
+      },
+      {
+        "title": "Birch",
+        "buttons": [
+          "Request"
+        ]
+      },
+      {
+        "title": "Coral",
+        "buttons": [
+          "Request"
+        ]
+      },
+      {
+        "title": "Delta",
+        "buttons": [
+          "Request"
+        ]
+      }
+    ]
+  },
+  "R-005.preserve5": {
+    "historyHeading": "My requests",
+    "initialIds": [
+      2,
+      1
+    ],
+    "initialTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "initialStatuses": [
+      "pending",
+      "approved"
+    ],
+    "reloadedIds": [
+      2,
+      1
+    ],
+    "reloadedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "reloadedStatuses": [
+      "pending",
+      "approved"
+    ]
+  },
+  "R-005.preserve1": {
+    "formHeading": "Member and librarian sign in",
+    "fieldOrder": [
+      "Name",
+      "Password"
+    ],
+    "submitPosition": {
+      "index": 2,
+      "label": "Sign in"
+    },
+    "failureText": "Sign-in failed",
+    "signedOutAfterFailure": true,
+    "memberName": "Ada",
+    "landingHeading": "Catalogue"
+  },
+  "R-005.preserve4": {
+    "queueHeading": "Pending requests",
+    "initialEmptyText": "Queue empty",
+    "pendingId": 1,
+    "queueTitle": "Atlas",
+    "queueMember": "Ada",
+    "approvePlacement": {
+      "index": 2,
+      "label": "Approve"
+    },
+    "approvalStatus": "approved",
+    "finalEmptyText": "Queue empty"
+  },
+  "R-005.preserve6": {
+    "pendingAvailability": "Reserved",
+    "pendingRequestCount": 0,
+    "approvedAvailability": "Reserved",
+    "approvedRequestCount": 0,
+    "adaApprovedStatus": "approved",
+    "adaCancelCount": 0,
+    "navigationPlacement": {
+      "beforeHeading": true,
+      "buttons": [
+        "Catalogue",
+        "My requests",
+        "Sign out"
+      ]
+    },
+    "bookRowOrder": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "requestPlacement": {
+      "index": 2,
+      "label": "Request"
+    }
+  },
+  "R-005.preserve8": {
+    "logoutStatus": 200,
+    "sessionStatus": 401,
+    "sessionDetail": "Please sign in",
+    "signInVisible": true,
+    "reloadedHeading": "Member and librarian sign in",
+    "memberNavigationAbsent": true
+  }
+}

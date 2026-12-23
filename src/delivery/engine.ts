@@ -929,7 +929,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         t.id !== "FINAL" &&
         (includeResults ||
           (stage === "verify" &&
-            !t.writes.length &&
+            (!t.writes.length || !!t.baselineInputs?.length) &&
             !!t.acceptance?.procedure?.supplement));
       const request = [
         lastReview?.diagnosis,
@@ -937,7 +937,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         ...(lastReview?.missingChecks ?? []).map((g) => g.observe),
       ].join(" ");
       const linked =
-        includeResults || (needOriginals && t.depends.length)
+        includeResults ||
+        (needOriginals && !t.writes.length && t.depends.length)
           ? linkedEvidence(
               root,
               p,

@@ -4011,6 +4011,17 @@ test("early dependent checks prioritize cited originals before the six-record cu
     },
   };
   const rows = depends.map((id) => ({ id }));
+  const writer = {
+    ...task,
+    writes: ["client.ts"],
+    depends: [],
+    baselineInputs: ["R-003", "R-005"],
+  };
+  assert.deepEqual(linkedOriginalIds(writer, undefined, ""), ["R-003"]);
+  assert.deepEqual(
+    linkedOriginalIds(writer, undefined, "Check R-005 and R-009"),
+    ["R-005", "R-003"],
+  );
   const early = linkedOriginalIds(task, rows, "");
   assert.deepEqual(early, [
     "R-006",

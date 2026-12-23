@@ -322,7 +322,11 @@ export function linkedOriginalIds(
   const direct = !t.writes.length && !!t.acceptance?.procedure?.supplement;
   const ids = linked?.map((e) => e.id) ?? [];
   return [
-    ...[...cited].filter((id) => ids.includes(id)),
+    // Explicit baseline inputs authorize original observations only.
+    // They never imply a reviewed post-edit dependency.
+    ...[...cited].filter(
+      (id) => ids.includes(id) || t.baselineInputs?.includes(id),
+    ),
     ...t.depends.filter((id) => direct && !cited.has(id) && ids.includes(id)),
   ];
 }

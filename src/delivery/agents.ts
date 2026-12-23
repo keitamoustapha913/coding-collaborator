@@ -1917,6 +1917,12 @@ export const codexAgent: Agent = async (role, context, signal) => {
         (role === "planner"
           ? "Use depends for prerequisites that must pass before editing. In verifyAfter list writer IDs whose edits must exist before testing this task, even when both edits can start independently. Use [] otherwise. Keep all required sequencing inside the approved command order or a complete separate ordered supplement. Register before commands for every suite preserving existing behavior, including verification-only tasks. Use only commands that can pass on the unmodified app. Plan tools and permissions for any disposable supplemental checks the existing runner cannot prove. "
           : "") +
+        ((role === "planReview" || role === "planExamples") &&
+        !confirmingReplay &&
+        !data.helpersOnly &&
+        data.verificationPlan?.some((x: any) => x.reviewedPrerequisites?.length)
+          ? "For a read-only task, reviewedPrerequisites lists possible evidence owners. Assign each independent check to its actual owner once. Name prerequisite IDs for cross-checks of the same observations. Require current reviewed evidence for each link and new execution for missing proof. Test the task's own behavior, integrations, changed state, ordering and any expressly required repeats directly. Avoid copying all prerequisite scenarios into an aggregate supplement. For FINAL require fresh execution and prefer direct compatible owner IDs in repeatCases over a second aggregate implementation. Keep every agreed case, comparison and regression. "
+          : "") +
         (role === "planReview" && data.interactionRisks
           ? "Review interactionRisks against approved behaviour before implementation. For applicable overlap cases hold one action, complete another, then settle the first including failure. For stale cases open the original state, change it through a competing action, then submit from the old view. Check the immediate visible result, affected records, and persisted state after refresh. Map each applicable gap once to an edge example or FINAL checkpoint with actors and timing. Reuse existing coverage. Never invent product rules or hardware requirements. Flag unclear expectations for clarification. "
           : "") +

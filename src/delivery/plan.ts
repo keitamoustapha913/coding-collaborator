@@ -1054,7 +1054,18 @@ export async function plan(
         verificationPlan: tasks.map((task) => {
           const { id, tools, readiness, permissions, verifyAfter, suite } =
             task;
+          // Match the transitive sources the reviewer can actually inspect.
+          // Ordering gates alone provide no approved evidence.
+          const owners = new Set<string>();
+          if (task.origin === "planned" && !task.writes.length) {
+            for (const id of task.depends) owners.add(id);
+            for (const id of owners)
+              for (const parent of tasks.find((x) => x.id === id)?.depends ??
+                [])
+                owners.add(parent);
+          }
           return {
+            ...(owners.size ? { reviewedPrerequisites: [...owners] } : {}),
             sharedJourneys: task.journeys,
             baselineInputs: task.baselineInputs,
             linkedInputs: linked.get(id),

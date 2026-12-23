@@ -6209,6 +6209,26 @@ test("supplemental hash references resolve only to recorded planning fingerprint
   );
 });
 
+test("planning exposes reviewed ancestors only for read-only dependent checks", async (t) => {
+  const { prepare, assignments, ask } = setup(t, 4);
+  assignments[2].depends = ["R-002"];
+  assignments[2].writes = [];
+  assignments[2].reads = ["R-002.js"];
+  let inspected = false;
+  const p = await prepare(async (role, c: any, signal) => {
+    if (role === "planReview") {
+      inspected = true;
+      assert.deepEqual(
+        c.verificationPlan.map((x: any) => x.reviewedPrerequisites),
+        [undefined, undefined, ["R-002", "R-001"], undefined, undefined],
+      );
+    }
+    return ask(role, c, signal);
+  });
+  assert.ok(inspected);
+  assert.equal(p.reviewIssue, undefined);
+});
+
 test("integrated suite waits for backend edits while independent checks continue", async (t) => {
   const { s, root, prepare, assignments, ask, opts } = setup(t, 3);
   assignments[1].depends = [];

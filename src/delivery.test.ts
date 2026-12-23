@@ -17583,3 +17583,31 @@ test("preflight can repair a prepared FINAL while prerequisite review is pending
   assert.equal(p.status, "complete", f.finding);
   assert.deepEqual([checked, executed], [1, 1]);
 });
+
+test("combined overflow preserves bounded failure hints without reusing any observations", async () => {
+  const { isolatedRunner, packCases } = await import("./delivery/isolated.ts");
+  const c = packCases(
+    { runtime: "python", script: "# setup" },
+    ["A", "B"].map((id) => ({ id, body: id + "()" })),
+  );
+  const run = isolatedRunner();
+  let calls = 0;
+  const execute = async () => {
+    calls++;
+    return calls === 2
+      ? {
+          ok: false,
+          exit: 1,
+          output: "trace\nError: stale view\n" + "x".repeat(36000),
+        }
+      : { ok: true, exit: 0, output: calls === 1 ? "y".repeat(36000) : "ok" };
+  };
+  const signal = new AbortController().signal;
+  const result = await run(c, execute, signal, "key");
+  assert.equal(result.ok, false);
+  assert.equal(result.caseProofs, undefined);
+  assert.match(result.output, /B failed .*Error: stale view/);
+  assert.ok(result.output.length < 1000);
+  assert.equal((await run(c, execute, signal, "key")).ok, true);
+  assert.equal(calls, 4);
+});

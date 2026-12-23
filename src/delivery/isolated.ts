@@ -242,13 +242,28 @@ export function isolatedRunner() {
       );
     }
     const output = logs.join("\n");
-    if (Buffer.byteLength(output) > 65536)
+    if (Buffer.byteLength(output) > 65536) {
+      // The assembled record cannot earn credit. Preserve bounded hints
+      // for diagnosis without admitting partial observations to the cache.
+      const diagnostics = logs.slice(0, scenarioLimit).map((log, i) => {
+        const id = cases[i].id;
+        const size = Buffer.byteLength(log);
+        if (!failedCases.includes(id)) return id + " · " + size + " bytes";
+        const error = log.match(
+          /^.{0,60}(?:Error:|Exception:|timed out|failed assertion).{0,240}/im,
+        )?.[0];
+        return (
+          id + " failed · " + size + " bytes · " + (error ?? log.slice(0, 280))
+        );
+      });
       return {
         ok: false,
         exit: 1,
         output:
-          "Combined observations exceed the capture limit. Report compact per-case observations and preserve errors. Rerun all checks.",
+          "Combined observations exceed the capture limit. Report compact per-case observations and preserve errors. Rerun all checks. Diagnostic excerpts only:\n" +
+          diagnostics.join("\n"),
       };
+    }
     if (key && !ordered && failed && successes.size)
       pending.set(key, successes);
     return {

@@ -16429,3 +16429,27 @@ test("evidence mapping includes the shared outcome in both repair passes", async
   assert.equal(calls, 2);
   assert.equal(check.bindings.sharedCheck, check.script);
 });
+
+test("browser preflight catches fresh Playwright predicates at cleanup", async () => {
+  const { browserProblem } = await import("./delivery/browser-preflight.ts");
+  const script = (factory: string, matcher: string) =>
+    browserProblem([
+      [
+        40,
+        `const pw=require("playwright");
+const match=${factory};
+const saved=match("/path");
+page.route(saved, handler);
+page.unroute(${matcher}, handler);`,
+      ],
+    ]);
+  const factory = "path=>url=>url.pathname===path";
+  for (const matcher of ['match("/path")', 'url=>url.pathname==="/path"'])
+    assert.match(
+      script(factory, matcher)!,
+      /Line 44: Playwright unroute.*same object/,
+    );
+  assert.equal(script(factory, "saved"), undefined);
+  assert.equal(script("path=>path", 'match("/path")'), undefined);
+  assert.equal(script("path=>cached", 'match("/path")'), undefined);
+});

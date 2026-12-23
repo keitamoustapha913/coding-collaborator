@@ -5,9 +5,14 @@ const require = createRequire(import.meta.url);
 // Inspect only the generated program. Never load a tsconfig, filesystem
 // imports, ambient declarations or plugins from the project under test.
 export function scopeProblem(source: string, line: (n: number) => number) {
+  const routes =
+    source.includes("playwright") &&
+    source.includes(".unroute") &&
+    source.includes(".route");
   if (
     source.length > 48000 ||
-    (!source.includes("deliberatorChecks") &&
+    (!routes &&
+      !source.includes("deliberatorChecks") &&
       !/(?:\.launch\s*\(|\bnew\s+Promise\s*\()/.test(source))
   )
     return;
@@ -46,7 +51,40 @@ export function scopeProblem(source: string, line: (n: number) => number) {
     );
     const declarations = new Map<string, VariableDeclaration[]>();
     let invalidComparison: number | undefined;
+    let invalidMatcher: number | undefined;
     function collect(node: Node) {
+      // Playwright compares predicate objects by identity. Only diagnose
+      // literal functions or a local const factory returning a fresh function.
+      if (
+        routes &&
+        invalidMatcher === undefined &&
+        ts.isCallExpression(node) &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        node.expression.name.text === "unroute" &&
+        node.arguments.length
+      ) {
+        const matcher = node.arguments[0];
+        let value: Node = matcher;
+        if (
+          ts.isCallExpression(matcher) &&
+          ts.isIdentifier(matcher.expression)
+        ) {
+          const decl = program
+            .getTypeChecker()
+            .getSymbolAtLocation(matcher.expression)?.valueDeclaration;
+          if (
+            decl &&
+            ts.isVariableDeclaration(decl) &&
+            ts.isVariableDeclarationList(decl.parent) &&
+            decl.parent.flags & ts.NodeFlags.Const &&
+            decl.initializer &&
+            ts.isArrowFunction(decl.initializer)
+          )
+            value = decl.initializer.body;
+        }
+        if (ts.isArrowFunction(value) || ts.isFunctionExpression(value))
+          invalidMatcher = matcher.getStart(file);
+      }
       if (
         source.includes("deliberatorChecks") &&
         invalidComparison === undefined &&
@@ -96,6 +134,12 @@ export function scopeProblem(source: string, line: (n: number) => number) {
     collect(file);
     const at = (pos: number) =>
       line(file.getLineAndCharacterOfPosition(pos).line + 1);
+    if (invalidMatcher !== undefined)
+      return (
+        "Line " +
+        at(invalidMatcher) +
+        ": Playwright unroute receives a new predicate. Save the matcher once before route and reuse that same object and handler in unroute. Preserve interception order and recovery assertions."
+      );
     if (invalidComparison !== undefined)
       return (
         "Line " +

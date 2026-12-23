@@ -2938,6 +2938,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               undefined,
               replaySlots(t, source),
               label,
+              source.acceptance?.procedure?.timing,
             );
             if (!fresh()) return;
             executedComponents.set(id, part.storage);
@@ -3007,6 +3008,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               key,
               replaySlots(t, t),
               label,
+              t.acceptance?.procedure?.timing,
             );
             if (allowSetup && repairKey && !part.ok)
               problem = setupProblem(t.supplement, part.output);

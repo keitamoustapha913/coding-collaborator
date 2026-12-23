@@ -16163,6 +16163,44 @@ test("an isolated Python case cannot borrow another process's import", async (t)
   await inspect("from temporary_module import start_service as launch\n");
   await inspect("def launch(): return 1\n");
 });
+test("explicit journey order overrides partial tail markers on every fresh attempt", async () => {
+  const { isolatedRunner, packCases } = await import("./delivery/isolated.ts");
+  const script = packCases(
+    { runtime: "python", script: "# setup" },
+    ["A", "B", "C"].map((id) => ({
+      id,
+      body: (id === "B" ? "" : "# @after-others\n") + id + "()",
+    })),
+  );
+  const runner = isolatedRunner();
+  for (const timing of [
+    "Execute checks in journey order.",
+    "Execute checks in declaration order.",
+    "Do not run in journey order.",
+  ]) {
+    const seen: string[] = [];
+    await runner(
+      script,
+      async (check) => {
+        const name = check.script.split("\n").at(-1)!;
+        if (name === "A()") await new Promise((r) => setTimeout(r, 10));
+        seen.push(name);
+        return { ok: true, exit: 0, output: name };
+      },
+      new AbortController().signal,
+      "serial",
+      3,
+      undefined,
+      timing,
+    );
+    assert.deepEqual(
+      seen,
+      timing.startsWith("Do not")
+        ? ["B()", "A()", "C()"]
+        : ["A()", "B()", "C()"],
+    );
+  }
+});
 test("ordered isolated checks wait for parallel siblings and retain their original evidence IDs", async () => {
   const { isolatedRunner, packCases } = await import("./delivery/isolated.ts");
   for (const runtime of ["python", "node"] as const) {

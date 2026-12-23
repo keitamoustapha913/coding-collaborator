@@ -96,6 +96,7 @@ export function isolatedRunner() {
     key?: string,
     slots = 1,
     notify?: (message: string) => void,
+    timing = "",
   ): Promise<Observation> => {
     const cases = splitCases(script);
     if (!cases) return run(script);
@@ -104,6 +105,18 @@ export function isolatedRunner() {
     // Case IDs and source boundaries stay stable during literal repairs.
     // Complete ordinary cases including serial launch retries before
     // starting the ordered tail. Neither phase may reuse a previous run.
+    // A partially marked tail must not reorder a procedure that explicitly
+    // calls for the entire journey in sequence. Never cache its siblings.
+    if (
+      /\bin (?:strict )?(?:journey|declaration) order\b/i.test(timing) &&
+      !/\b(?:not|except|unless|parallel|concurrent(?:ly)?)\b/i.test(timing)
+    ) {
+      for (const c of cases) c.last = true;
+      notify?.(
+        "Running in approved journey order · " +
+          cases.map((c) => c.id).join(", "),
+      );
+    }
     const ordered = cases.some((c) => c.last);
     if (ordered) cases.sort((a, b) => Number(!!a.last) - Number(!!b.last));
     const parallelCount = cases.filter((c) => !c.last).length;

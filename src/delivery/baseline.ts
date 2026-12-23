@@ -836,7 +836,7 @@ export function priorEvidence(
     .filter(
       ([id, b]) =>
         b.status === "observed" &&
-        ((linked.includes(id) && b.originals) ||
+        ((linked.includes(id) && (b.originals || b.evidence?.trim())) ||
           b.files.some((f) => selected.has(f))),
     )
     // A broad shared file can otherwise push the task's own original

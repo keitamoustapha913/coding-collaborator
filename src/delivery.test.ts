@@ -4022,6 +4022,18 @@ test("early dependent checks prioritize cited originals before the six-record cu
     linkedOriginalIds(writer, undefined, "Check R-005 and R-009"),
     ["R-005", "R-003"],
   );
+  const timed = {
+    ...writer,
+    acceptance: {
+      ...writer.acceptance,
+      procedure: {
+        ...sampleProcedure,
+        supplement: "",
+        timing: "Require R-005 and R-009 before edits.",
+      },
+    },
+  };
+  assert.deepEqual(linkedOriginalIds(timed, undefined, ""), ["R-005"]);
   const early = linkedOriginalIds(task, rows, "");
   assert.deepEqual(early, [
     "R-006",
@@ -6749,6 +6761,25 @@ test("compatible original examples share one check with separate retained observ
     ["R-002"],
   );
   assert.deepEqual(related.observed[0].originals, { "R-002.preserve1": "18" });
+  const commands = {
+    ...p,
+    baseline: {
+      "R-002": {
+        ...p.baseline!["R-002"],
+        originals: undefined,
+        evidence: "Before command exited 0",
+      },
+    },
+  };
+  assert.equal(
+    priorEvidence(root, commands, ["different.js"], "R-003", ["R-002"])!
+      .observed[0].result,
+    "Before command exited 0",
+  );
+  assert.equal(
+    priorEvidence(root, commands, ["different.js"], "R-003")!.observed.length,
+    0,
+  );
   assert.ok(
     priorEvidence(root, p, ["before.js"], "FINAL")!.observed.every(
       (x) => x.originals,

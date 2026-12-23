@@ -312,7 +312,11 @@ export function linkedOriginalIds(
   request: string,
 ) {
   const cited = new Set(
-    [request, t.acceptance?.procedure?.supplement]
+    [
+      request,
+      t.acceptance?.procedure?.supplement,
+      t.baselineInputs?.length ? t.acceptance?.procedure?.timing : undefined,
+    ]
       .join(" ")
       .toUpperCase()
       .match(/\b(?:R|REQ|P)-\d+\b/g),

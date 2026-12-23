@@ -1,0 +1,102 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "emptyText",
+    "navigation",
+    "landingHeading"
+  ],
+  "R-001.preserve2": [
+    "heading",
+    "requestIds",
+    "titles",
+    "statuses"
+  ],
+  "R-001.preserve3": [
+    "heading",
+    "alertText",
+    "emptyText"
+  ],
+  "R-001.preserve4": [
+    "requestId",
+    "title",
+    "status",
+    "cancelCount"
+  ],
+  "R-004.preserve1": [
+    "heading",
+    "loadingDisplay",
+    "titles",
+    "actions",
+    "layout",
+    "reservedDisplay"
+  ],
+  "R-004.preserve2": [
+    "heading",
+    "loadingDisplay",
+    "emptyText",
+    "member",
+    "title",
+    "approvalAction",
+    "layout",
+    "afterApproval"
+  ],
+  "R-004.preserve3": [
+    "catalogueEmpty",
+    "catalogueAlert",
+    "queueEmpty",
+    "queueAlert"
+  ],
+  "R-005.preserve1": [
+    "requestStatus",
+    "requestBody",
+    "pendingId",
+    "pendingStatus",
+    "queueId",
+    "queueMember",
+    "approvalStatus",
+    "approvalBody",
+    "historyId",
+    "historyStatus",
+    "cancelCount",
+    "navigation",
+    "logoutStatus",
+    "logoutBody",
+    "signedOutView",
+    "sessionStatus",
+    "sessionBody"
+  ],
+  "R-005.preserve2": [
+    "signedOutHeading",
+    "fieldOrder",
+    "actionPlacement",
+    "failureStatus",
+    "failureDetail",
+    "visibleAlert",
+    "editableFields",
+    "submitEnabled",
+    "cancelCount",
+    "successStatus",
+    "accountControls",
+    "landingHeading"
+  ],
+  "R-005.preserve3": [
+    "booksStatus",
+    "availability",
+    "reservedDisplay",
+    "requestCount",
+    "adaBeforeStatus",
+    "adaBeforeRows",
+    "benBeforeStatus",
+    "benBeforeRows",
+    "conflictStatus",
+    "conflictDetail",
+    "adaAfterStatus",
+    "adaAfterRows",
+    "benAfterStatus",
+    "benAfterRows",
+    "booksAfterStatus",
+    "availabilityAfter",
+    "reservedAfter",
+    "requestCountAfter"
+  ]
+}

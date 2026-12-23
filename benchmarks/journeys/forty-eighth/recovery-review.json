@@ -1,0 +1,41 @@
+{
+  "id": "FINAL",
+  "ranSuccessfully": true,
+  "bindings": {
+    "change": "case:S1",
+    "preserve1": "case:S10",
+    "edge1": "case:S12",
+    "checkpoint1": "case:S8",
+    "checkpoint2": "case:S3",
+    "checkpoint3": "case:S4",
+    "checkpoint4": "case:S5",
+    "checkpoint5": "case:S6",
+    "checkpoint6": "case:S7",
+    "checkpoint7": "case:S1",
+    "checkpoint8": "case:S9",
+    "linked21": "case:S3",
+    "linked22": "case:S5",
+    "linked23": "case:S4",
+    "linked24": "case:S12",
+    "supplement": "case:S2"
+  },
+  "review": "Fresh FINAL evidence confirms all three commands passed in order, all reviewed replay programs executed, and the supplemental browser and independent backend checks passed. Preservation observations match recorded originals. Cancellation, recovery, competing actions, persistence, authorization and inventory scope satisfy the approved criteria.\nAtlas Cancel, Birch Cancel and ordinary Atlas matched exact expected output. S1–S12 confirmed distinct borrowing records, 3:2:1 Mine layout, recovery, persistence and backend isolation. Inventory contained only the three approved changes.\nOrdinary Atlas matched the pre-edit command output: Ada pending in Liv’s queue, then approved, reserved and signed out. R-005 confirmed the original session behavior.\nFresh R-002 and S3–S9 confirmed interrupted cancellation recovery, pending and stale conflicts, independent settlement and persisted results. S12 confirmed authorization and unchanged rows on rejected cancellations.\nS8: Birch became cancelled without an action while Atlas remained busy. Aborting Atlas restored enabled Cancel with visible failure; refreshed history retained pending Atlas and cancelled Birch.\nS3: Retried Atlas remained pending with disabled Cancelling… while its real 200 response was held and stored status was cancelled. Release removed Cancel and refresh preserved cancellation.\nS4: Synthetic 409 displayed Request cannot be cancelled. Both pending controls were enabled before same-page retry; Atlas and Birch subsequently cancelled.\nS5: Liv approved Atlas 1 with HTTP 200. Ada’s stale cancellation returned 409, displayed failure and immediately showed approved without Cancel. Approval persisted.\nS6: Both committed responses were held with both rows busy. Birch release removed only its action; Atlas remained busy until release. Both stayed cancelled after refresh.\nS7: Atlas abort restored enabled Cancel with visible failure while Birch remained busy. Releasing Birch produced cancelled Birch and pending Atlas, preserved after refresh.\nS1 and fresh R-004 S1: Ada retained cancelled Atlas 1 and actionable pending Birch 2. Liv saw only Birch before Ben requested Atlas 3 and after approving it. Ben’s approved Atlas was reserved without Cancel.\nS9 and fresh R-004 S3: Liv’s stale approval returned 409 with Request no longer pending. The queue reconciled automatically before reload; Ada’s cancellation persisted and Atlas availability was 1.\nR-002 S1: Atlas alone showed disabled progress with one submission. Abort displayed Failed to fetch and restored Cancel; Birch remained enabled and cancelled independently.\nR-002 S2 and S6: Both pending rows were busy despite committed cancellations. Birch settled first, Atlas second; both remained cancelled after reload.\nR-002 S3 and S7: Aborted Atlas showed Failed to fetch and enabled retry while Birch continued progressing, then became cancelled after release.\nR-002 S4 and S3: Interrupted Atlas retry stayed pending and disabled until the committed response was released, then displayed cancelled without Cancel.\nR-002 S5 and S4: Pending conflict displayed Request cannot be cancelled, left both controls enabled and allowed successful retry without reload.\nR-002 S6 and S5: Liv’s earlier approval caused Ada’s real cancellation 409. Visible failure accompanied approved Atlas without Cancel; stored approval persisted.\nR-002 S7 and S8: Birch completed during held Atlas delivery. Aborting Atlas restored retry and visible failure without changing cancelled Birch; refresh retained both statuses.\nR-002 S1: Birch Cancel stayed enabled during Atlas progress and after Atlas failure. Birch independently cancelled while Atlas remained pending and retryable.\nR-004 S1–S2 and both primary cancellation journeys confirmed Ada’s cancelled Atlas and Birch histories, refreshed queue removal, availability and distinct approved Ben records.\nR-004 S4 matched original catalogue loading with zero articles and indicators, Atlas/Birch/Coral/Delta order, Request actions, flex layout with 14px gaps and buttonless Reserved Atlas.\nR-004 S5 and S10–S11 matched Pending requests heading, Queue empty loading and empty presentation, Ada’s Atlas Approve article layout and empty queue after approval.\nR-004 S6 matched zero rows and no alerts for empty reads, Failed to fetch for failed catalogue and queue reads, and Queue empty on the queue.\nR-004 S3: Stale approval returned 409, automatically removed the cancelled entry, retained Ada’s cancelled history and left Atlas available.\nR-004 S1: Stored rows were Ada Atlas 1 cancelled, Ada Birch 2 pending and Ben Atlas 3 approved. Birch remained actionable and in Liv’s queue; approved Atlas remained reserved without Cancel.\nR-004 S1–S2: Both titles disappeared from Ada’s eligible queue entries before Ben borrowed them. Ben received distinct approvals and Ada’s original cancellations remained intact.\nR-005 and the fresh ordinary Atlas command matched the original successful pending, approved, reserved and signed-out journey.\nR-005 S1 matched original Atlas ID 1 request and approval responses, approved history without Cancel, Catalogue navigation, logout 200, signed-out view and session 401.\nR-005 S2 matched original failed login 401 and Sign-in failed alert, field and action order, editable fields, enabled submit and zero Cancel actions. Same-page correction returned 200 and opened Catalogue with all account controls.\nR-005 S3 matched Reserved Atlas with availability 0 and no Request before and after Ben’s 409 Book already reserved. Ada retained approved ID 1 and Ben’s history remained empty.\nR-005 S1–S3 and ordinary Atlas confirmed usable sign-in and sign-out, Liv’s approval, no approved Cancel and unavailable Atlas for Ben.\nS3: After interruption, the committed retry response was held while Atlas remained pending with disabled Cancelling…; release displayed cancelled with zero Cancel controls.\nS5: Liv approved Atlas before Ada’s stale cancellation. HTTP 409 and visible failure preceded the approved display without Cancel; refreshed history retained approval.\nS4: Pending 409 displayed failure and immediately restored both Cancel controls. Atlas retry succeeded without reload and Birch remained usable.\nS12: Cancellation IDs -9223372036854775809 and 9223372036854775808 each returned HTTP 409 with all three stored request rows unchanged.",
+  "direction": null,
+  "components": [
+    {
+      "id": "R-002",
+      "revision": 2,
+      "executed": true
+    },
+    {
+      "id": "R-004",
+      "revision": 2,
+      "executed": true
+    },
+    {
+      "id": "R-005",
+      "revision": 3,
+      "executed": true
+    }
+  ]
+}

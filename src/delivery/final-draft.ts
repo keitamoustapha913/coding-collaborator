@@ -82,6 +82,32 @@ export function dependentCandidates(p: Project) {
   );
 }
 
+// Before dependency approval we rank original records by the declared
+// dependencies. A linked review can later prioritize a cited ID. Only
+// this outer list of unique records is unordered. Never sort journey
+// steps, observations within a record, replay IDs or case bindings.
+function originalRecords(value: unknown) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    !("observed" in value) ||
+    !Array.isArray(value.observed)
+  )
+    return value;
+  const records = value.observed;
+  if (
+    records.some((x) => typeof x?.id !== "string" || !x.id) ||
+    new Set(records.map((x) => x.id)).size !== records.length
+  )
+    return value;
+  return {
+    ...value,
+    observed: [...records].sort((a, b) =>
+      a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+    ),
+  };
+}
+
 // Verdicts and optional coaching evolve during review. All actual inputs to
 // the approved test contract, including original comparisons, must still match.
 export function draftStamp(
@@ -102,7 +128,7 @@ export function draftStamp(
       p.rules,
       p.notes,
       p.inventoryHash,
-      preEdit,
+      originalRecords(preEdit),
       t.readiness,
       t.journeys,
       replay,

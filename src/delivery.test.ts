@@ -15422,3 +15422,20 @@ test("Python preflight distinguishes a sibling local from shared closure and mod
   assert.equal(await inspect("actor = login()\n" + s), undefined);
   assert.equal(await inspect("from actors import actor\n" + s), undefined);
 });
+test("draft stamps tolerate original record priority only, never changed readings or step order", async (t) => {
+  const { root, p, x } = await localReviewFixture(t);
+  const { draftStamp } = await import("./delivery/final-draft.ts");
+  const a = { id: "A", steps: [1, 2] },
+    b = { id: "B", values: [0, false] };
+  const stamp = (observed: unknown[]) =>
+    draftStamp(root, p, x, [], { observed });
+  const records = [b, a];
+  const first = stamp(records);
+  assert.ok(first);
+  assert.equal(first, stamp([a, b]));
+  assert.deepEqual(records, [b, a]);
+  assert.notEqual(first, stamp([{ ...a, steps: [2, 1] }, b]));
+  assert.notEqual(first, stamp([a, { ...b, values: [0, true] }]));
+  assert.notEqual(first, stamp([a]));
+  assert.notEqual(stamp([a, b, a]), stamp([b, a, a]));
+});

@@ -1297,7 +1297,23 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         const awaiting = p.tasks
           .filter((x) => t.depends.includes(x.id) && x.stage !== "done")
           .map((x) => x.id);
+        const canVerifyExisting =
+          transfer &&
+          !awaiting.length &&
+          !t.finding &&
+          !t.changes?.length &&
+          !!t.suite?.isolated &&
+          localSuite(t) &&
+          t.writes.every((path) =>
+            p.tasks.some(
+              (x) =>
+                t.depends.includes(x.id) &&
+                x.stage === "done" &&
+                x.changes?.includes(path),
+            ),
+          );
         const info = await call("analyst", {
+          canVerifyExisting: canVerifyExisting || undefined,
           awaiting,
           task: input(),
           inventory: files(root).slice(0, 2000),
@@ -1375,7 +1391,22 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           label("Received specialist direction for the open question");
         }
 
-        if (transfer) {
+        const verifyExisting =
+          canVerifyExisting &&
+          info.verifyExisting === true &&
+          !info.question?.trim() &&
+          info.assessment?.trim() &&
+          Array.isArray(info.brief?.steps) &&
+          !info.brief.steps.length &&
+          info.brief.interfaces?.trim() &&
+          info.brief.preserve?.trim() &&
+          info.brief.checks?.trim();
+        if (verifyExisting) {
+          delete t.integrationBrief;
+          label(
+            "Checking the prerequisite’s changes against this outcome before editing",
+          );
+        } else if (transfer) {
           const b: NonNullable<Task["integrationBrief"]> = info.brief;
           validateIntegrationBrief(t, b);
           t.integrationBrief = { ...b, snapshot: start };
@@ -1396,7 +1427,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         }
         t.readiness = await inspect(t.tools ?? []);
         if (!fresh()) return;
-        t.stage = t.writes.length ? "edit" : "verify";
+        t.stage = t.writes.length && !verifyExisting ? "edit" : "verify";
         return;
       }
       if (stage === "edit") {

@@ -1542,6 +1542,9 @@ export const codexAgent: Agent = async (role, context, signal) => {
   const transferSchema = transfer
     ? record({
         ...roles.analyst[0].properties,
+        ...(data.canVerifyExisting
+          ? { verifyExisting: { type: "boolean" } }
+          : {}),
         brief: record({
           interfaces: text,
           steps: list(record({ path: text, anchor: text, change: text })),
@@ -2117,8 +2120,11 @@ export const codexAgent: Agent = async (role, context, signal) => {
         (data.project
           ? "project is the approved specification and blueprint. Each outcome pairs required behavior with design, acceptance and any additional test. Shared readiness names refer to readinessProfiles. "
           : "") +
+        (transfer && data.canVerifyExisting
+          ? "An approved prerequisite has changed every assigned file. If current code already implements this whole outcome, set verifyExisting=true, cite exact implementation landmarks in assessment, complete interfaces, preserve and checks and use steps=[] instead of inventing edits. Independent execution and review are still required. Otherwise set verifyExisting=false and supply normal edit instructions. "
+          : "") +
         (transfer
-          ? "Use the approved decisions and earlier reviewed findings. Prepare the integration handoff. awaiting IDs have pending reviews. Use current files for the complete brief, leave approval to the controller and never claim pending results. If a design choice needs expert review put it in question and supply references. Do not invent a decision. Read the actual supplied files. Validate task.integration against actual component interfaces and preserved behavior. Report any conflict as a question before editing. Resolve how the current components fit together for a separate editor. In brief.interfaces give the actual callable contracts and state. On correction, omit steps for previouslyChanged files that need no further edits. For every other file in writes give ordered steps naming an existing symbol or exact short landmark in anchor (use NEW for a missing file), and precise changes including state transitions, error paths and boundaries. When extending an output path, name the existing formatting or serialization helper and reuse its conventions unless the requirements change them. Trace existing recovery paths and distinguish new behavior from existing behavior that must remain unchanged. Give an observable example of each where they differ. Set preserve to invariants, checks to observable examples. Avoid copying code or repeating the plan. No patches. Treat verification.access as the controller’s current check. Do not request permission to edit or execute in this read-only analysis. "
+          ? "Use the approved decisions and earlier reviewed findings. Prepare the integration handoff. awaiting IDs have pending reviews. Use current files for the complete brief, leave approval to the controller and never claim pending results. If a design choice needs expert review put it in question and supply references. Do not invent a decision. Read the actual supplied files. Validate task.integration against actual component interfaces and preserved behavior. Report any conflict as a question before editing. Resolve how the current components fit together for a separate editor. In brief.interfaces give the actual callable contracts and state. On correction, omit steps for previouslyChanged files that need no further edits. Unless verifying existing work, for every other file in writes give ordered steps naming an existing symbol or exact short landmark in anchor (use NEW for a missing file), and precise changes including state transitions, error paths and boundaries. When extending an output path, name the existing formatting or serialization helper and reuse its conventions unless the requirements change them. Trace existing recovery paths and distinguish new behavior from existing behavior that must remain unchanged. Give an observable example of each where they differ. Set preserve to invariants, checks to observable examples. Avoid copying code or repeating the plan. No patches. Treat verification.access as the controller’s current check. Do not request permission to edit or execute in this read-only analysis. "
           : "") +
         (role === "verifier" &&
         (data.jobs ?? [data]).some((j: any) => j.finalChecklist)

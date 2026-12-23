@@ -16636,3 +16636,64 @@ test("an incomplete early integration handoff waits once for approval before ana
   assert.deepEqual(attempts, [[owner.id], []]);
   assert.equal(p.status, "complete");
 });
+
+test("a shared writer can verify an already implemented outcome without inventing edits", async (t) => {
+  const { s, prepare, opts, ask } = setup(t, 2);
+  const p = await prepare();
+  p.status = "running";
+  const [owner, client] = p.tasks;
+  client.reads = [...owner.writes];
+  client.writes = [...owner.writes];
+  client.integration = {
+    interfaces: "CLI",
+    changes: "support",
+    preserve: "CLI",
+    combined: "run",
+    quick: [],
+    fitLabels: false,
+    id: client.id,
+  };
+  client.tools = ["cmd:node"];
+  client.permissions = [];
+  client.suite = {
+    isolated: true,
+    check: {
+      runtime: "command",
+      script: JSON.stringify([
+        { argv: ["node", "R-001.js"], stdout: "result 1\n" },
+      ]),
+    },
+  };
+  const seen: string[] = [];
+  await run(s, p, {
+    ...opts,
+    verify: async (...args) => {
+      if (args[1].runtime === "command") seen.push("execute");
+      return pass();
+    },
+    ask: async (role, c: any, signal) => {
+      const r = await ask(role, c, signal);
+      if (c.task?.id === client.id) {
+        seen.push(role);
+        if (role === "analyst") {
+          assert.equal(owner.stage, "done");
+          assert.equal(c.canVerifyExisting, true);
+          return {
+            ...r,
+            assessment: "existing output in R-001.js",
+            verifyExisting: true,
+            brief: {
+              interfaces: "CLI",
+              preserve: "output",
+              checks: "run",
+              steps: [],
+            },
+          };
+        }
+      }
+      return r;
+    },
+  });
+  assert.deepEqual(seen, ["analyst", "execute", "reviewer"]);
+  assert.equal(p.status, "complete");
+});

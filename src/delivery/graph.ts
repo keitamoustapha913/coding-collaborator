@@ -523,6 +523,7 @@ export function ready(tasks: Task[], active: Set<string>, lookAhead = false) {
     !t.runnerSettings?.length &&
     t.depends.length === 1 &&
     t.depends[0] === b.id &&
+    !t.writes.some((path) => b.writes.includes(path)) &&
     (b.stage === "verify" || b.stage === "review") &&
     !b.verificationIssue &&
     localReader(b);

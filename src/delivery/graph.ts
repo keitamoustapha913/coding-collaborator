@@ -505,6 +505,27 @@ export function ready(tasks: Task[], active: Set<string>, lookAhead = false) {
   );
   // Idle workers may inspect one step ahead. Only an analysis can run
   // early, and edits still require every predecessor to be verified.
+  // An isolated integration analyst only reads files. Its brief is bound
+  // to the source snapshot and is rechecked at edit time. Never relax the
+  // dependency gate for the actual editor or an active writer.
+  const inspecting = (t: Task, b: Task) =>
+    lookAhead &&
+    t.stage === "analyze" &&
+    t.origin === "planned" &&
+    !!t.integration &&
+    !!t.writes.length &&
+    !t.finding &&
+    !t.failures &&
+    !t.escalations &&
+    !!t.suite?.isolated &&
+    localSuite(t) &&
+    !t.services?.length &&
+    !t.runnerSettings?.length &&
+    t.depends.length === 1 &&
+    t.depends[0] === b.id &&
+    (b.stage === "verify" || b.stage === "review") &&
+    !b.verificationIssue &&
+    localReader(b);
   const upcoming = (t: Task) =>
     lookAhead &&
     t.stage === "analyze" &&
@@ -540,6 +561,7 @@ export function ready(tasks: Task[], active: Set<string>, lookAhead = false) {
         (b) =>
           (watched(t).some((p) => b.writes.includes(p)) ||
             t.writes.some((p) => watched(b).includes(p))) &&
+          !inspecting(t, b) &&
           !(
             localReader(t) &&
             localReader(b) &&

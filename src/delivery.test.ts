@@ -16520,3 +16520,38 @@ test("multi-component final review receives only complete matching fresh scripts
   current[0].digest = executed[0].digest = hash(current[0].check.script);
   assert.equal(initialReplaySources(current, executed), undefined);
 });
+
+test("snapshot-bound integration analysis can overlap a local prerequisite check without permitting edits", async (t) => {
+  const { ready } = await import("./delivery/graph.ts");
+  const { prepare } = setup(t, 2);
+  const p = await prepare();
+  const [owner, client] = p.tasks;
+  owner.stage = "verify";
+  owner.tools = ["node"];
+  owner.permissions = [];
+  client.reads = [...owner.writes];
+  client.stage = "analyze";
+  client.integration = { interfaces: "settled" } as any;
+  client.tools = ["cmd:node"];
+  client.permissions = [];
+  client.suite = {
+    isolated: true,
+    check: { runtime: "command", script: "[]" },
+  };
+  const visible = () =>
+    ready(p.tasks, new Set([owner.id]), true).includes(client);
+  assert.equal(visible(), true);
+  assert.equal(ready(p.tasks, new Set([owner.id])).includes(client), false);
+  client.stage = "edit";
+  assert.equal(visible(), false);
+  client.stage = "analyze";
+  owner.stage = "edit";
+  assert.equal(visible(), false);
+  owner.stage = "review";
+  assert.equal(visible(), true);
+  client.suite.isolated = false;
+  assert.equal(visible(), false);
+  client.suite.isolated = true;
+  delete client.integration;
+  assert.equal(visible(), false);
+});

@@ -1090,21 +1090,11 @@ export function finalComponents(root: string, p: Project, t: Task) {
     t.readiness.access.pending?.length
   )
     return result;
-  // Independent programs execute separately. For a large fully linked
-  // journey reserve up to one approved program per source, never a larger
-  // individual program. All checks still pass replayCheck below.
-  const expanded =
-    (t.acceptance?.linkedCases?.length ?? 0) > replayLimits.maxChecks;
-  let budget = expanded
-    ? Math.max(
-        32000,
-        24000 *
-          Math.min(
-            replayLimits.maxMatrices,
-            procedure.replayScripts?.length ?? 0,
-          ),
-      )
-    : 32000;
+  // These programs run in separate processes. The approved matrix count
+  // bounds the group, and replayCheck bounds each individual script. A
+  // cumulative text limit would incorrectly invalidate an unchanged source.
+  if ((procedure.replayScripts?.length ?? 0) > replayLimits.maxMatrices)
+    return result;
   for (const id of procedure.replayScripts ?? []) {
     if (procedure.repeatCases?.[result.length] !== id) break;
     const x = p.tasks.find((x) => x.id === id);
@@ -1139,8 +1129,7 @@ export function finalComponents(root: string, p: Project, t: Task) {
     )
       break;
     const c = replayCheck(root, p, x);
-    if (!c || c.script.length > budget || !includesPrimary(t, x)) break;
-    budget -= c.script.length;
+    if (!c || !includesPrimary(t, x)) break;
     result.push({
       id,
       revision: x.revision,

@@ -7134,6 +7134,40 @@ test("FINAL reruns an approved local component independently without regeneratin
   assert.equal(last.approvedSupplement, undefined);
   const { finalComponents } = await import("./delivery/procedures.ts");
   assert.equal(finalComponents(root, p, last).length, 1);
+  // Short plans can contain multiple separate, substantial scripts too.
+  const copy = structuredClone(p);
+  const final = copy.tasks.at(-1)!;
+  const { sealComponent, replayLimits } =
+    await import("./delivery/procedures.ts");
+  const sources = [1, 2, 3].map((n) => ({
+    ...structuredClone(x),
+    id: "R-00" + n,
+    check: {
+      ...x.check!,
+      script: "//" + "x".repeat(12500) + "\n" + x.check!.script,
+    },
+  }));
+  copy.tasks = [...sources, final];
+  const ids = sources.map((s) => s.id);
+  final.depends = ids;
+  const contract = final.acceptance!.procedure!;
+  contract.repeatCases = ids;
+  contract.replayScripts = ids;
+  const evidence = p.evidence.find((e) => e.id === x.id)!;
+  copy.evidence = sources.map((s) => ({
+    ...structuredClone(evidence),
+    id: s.id,
+    check: structuredClone(s.check),
+  }));
+  for (const s of sources) sealComponent(copy, s);
+  assert.deepEqual(
+    finalComponents(root, copy, final).map((c) => c.id),
+    ids,
+  );
+  sources[2].check.script += " ";
+  assert.equal(finalComponents(root, copy, final).length, 2);
+  contract.replayScripts = Array(replayLimits.maxMatrices + 1).fill(x.id);
+  assert.deepEqual(finalComponents(root, copy, final), []);
   // If the first script stops qualifying after approval, a later one must
   // move into the generated sequence too, even if it is still current.
   const proc = last.acceptance!.procedure!;

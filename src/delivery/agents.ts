@@ -2194,7 +2194,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
           : "") +
         (["verifier", "reviewer"].includes(role) &&
         (data.jobs ?? [data]).some((j: any) => j.task?.acceptance?.sharedCheck)
-          ? "acceptance.sharedCheck identifies one shared specification and blueprint check. Use task.action and task.expected once for both. For multi-part script checks bind sharedCheck to a unique assertion comparing all actual observations together, retaining per-step checks. In review give the actual observation in coverage.sharedCheck. Reject missing evidence. "
+          ? "acceptance.sharedCheck identifies one shared specification and blueprint check. Use task.action and task.expected once for both. For multi-part checks trace all per-step observations from the sharedCheck binding. Accept multiple assertions that jointly prove the full outcome without requiring a redundant combined assertion. In review give the actual observation in coverage.sharedCheck. Reject missing evidence. "
           : "") +
         (["verifier", "reviewer"].includes(role) &&
         (data.jobs ?? [data]).some((j: any) => j.task?.acceptance?.blueprint)

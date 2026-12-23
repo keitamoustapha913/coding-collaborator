@@ -141,6 +141,57 @@ export function resolveLocations(
   return bindings;
 }
 
+// During a standalone repair an old executable fragment may still exist
+// after its label was deliberately moved to a different assertion.
+export function followMovedLabels(base: Check, updated: Check) {
+  if (
+    !base.bindings ||
+    !updated.bindings ||
+    base.caseIds?.length ||
+    !base.script.includes("@check")
+  )
+    return;
+  const keys = Object.keys(base.bindings);
+  function tagged(check: Check) {
+    const lines = locationLines(check);
+    const tags = new Map<string, string[]>();
+    for (const row of check.script.split("\n")) {
+      const fragment = row.trim();
+      const label = fragment.match(/\s+(?:#|\/\/)\s*@checks?\s+([\w, ]+)$/);
+      if (!label) continue;
+      for (const key of label[1].split(/[ ,]+/))
+        tags.set(key, [...(tags.get(key) ?? []), fragment]);
+    }
+    const resolved = resolveLocations({ ...check, bindings: {} }, keys, lines);
+    return (key: string) => {
+      const rows = tags.get(key);
+      return rows?.length === 1 && rows[0] === resolved[key]
+        ? rows[0]
+        : undefined;
+    };
+  }
+  const before = tagged(base),
+    after = tagged(updated);
+  const bindings = { ...updated.bindings };
+  for (const [key, ref] of Object.entries(base.bindings)) {
+    const old = before(key),
+      next = after(key);
+    if (
+      old &&
+      next &&
+      old !== next &&
+      ref &&
+      ref === bindings[key] &&
+      old.includes(ref) &&
+      !next.includes(ref) &&
+      !/^(?:primary|command|case):/.test(ref) &&
+      !missingBindings([key], { ...updated, bindings: { [key]: next } }).length
+    )
+      bindings[key] = next;
+  }
+  updated.bindings = bindings;
+}
+
 export function missingBindings(
   keys: string[],
   check: Check,

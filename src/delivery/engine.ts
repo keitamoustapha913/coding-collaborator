@@ -33,6 +33,7 @@ import {
 import { customAsgi } from "./asgi.ts";
 import {
   checkDirection,
+  followMovedLabels,
   guardRepair,
   validateBindings,
   RepairConflict,
@@ -1713,6 +1714,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               throw Error("Expected edits only");
             const updated = patchProcedure(base, answer.edits);
             guardRepair(base, updated, direction.category === "setup");
+            followMovedLabels(base, updated);
             if (standaloneStamp(p, t, updated)) return updated;
           } catch {
             /* Ambiguous anchors or changed setup need a full verifier draft. */

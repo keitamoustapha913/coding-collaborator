@@ -16555,3 +16555,29 @@ test("snapshot-bound integration analysis can overlap a local prerequisite check
   delete client.integration;
   assert.equal(visible(), false);
 });
+
+test("standalone repairs follow a moved assertion label without changing unrelated or ambiguous links", async () => {
+  const { followMovedLabels } =
+    await import("./delivery/verification-contract.ts");
+  const ref = "eq(first,expected)";
+  const base = {
+    runtime: "python" as const,
+    script: ref + " # @checks change,sharedCheck",
+    bindings: { change: ref, sharedCheck: ref },
+  };
+  const combined = "eq(allResults,expectedResults) # @checks sharedCheck";
+  for (const suffix of [
+    combined,
+    combined + "\neq(other,value) # @checks sharedCheck",
+    "# @checks sharedCheck",
+  ]) {
+    const updated = { ...base, script: ref + " # @checks change\n" + suffix };
+    followMovedLabels(base, updated);
+    assert.equal(
+      updated.bindings.sharedCheck,
+      suffix === combined ? combined : ref,
+    );
+    assert.equal(updated.bindings.change, ref);
+    assert.equal(base.bindings.sharedCheck, ref);
+  }
+});

@@ -1,4 +1,4 @@
-import { requiresSupplement } from "./verification-contract.ts";
+import { checkDirection, requiresSupplement } from "./verification-contract.ts";
 import { commandProof } from "./review-sharing.ts";
 import { evidenceTask, specialistReview } from "../routing.ts";
 import { splitCases } from "./isolated.ts";
@@ -630,4 +630,76 @@ export function evidenceOnly(t: Task, task: ReviewTask) {
     !t.supplement.caseIds?.length &&
     proof.suffix.startsWith("\nSupplemental observations:\n")
   );
+}
+
+// This packet can only diagnose a rejected verifier. It never authorizes
+// product changes, accepts an outcome, or replaces independent review.
+export function isolatedScriptFailure(t: Task, primaryFailed: boolean) {
+  const obs = t.observation;
+  const failed = obs?.failedCases;
+  const a = t.readiness?.access;
+  const check = t.supplement;
+  if (
+    primaryFailed ||
+    !obs ||
+    obs.ok ||
+    obs.exit !== 1 ||
+    !failed?.length ||
+    !check?.caseIds?.length ||
+    !failed.every((id) => check.caseIds!.includes(id)) ||
+    t.failures ||
+    t.escalations ||
+    t.verificationRepair ||
+    t.verificationIssue ||
+    t.finding ||
+    t.runnerSettings?.length ||
+    t.services?.length ||
+    !a?.authorized ||
+    a.pending?.length ||
+    a.missing.length ||
+    t.readiness?.missing.length ||
+    !t.suite?.isolated ||
+    !localSuite(t) ||
+    t.check?.runtime !== "command" ||
+    t.check.script !== t.suite.check.script ||
+    !["node", "python"].includes(check.runtime) ||
+    !obs.output.trim()
+  )
+    return;
+  const lines = check.script.split("\n");
+  let show = true;
+  const script = lines
+    .map((line) => {
+      const id = /^(?:#|\/\/) __DELIBERATOR_CASE__ ([-.\w]+)$/.exec(line)?.[1];
+      if (id) show = failed.includes(id);
+      return id || show ? line : "";
+    })
+    .join("\n");
+  return { ...check, script };
+}
+
+export function scriptCorrection(result: any) {
+  if (
+    result?.approved !== false ||
+    result.uncertain !== false ||
+    result.failure !== "verification" ||
+    !result.reason?.trim() ||
+    !result.correction?.trim()
+  )
+    return;
+  try {
+    const direction = checkDirection(result.direction);
+    if (!["selector", "setup", "timing", "syntax"].includes(direction.category))
+      return;
+    return {
+      approved: false,
+      uncertain: false,
+      failure: "verification",
+      reason: result.reason,
+      correction: direction.fix,
+      direction,
+    };
+  } catch {
+    return;
+  }
 }

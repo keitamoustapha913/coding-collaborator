@@ -26,6 +26,8 @@ import {
   focusedSources,
   primaryCoverage,
   isolatedCoverage,
+  isolatedScriptFailure,
+  scriptCorrection,
 } from "./review-scope.ts";
 import { customAsgi } from "./asgi.ts";
 import {
@@ -3287,6 +3289,36 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                         ...details,
                         specialistReview: true,
                         openIssue: result?.reason,
+                      },
+                      stop,
+                    );
+                  }
+                  const failedScript =
+                    !fix &&
+                    !direct &&
+                    !incremental &&
+                    isolatedScriptFailure(t, primaryFailed);
+                  if (failedScript) {
+                    label("Checking the failed local test script with Luna");
+                    const answer = await ask(
+                      "reviewer",
+                      {
+                        ...details,
+                        supplement: failedScript,
+                        scriptDiagnosis: true,
+                      },
+                      stop,
+                    ).catch(() => undefined);
+                    stop.throwIfAborted();
+                    const correction = scriptCorrection(answer);
+                    if (correction || !fresh()) return correction;
+                    label("Requesting full specialist diagnosis");
+                    return ask(
+                      "reviewer",
+                      {
+                        ...details,
+                        specialistReview: true,
+                        openIssue: answer?.reason,
                       },
                       stop,
                     );

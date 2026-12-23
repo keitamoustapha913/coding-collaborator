@@ -1797,6 +1797,9 @@ export const codexAgent: Agent = async (role, context, signal) => {
         (role === "manager" && data.availableVerificationRepairs
           ? "Use only availableVerificationRepairs for verification retries. Do not delegate case links to script editing. "
           : "") +
+        (role === "reviewer" && data.scriptDiagnosis
+          ? "Diagnose only failed isolated test code. Passing case bodies are omitted. Never approve. Return failure verification and a precise direction only for a proven setup, syntax, selector or timing mistake. Preserve all requirements, assertions, access and working steps. For possible product defects, ambiguous failures or missing context set uncertain true for independent specialist diagnosis. "
+          : "") +
         (role === "reviewer" ? directionGuide : "") +
         (role === "reviewer" &&
         (data.jobs ?? [data]).some(
@@ -2203,6 +2206,10 @@ export const codexAgent: Agent = async (role, context, signal) => {
           try {
             checkDirection(row.direction);
           } catch {
+            if (job.scriptDiagnosis) {
+              row.uncertain = true;
+              continue;
+            }
             row.direction = await guidance(
               {
                 task: job.task?.id,

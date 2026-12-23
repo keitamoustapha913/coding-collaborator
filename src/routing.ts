@@ -204,6 +204,21 @@ export function profile(role: string, input: string): Profile {
   const task = data?.task;
   if (
     role === "reviewer" &&
+    data?.scriptDiagnosis === true &&
+    data.diagnosisOnly === true &&
+    !data.jobs &&
+    !data.specialistReview &&
+    !data.primaryFailed &&
+    data.observation?.ok === false &&
+    data.observation?.failedCases?.length
+  )
+    return {
+      model: luna,
+      effort: "high",
+      reason: "Diagnose only an isolated test script failure",
+    };
+  if (
+    role === "reviewer" &&
     (data?.jobs ?? [data]).some((j: any) => j?.evidenceOnly)
   ) {
     const eligible =

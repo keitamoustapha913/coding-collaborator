@@ -15494,3 +15494,91 @@ test("only a missing Codex remount gets one serial replay after concurrent child
     assert.equal(result.ok, retry === "success");
   }
 });
+for (const escalate of [false, true])
+  test(
+    "isolated verifier diagnosis " +
+      (escalate
+        ? "escalates an unsafe verdict with complete sources"
+        : "only authorizes a verifier correction"),
+    async (t) => {
+      const { s, p, x, opts, ask } = await localReviewFixture(t);
+      const { packCases } = await import("./delivery/isolated.ts");
+      const { profile } = await import("./routing.ts");
+      const { handoff } = await import("./delivery/agents.ts");
+      const { isolatedScriptFailure, scriptCorrection } =
+        await import("./delivery/review-scope.ts");
+      const check = packCases({ runtime: "node", script: "// shared" }, [
+        { id: "S1", body: "console.log('working')" },
+        { id: "S2", body: "throw Error('broken')" },
+      ]);
+      const direction = {
+        category: "selector",
+        target: "S2",
+        expected: "two entries",
+        observed: "wrong target",
+        why: "ambiguous",
+        fix: "use correct target",
+        preserve: "first case",
+        confirm: "verify both",
+      };
+      const correction = {
+        approved: false,
+        uncertain: false,
+        failure: "verification",
+        reason: "wrong selector",
+        direction,
+        correction: direction.fix,
+      };
+      for (const change of [
+        { approved: true },
+        { failure: "product" },
+        { uncertain: true },
+        { direction: { ...direction, category: "product" } },
+        { direction: { ...direction, why: "" } },
+      ])
+        assert.equal(scriptCorrection({ ...correction, ...change }), undefined);
+      const log: string[] = [];
+      await run(s, p, {
+        ...opts,
+        ask: async (role, c: any, signal) => {
+          if (c.task?.id === x.id) {
+            if (role === "verifier")
+              return c.repairTemplate
+                ? {
+                    edits: [
+                      {
+                        before: "throw Error('broken')",
+                        after: "console.log('fixed')",
+                      },
+                    ],
+                  }
+                : check;
+            if (role === "reviewer" && c.diagnosisOnly) {
+              const model = profile(role, JSON.stringify(handoff(c))).model;
+              log.push(model);
+              if (c.scriptDiagnosis) {
+                assert.ok(!c.supplement.script.includes("'working'"));
+                assert.match(c.supplement.script, /broken/);
+                assert.ok(!isolatedScriptFailure(x, true));
+                assert.ok(!isolatedScriptFailure({ ...x, failures: 1 }, false));
+                if (escalate) return { ...correction, approved: true };
+              } else {
+                assert.ok(c.specialistReview);
+                assert.equal(c.supplement.script, check.script);
+              }
+              return correction;
+            }
+            if (role === "reviewer") log.push("review");
+          }
+          return ask(role, c, signal);
+        },
+      });
+      assert.deepEqual(
+        log,
+        escalate
+          ? ["gpt-6-luna", "gpt-6.3-astra", "review"]
+          : ["gpt-6-luna", "review"],
+      );
+      assert.equal(p.status, "complete");
+    },
+  );

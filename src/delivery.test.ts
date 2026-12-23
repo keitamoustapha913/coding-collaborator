@@ -7326,6 +7326,11 @@ test("read-only dependent reruns a sealed standalone prerequisite before its own
       if (c.task?.id === consumer.id) {
         if (role === "verifier") {
           assert.equal(c.freshComponents[0].id, owner.id);
+          assert.deepEqual(c.prerequisiteReview, {
+            primaryCommands: "controller",
+            freshScript: owner.id,
+            candidateOwners: [],
+          });
           response.script = "console.log('distinct')";
         }
         if (role === "reviewer") {

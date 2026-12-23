@@ -2086,6 +2086,10 @@ export const codexAgent: Agent = async (role, context, signal) => {
           ? "checkpointN maps to procedure.checkpoints and linkedN to acceptance.linkedCases, one-based. Require fresh evidence for each. For timing checks identify the exact event held, inspect intermediate state on the correct side of that event and observe after release. Share one setup and sequence where compatible. Earlier verdicts cannot prove any case. "
           : "") +
         (role === "verifier" &&
+        (data.jobs ?? [data]).some((j: any) => j.prerequisiteReview)
+          ? "For jobs with prerequisiteReview, the controller runs the primary commands and freshScript. The independent reviewer cross-checks cited candidateOwners against live approved records. Author only distinct executable observations in acceptance.procedure.supplement and uncovered acceptance criteria. Do not reconstruct journeys assigned solely for evidence review. Never claim an owner passed. Keep explicit fresh repeats, cleanup checks and any missing proof. Bind each key to its actual contributing observation. "
+          : "") +
+        (role === "verifier" &&
         (data.jobs ?? [data]).some((j: any) => j.freshComponents?.length)
           ? "The controller executes freshComponents independently after primary commands and before your supplement. Their linked cases are already mapped to those runs. Never print a replay announcement or substitute a copy. Only the controller can record those executions. Cover every remaining observation and any cross-component sequence in full. Only fresh output can prove success. "
           : "") +

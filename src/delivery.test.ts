@@ -14478,6 +14478,37 @@ test("isolated local checks can read completed edits together but never race a w
   api.depends = [ui.id];
   assert.ok(!runnable());
   api.depends = [];
+  api.verificationIssue = "verification";
+  api.verificationRepair = {
+    count: 1,
+    direction: {
+      category: "assertion",
+      target: "status",
+      expected: "actual",
+      observed: "fixed",
+      why: "constant",
+      fix: "capture",
+      preserve: "setup",
+      confirm: "status",
+    },
+  };
+  api.readiness = {
+    missing: [],
+    access: { authorized: true, missing: [] },
+  } as unknown as typeof api.readiness;
+  assert.ok(runnable());
+  api.stage = "edit";
+  assert.ok(!runnable());
+  api.stage = "verify";
+  api.verificationRepair.direction.category = "setup";
+  assert.ok(!runnable());
+  api.verificationRepair.direction.category = "assertion";
+  api.verificationRepair.count = 2;
+  assert.ok(!runnable());
+  api.verificationRepair.count = 1;
+  api.readiness!.access!.authorized = false;
+  assert.ok(!runnable());
+  api.readiness!.access!.authorized = true;
   api.permissions = api.approvedPermissions = ["external-network"];
   assert.ok(!runnable());
 });
@@ -15182,6 +15213,9 @@ for (const valid of [true, false])
       p.evidence.splice(1);
       x.verificationIssue = "evidence";
       x.finding = "add snapshots";
+      p.evidence[0].direction!.category = "product";
+      assert.equal(standaloneRepair(p, x, p.evidence[0].snapshot), undefined);
+      p.evidence[0].direction!.category = "assertion";
       assert.ok(standaloneRepair(p, x, p.evidence[0].snapshot));
       assert.equal(standaloneRepair(p, x, "changed"), undefined);
       x.permissions = ["local-server"];

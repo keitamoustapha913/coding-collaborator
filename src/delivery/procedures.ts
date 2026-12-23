@@ -706,7 +706,7 @@ export function standaloneRepair(p: Project, t: Task, snapshot: string) {
     !last?.repairKey ||
     !last.diagnosis ||
     !last.direction ||
-    !["coverage", "setup"].includes(last.direction.category) ||
+    !["coverage", "setup", "assertion"].includes(last.direction.category) ||
     last.snapshot !== snapshot ||
     last.revision !== t.revision ||
     last.supplement ||

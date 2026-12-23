@@ -452,6 +452,21 @@ export function invalidate(
 // A writer keeps exclusive access while changing its sources. Once the
 // edit is complete, isolated checks can read the same snapshot in parallel.
 function localReader(t: Task) {
+  // A diagnosed missing observation or assertion changes only the
+  // disposable verifier. Writers and setup repairs still need exclusivity.
+  const access = t.readiness?.access;
+  const evidenceRepair =
+    !!t.verificationIssue &&
+    t.verificationRepair?.count === 1 &&
+    ["coverage", "assertion"].includes(
+      t.verificationRepair.direction.category,
+    ) &&
+    (t.stage === "verify" || t.stage === "review") &&
+    !t.escalations &&
+    !t.readiness?.missing.length &&
+    access?.authorized &&
+    !access.pending?.length &&
+    !access.missing.length;
   // A no-edit suite starts in analyze. Its first step only selects the
   // approved procedure. The scheduler checks verifyAfter again at verify.
   const selecting =
@@ -465,8 +480,7 @@ function localReader(t: Task) {
     t.manualBrowser ||
     t.services?.length ||
     t.runnerSettings?.length ||
-    t.verificationIssue ||
-    t.verificationRepair ||
+    ((t.verificationIssue || t.verificationRepair) && !evidenceRepair) ||
     t.permissions?.some((k) => !t.approvedPermissions?.includes(k))
   )
     return false;

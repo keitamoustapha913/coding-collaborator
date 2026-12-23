@@ -121,10 +121,18 @@ export function groupFor(first: Task, ready: Task[], max = 4) {
         exampleKeys(task.acceptance).filter((key) =>
           requiresSupplement(task.acceptance, key),
         ).length;
+      // One example can specify multiple independent journeys. Bound
+      // narrative density as well as the number of supplemental bindings.
+      const detail = (task: Task) =>
+        task.acceptance?.procedure?.supplement?.length ?? 0;
       const firstSize = size(first);
       const peer = ready
         .filter(
-          (t) => t !== first && suiteDesign(t) && firstSize + size(t) <= 6,
+          (t) =>
+            t !== first &&
+            suiteDesign(t) &&
+            firstSize + size(t) <= 6 &&
+            detail(first) + detail(t) <= 600,
         )
         .sort((a, b) => overlap(b) - overlap(a))[0];
       if (peer && max > 1) return [first, peer];

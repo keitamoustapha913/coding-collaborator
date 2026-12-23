@@ -12287,6 +12287,12 @@ test("planning maps common feature journeys and groups partial overlaps without 
     groupFor(x, [x, z, y]).map((t) => t.id),
     [x.id, y.id],
   );
+  const original = y.acceptance!.procedure!.supplement;
+  y.acceptance!.procedure!.supplement =
+    "Observe all intermediate responses. ".repeat(20);
+  assert.deepEqual(groupFor(x, [x, y]), [x]);
+  assert.deepEqual(groupFor(y, [y, x]), [y]);
+  y.acceptance!.procedure!.supplement = original;
   y.acceptance!.edgeCases = Array.from({ length: 7 }, (_, i) => ({
     action: "observe " + i,
     expected: "checked",

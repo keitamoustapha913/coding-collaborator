@@ -26,6 +26,7 @@ import {
   linkedEdits,
   interactionRisks,
   recheckRisks,
+  sharedWriters,
   attachContracts,
   describeContract,
   verificationPlan,
@@ -1018,6 +1019,7 @@ export async function plan(
         integrationIds: linkedEdits(tasks),
         interactionRisks: interactionRisks(tasks),
         recheckRisks: recheckRisks(tasks),
+        sharedWriters: sharedWriters(tasks),
         replayOptions: replayOptions(tasks),
         existingWrites,
         affected: existingWrites.length

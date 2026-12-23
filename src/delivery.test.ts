@@ -14254,7 +14254,8 @@ test("Run 37 evidence recovery respects dependency chains but leaves ordering ga
 });
 
 test("plan review flags a later writer invalidating a prerequisite without changing order", async (t) => {
-  const { recheckRisks } = await import("./delivery/verification-plan.ts");
+  const { recheckRisks, sharedWriters } =
+    await import("./delivery/verification-plan.ts");
   const { tasks } = await setup(t, 2).prepare();
   const [a, b] = tasks;
   a.writes = ["a.rs"];
@@ -14262,6 +14263,7 @@ test("plan review flags a later writer invalidating a prerequisite without chang
   b.writes = ["b.go"];
   b.depends = [a.id];
   const before = structuredClone(tasks);
+  assert.equal(sharedWriters(tasks), undefined);
   assert.deepEqual(recheckRisks(tasks), [
     { prerequisite: a.id, writer: b.id, path: "b.go" },
   ]);
@@ -14271,6 +14273,9 @@ test("plan review flags a later writer invalidating a prerequisite without chang
   assert.equal(recheckRisks(tasks), undefined);
   b.depends = [a.id];
   b.writes.push("a.rs");
+  assert.deepEqual(sharedWriters(tasks), [
+    { path: "a.rs", writers: [a.id, b.id] },
+  ]);
   assert.equal(recheckRisks(tasks), undefined);
   b.writes = ["c.sql"];
   assert.equal(recheckRisks(tasks), undefined);

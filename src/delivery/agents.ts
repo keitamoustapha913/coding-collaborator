@@ -2060,6 +2060,9 @@ export const codexAgent: Agent = async (role, context, signal) => {
         !confirmingReplay
           ? "Map FINAL once by evidence source. Every FINAL checkpoint requires an additional executable observation. Put timing, failure and preservation details in the owning acceptance examples. Use repeatCases for their complete fresh executions. Prioritize owners with many original comparisons to avoid recreating those checks. In FINAL timing name the owner IDs and what to compare. Reserve checkpoints for uncovered transitions, cross-feature journeys and expressly required separate repeats. If the owner cannot replay, retain the complete linked checks for fresh supplemental execution. Never drop an original comparison, regression, actor, order or observation. "
           : "") +
+        (role === "planReview" && data.sharedWriters
+          ? "For sharedWriters check whether later edits invalidate earlier reviews. Where one approved feature can be implemented together, assign the complete shared edit to one writer and preserve every other outcome as its own check with the required dependency. Keep separate edits if the user or a technical constraint requires staging. Never drop acceptance checks or reject a sound plan solely for speed. "
+          : "") +
         (role === "planReview" && data.recheckRisks
           ? "In recheckRisks a later writer changes an input to a prerequisite review, forcing another check. Preserve genuine dependencies, user ordering and unresolved interfaces. Where only the tests depend on both edits, specify the complete interface in sharedDecisions and suggest verifyAfter on both sides before approval. Keep all relevant reads. Never waive re-verification of changed inputs. "
           : "") +

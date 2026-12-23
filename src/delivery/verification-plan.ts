@@ -37,6 +37,24 @@ export function interactionRisks(tasks: Task[]) {
   return overlap.length || stale.length ? { overlap, stale } : undefined;
 }
 
+// Only the planner can combine edits. Keep every acceptance assignment.
+export function sharedWriters(tasks: Task[]) {
+  const paths = new Map<string, Set<string>>();
+  for (const t of tasks) {
+    if (t.origin !== "planned") continue;
+    for (const path of t.writes) {
+      const ids = paths.get(path) ?? new Set<string>();
+      ids.add(t.id);
+      paths.set(path, ids);
+    }
+  }
+  const shared = Array.from(paths)
+    .filter(([, ids]) => ids.size > 1)
+    .slice(0, 12)
+    .map(([path, ids]) => ({ path, writers: [...ids] }));
+  return shared.length ? shared : undefined;
+}
+
 // A later edit to an earlier review's input can force a second review.
 // This is planning advice only. Never rewrite a user-approved dependency.
 export function recheckRisks(tasks: Task[]) {

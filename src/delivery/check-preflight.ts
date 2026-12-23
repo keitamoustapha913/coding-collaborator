@@ -26,6 +26,7 @@ export async function scriptProblem(
   controls: string[] = [],
   landing: string[] = [],
   methods?: ReadonlyMap<string, string>,
+  caseImports: string[] = [],
 ) {
   if (check.runtime !== "python" && check.runtime !== "node")
     return calls.length
@@ -109,6 +110,20 @@ else:
     missing=[name for name in required if name not in calls]
     if missing:
         print("Missing required setup calls: "+", ".join(missing))
+    sibling_names=set(${JSON.stringify(caseImports)})
+    if sibling_names:
+        import builtins
+        bound=set(dir(builtins))
+        for n in ast.walk(tree):
+            if isinstance(n,ast.Name) and isinstance(n.ctx,ast.Store): bound.add(n.id)
+            elif isinstance(n,ast.arg): bound.add(n.arg)
+            elif isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)): bound.add(n.name)
+            elif isinstance(n,ast.alias): bound.add(n.asname or n.name.split('.')[0])
+        if '*' not in bound and not any(token in source for token in ('exec(', 'globals(', 'locals(')):
+            for n in ast.walk(tree):
+                if isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id in sibling_names-bound:
+                    print("Line %d: %s is imported in another isolated case. Each case runs separately. Import it in this case or in shared setup and retain all assertions."%(n.lineno,n.func.id))
+                    break
     for n in ast.walk(tree):
         if not (isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute)
                 and isinstance(n.func.value,ast.Name) and n.func.value.id=="asyncio"
@@ -248,6 +263,19 @@ export async function preflight(
     // A shared helper may be missing in several processes. Report those
     // case IDs together so one patch can fix them without touching siblings.
     const setupIssues: string[] = [];
+    const caseImports =
+      input.runtime === "python"
+        ? [
+            ...new Set(
+              Array.from(
+                input.script.matchAll(
+                  /^from [\w.]+ import (\w+)(?: as (\w+))?[ \t]*(?:#.*)?$/gm,
+                ),
+                (m) => m[2] ?? m[1],
+              ),
+            ),
+          ]
+        : [];
     for (const [i, part] of cases.entries()) {
       const issue = await scriptProblem(
         root,
@@ -258,6 +286,7 @@ export async function preflight(
         hints,
         views,
         useHints ? methods : undefined,
+        caseImports,
       );
       if (collectSetup && issue?.startsWith("Missing required setup calls:")) {
         missingSetupCases.push(part.id);

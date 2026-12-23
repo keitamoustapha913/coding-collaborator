@@ -15061,3 +15061,41 @@ for mode in ['success','failure']:
     undefined,
   );
 });
+test("an isolated Python case cannot borrow another process's import", async (t) => {
+  const { root, p, x, opts } = await localReviewFixture(t);
+  x.tools = ["python"];
+  const { packCases } = await import("./delivery/isolated.ts");
+  const { preflight } = await import("./delivery/check-preflight.ts");
+  const build = (prefix: string) =>
+    packCases(
+      {
+        runtime: "python",
+        script: "from deliberator_checks import compare\n" + prefix,
+      },
+      [
+        {
+          id: "S1",
+          body: "from temporary_module import start_service as launch\ncompare('first',launch(),1)",
+        },
+        { id: "S2", body: "compare('second',launch(),2)" },
+      ],
+    );
+  const inspect = (prefix: string) =>
+    preflight(
+      root,
+      x,
+      build(prefix),
+      opts.signal,
+      async (_, c: any) => {
+        assert.match(
+          c.preflight,
+          /Case S2: Line \d+: launch is imported in another isolated case/,
+        );
+        throw Error("import gap");
+      },
+      p,
+    );
+  await assert.rejects(inspect(""), /import gap/);
+  await inspect("from temporary_module import start_service as launch\n");
+  await inspect("def launch(): return 1\n");
+});

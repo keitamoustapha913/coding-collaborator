@@ -11367,7 +11367,7 @@ test("evidence mapping resolves unique draft lines locally and repairs only inva
       undefined,
       signal,
       false,
-      async (input) => {
+      async (input, _prompt, schema) => {
         const ctx = JSON.parse(input);
         if (++requests === 1) {
           assert.deepEqual(ctx.missing, ["change"]);
@@ -11375,6 +11375,10 @@ test("evidence mapping resolves unique draft lines locally and repairs only inva
         }
         assert.equal(ctx.check, undefined);
         assert.deepEqual(ctx.unresolved, ["change"]);
+        assert.deepEqual(
+          (schema as any).properties.locations.properties.change.enum,
+          ["line:2", "line:3", ""],
+        );
         assert.deepEqual(
           ctx.lines.map((l: any) => l.ref),
           ["line:2", "line:3"],

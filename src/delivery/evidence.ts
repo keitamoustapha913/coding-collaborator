@@ -103,6 +103,7 @@ export function linkedEvidence(
     return found;
   };
   const named = references(request);
+  const explicit = new Set(named);
   const requested = references(
     [
       t.finding,
@@ -124,7 +125,11 @@ export function linkedEvidence(
   );
   const entries = [];
   const seen = new Map<string, string>();
-  let setupBudget = 2400;
+  const setupLimit =
+    request && t.origin === "planned" && !t.writes.length && t.suite?.isolated
+      ? 9600
+      : 2400;
+  let setupBudget = setupLimit;
   const order = (id: string) =>
     named.has(id)
       ? -1
@@ -185,8 +190,23 @@ export function linkedEvidence(
   // Reserve space for every valid prerequisite, including late steps.
   // An explicit review request gives named observations first use of the
   // larger budget without starving other named requirements.
+  // An aggregate explicitly comparing several reviewed owners otherwise
+  // receives clipped reports, causing it to reimplement their work. Pool
+  // the existing first-pass and expansion budgets for this review only.
+  const aggregate =
+    t.origin === "planned" &&
+    t.stage === "review" &&
+    !t.writes.length &&
+    t.suite?.isolated &&
+    t.depends.filter((id) => requested.has(id)).length >= 3;
+  if (
+    aggregate &&
+    (!request ||
+      candidates.reduce((n, e) => n + e.observation.output.length, 0) <= 40000)
+  )
+    for (const id of t.depends) named.add(id);
   const targets = candidates.filter((e) => named.has(e.id)).length;
-  let remaining = targets ? 32000 : 12000;
+  let remaining = aggregate ? 40000 : targets ? 32000 : 12000;
   // Spend small named records first so their unused shares also reach
   // larger records that happen to be earlier in dependency order.
   candidates.sort((a, b) =>
@@ -208,7 +228,9 @@ export function linkedEvidence(
     );
     let setup: string | undefined;
     if (
-      (requested.has(id) || named.has(id)) &&
+      (aggregate && explicit.size
+        ? explicit.has(id)
+        : requested.has(id) || named.has(id)) &&
       setupBudget > 0 &&
       ["node", "python", "command"].includes(e.check.runtime)
     ) {
@@ -216,7 +238,12 @@ export function linkedEvidence(
       setup = setupExcerpt(
         script,
         Math.min(
-          named.has(id) ? Math.floor(2400 / targets) : 1200,
+          named.has(id)
+            ? Math.floor(
+                setupLimit /
+                  (aggregate && explicit.size ? explicit.size : targets),
+              )
+            : 1200,
           setupBudget,
         ),
       );

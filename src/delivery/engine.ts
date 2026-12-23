@@ -3785,7 +3785,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             result.approved === false && result.failure === "evidence";
           const ids = result.expandOnRejection;
           const targeted =
-            t.origin === "integration" &&
+            (t.origin === "integration" ||
+              (t.origin === "planned" && !t.writes.length)) &&
             !uncertain(result) &&
             gaps.length &&
             Array.isArray(ids) &&
@@ -3802,6 +3803,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           if (
             rejected &&
             targeted &&
+            t.origin === "integration" &&
             ids.length &&
             reviewInput.freshComponents?.length &&
             fresh()

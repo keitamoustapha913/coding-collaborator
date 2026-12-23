@@ -6129,6 +6129,40 @@ test("an isolated supplemental import failure retries once with approved setup a
   assert.equal(procedureHints(root, p, p.tasks[1])?.[0].matchingRunner, true);
 });
 
+test("aggregate review keeps complete live observations when expanding only requested setup", async (t) => {
+  const { s, root, prepare, opts } = setup(t, 4);
+  const p = await prepare();
+  p.status = "running";
+  await run(s, p, { ...opts, verify: pass });
+  const { linkedEvidence } = await import("./delivery/evidence.ts");
+  const [a, b, c, x] = p.tasks;
+  const task = {
+    ...x,
+    stage: "review" as const,
+    writes: [],
+    depends: [a.id, b.id, c.id],
+    instructions: "Inspect R-001 R-002 R-003",
+    suite: { isolated: true, check: x.check! },
+  };
+  for (const [i, t] of [a, b, c].entries()) {
+    const e = p.evidence.findLast((row) => row.id === t.id)!;
+    e.observation.output = t.id + "x".repeat([15000, 10000, 11000][i]);
+    e.check.script = "setup".repeat(900);
+  }
+  for (const request of ["", "R-001"]) {
+    const rows = linkedEvidence(root, p, task, request)!;
+    assert.equal(rows.length, 3);
+    assert.ok(rows.every((r) => "output" in r && !r.truncated));
+    if (request)
+      assert.ok(rows.find((r) => r.id === a.id)!.setup!.length > 4000);
+  }
+  assert.ok(
+    linkedEvidence(root, p, { ...task, stage: "verify" })!.some(
+      (r) => "output" in r && r.truncated,
+    ),
+  );
+});
+
 test("review expands named ranges from missing observations without repeating checks", async (t) => {
   const { s, prepare, opts, ask } = setup(t, 4);
   const p = await prepare();

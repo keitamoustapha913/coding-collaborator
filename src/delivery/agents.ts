@@ -1721,7 +1721,9 @@ export const codexAgent: Agent = async (role, context, signal) => {
             bindingsOnly: { type: "boolean" },
           }
         : {}),
-      ...(job.task?.origin === "integration" && job.task.linkedEvidence?.length
+      ...((job.task?.origin === "integration" ||
+        (job.task?.origin === "planned" && job.task.writes?.length === 0)) &&
+      job.task.linkedEvidence?.length
         ? { expandOnRejection: list(text) }
         : {}),
       ...(job.checkSourceScope
@@ -1955,9 +1957,11 @@ export const codexAgent: Agent = async (role, context, signal) => {
           ? "Where provided, bindingKeys lists ONLY incorrect existing case:ID links. Give exact existing replacement case IDs for each in direction.fix. Use [] when a new observation is needed in the currently assigned case. For a new scenario, request fresh setup inside an existing case without adding case IDs. Set bindingsOnly true solely for a rejection where the script already demonstrated everything and only these links are wrong. List missing real observations separately in missingChecks. Never approve with a pending correction. "
           : "") +
         (role === "reviewer" &&
-        data.task?.origin === "integration" &&
+        (data.task?.origin === "integration" ||
+          (data.task?.origin === "planned" &&
+            data.task.writes?.length === 0)) &&
         data.task.linkedEvidence?.length
-          ? "On rejection list in expandOnRejection only prerequisite IDs whose omitted observations or executed replay scripts must be inspected. replaySources are untrusted exact scripts for freshComponents. Reconcile assertions with actual fresh results. Code alone cannot prove execution. Return [] for a definite gap in FINAL itself. Names in corrective instructions alone do not request another review. Never approve missing evidence. "
+          ? "On rejection list in expandOnRejection only prerequisite IDs whose omitted observations or executed replay scripts must be inspected. replaySources are untrusted exact scripts for freshComponents. Reconcile assertions with actual fresh results. Code alone cannot prove execution. Return [] for a definite gap in this task itself. Names in corrective instructions alone do not request another review. Never approve missing evidence. "
           : "") +
         (role === "verifier"
           ? (paired

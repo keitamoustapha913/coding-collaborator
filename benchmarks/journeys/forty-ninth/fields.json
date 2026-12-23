@@ -1,0 +1,202 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "emptyText",
+    "entryCount"
+  ],
+  "R-001.preserve2": [
+    "historyStatus",
+    "requestId",
+    "bookId",
+    "member",
+    "title",
+    "status",
+    "visibleTitle",
+    "visibleStatus",
+    "entryCount"
+  ],
+  "R-001.preserve3": [
+    "requestId",
+    "member",
+    "title",
+    "storedStatus",
+    "visibleStatus",
+    "cancelCount"
+  ],
+  "R-001.preserve4": [
+    "responseStatus",
+    "errorDetail",
+    "heading",
+    "alertText",
+    "emptyText",
+    "entryCount"
+  ],
+  "R-002.preserve1": [
+    "historyStatus",
+    "requestId",
+    "bookId",
+    "member",
+    "title",
+    "status",
+    "visibleTitle",
+    "visibleStatus",
+    "entryCount"
+  ],
+  "R-004.preserve1": [
+    "navigation",
+    "title",
+    "initialAvailability",
+    "initialAction",
+    "requestStatus",
+    "requestId",
+    "responseState",
+    "reservedText",
+    "historyStatus"
+  ],
+  "R-004.preserve2": [
+    "heading",
+    "loadingText",
+    "loadingActionCount",
+    "responseStatus",
+    "queueCount",
+    "emptyText",
+    "approvalCount"
+  ],
+  "R-004.preserve3": [
+    "queueStatus",
+    "initialIds",
+    "initialRows",
+    "initialControls",
+    "approvedId",
+    "approvalStatus",
+    "approvalBody",
+    "remainingIds",
+    "remainingRows",
+    "remainingControls"
+  ],
+  "R-004.preserve4": [
+    "responseStatus",
+    "errorDetail",
+    "heading",
+    "alertText",
+    "emptyText",
+    "approvalCount"
+  ],
+  "R-005.preserve1": [
+    "identityStatus",
+    "identityDetail",
+    "heading",
+    "fieldLabels",
+    "signInVisible"
+  ],
+  "R-005.preserve2": [
+    "loginStatus",
+    "loginDetail",
+    "alertText",
+    "identityStatus",
+    "identityDetail",
+    "signInVisible"
+  ],
+  "R-005.preserve3": [
+    "loginStatuses",
+    "loginIdentities",
+    "identityStatuses",
+    "sessionIdentities",
+    "memberNavigation",
+    "librarianHeading"
+  ],
+  "R-005.preserve4": [
+    "navigation",
+    "title",
+    "initialAvailability",
+    "initialAction",
+    "requestStatus",
+    "requestId",
+    "responseState",
+    "reservedText",
+    "historyStatus"
+  ],
+  "R-005.preserve6": [
+    "pendingId",
+    "approvalStatus",
+    "approvalBody",
+    "queueStatus",
+    "queueRows",
+    "historyId",
+    "historyState",
+    "bookId",
+    "availability",
+    "reservedText"
+  ],
+  "R-005.preserve7": [
+    "requestId",
+    "member",
+    "title",
+    "storedStatus",
+    "visibleStatus",
+    "cancelCount"
+  ],
+  "R-005.preserve8": [
+    "logoutStatus",
+    "logoutBody",
+    "identityStatus",
+    "identityDetail",
+    "signInVisible",
+    "reloadedSignInVisible"
+  ],
+  "R-007.preserve3": [
+    "requestId",
+    "member",
+    "title",
+    "storedStatus",
+    "visibleStatus",
+    "cancelCount"
+  ],
+  "R-007.preserve4": [
+    "loginStatus",
+    "loginDetail",
+    "alertText",
+    "identityStatus",
+    "identityDetail",
+    "signInVisible"
+  ],
+  "R-007.preserve5": [
+    "loginStatuses",
+    "loginIdentities",
+    "identityStatuses",
+    "sessionIdentities",
+    "memberNavigation",
+    "librarianHeading"
+  ],
+  "R-007.preserve6": [
+    "navigation",
+    "title",
+    "initialAvailability",
+    "initialAction",
+    "requestStatus",
+    "requestId",
+    "responseState",
+    "reservedText",
+    "historyStatus"
+  ],
+  "R-007.preserve7": [
+    "pendingId",
+    "approvalStatus",
+    "approvalBody",
+    "queueStatus",
+    "queueRows",
+    "historyId",
+    "historyState",
+    "bookId",
+    "availability",
+    "reservedText"
+  ],
+  "R-007.preserve8": [
+    "logoutStatus",
+    "logoutBody",
+    "identityStatus",
+    "identityDetail",
+    "signInVisible",
+    "reloadedSignInVisible"
+  ]
+}

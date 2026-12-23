@@ -1,0 +1,6 @@
+project,offset_ms,duration_ms,role,task,model,effort,total,cached,output,estimated_USD,compactions,peak,ok
+web,1916814,9918,manager,FINAL,gpt-6.3-astra,medium,19532,0,146,0.160928,0,19532,True
+web,1927436,154673,verifier,FINAL,gpt-6-luna,high,29255,4480,6349,0.005061899999999999,0,29255,True
+web,2135781,47795,reviewer,FINAL,gpt-6.3-astra,medium,35065,0,1679,0.334248,0,35065,True
+web,2183617,24687,verifier,FINAL,gpt-6-luna,high,38345,0,916,0.0042009,0,38345,True
+web,2262199,38029,reviewer,FINAL,gpt-6.3-astra,medium,37878,0,1507,0.351248,0,37878,True

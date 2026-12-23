@@ -14688,6 +14688,59 @@ test("final draft is single-use, cancels cleanly and rejects stale permissions, 
   assert.equal(await cancelled.take(stamp), undefined);
 });
 
+test("dependent drafts require a complete edit chain and fresh source assessment", async () => {
+  const { FinalDraft } = await import("./delivery/final-draft.ts");
+  const signal = new AbortController().signal;
+  const check = {
+    runtime: "node" as const,
+    script: "console.log(42)",
+    caseIds: ["A"],
+  };
+  const make = (from = "b") => {
+    const d = new FinalDraft();
+    d.start(signal, async () => ({ key: "a", check }));
+    d.recordEdit("a", "b", ["first"]);
+    d.recordEdit(from, "c", ["second"]);
+    return d;
+  };
+  let calls = 0;
+  const allow = async (
+    candidate: typeof check | import("./delivery/workspace.ts").Check,
+    paths: string[],
+  ) => {
+    calls++;
+    assert.deepEqual(paths, ["first", "second"]);
+    candidate.script = "mutated";
+    return true;
+  };
+  assert.equal(await make().take(() => "c"), undefined);
+  assert.equal(await make("unknown").take(() => "c", allow), undefined);
+  assert.equal(await make().take(() => "stale", allow), undefined);
+  assert.equal(calls, 0);
+  assert.equal(
+    await make().take(
+      () => "c",
+      async () => false,
+    ),
+    undefined,
+  );
+  let current = "c";
+  assert.equal(
+    await make().take(
+      () => current,
+      async () => {
+        current = "changed";
+        return true;
+      },
+    ),
+    undefined,
+  );
+  const d = make();
+  assert.equal((await d.take(() => "c", allow))?.script, "console.log(42)");
+  assert.equal(await d.take(() => "c", allow), undefined);
+  assert.equal(calls, 1);
+});
+
 test("first-draft child comparison repair keeps the exact command, env and failure checks", async (t) => {
   const { root, p, x, opts } = await localReviewFixture(t);
   const { packCases } = await import("./delivery/isolated.ts");

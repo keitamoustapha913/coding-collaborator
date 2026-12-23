@@ -116,8 +116,8 @@ export function draftStamp(
   t: Task,
   replay: string[],
   preEdit: unknown,
+  files = fingerprint(root),
 ) {
-  const files = fingerprint(root);
   if (!files) return;
   return hash(
     JSON.stringify([
@@ -180,10 +180,50 @@ export class FinalDraft {
         this.busy = false;
       });
   }
-  async take(current: () => string | undefined) {
+  // Record only synchronous controller edits between two complete stamps.
+  // Never authorize an old draft on a changed workspace by stamp alone.
+  private transitions: { before: string; after: string; paths: string[] }[] =
+    [];
+  recordEdit(
+    before: string | undefined,
+    after: string | undefined,
+    paths: string[],
+  ) {
+    if (before && after && before !== after && paths.length)
+      this.transitions.push({ before, after, paths: [...paths] });
+  }
+  async take(
+    current: () => string | undefined,
+    reassess?: (candidate: Check, paths: string[]) => Promise<boolean>,
+  ) {
     const value = await this.operation;
     this.operation = undefined;
-    if (value?.script && this.key && this.key === current()) return value;
+    if (!value?.script || !this.key || this.controller.signal.aborted) return;
+    const target = current();
+    if (this.key === target) return value;
+    if (
+      !target ||
+      !reassess ||
+      !this.transitions.length ||
+      !value.caseIds?.length ||
+      !["node", "python"].includes(value.runtime) ||
+      value.script.length > 32000
+    )
+      return;
+    let key = this.key;
+    const paths = new Set<string>();
+    for (const edit of this.transitions) {
+      if (edit.before !== key) return;
+      key = edit.after;
+      for (const path of edit.paths) paths.add(path);
+    }
+    if (
+      key === target &&
+      (await reassess(structuredClone(value), [...paths])) &&
+      !this.controller.signal.aborted &&
+      current() === target
+    )
+      return value;
   }
   async close() {
     this.controller.abort();

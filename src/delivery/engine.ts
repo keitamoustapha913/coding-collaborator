@@ -683,6 +683,10 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
     );
   const finalDraft = new FinalDraft();
   const dependentDrafts = new Map<string, FinalDraft>();
+  const editStamps = new Map<
+    FinalDraft,
+    (files: string) => string | undefined
+  >();
   const busyDrafts = () =>
     Number(finalDraft.busy) +
     [...dependentDrafts.values()].filter((d) => d.busy).length;
@@ -748,6 +752,10 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
       );
       const key = draftStamp(root, p, task, replay, preEdit);
       if (!key) return;
+      if (dependent)
+        editStamps.set(draft, (files) =>
+          draftStamp(root, p, { ...t, readiness }, replay, preEdit, files),
+        );
       const sources = packet(root, files, 120000);
       const primary = task.suite!.check;
       const job = {
@@ -1526,6 +1534,12 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           return;
         }
         const draft = productCheckDraft(p, t, start);
+        const originalTree = editStamps.size ? fingerprint(root) : undefined;
+        const beforeEdit = Array.from(editStamps, ([item, stamp]) => ({
+          item,
+          stamp,
+          before: originalTree && stamp(originalTree),
+        }));
         const changed = applyEdits(
           root,
           t.writes,
@@ -1555,6 +1569,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           t.id,
         );
         t.snapshot = signature(root, scope(p, t));
+        const updatedTree = originalTree && fingerprint(root);
+        for (const { item, stamp, before } of beforeEdit)
+          item.recordEdit(before, updatedTree && stamp(updatedTree), changed);
         if (draft && t.snapshot !== start)
           productDrafts.set(t.id, { ...draft, snapshot: t.snapshot });
         t.stage = "verify";
@@ -2380,14 +2397,51 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               t.origin === "integration"
                 ? finalDraft
                 : dependentDrafts.get(t.id)!;
-            const proposed = await prepared.take(() =>
-              draftStamp(
-                root,
-                p,
-                t,
-                components.map((x) => x.id),
-                before,
-              ),
+            editStamps.delete(prepared);
+            const proposed = await prepared.take(
+              () =>
+                draftStamp(
+                  root,
+                  p,
+                  t,
+                  components.map((x) => x.id),
+                  before,
+                ),
+              t.origin !== "planned" || components.length
+                ? undefined
+                : async (candidate, changed) => {
+                    if (
+                      !fresh() ||
+                      !repairStamp(p, t, candidate) ||
+                      !declaredScript(t, candidate)
+                    )
+                      return false;
+                    const sources = packet(root, scope(p, t), 120000);
+                    if (
+                      changed.some(
+                        (path) => !sources.some((s) => s.path === path),
+                      )
+                    )
+                      return false;
+                    label(
+                      "Checking the prepared cases against corrected sources",
+                    );
+                    const response = await ask(
+                      "verifier",
+                      {
+                        task,
+                        sources,
+                        supplementFor: checkScript,
+                        draftRecheck: { candidate, changed },
+                      },
+                      stop,
+                    );
+                    return (
+                      response?.decision === "retain" &&
+                      !!response.reason?.trim() &&
+                      fresh()
+                    );
+                  },
             );
             if (!fresh()) return;
             if (proposed)

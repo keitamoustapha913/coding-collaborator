@@ -1,0 +1,208 @@
+{
+  "R-001.preserve2": {
+    "memberHeading": "My requests",
+    "memberEmptyText": "No requests yet",
+    "memberControls": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "queueHeading": "Pending requests",
+    "queueEmptyText": "Queue empty",
+    "queueControls": [
+      "Sign out"
+    ],
+    "catalogueHeading": "Catalogue",
+    "returnHeading": "My requests",
+    "memberSignOutStatus": 200,
+    "memberSignedOutView": "Member and librarian sign in",
+    "librarianSignOutStatus": 200,
+    "librarianSignedOutView": "Member and librarian sign in"
+  },
+  "R-005.preserve6": {
+    "memberHeading": "My requests",
+    "memberEmptyText": "No requests yet",
+    "memberControls": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "queueHeading": "Pending requests",
+    "queueEmptyText": "Queue empty",
+    "queueControls": [
+      "Sign out"
+    ],
+    "catalogueHeading": "Catalogue",
+    "returnHeading": "My requests",
+    "memberSignOutStatus": 200,
+    "memberSignedOutView": "Member and librarian sign in",
+    "librarianSignOutStatus": 200,
+    "librarianSignedOutView": "Member and librarian sign in"
+  },
+  "R-005.preserve1": {
+    "formHeading": "Member and librarian sign in",
+    "formControls": [
+      "Sign in"
+    ],
+    "failureStatus": 401,
+    "failureDetail": "Sign-in failed",
+    "failureAlert": "Sign-in failed",
+    "retryControls": [
+      "Sign in"
+    ],
+    "successStatus": 200,
+    "signedInName": "Ada",
+    "signedInRole": "member",
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "landingHeading": "Catalogue"
+  },
+  "R-005.preserve4": {
+    "bookId": 1,
+    "staleControls": [
+      {
+        "label": "Request",
+        "enabled": true
+      }
+    ],
+    "ownerRequestId": 1,
+    "rowsBefore": {
+      "Ada": [
+        {
+          "id": 1,
+          "member": "Ada",
+          "book": 1,
+          "status": "pending",
+          "title": "Atlas"
+        }
+      ],
+      "Ben": []
+    },
+    "responseStatus": 409,
+    "responseDetail": "Book already reserved",
+    "visibleAlert": "Book already reserved",
+    "refreshedAvailability": "Reserved",
+    "refreshedControls": [],
+    "rowsAfter": {
+      "Ada": [
+        {
+          "id": 1,
+          "member": "Ada",
+          "book": 1,
+          "status": "pending",
+          "title": "Atlas"
+        }
+      ],
+      "Ben": []
+    },
+    "reloadedAvailability": "Reserved",
+    "reloadedControls": [],
+    "navigation": {
+      "mineEmpty": true,
+      "catalogue": true,
+      "birch": [
+        {
+          "label": "Request",
+          "enabled": true
+        }
+      ]
+    }
+  },
+  "R-005.preserve2": {
+    "requestStatus": 200,
+    "requestId": 1,
+    "pendingStatus": "pending",
+    "queueRequestId": 1,
+    "approvalStatus": 200,
+    "approvedId": 1,
+    "approvedStatus": "approved",
+    "approvedControls": [],
+    "logoutStatus": 200,
+    "signedOutView": "Member and librarian sign in",
+    "loginStatus": 200,
+    "signedInName": "Ada",
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "reopenedId": 1,
+    "reopenedStatus": "approved",
+    "reopenedControls": []
+  },
+  "R-005.preserve5": {
+    "pendingId": 1,
+    "firstApprovalStatus": 200,
+    "approvedId": 1,
+    "rowsBefore": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "pending",
+        "title": "Atlas"
+      }
+    ],
+    "staleResponseStatus": 409,
+    "staleResponseDetail": "Request no longer pending",
+    "visibleAlert": "Request no longer pending",
+    "immediateQueue": {
+      "empty": true,
+      "rows": 0
+    },
+    "immediateControls": 0,
+    "rowsAfter": {
+      "queue": [],
+      "mine": [
+        {
+          "id": 1,
+          "member": "Ada",
+          "book": 1,
+          "status": "approved",
+          "title": "Atlas"
+        }
+      ]
+    },
+    "reloadedQueue": {
+      "empty": true,
+      "rows": 0
+    },
+    "reloadedControls": 0
+  },
+  "R-005.preserve3": {
+    "atlasBookId": 1,
+    "birchBookId": 2,
+    "initialAtlasControls": [
+      {
+        "label": "Request",
+        "enabled": true
+      }
+    ],
+    "pendingRequestId": 1,
+    "pendingStatus": "pending",
+    "pendingAtlasView": "Reserved",
+    "pendingAtlasControls": [],
+    "pendingBirchView": "Birch\nL. Day\nRequest",
+    "pendingBirchControls": [
+      {
+        "label": "Request",
+        "enabled": true
+      }
+    ],
+    "approvedRequestId": 1,
+    "approvedStatus": "approved",
+    "approvedAtlasView": "Reserved",
+    "approvedAtlasControls": [],
+    "approvedBirchView": "Birch\nL. Day\nRequest",
+    "approvedBirchControls": [
+      {
+        "label": "Request",
+        "enabled": true
+      }
+    ],
+    "birchReservationCount": 0
+  }
+}

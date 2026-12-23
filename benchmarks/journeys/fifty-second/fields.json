@@ -1,0 +1,81 @@
+{
+  "R-001.preserve1": [
+    "historyHeading",
+    "emptyHistoryText",
+    "headingBeforeEmpty",
+    "articleCount"
+  ],
+  "R-001.preserve2": [
+    "historyHeading",
+    "orderedTitles",
+    "orderedStatuses",
+    "titleBeforeStatus"
+  ],
+  "R-001.preserve3": [
+    "historyTitle",
+    "historyStatus",
+    "cancelCount"
+  ],
+  "R-001.preserve4": [
+    "historyHeading",
+    "responseStatus",
+    "responseDetail",
+    "alertText",
+    "alertVisible"
+  ],
+  "R-004.preserve1": [
+    "signInHeading",
+    "formLabels",
+    "signInButton",
+    "memberName",
+    "navigationLabels",
+    "navigationBeforeList",
+    "catalogueHeading"
+  ],
+  "R-004.preserve3": [
+    "bookTitle",
+    "bookAuthor",
+    "requestLabel",
+    "requestStatus",
+    "requestBody",
+    "availabilityText"
+  ],
+  "R-004.preserve4": [
+    "historyHeading",
+    "emptyHistoryText",
+    "headingBeforeEmpty",
+    "articleCount"
+  ],
+  "R-004.preserve5": [
+    "historyHeading",
+    "orderedTitles",
+    "orderedStatuses",
+    "titleBeforeStatus"
+  ],
+  "R-004.preserve6": [
+    "historyHeading",
+    "responseStatus",
+    "responseDetail",
+    "alertText",
+    "alertVisible"
+  ],
+  "R-004.preserve7": [
+    "queueHeading",
+    "queueTitle",
+    "queueMember",
+    "approveLabel",
+    "queueOrder",
+    "emptyQueueText"
+  ],
+  "R-004.preserve8": [
+    "historyTitle",
+    "historyStatus",
+    "cancelCount"
+  ],
+  "R-004.preserve10": [
+    "signInVisible",
+    "memberNavigationCount",
+    "identityStatus",
+    "identityDetail"
+  ]
+}

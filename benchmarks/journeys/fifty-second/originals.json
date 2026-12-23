@@ -1,0 +1,109 @@
+{
+  "R-001.preserve1": {
+    "historyHeading": "My requests",
+    "emptyHistoryText": "No requests yet",
+    "headingBeforeEmpty": true,
+    "articleCount": 0
+  },
+  "R-001.preserve2": {
+    "historyHeading": "My requests",
+    "orderedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "orderedStatuses": [
+      "pending",
+      "pending"
+    ],
+    "titleBeforeStatus": true
+  },
+  "R-001.preserve3": {
+    "historyTitle": "Atlas",
+    "historyStatus": "approved",
+    "cancelCount": 0
+  },
+  "R-001.preserve4": {
+    "historyHeading": "My requests",
+    "responseStatus": 503,
+    "responseDetail": "History unavailable",
+    "alertText": "History unavailable",
+    "alertVisible": true
+  },
+  "R-004.preserve1": {
+    "signInHeading": "Member and librarian sign in",
+    "formLabels": [
+      "Name",
+      "Password"
+    ],
+    "signInButton": "Sign in",
+    "memberName": "Ada",
+    "navigationLabels": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationBeforeList": true,
+    "catalogueHeading": "Catalogue"
+  },
+  "R-004.preserve3": {
+    "bookTitle": "Atlas",
+    "bookAuthor": "M. Turner",
+    "requestLabel": "Request",
+    "requestStatus": 200,
+    "requestBody": {
+      "id": 1,
+      "status": "pending"
+    },
+    "availabilityText": "Reserved"
+  },
+  "R-004.preserve7": {
+    "queueHeading": "Pending requests",
+    "queueTitle": "Atlas",
+    "queueMember": "Ada",
+    "approveLabel": "Approve",
+    "queueOrder": [
+      [
+        "Atlas",
+        "Ada",
+        "Approve"
+      ]
+    ],
+    "emptyQueueText": "Queue empty"
+  },
+  "R-004.preserve10": {
+    "signInVisible": true,
+    "memberNavigationCount": 0,
+    "identityStatus": 401,
+    "identityDetail": "Please sign in"
+  },
+  "R-004.preserve4": {
+    "historyHeading": "My requests",
+    "emptyHistoryText": "No requests yet",
+    "headingBeforeEmpty": true,
+    "articleCount": 0
+  },
+  "R-004.preserve5": {
+    "historyHeading": "My requests",
+    "orderedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "orderedStatuses": [
+      "pending",
+      "pending"
+    ],
+    "titleBeforeStatus": true
+  },
+  "R-004.preserve8": {
+    "historyTitle": "Atlas",
+    "historyStatus": "approved",
+    "cancelCount": 0
+  },
+  "R-004.preserve6": {
+    "historyHeading": "My requests",
+    "responseStatus": 503,
+    "responseDetail": "History unavailable",
+    "alertText": "History unavailable",
+    "alertVisible": true
+  }
+}

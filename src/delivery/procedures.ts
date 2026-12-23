@@ -734,6 +734,27 @@ export function repairStamp(p: Project, t: Task, check: Check) {
   return procedureStamp(p, t, check);
 }
 
+// Capture text only while the reviewed product still matches the workspace.
+export function productCheckDraft(p: Project, t: Task, snapshot: string) {
+  const e = p.evidence.findLast((row) => row.id === t.id);
+  if (
+    t.origin !== "planned" ||
+    !e?.repairKey ||
+    !e.supplement ||
+    !e.review ||
+    !e.diagnosis ||
+    e.direction?.category !== "product" ||
+    !e.observation.ok ||
+    e.components?.length ||
+    e.snapshot !== snapshot ||
+    e.revision !== t.revision ||
+    JSON.stringify(e.check) !== JSON.stringify(t.suite?.check) ||
+    e.repairKey !== repairStamp(p, t, e.supplement)
+  )
+    return;
+  return { base: structuredClone(e.supplement), record: e };
+}
+
 export function repairTemplate(p: Project, t: Task, snapshot: string) {
   if (!t.verificationIssue || !t.finding) return;
   const last = p.evidence.findLast((e) => e.id === t.id);

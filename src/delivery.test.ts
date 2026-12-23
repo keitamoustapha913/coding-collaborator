@@ -5355,7 +5355,7 @@ test("supplemented suites collect both checks before one review, replay fresh an
   assert.deepEqual(scripts, Array(4).fill(["command", "node"]).flat());
   const a = p.tasks[0];
   assert.match(reusableSupplement(p, a)!.script, /\[redacted\]/);
-  const { rememberSupplement, repairTemplate, repairStamp } =
+  const { rememberSupplement, repairTemplate, repairStamp, productCheckDraft } =
     await import("./delivery/procedures.ts");
   const e = p.evidence.findLast((row) => row.id === a.id)!;
   assert.ok(e.repairKey);
@@ -5377,6 +5377,38 @@ test("supplemented suites collect both checks before one review, replay fresh an
   process.env.DELIBERATOR_TEST_REDACTION = "second view";
   assert.equal(reusableSupplement(scoped, a), undefined);
   assert.equal(repairStamp(scoped, a, a.supplement!), undefined);
+  const review = structuredClone(e);
+  review.direction = {
+    category: "product",
+    target: "display",
+    expected: "aligned",
+    observed: "shifted",
+    why: "feedback displaced control",
+    fix: "wrap feedback",
+    preserve: "retry",
+    confirm: "measure position",
+  };
+  review.diagnosis = "check alignment";
+  review.review = "alignment needs correction";
+  const prior = { ...p, evidence: [review] };
+  const draft = productCheckDraft(prior, a, e.snapshot);
+  assert.ok(draft);
+  draft.base.script = "edited";
+  assert.notEqual(review.supplement?.script, "edited");
+  assert.equal(productCheckDraft(prior, a, "stale"), undefined);
+  assert.equal(
+    productCheckDraft(prior, { ...a, revision: a.revision + 1 }, e.snapshot),
+    undefined,
+  );
+  assert.equal(
+    productCheckDraft({ ...scoped, evidence: [review] }, a, e.snapshot),
+    undefined,
+  );
+  review.direction.category = "coverage";
+  assert.equal(productCheckDraft(prior, a, e.snapshot), undefined);
+  review.direction.category = "product";
+  review.observation.ok = false;
+  assert.equal(productCheckDraft(prior, a, e.snapshot), undefined);
   e.diagnosis = "check";
   const issue = {
     ...a,

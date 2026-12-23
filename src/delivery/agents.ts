@@ -1488,6 +1488,8 @@ export const codexAgent: Agent = async (role, context, signal) => {
           [
             data.preflight,
             data.caseRepair?.exactMove,
+            data.productCorrection?.fix,
+            data.productCorrection?.confirm,
             data.caseRepair?.failedBodies?.map((row: any) => row.id).join(" "),
             data.repairFeedback,
             data.previousFailure,
@@ -1774,6 +1776,9 @@ export const codexAgent: Agent = async (role, context, signal) => {
         input,
         editGuide +
           interceptionGuide(data) +
+          (data.productCorrection
+            ? "The application was corrected after independent review. Extend this earlier script with a direct assertion demonstrating productCorrection.confirm against current sources. Retain all working checks and setup. Return empty edits if a safe extension is impossible. "
+            : "") +
           (data.originalCases
             ? "Correct only the failing original observations. Each isolated process must emit one JSON object with its exact case ID and every required field measured from the unmodified application. Keep disposable setup, cleanup and genuine failure signals. Never substitute expected values. "
             : "") +

@@ -56,6 +56,7 @@ import {
   replayCheck,
   sameReplay,
   directVerificationFix,
+  productCheckDraft,
   repairStamp,
   standaloneRepair,
   standaloneStamp,
@@ -648,6 +649,10 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
   };
 
   let stopReason = "";
+  const productDrafts = new Map<
+    string,
+    NonNullable<ReturnType<typeof productCheckDraft>> & { snapshot: string }
+  >();
   const edits = new Map<string, number>();
   const compilerRedirects = new Set<string>();
   const repairs = new Map<
@@ -1516,6 +1521,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           route(t, stage, result.reason);
           return;
         }
+        const draft = productCheckDraft(p, t, start);
         const changed = applyEdits(
           root,
           t.writes,
@@ -1545,6 +1551,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           t.id,
         );
         t.snapshot = signature(root, scope(p, t));
+        if (draft && t.snapshot !== start)
+          productDrafts.set(t.id, { ...draft, snapshot: t.snapshot });
         t.stage = "verify";
         return;
       }
@@ -2103,6 +2111,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             });
           };
           let setupChecked: string | undefined;
+          const draft = productDrafts.get(t.id);
+          productDrafts.delete(t.id);
           let extra: Check;
           if (mapOnly && template) {
             // The identical script already ran successfully. Do not send
@@ -2298,6 +2308,54 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               extra = patched;
             }
             delete t.repairStrategy;
+          } else if (
+            draft &&
+            draft.snapshot === start &&
+            draft.record === previous &&
+            previous.revision + 1 === version &&
+            !components.length &&
+            !required.length &&
+            !fix &&
+            !direct &&
+            previous.repairKey === repairStamp(p, t, draft.base) &&
+            JSON.stringify(checkScript) === JSON.stringify(previous.check)
+          ) {
+            label(
+              "Extending checks for corrected behavior before fresh verification",
+            );
+            const task = input();
+            if (
+              task.preEdit &&
+              "planningHashes" in task.preEdit &&
+              Array.isArray(task.preEdit.planningHashes)
+            )
+              planningHashes = task.preEdit.planningHashes;
+            const answer = await call("verifier", {
+              task,
+              sources: packet(root, scope(p, t), 120000),
+              focusedRepair: true,
+              productCorrection: previous.direction,
+              supplementFor: checkScript,
+              repairTemplate: structuredClone(draft.base),
+            });
+            if (!fresh()) return;
+            try {
+              const updated = patchProcedure(draft.base, answer?.edits);
+              guardRepair(draft.base, updated, false);
+              if (updated.bindings)
+                await ensureBindings(
+                  Object.keys(updated.bindings),
+                  updated,
+                  checkScript,
+                  t.acceptance,
+                  stop,
+                );
+              extra = updated;
+            } catch (error) {
+              if (stop.aborted) throw error;
+              if (!fresh()) return;
+              extra = await fullRequest();
+            }
           } else if (
             (t.origin === "integration"
               ? finalDraft.started

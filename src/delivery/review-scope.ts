@@ -2,7 +2,7 @@ import { checkDirection, requiresSupplement } from "./verification-contract.ts";
 import { commandProof } from "./review-sharing.ts";
 import { evidenceTask, specialistReview } from "../routing.ts";
 import { splitCases } from "./isolated.ts";
-import { hash } from "./workspace.ts";
+import { hash, type Check } from "./workspace.ts";
 import { currentReuse, localSuite } from "./suite-runner.ts";
 import { repairStamp } from "./procedures.ts";
 import type { Project, Task } from "./graph.ts";
@@ -727,4 +727,23 @@ export function scriptCorrection(result: any) {
   } catch {
     return;
   }
+}
+
+// A disputed narrowed verdict costs another full independent review.
+// On multi-component FINAL, omit cases only for substantial net savings.
+export function finalReviewScope<
+  T extends { supplement?: Check; priorSourceReview: unknown },
+>(
+  candidate: T | undefined,
+  full: { supplement?: Check; freshComponents?: unknown[] },
+  final: boolean,
+) {
+  if (!candidate || !final || (full.freshComponents?.length ?? 0) < 2)
+    return candidate;
+  if (!candidate.supplement || !full.supplement) return;
+  const saved =
+    JSON.stringify(full.supplement).length -
+    JSON.stringify(candidate.supplement).length -
+    JSON.stringify(candidate.priorSourceReview).length;
+  return saved >= JSON.stringify(full).length / 10 ? candidate : undefined;
 }

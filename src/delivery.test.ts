@@ -17736,3 +17736,26 @@ test("browser hints distinguish page requests from a separate configured client"
     undefined,
   );
 });
+test("multi-component final review keeps full sources for marginal reductions", async () => {
+  const { finalReviewScope } = await import("./delivery/review-scope.ts");
+  const check = (n: number) => ({
+    runtime: "node" as const,
+    script: "x".repeat(n),
+  });
+  const full = {
+    supplement: check(10000),
+    freshComponents: ["x".repeat(9000), "y".repeat(9000)],
+  };
+  const candidate = {
+    supplement: check(7600),
+    priorSourceReview: { confirmed: { a: "ok" } },
+  };
+  assert.equal(finalReviewScope(candidate, full, true), undefined);
+  assert.equal(finalReviewScope(candidate, full, false), candidate);
+  assert.equal(
+    finalReviewScope(candidate, { ...full, freshComponents: [] }, true),
+    candidate,
+  );
+  const compact = { ...candidate, supplement: check(1000) };
+  assert.equal(finalReviewScope(compact, full, true), compact);
+});

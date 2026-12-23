@@ -29,6 +29,7 @@ import {
   sourceKey,
   correctionKey,
   focusedSources,
+  finalReviewScope,
   namesBoundCases,
   primaryCoverage,
   isolatedCoverage,
@@ -3847,11 +3848,15 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             .map((x) => ({ id: x.id, priorComputedStyles: x.originalLayout })),
         };
         const prior = p.evidence.filter((e) => e.id === t.id).at(-2);
-        const narrow = focusedSources(
-          prior,
-          correctionKey(p, t, start, reviewTask, root, prior, binding),
-          t,
-          reviewInput.sources,
+        const narrow = finalReviewScope(
+          focusedSources(
+            prior,
+            correctionKey(p, t, start, reviewTask, root, prior, binding),
+            t,
+            reviewInput.sources,
+          ),
+          reviewInput,
+          t.origin === "integration",
         );
         if (narrow)
           label(

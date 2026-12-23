@@ -1,0 +1,84 @@
+{
+  "R-001.preserve1": [
+    "navigation",
+    "historyHeading",
+    "emptyMessage",
+    "returnHeading"
+  ],
+  "R-001.preserve2": [
+    "requestIds",
+    "rowOrder",
+    "titles",
+    "statuses",
+    "titleStatusPositions"
+  ],
+  "R-002.preserve1": [
+    "catalogueHeading",
+    "navigation",
+    "bookOrder",
+    "requestControls",
+    "navigationPosition",
+    "queueHeading",
+    "emptyQueue"
+  ],
+  "R-002.preserve2": [
+    "requestId",
+    "requestStatus",
+    "catalogueFeedback",
+    "queueHeading",
+    "queueMember",
+    "queueTitle",
+    "approvalControl",
+    "queueAfterApproval",
+    "historyStatus",
+    "availabilityAfterApproval"
+  ],
+  "R-004.preserve1": [
+    "requestIds",
+    "rowOrder",
+    "titles",
+    "statuses",
+    "titleStatusPositions"
+  ],
+  "R-005.preserve1": [
+    "entryControlOrder",
+    "failureAlert",
+    "accessAfterFailure",
+    "memberDestination",
+    "librarianDestination"
+  ],
+  "R-005.preserve2": [
+    "navigation",
+    "historyHeading",
+    "emptyMessage",
+    "returnHeading"
+  ],
+  "R-005.preserve5": [
+    "approvedRequestId",
+    "approvedStatus",
+    "cancelCount",
+    "benAvailability",
+    "benRequestCount",
+    "competingStatus",
+    "competingBody",
+    "storedStatus"
+  ],
+  "R-005.preserve6": [
+    "signedOutHeading",
+    "memberControlCount",
+    "meStatus",
+    "meBody"
+  ],
+  "R-005.preserve7": [
+    "requestId",
+    "requestStatus",
+    "catalogueFeedback",
+    "queueHeading",
+    "queueMember",
+    "queueTitle",
+    "approvalControl",
+    "queueAfterApproval",
+    "historyStatus",
+    "availabilityAfterApproval"
+  ]
+}

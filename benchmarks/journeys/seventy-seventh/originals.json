@@ -1,0 +1,191 @@
+{
+  "R-001.preserve1": {
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "historyHeading": "My requests",
+    "emptyMessage": "No requests yet",
+    "returnHeading": "Catalogue"
+  },
+  "R-001.preserve2": {
+    "requestIds": [
+      2,
+      1
+    ],
+    "rowOrder": [
+      {
+        "title": "Birch",
+        "top": 276.21875
+      },
+      {
+        "title": "Atlas",
+        "top": 347.21875
+      }
+    ],
+    "titles": [
+      "Birch",
+      "Atlas"
+    ],
+    "statuses": [
+      "pending",
+      "pending"
+    ],
+    "titleStatusPositions": [
+      {
+        "titleX": 249,
+        "titleY": 295.21875,
+        "statusX": 957.828125,
+        "statusY": 295.21875
+      },
+      {
+        "titleX": 249,
+        "titleY": 366.21875,
+        "statusX": 957.828125,
+        "statusY": 366.21875
+      }
+    ]
+  },
+  "R-002.preserve1": {
+    "catalogueHeading": "Catalogue",
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "bookOrder": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "requestControls": [
+      {
+        "title": "Atlas",
+        "control": "Request"
+      },
+      {
+        "title": "Birch",
+        "control": "Request"
+      },
+      {
+        "title": "Coral",
+        "control": "Request"
+      },
+      {
+        "title": "Delta",
+        "control": "Request"
+      }
+    ],
+    "navigationPosition": {
+      "navigationBottom": 200.40625,
+      "firstListTop": 276.21875
+    },
+    "queueHeading": "Pending requests",
+    "emptyQueue": "Queue empty"
+  },
+  "R-002.preserve2": {
+    "requestId": 1,
+    "requestStatus": "pending",
+    "catalogueFeedback": "Reserved",
+    "queueHeading": "Pending requests",
+    "queueMember": "Ada",
+    "queueTitle": "Atlas",
+    "approvalControl": "Approve",
+    "queueAfterApproval": "Queue empty",
+    "historyStatus": "approved",
+    "availabilityAfterApproval": "Reserved"
+  },
+  "R-004.preserve1": {
+    "requestIds": [
+      2,
+      1
+    ],
+    "rowOrder": [
+      {
+        "title": "Birch",
+        "top": 276.21875
+      },
+      {
+        "title": "Atlas",
+        "top": 347.21875
+      }
+    ],
+    "titles": [
+      "Birch",
+      "Atlas"
+    ],
+    "statuses": [
+      "pending",
+      "pending"
+    ],
+    "titleStatusPositions": [
+      {
+        "titleX": 249,
+        "titleY": 295.21875,
+        "statusX": 957.828125,
+        "statusY": 295.21875
+      },
+      {
+        "titleX": 249,
+        "titleY": 366.21875,
+        "statusX": 957.828125,
+        "statusY": 366.21875
+      }
+    ]
+  },
+  "R-005.preserve2": {
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "historyHeading": "My requests",
+    "emptyMessage": "No requests yet",
+    "returnHeading": "Catalogue"
+  },
+  "R-005.preserve7": {
+    "requestId": 1,
+    "requestStatus": "pending",
+    "catalogueFeedback": "Reserved",
+    "queueHeading": "Pending requests",
+    "queueMember": "Ada",
+    "queueTitle": "Atlas",
+    "approvalControl": "Approve",
+    "queueAfterApproval": "Queue empty",
+    "historyStatus": "approved",
+    "availabilityAfterApproval": "Reserved"
+  },
+  "R-005.preserve5": {
+    "approvedRequestId": 1,
+    "approvedStatus": "approved",
+    "cancelCount": 0,
+    "benAvailability": "Reserved",
+    "benRequestCount": 0,
+    "competingStatus": 409,
+    "competingBody": {
+      "detail": "Book already reserved"
+    },
+    "storedStatus": "approved"
+  },
+  "R-005.preserve6": {
+    "signedOutHeading": "Member and librarian sign in",
+    "memberControlCount": 0,
+    "meStatus": 401,
+    "meBody": {
+      "detail": "Please sign in"
+    }
+  },
+  "R-005.preserve1": {
+    "entryControlOrder": [
+      "Name",
+      "Password",
+      "Sign in"
+    ],
+    "failureAlert": "Sign-in failed",
+    "accessAfterFailure": 401,
+    "memberDestination": "Catalogue",
+    "librarianDestination": "Pending requests"
+  }
+}

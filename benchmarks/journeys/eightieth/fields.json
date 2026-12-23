@@ -1,0 +1,89 @@
+{
+  "R-001.preserve1": [
+    "historyHeading",
+    "emptyHistoryText",
+    "headingAboveEmptyHistory",
+    "navigationOrder",
+    "signOutPosition"
+  ],
+  "R-001.preserve2": [
+    "atlasRequestId",
+    "birchRequestId",
+    "articleOrder",
+    "articleTitles",
+    "articleStatuses",
+    "headingAboveArticles"
+  ],
+  "R-001.preserve3": [
+    "historyFetchFailure",
+    "alertRole",
+    "alertText",
+    "alertVisible"
+  ],
+  "R-002.preserve1": [
+    "queueHeading",
+    "pendingRequestId",
+    "approvalStatus",
+    "approvalBody",
+    "emptyQueueText",
+    "queueAfterApproval"
+  ],
+  "R-002.preserve2": [
+    "queueHeading",
+    "navigationAboveList",
+    "headingAboveList",
+    "signOutPosition",
+    "requestIds",
+    "memberOrder",
+    "titleOrder",
+    "approveAssociations"
+  ],
+  "R-005.preserve1": [
+    "titles",
+    "ownerNames",
+    "requestIds",
+    "approvedStatuses",
+    "catalogueStatuses",
+    "signedOutControls"
+  ],
+  "R-007.preserve1": [
+    "signedOutControls",
+    "memberName",
+    "catalogueHeading",
+    "navigationOrder",
+    "navigationAboveBooks"
+  ],
+  "R-007.preserve2": [
+    "historyHeading",
+    "emptyHistoryText",
+    "headingAboveEmptyHistory",
+    "navigationOrder",
+    "signOutPosition"
+  ],
+  "R-007.preserve3": [
+    "librarianName",
+    "queueHeading",
+    "emptyQueueText",
+    "navigationAboveQueue",
+    "headingAboveEmptyQueue"
+  ],
+  "R-007.preserve6": [
+    "approvedRequestId",
+    "approvedStatus",
+    "cancelCount",
+    "benAvailability",
+    "benCatalogueStatus",
+    "benRequestCount",
+    "reservationStatus",
+    "reservationBody",
+    "retainedRequestId",
+    "retainedStatus"
+  ],
+  "R-007.preserve7": [
+    "logoutStatus",
+    "logoutBody",
+    "signedOutControls",
+    "identityStatus",
+    "identityBody"
+  ]
+}

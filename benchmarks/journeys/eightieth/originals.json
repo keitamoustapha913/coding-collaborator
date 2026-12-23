@@ -1,0 +1,194 @@
+{
+  "R-001.preserve1": {
+    "historyHeading": "My requests",
+    "emptyHistoryText": "No requests yet",
+    "headingAboveEmptyHistory": true,
+    "navigationOrder": [
+      "Ada",
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "signOutPosition": {
+      "index": 3,
+      "x": 322,
+      "y": 0
+    }
+  },
+  "R-001.preserve2": {
+    "atlasRequestId": 1,
+    "birchRequestId": 2,
+    "articleOrder": [
+      2,
+      1
+    ],
+    "articleTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "articleStatuses": [
+      "pending",
+      "pending"
+    ],
+    "headingAboveArticles": true
+  },
+  "R-001.preserve3": {
+    "historyFetchFailure": "net::ERR_FAILED",
+    "alertRole": "alert",
+    "alertText": "Failed to fetch",
+    "alertVisible": true
+  },
+  "R-002.preserve1": {
+    "queueHeading": "Pending requests",
+    "pendingRequestId": 1,
+    "approvalStatus": 200,
+    "approvalBody": {
+      "id": 1,
+      "status": "approved"
+    },
+    "emptyQueueText": "Queue empty",
+    "queueAfterApproval": 0
+  },
+  "R-002.preserve2": {
+    "queueHeading": "Pending requests",
+    "navigationAboveList": true,
+    "headingAboveList": true,
+    "signOutPosition": {
+      "top": 157.40625,
+      "bottom": 200.40625,
+      "withinNavigation": true,
+      "aboveList": true
+    },
+    "requestIds": [
+      1,
+      2
+    ],
+    "memberOrder": [
+      "Ada",
+      "Ben"
+    ],
+    "titleOrder": [
+      "Atlas",
+      "Birch"
+    ],
+    "approveAssociations": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "title": "Atlas",
+        "control": "Approve"
+      },
+      {
+        "id": 2,
+        "member": "Ben",
+        "title": "Birch",
+        "control": "Approve"
+      }
+    ]
+  },
+  "R-005.preserve1": {
+    "titles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "ownerNames": [
+      "Ben",
+      "Ben",
+      "Ben",
+      "Ben"
+    ],
+    "requestIds": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "approvedStatuses": [
+      "approved",
+      "approved",
+      "approved",
+      "approved"
+    ],
+    "catalogueStatuses": [
+      "Reserved",
+      "Reserved",
+      "Reserved",
+      "Reserved"
+    ],
+    "signedOutControls": [
+      "Sign in",
+      "Sign in",
+      "Sign in",
+      "Sign in"
+    ]
+  },
+  "R-007.preserve2": {
+    "historyHeading": "My requests",
+    "emptyHistoryText": "No requests yet",
+    "headingAboveEmptyHistory": true,
+    "navigationOrder": [
+      "Ada",
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "signOutPosition": {
+      "index": 3,
+      "x": 322,
+      "y": 0
+    }
+  },
+  "R-007.preserve1": {
+    "signedOutControls": {
+      "name": true,
+      "password": true,
+      "signIn": true
+    },
+    "memberName": "Ada",
+    "catalogueHeading": "Catalogue",
+    "navigationOrder": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationAboveBooks": true
+  },
+  "R-007.preserve3": {
+    "librarianName": "Liv",
+    "queueHeading": "Pending requests",
+    "emptyQueueText": "Queue empty",
+    "navigationAboveQueue": true,
+    "headingAboveEmptyQueue": true
+  },
+  "R-007.preserve6": {
+    "approvedRequestId": 1,
+    "approvedStatus": "approved",
+    "cancelCount": 0,
+    "benAvailability": "Reserved",
+    "benCatalogueStatus": 200,
+    "benRequestCount": 0,
+    "reservationStatus": 409,
+    "reservationBody": {
+      "detail": "Book already reserved"
+    },
+    "retainedRequestId": 1,
+    "retainedStatus": "approved"
+  },
+  "R-007.preserve7": {
+    "logoutStatus": 200,
+    "logoutBody": {
+      "ok": true
+    },
+    "signedOutControls": {
+      "name": true,
+      "password": true,
+      "signIn": true
+    },
+    "identityStatus": 401,
+    "identityBody": {
+      "detail": "Please sign in"
+    }
+  }
+}

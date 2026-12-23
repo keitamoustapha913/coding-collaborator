@@ -2087,7 +2087,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
           : "") +
         (role === "verifier" &&
         (data.jobs ?? [data]).some((j: any) => j.prerequisiteReview)
-          ? "For jobs with prerequisiteReview, the controller runs the primary commands and freshScript. The independent reviewer cross-checks cited candidateOwners against live approved records. Author only distinct executable observations in acceptance.procedure.supplement and uncovered acceptance criteria. Do not reconstruct journeys assigned solely for evidence review. Never claim an owner passed. Keep explicit fresh repeats, cleanup checks and any missing proof. Bind each key to its actual contributing observation. "
+          ? "For jobs with prerequisiteReview, the controller runs the primary commands and any non-null freshScript. A null freshScript means no additional prerequisite rerun is scheduled. Never import another task’s application or package roots solely to cross-check its evidence. Only this task’s own declared tools and paths are available. The independent reviewer cross-checks cited candidateOwners against live approved records. Author only distinct executable observations in acceptance.procedure.supplement and uncovered acceptance criteria. Do not reconstruct journeys assigned solely for evidence review. Never claim an owner passed. Keep explicit fresh repeats, cleanup checks and any missing proof. Bind each key to its actual contributing observation. "
           : "") +
         (role === "verifier" &&
         (data.jobs ?? [data]).some((j: any) => j.freshComponents?.length)

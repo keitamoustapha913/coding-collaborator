@@ -804,12 +804,15 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
   }
   function replayContext(t: Task, ids: string[]) {
     const aggregate =
-      t.origin === "planned" && !t.writes.length && ids.length === 1;
+      t.origin === "planned" &&
+      !t.writes.length &&
+      !!t.depends.length &&
+      !!t.suite;
     return {
       prerequisiteReview: aggregate
         ? {
             primaryCommands: "controller",
-            freshScript: ids[0],
+            freshScript: ids[0] ?? null,
             candidateOwners: t.depends.filter((id) => !ids.includes(id)),
           }
         : undefined,

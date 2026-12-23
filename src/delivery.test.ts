@@ -8687,6 +8687,17 @@ test("only runner environment lookup failures receive login setup guidance", asy
   const trace =
     'File "/usr/lib/python3.10/os.py", line 680, in __getitem__\n' + key;
   assert.match(setupProblem(check, trace)!, /disposable configuration/);
+  const configured = {
+    ...check,
+    script:
+      "from deliberator_runner import configure\nenv=configure(config(path))",
+  };
+  const absent = "ModuleNotFoundError: No module named 'unavailable'";
+  assert.match(setupProblem(configured, absent)!, /already calls configure/);
+  assert.equal(
+    setupProblem(configured, absent + "\nAssertionError"),
+    undefined,
+  );
   assert.equal(setupProblem(check, key), undefined);
   assert.equal(setupProblem(check, trace + "\nAssertionError"), undefined);
   assert.equal(setupProblem(check, trace + "\npermission denied"), undefined);
@@ -15588,6 +15599,13 @@ test("spare slots draft a blocked dependent but never execute it before approval
     concurrency: 3,
     ask: async (role, c: any, signal) => {
       if (role === "verifier") {
+        if (c.task.id === y.id)
+          assert.deepEqual(c.prerequisiteReview, {
+            primaryCommands: "controller",
+            freshScript: null,
+            candidateOwners: [x.id],
+          });
+        if (c.task.id === f.id) assert.equal(c.prerequisiteReview, undefined);
         log.push((c.draftOnly ? "draft " : "write ") + c.task.id);
         if (c.task.id === x.id) await new Promise((r) => setTimeout(r, 150));
         return { runtime: "node", script: "console.log('" + c.task.id + "')" };

@@ -68,6 +68,24 @@ test("parallel agent usage is isolated, cumulative samples count once and raw me
     { window: undefined },
   ])
     assert.equal(draftingCapacity([...healthy, { ...small, ...change }], 4), 4);
+  const overdue = {
+    ...small,
+    ok: false,
+    ms: 240004,
+    role: "verifier",
+    handoff: ["isolateScenarios"],
+  };
+  assert.equal(capacity([...healthy, overdue]), 2);
+  assert.equal(capacity([...healthy, overdue, overdue]), 1);
+  for (const change of [
+    { compactions: 1 },
+    { ms: 300 },
+    { window: undefined },
+    { role: "implementer" },
+    { handoff: [] },
+    { peak: 45 },
+  ])
+    assert.equal(capacity([...healthy, { ...overdue, ...change }]), 1);
   assert.equal(capacity([small, small]), 4);
   assert.equal(capacity([{ ...small, peak: 93 }]), 1);
   assert.equal(capacity([...rows, small, small, small, small]), 4);

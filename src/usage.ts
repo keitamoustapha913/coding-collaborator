@@ -187,8 +187,21 @@ function pressure(row: Reading) {
 // A fresh thread owns each step. Adjust only future independent work.
 export function capacity(rows: Reading[]) {
   const recent = rows.filter((r) => r.task).slice(-4);
-  if (recent.some((r) => r.compactions || !r.ok || pressure(r) >= 0.7))
-    return 1;
+  if (recent.some((r) => r.compactions || pressure(r) >= 0.7)) return 1;
+  const failures = recent.filter((r) => !r.ok);
+  if (failures.length) {
+    // A long isolated script generation can exhaust its own deadline
+    // without exhausting the context of other independent agents.
+    const [failed] = failures;
+    return recent.length === 4 &&
+      failures.length === 1 &&
+      failed.role === "verifier" &&
+      failed.ms >= 240000 &&
+      failed.handoff?.includes("isolateScenarios") &&
+      recent.every((r) => r.tokens && r.window && r.peak && pressure(r) < 0.25)
+      ? 2
+      : 1;
+  }
   if (
     recent.length >= 2 &&
     recent.every((r) => r.tokens && r.window && r.peak && pressure(r) < 0.25)

@@ -1069,6 +1069,22 @@ export async function plan(
           return {
             ...(freshOptions.length ? { freshOptions } : {}),
             ...(owners.size ? { reviewedPrerequisites: [...owners] } : {}),
+            // Describe ownership before the reviewer creates examples. A
+            // prerequisite is a possible source, never proof of a result.
+            ...(owners.size >= 2
+              ? {
+                  comparisonOnlyCandidates: tasks
+                    .filter((x) => owners.has(x.id))
+                    .map((x) => ({
+                      id: x.id,
+                      scope: x.suite
+                        ? "command suite"
+                        : x.tools?.includes("inventory")
+                          ? "inventory"
+                          : "independent",
+                    })),
+                }
+              : {}),
             sharedJourneys: task.journeys,
             baselineInputs: task.baselineInputs,
             linkedInputs: linked.get(id),

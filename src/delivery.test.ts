@@ -6331,6 +6331,19 @@ test("planning exposes reviewed ancestors only for read-only dependent checks", 
         c.verificationPlan.map((x: any) => x.reviewedPrerequisites),
         [undefined, undefined, ["R-002", "R-001"], undefined, undefined],
       );
+      assert.deepEqual(
+        c.verificationPlan.map((x: any) => x.comparisonOnlyCandidates),
+        [
+          undefined,
+          undefined,
+          [
+            { id: "R-001", scope: "independent" },
+            { id: "R-002", scope: "independent" },
+          ],
+          undefined,
+          undefined,
+        ],
+      );
     }
     return ask(role, c, signal);
   });
@@ -16248,6 +16261,13 @@ test("interception instructions follow approved overlapping browser scenarios on
     task: { action: "Use Chrome with two requests in flight" },
   };
   assert.match(interceptionGuide(job), /persistent route dispatcher/);
+  assert.match(
+    interceptionGuide({
+      ...job,
+      task: { action: "Use Playwright with two requests in flight" },
+    }),
+    /actual settled control state/,
+  );
   for (const setup of [
     "Use Chrome debugging pipe and CDP",
     "Use Selenium",

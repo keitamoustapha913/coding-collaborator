@@ -802,6 +802,7 @@ export async function plan(
             "planner",
             {
               ...repairPacket(context, proposal, group, correction),
+              requirementIds: ids,
               ...(rebuild ? { rebuild: true } : {}),
             },
             signal,
@@ -812,7 +813,7 @@ export async function plan(
       } else {
         proposal = await progress.call(
           "planner",
-          { ...context, correction, previousProposal },
+          { ...context, correction, previousProposal, requirementIds: ids },
           signal,
         );
         checkingDraft = true;

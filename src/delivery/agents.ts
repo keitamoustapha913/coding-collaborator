@@ -699,6 +699,32 @@ export function replayReadings(
   }
   return rows;
 }
+// Use the full agreement even when repairing just one section. A shared
+// decision can refer to an unchanged requirement, never the FINAL stage.
+export function plannerShape(
+  ids: string[] = [],
+  repair?: { ids: string[]; fields: string[] },
+) {
+  const properties: Record<string, unknown> = {
+    ...roles.planner[0].properties,
+  };
+  if (ids.length && ids.length <= 250) {
+    properties.sharedDecisions = list(
+      record({ decision: text, reason: text, tasks: list(options(...ids)) }),
+    );
+  }
+  if (!repair) return record(properties);
+  return record(
+    Object.fromEntries(
+      Object.entries(properties).filter(([key]) =>
+        key === "tasks" || key === "sharedReads"
+          ? repair.ids.length > 0
+          : repair.fields.includes(key),
+      ),
+    ),
+  );
+}
+
 // Scope the outgoing copy without modifying saved work or review history.
 export function handoff(context: object, nested = false) {
   const data = structuredClone(context) as any;
@@ -2115,16 +2141,8 @@ export const codexAgent: Agent = async (role, context, signal) => {
               data.jobs.map((j: any) => [j.task.id, outputFor(j)]),
             ),
           )
-        : role === "planner" && data.repair
-          ? record(
-              Object.fromEntries(
-                Object.entries(roles.planner[0].properties).filter(([key]) =>
-                  key === "tasks" || key === "sharedReads"
-                    ? data.repair.ids.length > 0
-                    : data.repair.fields.includes(key),
-                ),
-              ),
-            )
+        : role === "planner"
+          ? plannerShape(data.requirementIds, data.repair)
           : outputFor(data),
       true,
       () => {},

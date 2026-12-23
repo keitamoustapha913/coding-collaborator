@@ -15608,3 +15608,28 @@ test("interception instructions follow approved overlapping browser scenarios on
   );
   assert.equal(interceptionGuide({ task: job.task }), "");
 });
+test("planner schemas keep shared decision references inside the full approved agreement", async () => {
+  const { plannerShape } = await import("./delivery/agents.ts");
+  const ids = ["R-001", "R-002", "R-003"];
+  for (const repair of [
+    undefined,
+    { ids: [], fields: ["sharedDecisions"] },
+    { ids: ["R-002"], fields: ["sharedDecisions"] },
+  ]) {
+    const props = plannerShape(ids, repair).properties as any;
+    assert.deepEqual(
+      props.sharedDecisions.items.properties.tasks.items.enum,
+      ids,
+    );
+    assert.equal(!!props.tasks, !repair || !!repair.ids.length);
+  }
+  assert.deepEqual(
+    Object.keys(plannerShape(ids, { ids: [], fields: ["journey"] }).properties),
+    ["journey"],
+  );
+  assert.deepEqual(
+    (plannerShape(["A", "B"]).properties as any).sharedDecisions.items
+      .properties.tasks.items.enum,
+    ["A", "B"],
+  );
+});

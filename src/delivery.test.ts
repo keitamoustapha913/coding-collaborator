@@ -17675,3 +17675,23 @@ test("verification explains inferred input gates without attributing added or ex
   assert.deepEqual(a.verifyAfter, [b.id]);
   assert.deepEqual(bindVerification(tasks), []);
 });
+
+test("browser hints distinguish page requests from a separate configured client", async () => {
+  const { browserProblem } = await import("./delivery/browser-preflight.ts");
+  const source =
+    "async function flow(){ const client=await request.newContext({baseURL:site}); const p=await browser.newPage(); await p.goto(site); await p.request.get('/items'); }";
+  const inspect = (s: string) => browserProblem([[1, s]]);
+  assert.match(inspect(source) ?? "", /Potential relative request/);
+  assert.equal(
+    inspect(source.replace("newPage()", "newPage({baseURL:site})")),
+    undefined,
+  );
+  assert.equal(
+    inspect(source.replace("'/items'", "new URL('/items',site).href")),
+    undefined,
+  );
+  assert.equal(
+    browserProblem([[1, source]], [], [], undefined, false),
+    undefined,
+  );
+});

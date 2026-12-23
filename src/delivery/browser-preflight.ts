@@ -121,6 +121,7 @@ export function browserProblem(
   controls: string[] = [],
   landing: string[] = [],
   methods?: ReadonlyMap<string, string>,
+  requestHints = true,
 ) {
   const source = parts.map(([, text]) => text).join("");
   const line = (n: number) => {
@@ -176,6 +177,24 @@ export function browserProblem(
         }
       }
       return "Line " + location + ": " + issue.slice(0, 240);
+    }
+  }
+  // A separate API client's baseURL does not configure browser pages.
+  if (
+    requestHints &&
+    /\bbrowser\.newPage\(\s*\)/.test(source) &&
+    !/\bbrowser\.(?:newPage|newContext)\(\s*[^)\s]/.test(source)
+  ) {
+    const relative =
+      /\b([\w$]+)\.request\.(?:get|post|put|delete|patch|fetch)\(\s*['"`]\/(?!\/)/.exec(
+        source,
+      );
+    if (relative && source.includes(relative[1] + ".goto(")) {
+      return (
+        "Line " +
+        line(source.slice(0, relative.index).split("\n").length) +
+        ": Potential relative request. Page navigation does not set the browser context baseURL. Use an absolute URL resolved against the approved local origin for page.request calls, or configure baseURL when creating that page. Keep all assertions."
+      );
     }
   }
   // A DOM collection is not its first element. Select the intended member

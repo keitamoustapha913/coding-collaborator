@@ -28,6 +28,7 @@ export async function scriptProblem(
   methods?: ReadonlyMap<string, string>,
   caseImports: string[] = [],
   caseLiterals: string[] = [],
+  requestHints = true,
 ) {
   if (check.runtime !== "python" && check.runtime !== "node")
     return calls.length
@@ -53,7 +54,13 @@ export async function scriptProblem(
     );
     if (missing.length)
       return "Missing required setup calls: " + missing.join(", ");
-    return browserProblem([[1, check.script]], controls, landing, methods);
+    return browserProblem(
+      [[1, check.script]],
+      controls,
+      landing,
+      methods,
+      requestHints,
+    );
   }
   if (check.runtime !== "python") return;
   const setup = t.acceptance?.procedure?.setup ?? "";
@@ -274,6 +281,7 @@ ${embeddedScripts}
         controls,
         landing,
         methods,
+        requestHints,
       );
       if (issue) return issue;
     } else if (row !== "parsed")
@@ -345,6 +353,9 @@ export async function preflight(
         hints,
         views,
         useHints ? methods : undefined,
+        [],
+        [],
+        useHints,
       );
     const layout = caseLayout(input);
     if (layout) return layout.issue;
@@ -401,6 +412,7 @@ export async function preflight(
         useHints ? methods : undefined,
         caseImports,
         caseLiterals,
+        useHints,
       );
       if (issue?.startsWith("Unused comparison wrapper:")) {
         if (input === check) unusedCases.push(part.id);
@@ -485,7 +497,7 @@ export async function preflight(
   // view can legitimately disagree. Never waive a mandatory check.
   const advisory =
     !runtimeProblem &&
-    /Line \d+: (?:Reload alone waits for|Potential active view|Potential stale view|Potential response mismatch\.) /.test(
+    /Line \d+: (?:Reload alone waits for|Potential active view|Potential stale view|Potential response mismatch\.|Potential relative request\.) /.test(
       problem,
     ) &&
     !(await inspect(check, false));

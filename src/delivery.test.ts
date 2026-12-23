@@ -16955,3 +16955,57 @@ scenario("await place(row,button);")`;
     undefined,
   );
 });
+
+test("preflight can repair a prepared FINAL while prerequisite review is pending but cannot execute it", async (t) => {
+  const { s, p, x, opts, ask } = await localReviewFixture(t);
+  const { packCases } = await import("./delivery/isolated.ts");
+  const f = p.tasks.at(-1)!;
+  f.tools = x.tools;
+  f.permissions = x.permissions;
+  f.approvedPermissions = x.approvedPermissions;
+  f.suite = structuredClone(x.suite);
+  f.acceptance!.procedure = { ...sampleProcedure };
+  x.changes = ["fixture.js"];
+  p.mode = "autonomous";
+  let checked = 0,
+    executed = 0;
+  const ready = Promise.withResolvers<void>();
+  await run(s, p, {
+    ...opts,
+    draftFinal: true,
+    concurrency: 3,
+    ask: async (role, c: any, signal) => {
+      if (role === "verifier" && c.task.id === f.id) {
+        if (c.draftOnly)
+          return packCases({ runtime: "node", script: "const n=2;" }, [
+            { id: "S1", body: "console.log(n;" },
+          ]);
+        assert.ok(c.preflight);
+        assert.notEqual(x.stage, "done");
+        checked++;
+        ready.resolve();
+        return {
+          edits: [{ before: "console.log(n;", after: "console.log(n);" }],
+        };
+      }
+      if (role === "verifier")
+        return { runtime: "node", script: "console.log('other')" };
+      if (role === "reviewer" && c.task.id === x.id)
+        await Promise.race([
+          ready.promise,
+          new Promise((r) => setTimeout(r, 1500)),
+        ]);
+      return ask(role, c, signal);
+    },
+    verify: async (_, check) => {
+      if (check.script.includes("console.log(n")) {
+        assert.equal(x.stage, "done");
+        assert.match(check.script, /console.log\(n\);/);
+        executed++;
+      }
+      return pass();
+    },
+  });
+  assert.equal(p.status, "complete", f.finding);
+  assert.deepEqual([checked, executed], [1, 1]);
+});

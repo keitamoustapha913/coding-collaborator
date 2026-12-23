@@ -16473,3 +16473,50 @@ page.unroute(${matcher}, handler);`,
   assert.equal(script("path=>path", 'match("/path")'), undefined);
   assert.equal(script("path=>cached", 'match("/path")'), undefined);
 });
+
+test("multi-component final review receives only complete matching fresh scripts within budget", async () => {
+  const { initialReplaySources } = await import("./delivery/procedures.ts");
+  const { hash } = await import("./delivery/workspace.ts");
+  const current = [12132, 17518, 15625].map((size, i) => {
+    const script = "x".repeat(size);
+    return {
+      id: "R-" + i,
+      revision: 1,
+      digest: hash(script),
+      check: { runtime: "node" as const, script },
+    };
+  });
+  const executed = current.map(({ id, revision, digest }) => ({
+    id,
+    revision,
+    digest,
+    executed: true,
+  }));
+  assert.deepEqual(
+    initialReplaySources(current, executed)?.map((x) => x.script.length),
+    [12132, 17518, 15625],
+  );
+  assert.equal(
+    initialReplaySources(current, executed.slice().reverse()),
+    undefined,
+  );
+  for (const mismatch of [
+    { digest: "old" },
+    { revision: 2 },
+    { executed: false },
+  ])
+    assert.equal(
+      initialReplaySources(current, [
+        { ...executed[0], ...mismatch },
+        ...executed.slice(1),
+      ]),
+      undefined,
+    );
+  assert.equal(
+    initialReplaySources(current.slice(0, 1), executed.slice(0, 1)),
+    undefined,
+  );
+  current[0].check.script = "y".repeat(18000);
+  current[0].digest = executed[0].digest = hash(current[0].check.script);
+  assert.equal(initialReplaySources(current, executed), undefined);
+});

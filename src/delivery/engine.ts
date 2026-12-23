@@ -56,6 +56,7 @@ import {
   replaySource,
   replayCheck,
   sameReplay,
+  initialReplaySources,
   directVerificationFix,
   productCheckDraft,
   repairStamp,
@@ -3641,7 +3642,17 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           !fix && !first && !opts.verify
             ? sourceKey(p, t, start, reviewTask, root)
             : undefined;
+        const freshComponents = p.evidence.findLast(
+          (e) => e.id === t.id,
+        )?.components;
+        const initialSources =
+          t.origin === "integration" &&
+          (freshComponents?.length ?? 0) > 1 &&
+          fresh()
+            ? initialReplaySources(finalComponents(root, p, t), freshComponents)
+            : undefined;
         const reviewInput = {
+          ...(initialSources ? { replaySources: initialSources } : {}),
           ...(binding ? { checkSourceScope: true } : {}),
           originalBehaviour:
             before && !incremental
@@ -3675,8 +3686,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               ? t.patches
               : undefined,
           script: t.check,
-          freshComponents: p.evidence.findLast((e) => e.id === t.id)
-            ?.components,
+          freshComponents,
           supplement: t.supplement,
           observation: t.observation,
           originalLayouts: p.tasks
@@ -3770,9 +3780,12 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         // forward for independent review before requesting another execution.
         let records = reviewInput.task.linkedEvidence;
         const requests: string[] = [];
-        const replaySources: { id: string; digest: string; script: string }[] =
-          [];
-        let remainingSource = verificationScriptLimit;
+        const replaySources = [...(initialSources ?? [])];
+        // Requests can span more than one script. Retain the individual
+        // script limit and bound the whole reviewer expansion separately.
+        let remainingSource =
+          2 * verificationScriptLimit -
+          replaySources.reduce((sum, x) => sum + x.script.length, 0);
         for (let attempt = 0; attempt < 2; attempt++) {
           const gaps = Array.isArray(result.missingChecks)
             ? result.missingChecks.filter(

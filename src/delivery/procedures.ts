@@ -1116,6 +1116,27 @@ export function replayCheck(root: string, p: Project, x: Task) {
   return c;
 }
 
+// A multi-component final review needs to distinguish assertions that
+// run in separate processes. Supply a complete bounded set or use the
+// existing on-demand path. Never send partial scripts as proof.
+export function initialReplaySources(
+  current: { id: string; revision: number; digest: string; check: Check }[],
+  executed: Project["evidence"][number]["components"],
+) {
+  if (
+    current.length < 2 ||
+    !sameReplay(current, executed) ||
+    current.some((x) => x.check.script.length > verificationScriptLimit) ||
+    current.reduce((sum, x) => sum + x.check.script.length, 0) > 48000
+  )
+    return;
+  return current.map(({ id, digest, check }) => ({
+    id,
+    digest,
+    script: check.script,
+  }));
+}
+
 export function finalComponents(root: string, p: Project, t: Task) {
   const procedure = t.acceptance?.procedure;
   // Eligibility belongs to the reviewed source. FINAL may have failed

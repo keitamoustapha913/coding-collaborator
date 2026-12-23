@@ -14705,6 +14705,22 @@ test("isolated local checks can read completed edits together but never race a w
   assert.ok(!runnable());
 });
 
+test("dense original comparisons use spare drafting slots without splitting unstructured journeys", async () => {
+  const { originalDraftCount } = await import("./delivery/original-checks.ts");
+  const fields = [9, 6, 6, 12, 11, 14, 12, 6, 6, 7];
+  assert.equal(originalDraftCount(fields, 3), 3);
+  assert.equal(originalDraftCount(fields, 2), 2);
+  assert.equal(originalDraftCount(fields.slice(0, 5), 4), 1);
+  assert.equal(
+    originalDraftCount(
+      fields.map(() => 1),
+      3,
+    ),
+    2,
+  );
+  assert.equal(originalDraftCount([...fields, 0], 4), 1);
+});
+
 test("large original matrices share identical readings across parallel drafts and retain failed cases on resume", async (t) => {
   const { root, p, x, opts } = await localReviewFixture(t);
   const { collectOriginals, baselineGate } =

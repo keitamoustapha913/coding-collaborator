@@ -276,6 +276,17 @@ function originalTemplate(rejected: Check, ids: string[]) {
   if (base.script.length >= 2400) return base;
 }
 
+// A dense group needs separate comparisons for many fields. Use a
+// spare authoring slot only when at least three cases can share setup.
+export function originalDraftCount(fields: number[], limit: number) {
+  if (!fields.length || fields.some((n) => !n)) return 1;
+  const dense = fields.reduce((a, b) => a + b, 0) >= 6 * fields.length;
+  return Math.max(
+    1,
+    Math.min(limit, Math.floor(fields.length / (dense ? 3 : 4))),
+  );
+}
+
 export async function collectOriginals(
   root: string,
   p: Project,
@@ -338,9 +349,10 @@ export async function collectOriginals(
         ),
       }));
       const unique = groupOriginals(entries.flatMap((e) => e.cases));
-      const count = unique.every(([c]) => c.original?.requiredFields?.length)
-        ? Math.max(1, Math.min(limit, Math.floor(unique.length / 4)))
-        : 1;
+      const count = originalDraftCount(
+        unique.map(([c]) => c.original?.requiredFields?.length ?? 0),
+        limit,
+      );
       for (let j = 0; j < count; j++) {
         const selected = new Set(
           unique

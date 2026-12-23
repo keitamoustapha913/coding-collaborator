@@ -7393,6 +7393,26 @@ test("read-only dependent reruns a sealed standalone prerequisite before its own
         if (role === "reviewer") {
           assert.match(c.observation.output, /observed-2/);
           assert.doesNotMatch(c.observation.output, /observed-1/);
+          if (!c.replaySources)
+            return {
+              approved: false,
+              failure: "evidence",
+              reason: "Need the actual prerequisite assertion",
+              expandOnRejection: [owner.id],
+              missingChecks: [
+                {
+                  key: "change",
+                  observe: "Inspect the replayed setup and assertion",
+                },
+              ],
+            };
+          assert.deepEqual(c.replaySources, [
+            {
+              id: owner.id,
+              digest: c.freshComponents[0].digest,
+              script: "console.log('owner-check')",
+            },
+          ]);
           reviewed = true;
         }
       }

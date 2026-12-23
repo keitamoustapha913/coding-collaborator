@@ -3809,7 +3809,6 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           if (
             rejected &&
             targeted &&
-            t.origin === "integration" &&
             ids.length &&
             reviewInput.freshComponents?.length &&
             fresh()

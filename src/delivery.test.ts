@@ -10239,7 +10239,8 @@ test("original field gate rejects a partial success, recaptures it and checks sa
       c.originalCases[0].original.requiredFields,
       requiredFields,
     );
-    if (++attempts === 2) assert.match(c.previousFailure, /body, pending/);
+    if (++attempts === 2)
+      assert.match(c.previousFailure, /body \(omitted\), pending \(omitted\)/);
     return { runtime: "node", script: "console.log(1)" };
   };
   await captureBaselines(
@@ -16290,4 +16291,38 @@ test("missing original feedback distinguishes absent fields from measured negati
   );
   assert.doesNotMatch(issue, /sensitive/);
   assert.match(issue, /0, false or \[\]/);
+});
+
+test("proposed original fields preserve explicit layout relationships without duplicating existing readings", async () => {
+  const { bindOriginalChecks } = await import("./delivery/agents.ts");
+  function fieldsFor(expected: string, fields: string[]) {
+    const before = {
+      action: "Open view",
+      expected: "@same",
+      captureOriginal: true,
+      requiredFields: fields,
+    };
+    bindOriginalChecks(
+      [{ id: "A", procedure: {}, preserve: [{ expected, before }] }],
+      ["A"],
+    );
+    return before.requiredFields;
+  }
+  const expected = "Panel heading appears above the summary.";
+  const fields = ["heading", "summary"];
+  assert.deepEqual(fieldsFor(expected, fields), [
+    ...fields,
+    "relativePosition",
+  ]);
+  for (const input of [
+    [...fields, "headingBeforeSummary"],
+    ["amount", "total"],
+    [...fields, ...Array.from({ length: 22 }, (_, i) => "f" + i)],
+  ])
+    assert.deepEqual(fieldsFor(expected, input), input);
+  assert.deepEqual(
+    fieldsFor("Label appears below 25 percent.", fields),
+    fields,
+  );
+  assert.deepEqual(fieldsFor("Both labels appear.", fields), fields);
 });

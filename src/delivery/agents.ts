@@ -484,7 +484,7 @@ export function exampleShape(
               ...fields,
               procedure: record({
                 ...procedure.properties,
-                repeatCases: list(options(...candidates)),
+                repeatCases: { ...list(options(...candidates)), maxItems: 1 },
               }),
             }),
           ];

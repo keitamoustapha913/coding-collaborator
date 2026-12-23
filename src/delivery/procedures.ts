@@ -110,6 +110,11 @@ export function validateProcedure(p: Procedure, t: Task) {
       t.depends.includes(values[0])
     )
       continue;
+    if (field === "repeatCases" && t.origin === "planned")
+      throw Error(
+        t.id +
+          " repeatCases requires an isolated read-only check, one direct prerequisite from freshOptions and a distinct executable supplement. Otherwise use [] and describe any required executions directly. Compare reviewed evidence in timing.",
+      );
     if (field !== "setupCalls" && t.origin !== "integration")
       throw Error(field + " applies only to FINAL.");
     if (

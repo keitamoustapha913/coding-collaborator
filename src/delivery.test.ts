@@ -7349,6 +7349,19 @@ test("read-only dependent reruns a sealed standalone prerequisite before its own
       .properties.repeatCases.items.enum,
     allowed,
   );
+  assert.equal(
+    (shape.examples.properties as any)[consumer.id].properties.procedure
+      .properties.repeatCases.maxItems,
+    1,
+  );
+  assert.throws(
+    () =>
+      validateProcedure(
+        { ...sampleProcedure, supplement: "", repeatCases: [owner.id] },
+        consumer,
+      ),
+    /R-002 repeatCases.*distinct executable supplement/,
+  );
   consumer.acceptance!.procedure = validateProcedure(
     { ...sampleProcedure, repeatCases: [owner.id] },
     consumer,

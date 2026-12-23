@@ -99,6 +99,16 @@ export function validateProcedure(p: Procedure, t: Task) {
     )
       throw Error("Provide distinct, short " + field + " for " + t.id);
     if (!values.length) continue;
+    if (
+      field === "repeatCases" &&
+      t.origin === "planned" &&
+      !t.writes.length &&
+      t.suite?.isolated &&
+      p.supplement.trim() &&
+      values.length === 1 &&
+      t.depends.includes(values[0])
+    )
+      continue;
     if (field !== "setupCalls" && t.origin !== "integration")
       throw Error(field + " applies only to FINAL.");
     if (
@@ -970,7 +980,11 @@ export function replaySource(p: Project, x: Task) {
     x.origin === "planned" &&
     p.tasks.some(
       (t) =>
-        t.origin === "integration" &&
+        (t.origin === "integration" ||
+          (t.origin === "planned" &&
+            !t.writes.length &&
+            !x.suite &&
+            t.depends.includes(x.id))) &&
         t.acceptance?.procedure?.replayScripts?.includes(x.id),
     )
   );
@@ -1024,6 +1038,8 @@ function includesPrimary(t: Task, x: Task) {
 // cannot silently switch to that fallback after approval.
 export function replayPrefix(p: Project, t: Task) {
   const ids: string[] = [];
+  if (t.origin === "planned" && t.acceptance?.procedure?.replayScripts?.length)
+    return [...t.acceptance.procedure.replayScripts];
   if (t.origin !== "integration") return ids;
   for (const id of t.acceptance?.procedure?.replayScripts ?? []) {
     const x = p.tasks.find((x) => x.id === id);
@@ -1111,7 +1127,12 @@ export function finalComponents(root: string, p: Project, t: Task) {
     source: Task;
   }[] = [];
   if (
-    t.origin !== "integration" ||
+    (t.origin !== "integration" &&
+      !(
+        t.origin === "planned" &&
+        procedure?.replayScripts?.length === 1 &&
+        standaloneOptions(p.tasks, t).includes(procedure.replayScripts[0])
+      )) ||
     !t.suite?.isolated ||
     !localSuite(t) ||
     !procedure?.supplement ||
@@ -1175,6 +1196,7 @@ export function finalComponents(root: string, p: Project, t: Task) {
 function compatibleReplay(final: Task, x: Task, requireSupplement: boolean) {
   if (
     x.origin !== "planned" ||
+    x.acceptance?.procedure?.repeatCases?.length ||
     !final.depends.includes(x.id) ||
     x.services?.length ||
     x.runnerSettings?.length ||
@@ -1205,6 +1227,25 @@ function compatibleReplay(final: Task, x: Task, requireSupplement: boolean) {
         includesPrimary(final, x)
       )
     : !x.permissions.includes("local-server");
+}
+
+// A read-only local suite may ask for one fresh standalone prerequisite.
+// No nested replays, synthesized permissions or transitive-only dependencies.
+export function standaloneOptions(tasks: Task[], target: Task) {
+  if (
+    target.origin !== "planned" ||
+    target.writes.length ||
+    !target.suite?.isolated ||
+    !localSuitePlan(target) ||
+    target.services?.length ||
+    target.runnerSettings?.length
+  )
+    return [];
+  return tasks
+    .filter(
+      (x) => x !== target && !x.suite && compatibleReplay(target, x, false),
+    )
+    .map((x) => x.id);
 }
 
 // Before examples exist we can establish compatibility, never evidence or approval.
@@ -1239,6 +1280,24 @@ function replayCandidates(tasks: Task[]): string[] {
 }
 
 export function selectReplays(tasks: Task[]) {
+  for (const t of tasks) {
+    const procedure = t.acceptance?.procedure;
+    if (t.origin !== "planned" || !procedure) continue;
+    delete procedure.replayScripts;
+    const ids = procedure.repeatCases;
+    if (!ids?.length) continue;
+    if (
+      ids.length !== 1 ||
+      !procedure.supplement?.trim() ||
+      !standaloneOptions(tasks, t).includes(ids[0])
+    )
+      throw Error(
+        "Choose one compatible independent prerequisite for " +
+          t.id +
+          " repeatCases, or use [] and describe the required checks directly.",
+      );
+    procedure.replayScripts = [...ids];
+  }
   const proc = tasks.find((t) => t.origin === "integration")?.acceptance
     ?.procedure;
   if (!proc) return;

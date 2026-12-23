@@ -72,7 +72,6 @@ export function dependentCandidates(p: Project) {
       localSuite(t) &&
       t.acceptance?.procedure?.supplement &&
       !t.acceptance.procedure.repeatFrom &&
-      !t.acceptance.procedure.replayScripts?.length &&
       !t.approvedSupplement &&
       t.approvedPermissions?.includes("workspace-write") &&
       t.tools?.some((k) =>

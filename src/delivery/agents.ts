@@ -404,6 +404,7 @@ export function exampleShape(
   ids: string[],
   eligible: string[],
   targets: string[],
+  replays: Record<string, string[]> = {},
 ) {
   const variants = acceptanceSchema(ids, eligible).items as {
     anyOf: { properties: Record<string, object> }[];
@@ -420,6 +421,22 @@ export function exampleShape(
               : "ordinary";
         const index = kind === "journey" ? -1 : kind === "original" ? -2 : 0;
         const { id: unused, ...fields } = variants.anyOf.at(index)!.properties;
+        const candidates = Object.hasOwn(replays, id) ? replays[id] : undefined;
+        if (kind !== "journey" && candidates?.length) {
+          const procedure = fields.procedure as {
+            properties: Record<string, object>;
+          };
+          return [
+            id,
+            record({
+              ...fields,
+              procedure: record({
+                ...procedure.properties,
+                repeatCases: list(options(...candidates)),
+              }),
+            }),
+          ];
+        }
         defs[kind] ??= record(fields);
         return [id, { $ref: "#/$defs/" + kind }];
       }),
@@ -1571,6 +1588,11 @@ export const codexAgent: Agent = async (role, context, signal) => {
         ids,
         originalIds,
         data.reviewIds ?? [...ids, "FINAL"],
+        Object.fromEntries(
+          (data.verificationPlan ?? [])
+            .filter((t: any) => t.freshOptions?.length)
+            .map((t: any) => [t.id, t.freshOptions]),
+        ),
       );
       if (role === "planExamples") return { ...record({ examples }), $defs };
       return {
@@ -1931,7 +1953,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
         !confirmingReplay &&
         !data.helpersOnly &&
         data.verificationPlan?.some((x: any) => x.reviewedPrerequisites?.length)
-          ? "For a read-only task, reviewedPrerequisites lists possible evidence owners. Assign each independent check to its actual owner once. Name prerequisite IDs for cross-checks of the same observations. Require current reviewed evidence for each link and new execution for missing proof. Test the task's own behavior, integrations, changed state, ordering and any expressly required repeats directly. Avoid copying all prerequisite scenarios into an aggregate supplement. For FINAL require fresh execution and prefer direct compatible owner IDs in repeatCases over a second aggregate implementation. Keep every agreed case, comparison and regression. "
+          ? "For a read-only task, reviewedPrerequisites lists possible evidence owners. If it requires a fresh complete independent prerequisite rerun and has its own separate supplement, set its repeatCases to ONE matching freshOptions ID. The controller executes that entire reviewed script afresh after primary commands, before the separate supplement. Describe only distinct supplemental work. Otherwise choose []. Never use an aggregate containing a replay as a FINAL replay source.  Assign each independent check to its actual owner once. Name prerequisite IDs for cross-checks of the same observations. Require current reviewed evidence for each link and new execution for missing proof. Test the task's own behavior, integrations, changed state, ordering and any expressly required repeats directly. Avoid copying all prerequisite scenarios into an aggregate supplement. For FINAL require fresh execution and prefer direct compatible owner IDs in repeatCases over a second aggregate implementation. Keep every agreed case, comparison and regression. "
           : "") +
         (role === "planReview" && data.interactionRisks
           ? "Review interactionRisks against approved behaviour before implementation. For applicable overlap cases hold one action, complete another, then settle the first including failure. For stale cases open the original state, change it through a competing action, then submit from the old view. Check the immediate visible result, affected records, and persisted state after refresh. Map each applicable gap once to an edge example or FINAL checkpoint with actors and timing. Reuse existing coverage. Never invent product rules or hardware requirements. Flag unclear expectations for clarification. "

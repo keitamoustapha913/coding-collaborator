@@ -6,6 +6,7 @@ import { retryGeneration } from "../retry-generation.ts";
 import {
   canCheckOriginals,
   replayOptions,
+  standaloneOptions,
   selectReplays,
 } from "./procedures.ts";
 import {
@@ -1057,6 +1058,7 @@ export async function plan(
           // Match the transitive sources the reviewer can actually inspect.
           // Ordering gates alone provide no approved evidence.
           const owners = new Set<string>();
+          const freshOptions = standaloneOptions(tasks, task);
           if (task.origin === "planned" && !task.writes.length) {
             for (const id of task.depends) owners.add(id);
             for (const id of owners)
@@ -1065,6 +1067,7 @@ export async function plan(
                 owners.add(parent);
           }
           return {
+            ...(freshOptions.length ? { freshOptions } : {}),
             ...(owners.size ? { reviewedPrerequisites: [...owners] } : {}),
             sharedJourneys: task.journeys,
             baselineInputs: task.baselineInputs,

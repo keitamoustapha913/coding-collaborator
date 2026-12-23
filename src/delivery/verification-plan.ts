@@ -195,7 +195,9 @@ export function verificationPlan(p: Project) {
                 : []),
               ...(a.procedure.replayScripts ?? []).map(
                 (id) =>
-                  "Run independently in FINAL · " +
+                  "Run independently in " +
+                  t.id +
+                  " · " +
                   id +
                   " · replay reviewed local script with original access if current, otherwise regenerate",
               ),

@@ -803,10 +803,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             ),
           }))
         : undefined,
-      remainingReplayOrder:
-        t.origin === "integration"
-          ? t.acceptance?.procedure?.repeatCases?.slice(ids.length)
-          : undefined,
+      remainingReplayOrder: t.acceptance?.procedure?.repeatCases?.length
+        ? t.acceptance.procedure.repeatCases.slice(ids.length)
+        : undefined,
     };
   }
   async function step(t: Task, batch?: ReturnType<typeof rendezvous>) {
@@ -1040,7 +1039,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
       // previously asked to solve a controller-owned evidence gap.
       if (
         (stage === "review" || stage === "manager") &&
-        t.origin === "integration" &&
+        (t.origin === "integration" ||
+          t.acceptance?.procedure?.replayScripts?.length) &&
         t.observation?.ok &&
         t.snapshot === start
       ) {

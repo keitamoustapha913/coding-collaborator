@@ -7193,6 +7193,102 @@ test("post-edit sharing rejects conflicts, missing FINAL confirmation and dissim
   assert.equal(JSON.parse(first.check.script).length, 2);
 });
 
+test("read-only dependent reruns a sealed standalone prerequisite before its own checks", async (t) => {
+  const { s, root, prepare, assignments, ask, opts } = setup(t, 2);
+  assignments[0].tools = ["node"];
+  Object.assign(assignments[1], {
+    writes: [],
+    reads: ["R-001.js"],
+    tools: ["node", "cmd:node"],
+  });
+  const p = await prepare();
+  p.status = "running";
+  const [owner, consumer] = p.tasks;
+  for (const x of [owner, consumer]) {
+    x.permissions = ["workspace-write"];
+    x.approvedPermissions = ["workspace-write"];
+  }
+  consumer.suite = {
+    isolated: true,
+    check: {
+      runtime: "command",
+      script: JSON.stringify([
+        { argv: ["node", "R-001.js"], stdout: "result 1\n" },
+      ]),
+    },
+  };
+  const {
+    selectReplays,
+    standaloneOptions,
+    validateProcedure,
+    finalComponents,
+  } = await import("./delivery/procedures.ts");
+  const { exampleShape } = await import("./delivery/agents.ts");
+  const allowed = standaloneOptions(p.tasks, consumer);
+  assert.deepEqual(allowed, [owner.id]);
+  const shape = exampleShape(
+    [owner.id, consumer.id],
+    [],
+    [owner.id, consumer.id, "FINAL"],
+    { [consumer.id]: allowed },
+  );
+  assert.deepEqual(
+    (shape.examples.properties as any)[consumer.id].properties.procedure
+      .properties.repeatCases.items.enum,
+    allowed,
+  );
+  consumer.acceptance!.procedure = validateProcedure(
+    { ...sampleProcedure, repeatCases: [owner.id] },
+    consumer,
+  );
+  selectReplays(p.tasks);
+  assert.deepEqual(consumer.acceptance!.procedure.replayScripts, [owner.id]);
+  assert.deepEqual(
+    standaloneOptions(p.tasks, { ...consumer, writes: ["other.js"] }),
+    [],
+  );
+  assert.deepEqual(
+    standaloneOptions(p.tasks, { ...consumer, tools: ["cmd:node"] }),
+    [],
+  );
+  assert.deepEqual(
+    standaloneOptions(p.tasks, { ...consumer, depends: [] }),
+    [],
+  );
+  let count = 0,
+    reviewed = false;
+  await run(s, p, {
+    ...opts,
+    verify: async (_, c) => {
+      if (c.script.includes("owner-check"))
+        return { ok: true, exit: 0, output: "observed-" + ++count };
+      return pass();
+    },
+    ask: async (role, c: any, signal) => {
+      const response = await ask(role, c, signal);
+      if (role === "verifier" && c.task.id === owner.id)
+        response.script = "console.log('owner-check')";
+      if (c.task?.id === consumer.id) {
+        if (role === "verifier") {
+          assert.equal(c.freshComponents[0].id, owner.id);
+          response.script = "console.log('distinct')";
+        }
+        if (role === "reviewer") {
+          assert.match(c.observation.output, /observed-2/);
+          assert.doesNotMatch(c.observation.output, /observed-1/);
+          reviewed = true;
+        }
+      }
+      return response;
+    },
+  });
+  assert.equal(p.status, "complete", JSON.stringify(p.events.slice(-6)));
+  assert.equal(count, 2);
+  assert.ok(reviewed);
+  assert.equal(finalComponents(root, p, consumer).length, 1);
+  owner.check!.script += " ";
+  assert.equal(finalComponents(root, p, consumer).length, 0);
+});
 test("FINAL reruns an approved local component independently without regenerating or copying its evidence", async (t) => {
   const { s, root, prepare, ask, opts, assignments } = setup(t, 1);
   assignments[0].tools = ["node"];

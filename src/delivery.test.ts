@@ -15260,8 +15260,21 @@ test("fresh isolated case workers preserve serial results and proofs while bound
   assert.equal(peak, 3);
   assert.equal(Object.keys(expected.caseProofs ?? {}).length, 4);
   peak = 0;
-  await one(3, "planned retry");
+  assert.deepEqual(await one(3, "planned first pass"), expected);
+  assert.equal(peak, 3);
+  const planned = isolatedRunner();
+  fail = true;
+  const initial = await planned(check, run, signal, "planned retry", 3);
+  assert.deepEqual(initial.failedCases, ["A", "C"]);
+  peak = 0;
+  fail = false;
+  const rerun = await planned(check, run, signal, "planned retry", 3);
   assert.equal(peak, 1);
+  assert.equal(rerun.ok, true);
+  assert.deepEqual(
+    Array.from(rerun.output.matchAll(/Case (.) \(retained/g), (m) => m[1]),
+    ["B", "D"],
+  );
   fail = true;
   const failed = await one(3);
   assert.deepEqual(failed, await one(1));

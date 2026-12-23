@@ -687,10 +687,14 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
     Number(finalDraft.busy) +
     [...dependentDrafts.values()].filter((d) => d.busy).length;
   // Keep the approved component sequence serial. Only the sole active
-  // FINAL job may spend idle slots inside an isolated local script.
+  // job may spend idle slots inside an isolated local script.
   function replaySlots(owner: Task, source: Task) {
     const access = source.readiness?.access;
-    return owner.origin === "integration" &&
+    return (owner.origin === "integration" ||
+      (owner === source &&
+        owner.origin === "planned" &&
+        !owner.manualBrowser &&
+        !owner.permissions?.includes("external-network"))) &&
       active.size === 1 &&
       active.has(owner.id) &&
       p.mode === "autonomous" &&

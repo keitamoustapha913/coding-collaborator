@@ -97,10 +97,11 @@ export function isolatedRunner() {
       newScratchSQLiteFiles: 0,
       absentBeforeControllerCleanup: 0,
     };
+    // A key reserves retry storage. Only actual retained results force serial execution.
     // Only independent, fresh cases can overlap. Keep evidence, error
     // precedence and proof hashes in declaration order regardless of timing.
     const width =
-      key || !Number.isInteger(slots)
+      previous || !Number.isInteger(slots)
         ? 1
         : Math.max(1, Math.min(3, slots, cases.length));
     const results: Observation[] = [];

@@ -1,3 +1,4 @@
+import { requestGate } from "./request-gate.ts";
 import { localServerExample } from "./runner-environment.ts";
 import {
   requiredBindings,
@@ -76,7 +77,7 @@ export function verificationGuide(job: {
 
 // Supply interception advice only when the approved scenario needs it.
 export function interceptionGuide(job: {
-  task?: { acceptance?: unknown; action?: string };
+  task?: { acceptance?: unknown; action?: string; permissions?: string[] };
   originalCases?: unknown;
   repairTemplate?: { script?: string };
   isolateScenarios?: boolean;
@@ -115,6 +116,15 @@ export function interceptionGuide(job: {
     /\b(?:no|without|avoid|exclude|do not use)\s+playwright\b/i.test(scope)
   )
     return "Keep the exact approved browser driver, transport and dependencies. Use a persistent route dispatcher for only the specified requests. Use independent release controls and await all outstanding responses before cleanup. ";
+  if (
+    job.isolateScenarios &&
+    job.supplementFor &&
+    !job.repairTemplate &&
+    job.task?.permissions?.includes("workspace-write") &&
+    job.task.permissions.includes("local-server") &&
+    /python|local_server|\.py\b/i.test(scope)
+  )
+    return "For approved Python local_server + Node Playwright, prefer from deliberator_runner import playwright_routes and prepend playwright_routes + your_JS to the Node script. After navigation const g=await armRequest(page,'POST',exactPathWithQuery); trigger action; await g.wait() returns {request,response:null} before forwarding. Inspect state, then await g.release() to forward, g.release('abort') to interrupt, or g.release({status:409,json:body}) to simulate only an approved fault. Pass fourth argument 'response' to fetch first and hold the actual response until release() unmodified. Gates are independent, same-origin and one-shot. Count submissions separately via page.on('request',...). Register waits before actions. Verify every required ordering in its own scenario, including actual settled control state. ";
   return "Only for jobs already approved for Playwright, for overlapping requests use one persistent route dispatcher keyed by method and exact path. Use route.fallback() for unmatched traffic. Never let one handler bypass another with continue() or expire a held handler via times:1. Consume each one-shot fault or hold once. Disarm it before retry or persistence reads. Count each arrival, keep separate release controls, distinguish holding before forwarding from withholding a real fetched response. Capture transient states atomically while held. Register response waits before triggering actions. For recovery wait for the actual settled control state, not visibility followed by an immediate isEnabled() snapshot. Await every release and settlement before cleanup. Preserve the approved order and assertions. ";
 }
 
@@ -1863,6 +1873,17 @@ export const codexAgent: Agent = async (role, context, signal) => {
         );
       }
     }
+  if (
+    role === "reviewer" &&
+    (data.jobs ?? [data]).some((j: any) =>
+      [j.supplement, j.script, ...(j.replaySources ?? [])].some(
+        (c) =>
+          typeof c?.script === "string" &&
+          /\bplaywright_routes\b/.test(c.script),
+      ),
+    )
+  )
+    data.playwright_routes = requestGate;
   const input = JSON.stringify(
     numbered
       ? {

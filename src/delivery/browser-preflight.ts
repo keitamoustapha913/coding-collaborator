@@ -69,6 +69,9 @@ export const embeddedScripts = String.raw`
                 yield from resolve(value,outer,depth+1)
                 return
             vals=bindings.get(n.id,[])
+            if not vals and n.id=="playwright_routes" and any(isinstance(v,ast.ImportFrom) and v.module=="deliberator_runner" and any(a.name==n.id and not a.asname for a in v.names) for v in tree.body):
+                yield [n.lineno,"async function armRequest(){};"]
+                return
             if len(vals)!=1: raise ValueError()
             yield from resolve(vals[0],args,depth+1)
         else: raise ValueError()

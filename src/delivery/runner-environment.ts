@@ -1,3 +1,4 @@
+import { requestGate } from "./request-gate.ts";
 // Demonstrate the same direct project calls that setup preflight requires.
 // Bind callback arguments at construction, before a runner can reassign names.
 export const localServerExample =
@@ -24,6 +25,7 @@ export function runnerEnvironment(
     return program;
   const helper = `
 import os,sys
+${allowServer && scratch && /\bplaywright_routes\b/.test(check.script) ? "playwright_routes=" + JSON.stringify(requestGate) : ""}
 from pathlib import Path
 _root=Path.cwd().resolve()
 _approved={Path(p).resolve() for p in ${JSON.stringify(roots)}}

@@ -11786,6 +11786,22 @@ test("baseline gates edits separately from post-edit verification and avoids fal
   const task = { ...x, stage: "verify" as const, check: undefined };
   assert.equal(retryAlert(task, [row, row]), undefined);
   assert.deepEqual(repeatedWork(task, [row, row]), []);
+  const draft = {
+    ...row,
+    task: x.id,
+    ok: true,
+    handoff: ["draftOnly", "task"],
+  };
+  assert.equal(retryAlert(task, [draft, draft]), undefined);
+  assert.equal(repeatedWork(task, [draft, draft])[0].calls, 2);
+  assert.equal(
+    retryAlert(task, [draft, { ...draft, compactions: 1 }])?.cause,
+    "context compaction",
+  );
+  const failed = { ...draft, ok: false };
+  assert.equal(retryAlert(task, [failed, failed])?.calls, 2);
+  const retry = { ...draft, handoff: ["repairTemplate"] };
+  assert.equal(retryAlert(task, [draft, retry, draft, retry])?.calls, 2);
   assert.ok(
     retryAlert(task, [
       { ...row, task: x.id },

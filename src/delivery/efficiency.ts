@@ -149,7 +149,19 @@ export function retryAlert(t: Task, rows: ReturnType<typeof readings>) {
   rows = rows.slice(
     rows.findLastIndex((r) => r.role === "planReview" && !r.task) + 1,
   );
-  rows = rows.filter((r) => !r.task?.startsWith("baseline "));
+  // An early script can already be waiting to be consumed, including
+  // after resuming a project. It is not a failed execution attempt.
+  // Keep failed or compacted drafts visible and bill all drafts normally.
+  rows = rows.filter(
+    (r) =>
+      !r.task?.startsWith("baseline ") &&
+      !(
+        r.role === "verifier" &&
+        r.ok &&
+        !r.compactions &&
+        r.handoff?.includes("draftOnly")
+      ),
+  );
   const own = rows.filter((r) => r.task?.split(", ").includes(t.id));
   const attempts = own
     .slice(own.findLastIndex((r) => r.role === "manager") + 1)

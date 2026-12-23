@@ -1,0 +1,88 @@
+{
+  "R-001.preserve1": [
+    "navigationOrder",
+    "heading",
+    "headingAboveList",
+    "loadingText",
+    "emptyText"
+  ],
+  "R-001.preserve2": [
+    "errorStatus",
+    "errorDetail",
+    "alertText",
+    "emptyText",
+    "navigationOrder"
+  ],
+  "R-001.preserve3": [
+    "atlasRequestId",
+    "birchRequestId",
+    "entryOrder",
+    "entryTitles",
+    "entryStatuses",
+    "headingAboveList",
+    "catalogueHeading",
+    "reopenedOrder",
+    "reopenedStatuses"
+  ],
+  "R-002.preserve2": [
+    "approvedTitle",
+    "approvedStatus",
+    "cancelCount",
+    "catalogueTitle",
+    "availability",
+    "reopenedTitle",
+    "reopenedStatus",
+    "reopenedCancelCount"
+  ],
+  "R-003.preserve2": [
+    "catalogueHeading",
+    "catalogueNavigation",
+    "catalogueNavAboveEntries",
+    "catalogueHeadingAboveEntries",
+    "requestControl",
+    "queueHeading",
+    "queueNavigation",
+    "queueNavAboveEntries",
+    "queueHeadingAboveEntries",
+    "approveControl",
+    "refreshControlCount",
+    "memberExitDestination",
+    "librarianExitDestination"
+  ],
+  "R-004.preserve1": [
+    "signedOutHeading",
+    "fieldLabels",
+    "signInLabel",
+    "failureStatus",
+    "failureDetail",
+    "failureAlert",
+    "retryDestination",
+    "memberNavigation"
+  ],
+  "R-004.preserve2": [
+    "adaDestination",
+    "adaNavigation",
+    "benDestination",
+    "benNavigation",
+    "livDestination",
+    "livNavigation",
+    "memberNavAboveEntries",
+    "queueNavAboveEntries"
+  ],
+  "R-004.preserve5": [
+    "adaTitle",
+    "adaStatus",
+    "adaCancelCount",
+    "benTitle",
+    "benAvailability",
+    "benRequestCount"
+  ],
+  "R-004.preserve6": [
+    "adaExitDestination",
+    "adaReloadDestination",
+    "adaSessionStatus",
+    "livExitDestination",
+    "livReloadDestination",
+    "livSessionStatus"
+  ]
+}

@@ -1,0 +1,134 @@
+{
+  "R-001.preserve1": {
+    "navigationOrder": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "heading": "My requests",
+    "headingAboveList": true,
+    "loadingText": "No requests yet",
+    "emptyText": "No requests yet"
+  },
+  "R-001.preserve2": {
+    "errorStatus": 503,
+    "errorDetail": "Requests temporarily unavailable",
+    "alertText": "Requests temporarily unavailable",
+    "emptyText": "No requests yet",
+    "navigationOrder": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ]
+  },
+  "R-001.preserve3": {
+    "atlasRequestId": 1,
+    "birchRequestId": 2,
+    "entryOrder": [
+      2,
+      1
+    ],
+    "entryTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "entryStatuses": [
+      "pending",
+      "pending"
+    ],
+    "headingAboveList": true,
+    "catalogueHeading": "Catalogue",
+    "reopenedOrder": [
+      2,
+      1
+    ],
+    "reopenedStatuses": [
+      "pending",
+      "pending"
+    ]
+  },
+  "R-002.preserve2": {
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "cancelCount": 0,
+    "catalogueTitle": "Atlas",
+    "availability": "Reserved",
+    "reopenedTitle": "Atlas",
+    "reopenedStatus": "approved",
+    "reopenedCancelCount": 0
+  },
+  "R-003.preserve2": {
+    "catalogueHeading": "Catalogue",
+    "catalogueNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "catalogueNavAboveEntries": true,
+    "catalogueHeadingAboveEntries": true,
+    "requestControl": "Request",
+    "queueHeading": "Pending requests",
+    "queueNavigation": [
+      "Sign out"
+    ],
+    "queueNavAboveEntries": true,
+    "queueHeadingAboveEntries": true,
+    "approveControl": "Approve",
+    "refreshControlCount": 0,
+    "memberExitDestination": "Member and librarian sign in",
+    "librarianExitDestination": "Member and librarian sign in"
+  },
+  "R-004.preserve1": {
+    "signedOutHeading": "Member and librarian sign in",
+    "fieldLabels": [
+      "Name",
+      "Password"
+    ],
+    "signInLabel": "Sign in",
+    "failureStatus": 401,
+    "failureDetail": "Sign-in failed",
+    "failureAlert": true,
+    "retryDestination": "Catalogue",
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ]
+  },
+  "R-004.preserve2": {
+    "adaDestination": "Catalogue",
+    "adaNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "benDestination": "Catalogue",
+    "benNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "livDestination": "Pending requests",
+    "livNavigation": [
+      "Sign out"
+    ],
+    "memberNavAboveEntries": true,
+    "queueNavAboveEntries": true
+  },
+  "R-004.preserve5": {
+    "adaTitle": "Atlas",
+    "adaStatus": "approved",
+    "adaCancelCount": 0,
+    "benTitle": "Atlas",
+    "benAvailability": "Reserved",
+    "benRequestCount": 0
+  },
+  "R-004.preserve6": {
+    "adaExitDestination": "Member and librarian sign in",
+    "adaReloadDestination": "Member and librarian sign in",
+    "adaSessionStatus": 401,
+    "livExitDestination": "Member and librarian sign in",
+    "livReloadDestination": "Member and librarian sign in",
+    "livSessionStatus": 401
+  }
+}

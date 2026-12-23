@@ -29,6 +29,32 @@ import { webTask } from "./environment.ts";
 import { usage } from "../usage.ts";
 import { permissions } from "./permissions.ts";
 import { exchange } from "../server.ts";
+// Keep guidance specific to the verification contract. These hints never
+// grant access to data or add requirements to an approved project.
+export function verificationGuide(job: {
+  requiredChecks?: string[];
+  task?: { acceptance?: unknown };
+  isolateScenarios?: boolean;
+  supplementFor?: unknown;
+  repairTemplate?: unknown;
+}) {
+  if (
+    !job.supplementFor &&
+    !job.isolateScenarios &&
+    job.requiredChecks?.includes("sharedCheck")
+  )
+    return "For standalone scripts with a multi-step sharedCheck, define and invoke one sharedCheck() helper executing the entire ordered sequence. Bind its exact invocation. Reuse component assertions within it. Keep independent fixtures separate when earlier actions consume the state needed later. ";
+  if (!job.isolateScenarios && !job.repairTemplate) return "";
+  const contract = JSON.stringify(job.task?.acceptance ?? {});
+  if (
+    !/browser|playwright|chrome/i.test(contract) ||
+    !/database|storage|sqlite/i.test(contract) ||
+    !/teardown|cleanup|clean.up|isolat|separate temporary/i.test(contract)
+  )
+    return "";
+  return "For independent scenarios create fresh disposable state inside each iteration. Where storage isolation is required, trace actual application requests to the configured stores in each environment. Correlate distinct test records with each store, compare identities privately and verify removal after cleanup when required. Empty stand-in databases prove nothing. Check private destinations on actual requests. Report only safe comparisons. ";
+}
+
 // Supply interception advice only when the approved scenario needs it.
 export function interceptionGuide(job: {
   task?: { acceptance?: unknown; action?: string };
@@ -1525,6 +1551,8 @@ export const codexAgent: Agent = async (role, context, signal) => {
         );
       const bindings = requiredBindings(job);
       if (bindings.length) job.requiredChecks = bindings;
+      const guide = verificationGuide(job);
+      if (guide) job.executionGuidance = guide;
       const keys = finalChecklist(job);
       if (keys) job.finalChecklist = keys;
     }

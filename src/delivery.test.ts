@@ -16469,6 +16469,43 @@ for (const escalate of [false, true])
       assert.equal(p.status, "complete");
     },
   );
+test("verification drafting distinguishes actual storage isolation from fixture-only setup", async () => {
+  const { verificationGuide } = await import("./delivery/agents.ts");
+  const browser = {
+    procedure: {
+      supplement:
+        "Check private browser origins, separate temporary databases and teardown.",
+    },
+  };
+  const guide = verificationGuide({
+    task: { acceptance: browser },
+    isolateScenarios: true,
+  });
+  assert.match(guide, /actual application requests/);
+  assert.match(guide, /after cleanup/);
+  assert.equal(verificationGuide({ task: { acceptance: browser } }), "");
+  assert.equal(
+    verificationGuide({
+      task: {
+        acceptance: { procedure: { supplement: "Check heading layout." } },
+      },
+      isolateScenarios: true,
+    }),
+    "",
+  );
+  assert.match(
+    verificationGuide({ requiredChecks: ["change", "sharedCheck"] }),
+    /sharedCheck\(\)/,
+  );
+  assert.equal(
+    verificationGuide({
+      requiredChecks: ["change", "sharedCheck"],
+      supplementFor: {},
+    }),
+    "",
+  );
+});
+
 test("interception instructions follow approved overlapping browser scenarios only", async () => {
   const { interceptionGuide } = await import("./delivery/agents.ts");
   const job = {

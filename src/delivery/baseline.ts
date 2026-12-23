@@ -629,12 +629,20 @@ async function captureRows(
             retry < (requiredLocalOriginal(t) ? 2 : 1);
             retry++
           ) {
+            const asyncDeadline =
+              requiredLocalOriginal(t) &&
+              check?.runtime === "python" &&
+              /asyncio[\\/]tasks\.py[^\n]*in wait_for/.test(result.output) &&
+              /(?:^|\n)(?:asyncio(?:\.exceptions)?\.)?TimeoutError(?::[^\n]*)?\s*$/.test(
+                result.output,
+              );
             if (
               result.ok ||
               (!temporary && !requiredLocalOriginal(t)) ||
               /AssertionError|assertion failed/i.test(result.output) ||
               !(
                 result.exit === 124 ||
+                asyncDeadline ||
                 /SyntaxError|IndentationError|ModuleNotFoundError|ImportError|Cannot find module|ERR_MODULE_NOT_FOUND|NameError/.test(
                   result.output,
                 )
@@ -647,9 +655,11 @@ async function captureRows(
             notify(t.id + " · Repairing original verification setup");
             result = await attempt(
               [
-                retry
-                  ? "Rebuild the fixture setup using a different approach from the failed script."
-                  : "Repair only the verification setup.",
+                asyncDeadline
+                  ? "The original asyncio wait timed out. For ASGI only, use the provided deliberator_asgi Session or invoke for in-process ASGI dispatch with bounded worker polling. Preserve all callbacks, assertions and time limits. Do not mask a product timeout."
+                  : retry
+                    ? "Rebuild the fixture setup using a different approach from the failed script."
+                    : "Repair only the verification setup.",
                 "Retain every original assertion. Use only supplied sources. Include all required local imports in any disposable copy before loading the application. Do not edit the project or install anything.",
                 redact(result.output, t.services ?? []).slice(-900),
               ].join(" "),

@@ -10938,11 +10938,16 @@ test("disposable Python originals follow planned sibling imports, repair setup a
       assert.match(c.correction, /ModuleNotFoundError/);
       assert.equal(c.failedBaseline, "import absent_module");
     }
+    if (attempts === 4) {
+      assert.match(c.correction, /bounded worker polling/);
+      assert.match(c.failedBaseline, /asyncio.wait_for/);
+    }
     return {
       runtime: "python",
       script: [
         "import absent_module",
         "assert False",
+        "import asyncio\nasync def main(): await asyncio.wait_for(asyncio.sleep(1),0.001)\nasyncio.run(main())",
         "from pkg.main import value\nprint(value)",
       ][attempts - 1],
     };
@@ -10955,6 +10960,7 @@ test("disposable Python originals follow planned sibling imports, repair setup a
   assert.deepEqual(baselineGate(p)(d), []);
   d.changes = d.writes;
   await capture();
+  assert.equal(attempts, 4, record.evidence);
   assert.equal(record.status, "observed", record.evidence);
   assert.match(record.evidence!, /42/);
   assert.deepEqual(baselineGate(p)(b), []);

@@ -24,6 +24,7 @@ import {
   sourceKey,
   correctionKey,
   focusedSources,
+  namesBoundCases,
   primaryCoverage,
   isolatedCoverage,
   isolatedScriptFailure,
@@ -3802,7 +3803,11 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             t.supplement &&
             !uncertain(result) &&
             gaps.length &&
-            /supplement(?:al)?|extra check/i.test(issue) &&
+            (/supplement(?:al)?|extra check/i.test(issue) ||
+              (fullReview &&
+                t.suite?.isolated &&
+                gaps.length === result.missingChecks.length &&
+                namesBoundCases(t.supplement, gaps, issue))) &&
             (!/shared|reuse|replay|suite|command/i.test(issue) ||
               (!!binding &&
                 result.sourceComplete === true &&

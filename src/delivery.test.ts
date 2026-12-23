@@ -8565,6 +8565,30 @@ print("clean")`;
   assert.match(missing.output, /Missing disposable runner settings/);
 });
 
+test("specific case gaps route to repair without overriding disputes about the shared run", async () => {
+  const { namesBoundCases } = await import("./delivery/review-scope.ts");
+  const check: import("./delivery/workspace.ts").Check = {
+    runtime: "python",
+    script: "pass",
+    caseIds: ["S1", "S2"],
+    bindings: { edge1: "case:S1", edge2: "case:S2" },
+  };
+  const gaps = [
+    { key: "edge1", observe: "S1: capture status" },
+    { key: "edge2", observe: "Inspect S2 after refresh" },
+  ];
+  assert.ok(namesBoundCases(check, gaps, "missing observations"));
+  for (const issue of [
+    "shared command",
+    "disputed output",
+    "primary check incomplete",
+  ])
+    assert.ok(!namesBoundCases(check, gaps, issue));
+  for (const observe of ["S2", "S1 then S2", "S10", "capture status"])
+    assert.ok(!namesBoundCases(check, [{ key: "edge1", observe }], ""));
+  assert.ok(!namesBoundCases(check, [], ""));
+});
+
 test("primary confirmations are restricted to reviewed unchanged checks and disputed observations restore full review", async (t) => {
   const { s, p, x, opts, ask } = await localReviewFixture(t);
   x.specialistReview = true;

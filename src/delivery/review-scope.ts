@@ -7,6 +7,31 @@ import { currentReuse, localSuite } from "./suite-runner.ts";
 import { repairStamp } from "./procedures.ts";
 import type { Project, Task } from "./graph.ts";
 
+// A rejection can go directly to repair when every missing observation
+// names its own bound case. This never approves a check or an edit.
+export function namesBoundCases(
+  check: Task["supplement"],
+  gaps: { key: string; observe: string }[],
+  issue: string,
+) {
+  if (
+    !check?.caseIds?.length ||
+    !gaps.length ||
+    /shared|reuse|replay|suite|command|primary|disput/i.test(issue)
+  )
+    return false;
+  return gaps.every(({ key, observe }) => {
+    const ids = observe.match(/\bS[1-9]\d*\b/g);
+    return (
+      !!ids?.length &&
+      ids.every(
+        (id) =>
+          check.caseIds!.includes(id) && check.bindings?.[key] === "case:" + id,
+      )
+    );
+  });
+}
+
 type ReviewTask = {
   notes?: unknown;
   knowledge?: unknown;

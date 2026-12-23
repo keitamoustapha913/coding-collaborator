@@ -218,3 +218,27 @@ test("pooling shared prerequisites keeps the same specialist review requirement"
     "gpt-6.3-astra",
   );
 });
+
+test("only first isolated planned checks with a supplied runner and locations take the shorter authoring route", () => {
+  const task = { origin: "planned", writes: ["one", "two"] };
+  const data = {
+    task,
+    isolateScenarios: true,
+    supplementFor: { runtime: "command" },
+    runnerBindings: { setup: "init" },
+    requiredChecks: ["change"],
+  };
+  const route = (change: object) =>
+    profile("verifier", JSON.stringify({ ...data, ...change }));
+  assert.equal(route({}).effort, "medium");
+  for (const change of [
+    { task: { ...task, origin: "integration" } },
+    { task: { ...task, failures: 1 } },
+    { task: { ...task, permissions: ["external-network"] } },
+    { repairTemplate: {} },
+    { runnerBindings: undefined },
+    { requiredChecks: [] },
+    { isolateScenarios: false },
+  ])
+    assert.equal(route(change).effort, "high");
+});

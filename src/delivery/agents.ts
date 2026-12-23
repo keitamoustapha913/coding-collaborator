@@ -2123,7 +2123,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
         (data.jobs ?? [data]).some(
           (j: any) => j.supplementFor || j.originalCases,
         )
-          ? "Define helpers before calling them. The injected ASGI helper exists only in the main interpreter. In children use the actual runner and HTTP. Wait for a specific loaded record or completed request before counting rows or asserting absence. Sleep or navigation alone does not establish readiness. Before repeating a helper, check where the previous action left the user and reopen the required view if needed. Read response bodies before navigation or reload. Give alternative orderings separate disposable data so history cannot leak between them. "
+          ? "Share repeated setup and use short data-driven helpers. Aim for 16000 characters without omitting any observation. Keep assertions on separate editable lines. Define helpers before calling them. The injected ASGI helper exists only in the main interpreter. In children use the actual runner and HTTP. Wait for a specific loaded record or completed request before counting rows or asserting absence. Sleep or navigation alone does not establish readiness. Before repeating a helper, check where the previous action left the user and reopen the required view if needed. Read response bodies before navigation or reload. Give alternative orderings separate disposable data so history cannot leak between them. "
           : "") +
         (role === "planner" && data.repair
           ? "Revise only the flagged assignments and global fields in repair. Return complete replacements for those entries only. Retain all other assignments and dependencies. "

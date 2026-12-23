@@ -435,6 +435,32 @@ export function profile(role: string, input: string): Profile {
             : "Independent routine review",
         };
   }
+  // The primary command, setup and per-example locations are supplied.
+  // Reserve deeper reasoning for integration, diagnosis and retries.
+  if (
+    role === "verifier" &&
+    !data.jobs &&
+    task?.origin === "planned" &&
+    data.isolateScenarios === true &&
+    data.supplementFor?.runtime === "command" &&
+    data.runnerBindings &&
+    Array.isArray(data.requiredChecks) &&
+    data.requiredChecks.length &&
+    !data.repairTemplate &&
+    !data.repairFeedback &&
+    !task.correction &&
+    !task.verificationIssue &&
+    !task.clarification &&
+    !task.failures &&
+    !task.escalations &&
+    !task.services?.length &&
+    !task.permissions?.includes("external-network")
+  )
+    return {
+      model: luna,
+      effort: "medium",
+      reason: "Author isolated cases from approved runner and coverage map",
+    };
   if (data?.jobs?.length)
     return {
       model: luna,

@@ -2,6 +2,8 @@ import { watched, type Task } from "./graph.ts";
 import { suiteReview, suitePeers } from "./review-sharing.ts";
 import { handoff } from "./agents.ts";
 import type { Agent, Role } from "./agents.ts";
+import { exampleKeys } from "./acceptance.ts";
+import { requiresSupplement } from "./verification-contract.ts";
 import { usage } from "../usage.ts";
 
 // A shared request designs separate checks. Only the local temporary-write
@@ -113,8 +115,17 @@ export function groupFor(first: Task, ready: Task[], max = 4) {
       const overlap = (t: Task) =>
         first.journeys?.filter((j) => t.journeys?.some((x) => x.id === j.id))
           .length ?? 0;
+      // Share primary execution independently of authoring. Two dense
+      // programs compete for a single generation deadline when pooled.
+      const size = (task: Task) =>
+        exampleKeys(task.acceptance).filter((key) =>
+          requiresSupplement(task.acceptance, key),
+        ).length;
+      const firstSize = size(first);
       const peer = ready
-        .filter((t) => t !== first && suiteDesign(t))
+        .filter(
+          (t) => t !== first && suiteDesign(t) && firstSize + size(t) <= 6,
+        )
         .sort((a, b) => overlap(b) - overlap(a))[0];
       if (peer && max > 1) return [first, peer];
     }

@@ -12046,6 +12046,14 @@ test("planning maps common feature journeys and groups partial overlaps without 
     groupFor(x, [x, z, y]).map((t) => t.id),
     [x.id, y.id],
   );
+  y.acceptance!.edgeCases = Array.from({ length: 7 }, (_, i) => ({
+    action: "observe " + i,
+    expected: "checked",
+    needsSupplement: true,
+  }));
+  assert.deepEqual(groupFor(x, [x, y]), [x]);
+  assert.deepEqual(groupFor(y, [y, x]), [y]);
+  assert.equal(y.journeys![0].id, x.journeys![0].id);
   y.feature = "different";
   planJourneys([x, y, z]);
   assert.equal(x.journeys, undefined);

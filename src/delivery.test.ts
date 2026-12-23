@@ -17723,6 +17723,14 @@ test("browser hints distinguish page requests from a separate configured client"
     "async function flow(){ const client=await request.newContext({baseURL:site}); const p=await browser.newPage(); await p.goto(site); await p.request.get('/items'); }";
   const inspect = (s: string) => browserProblem([[1, s]]);
   assert.match(inspect(source) ?? "", /Potential relative request/);
+  assert.match(
+    inspect(source.replace("p.goto(site)", "login(p)")) ?? "",
+    /Potential relative request/,
+  );
+  assert.equal(
+    inspect(source.replace("p.request.get", "different.request.get")),
+    undefined,
+  );
   assert.equal(
     inspect(source.replace("newPage()", "newPage({baseURL:site})")),
     undefined,

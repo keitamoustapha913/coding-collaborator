@@ -189,7 +189,18 @@ export function browserProblem(
       /\b([\w$]+)\.request\.(?:get|post|put|delete|patch|fetch)\(\s*['"`]\/(?!\/)/.exec(
         source,
       );
-    if (relative && source.includes(relative[1] + ".goto(")) {
+    const pages = new Set(
+      Array.from(
+        source.matchAll(
+          /\b([\w$]+)\s*=\s*await\s+(?:[\w$]+\.)*browser\.newPage\(\s*\)/g,
+        ),
+        (m) => m[1],
+      ),
+    );
+    if (
+      relative &&
+      (pages.has(relative[1]) || source.includes(relative[1] + ".goto("))
+    ) {
       return (
         "Line " +
         line(source.slice(0, relative.index).split("\n").length) +

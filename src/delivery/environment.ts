@@ -467,6 +467,11 @@ fs.unlinkSync(file);fs.rmdirSync(dir);console.log("ready")`,
       return {
         ok: false,
         exit: null,
+        ...(!/EACCES|EPERM|EROFS|ENOSPC|permission denied|not permitted|read.only file system|access denied/i.test(
+          tested.stderr ?? "",
+        )
+          ? { launchFailure: "scratch-probe" as const }
+          : {}),
         output:
           "Temporary directory is not writable under the approved Codex profile.",
       };

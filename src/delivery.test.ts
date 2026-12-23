@@ -16696,7 +16696,7 @@ test("preparation retries only a classified launch failure once and respects can
   assert.equal(tries, 2);
 });
 
-test("only a missing Codex remount gets one serial replay after concurrent children exit", async () => {
+test("classified workspace launch failures get one serial replay after concurrent children exit", async () => {
   const { missingRemount } = await import("./delivery/environment.ts");
   const { packCases, isolatedRunner } = await import("./delivery/isolated.ts");
   const error = {
@@ -16718,7 +16718,13 @@ test("only a missing Codex remount gets one serial replay after concurrent child
     ["A", "B", "C"].map((id) => ({ id, body: "console.log('" + id + "')" })),
   );
   for (const slots of [1, 3])
-    for (const retry of ["success", "persistent", "assertion"]) {
+    for (const retry of [
+      "success",
+      "persistent",
+      "assertion",
+      "probe",
+      "probe-persistent",
+    ]) {
       let attempts = 0,
         ended = 0;
       const messages: string[] = [];
@@ -16728,13 +16734,17 @@ test("only a missing Codex remount gets one serial replay after concurrent child
           if (c.script.includes("'A'")) {
             if (++attempts > 1) {
               assert.equal(ended, slots === 1 ? 0 : 2);
-              if (retry === "success") return pass();
+              if (retry === "success" || retry === "probe") return pass();
             }
             return {
               ok: false,
-              exit: 1,
+              exit: retry.startsWith("probe") ? null : 1,
               launchFailure:
-                retry === "assertion" ? undefined : "missing-remount",
+                retry === "assertion"
+                  ? undefined
+                  : retry.startsWith("probe")
+                    ? "scratch-probe"
+                    : "missing-remount",
               output: error.stderr,
             };
           }
@@ -16749,7 +16759,7 @@ test("only a missing Codex remount gets one serial replay after concurrent child
       );
       assert.equal(attempts, retry === "assertion" ? 1 : 2);
       assert.equal(messages.length, attempts - 1);
-      assert.equal(result.ok, retry === "success");
+      assert.equal(result.ok, retry === "success" || retry === "probe");
     }
 });
 for (const escalate of [false, true])

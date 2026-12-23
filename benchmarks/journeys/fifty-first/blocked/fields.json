@@ -1,0 +1,74 @@
+{
+  "R-001.preserve1": [
+    "memberName",
+    "navigation",
+    "historyHeading",
+    "emptyText",
+    "catalogueHeading"
+  ],
+  "R-001.preserve2": [
+    "atlasId",
+    "birchId",
+    "adaHistory",
+    "adaOrder",
+    "benHistory",
+    "birchStatus",
+    "birchCancelCount"
+  ],
+  "R-004.preserve1": [
+    "atlasId",
+    "birchId",
+    "adaHistory",
+    "adaOrder",
+    "benHistory",
+    "birchStatus",
+    "birchCancelCount"
+  ],
+  "R-005.preserve2": [
+    "queueHeading",
+    "immediateEmptyText",
+    "refreshedEmptyText",
+    "refreshedQueue"
+  ],
+  "R-006.preserve1": [
+    "signInHeading",
+    "signInControls",
+    "failureAlert",
+    "accountName",
+    "navigation",
+    "catalogueHeading"
+  ],
+  "R-006.preserve4": [
+    "memberName",
+    "navigation",
+    "historyHeading",
+    "emptyText",
+    "catalogueHeading"
+  ],
+  "R-006.preserve5": [
+    "queueHeading",
+    "immediateEmptyText",
+    "refreshedEmptyText",
+    "refreshedQueue"
+  ],
+  "R-006.preserve6": [
+    "originalRequestId",
+    "originalOwner",
+    "originalStatus",
+    "approvedCancelCount",
+    "benAvailability",
+    "benRequestCount",
+    "responseStatus",
+    "responseBody",
+    "resultRequestId",
+    "resultOwner",
+    "resultStatus",
+    "resultAvailability"
+  ],
+  "R-006.preserve7": [
+    "signInVisible",
+    "accountNavigationVisible",
+    "sessionStatus",
+    "sessionBody"
+  ]
+}

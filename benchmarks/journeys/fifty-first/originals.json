@@ -1,0 +1,122 @@
+{
+  "R-001.preserve1": {
+    "memberName": "Ada\nCatalogue\nMy requests\nSign out",
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "historyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "catalogueHeading": "Catalogue"
+  },
+  "R-001.preserve2": {
+    "atlasId": 1,
+    "birchId": 2,
+    "adaHistory": [
+      {
+        "id": 2,
+        "title": "Birch",
+        "status": "approved"
+      },
+      {
+        "id": 1,
+        "title": "Atlas",
+        "status": "pending"
+      }
+    ],
+    "adaOrder": [
+      "Birch",
+      "Atlas"
+    ],
+    "benHistory": [],
+    "birchStatus": "approved",
+    "birchCancelCount": 0
+  },
+  "R-004.preserve1": {
+    "atlasId": 1,
+    "birchId": 2,
+    "adaHistory": [
+      {
+        "id": 2,
+        "title": "Birch",
+        "status": "approved"
+      },
+      {
+        "id": 1,
+        "title": "Atlas",
+        "status": "pending"
+      }
+    ],
+    "adaOrder": [
+      "Birch",
+      "Atlas"
+    ],
+    "benHistory": [],
+    "birchStatus": "approved",
+    "birchCancelCount": 0
+  },
+  "R-005.preserve2": {
+    "queueHeading": "Pending requests",
+    "immediateEmptyText": "Queue empty",
+    "refreshedEmptyText": "Queue empty",
+    "refreshedQueue": []
+  },
+  "R-006.preserve4": {
+    "memberName": "Ada\nCatalogue\nMy requests\nSign out",
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "historyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "catalogueHeading": "Catalogue"
+  },
+  "R-006.preserve5": {
+    "queueHeading": "Pending requests",
+    "immediateEmptyText": "Queue empty",
+    "refreshedEmptyText": "Queue empty",
+    "refreshedQueue": []
+  },
+  "R-006.preserve1": {
+    "signInHeading": "Member and librarian sign in",
+    "signInControls": {
+      "name": true,
+      "password": true,
+      "submit": true
+    },
+    "failureAlert": "Sign-in failed",
+    "accountName": "Ada\nCatalogue\nMy requests\nSign out",
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "catalogueHeading": "Catalogue"
+  },
+  "R-006.preserve6": {
+    "originalRequestId": 1,
+    "originalOwner": "Ada",
+    "originalStatus": "approved",
+    "approvedCancelCount": 0,
+    "benAvailability": "Reserved",
+    "benRequestCount": 0,
+    "responseStatus": 409,
+    "responseBody": {
+      "detail": "Book already reserved"
+    },
+    "resultRequestId": 1,
+    "resultOwner": "Ada",
+    "resultStatus": "approved",
+    "resultAvailability": 0
+  },
+  "R-006.preserve7": {
+    "signInVisible": true,
+    "accountNavigationVisible": false,
+    "sessionStatus": 401,
+    "sessionBody": {
+      "detail": "Please sign in"
+    }
+  }
+}

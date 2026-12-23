@@ -294,6 +294,38 @@ export function linkedOriginalIds(
 
 // A passing command can leave an example uncovered. Preserve the observed
 // part for reconciliation, never as approval or a substitute for a fresh run.
+// When a corrected suite reports every previous line again in order,
+// review the current run alone. This never approves or reuses a verdict.
+function restated(t: Task, e: Entry) {
+  const old = e.supplement,
+    now = t.supplement,
+    result = t.observation;
+  if (
+    t.stage !== "review" ||
+    !t.suite?.isolated ||
+    !result?.ok ||
+    result.exit !== 0 ||
+    !old?.caseIds?.length ||
+    !now ||
+    old.runtime !== now.runtime ||
+    JSON.stringify(t.check) !== JSON.stringify(e.check) ||
+    JSON.stringify(old.caseIds) !== JSON.stringify(now.caseIds) ||
+    JSON.stringify(old.bindings) !== JSON.stringify(now.bindings) ||
+    !old.caseIds.every(
+      (id) => result.caseProofs?.[id] && e.observation.caseProofs?.[id],
+    )
+  )
+    return false;
+  const lines = result.output.split("\n");
+  let index = 0;
+  for (const line of e.observation.output.split("\n")) {
+    while (index < lines.length && lines[index] !== line) index++;
+    if (index === lines.length) return false;
+    index++;
+  }
+  return true;
+}
+
 export function partialEvidence(
   root: string,
   p: Project,
@@ -324,6 +356,7 @@ export function partialEvidence(
       e.observation.exit !== 0 ||
       !e.observation.output.trim() ||
       seen.has(e.observation.output) ||
+      restated(t, e) ||
       (e.observation.reuse &&
         !currentReuse(root, {
           ...t,

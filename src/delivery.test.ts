@@ -5195,6 +5195,38 @@ test("supplemental evidence stays bounded and excludes other revisions, stale sh
     ["third", "second"],
   );
   assert.equal(partialEvidence(root, p, a, "other"), undefined);
+  const check = { runtime: "node" as const, script: "run()", caseIds: ["one"] };
+  const observation = {
+    ok: true,
+    exit: 0,
+    output: "alpha\nalpha\nomega",
+    caseProofs: { one: "first" },
+  };
+  const current = {
+    ...a,
+    stage: "review" as const,
+    suite: { isolated: true, check: row.check },
+    check: row.check,
+    supplement: check,
+    observation: {
+      ...observation,
+      output: "alpha\nextra\nalpha\nomega",
+      caseProofs: { one: "second" },
+    },
+  };
+  const prior = {
+    ...p,
+    evidence: [{ ...row, coverageGap: true, supplement: check, observation }],
+  };
+  const read = () => partialEvidence(root, prior, current, a.snapshot!);
+  assert.equal(read(), undefined);
+  for (const output of ["alpha\nextra\nomega", "omega\nalpha\nalpha"]) {
+    current.observation.output = output;
+    assert.equal(read()?.output, observation.output);
+  }
+  current.observation.output = "alpha\nextra\nalpha\nomega";
+  current.observation.caseProofs.one = "";
+  assert.equal(read()?.output, observation.output);
 });
 
 const sampleProcedure = {

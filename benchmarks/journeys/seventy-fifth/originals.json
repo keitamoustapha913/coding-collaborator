@@ -1,0 +1,155 @@
+{
+  "R-001.preserve1": {
+    "historyHeading": true,
+    "memberNavigation": true,
+    "navigationAboveHistory": true,
+    "signOutVisible": true,
+    "emptyHistory": true
+  },
+  "R-001.preserve3": {
+    "adaStatus": "approved",
+    "adaCancelCount": 0,
+    "benAvailability": "Reserved",
+    "benRequestCount": 0
+  },
+  "R-002.preserve1": {
+    "historyHeading": true,
+    "memberNavigation": true,
+    "navigationAboveHistory": true,
+    "signOutVisible": true,
+    "emptyHistory": true
+  },
+  "R-002.preserve2": {
+    "requestIds": [
+      2,
+      1
+    ],
+    "historyTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "historyStatuses": [
+      "pending",
+      "pending"
+    ],
+    "rowOrder": [
+      "Birch",
+      "Atlas"
+    ]
+  },
+  "R-002.preserve3": {
+    "alertVisible": true,
+    "alertText": "Service unavailable",
+    "navigationUsable": true
+  },
+  "R-004.preserve1": {
+    "queueHeading": "Pending requests",
+    "emptyQueue": "Queue empty",
+    "pendingRowCount": 0
+  },
+  "R-005.preserve1": {
+    "adaIdentity": "Ada",
+    "benIdentity": "Ben",
+    "livIdentity": "Liv",
+    "adaSignOut": true,
+    "benSignOut": true,
+    "livSignOut": true
+  },
+  "R-005.preserve2": {
+    "signInControls": [
+      "Name",
+      "Password",
+      "Sign in"
+    ],
+    "signInOrder": [
+      "Name",
+      "Password",
+      "Sign in"
+    ],
+    "memberNavigation": [
+      "Ada",
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationAboveCatalogue": true,
+    "catalogueHeading": "Catalogue",
+    "requestControls": [
+      [
+        "Atlas",
+        "Request"
+      ],
+      [
+        "Birch",
+        "Request"
+      ],
+      [
+        "Coral",
+        "Request"
+      ],
+      [
+        "Delta",
+        "Request"
+      ]
+    ]
+  },
+  "R-005.preserve5": {
+    "queueHeading": "Pending requests",
+    "queueNavigation": [
+      "Liv",
+      "Sign out"
+    ],
+    "navigationAboveQueue": true,
+    "rowTitle": "Atlas",
+    "rowMember": "Ada",
+    "approveControl": "Approve",
+    "rowOrder": [
+      "Atlas",
+      "Ada",
+      "Approve"
+    ],
+    "emptyQueue": "Queue empty"
+  },
+  "R-005.preserve3": {
+    "historyHeading": true,
+    "memberNavigation": true,
+    "navigationAboveHistory": true,
+    "signOutVisible": true,
+    "emptyHistory": true
+  },
+  "R-005.preserve7": {
+    "adaStatus": "approved",
+    "adaCancelCount": 0,
+    "benAvailability": "Reserved",
+    "benRequestCount": 0
+  },
+  "R-005.preserve8": {
+    "requestIds": [
+      2,
+      1
+    ],
+    "historyTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "historyStatuses": [
+      "pending",
+      "pending"
+    ],
+    "rowOrder": [
+      "Birch",
+      "Atlas"
+    ]
+  },
+  "R-005.preserve9": {
+    "alertVisible": true,
+    "alertText": "Service unavailable",
+    "navigationUsable": true
+  },
+  "R-007.preserve3": {
+    "adaStatus": "approved",
+    "adaCancelCount": 0,
+    "benAvailability": "Reserved",
+    "benRequestCount": 0
+  }
+}

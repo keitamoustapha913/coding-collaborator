@@ -1,0 +1,94 @@
+{
+  "R-001.preserve1": [
+    "historyHeading",
+    "memberNavigation",
+    "navigationAboveHistory",
+    "signOutVisible",
+    "emptyHistory"
+  ],
+  "R-001.preserve3": [
+    "adaStatus",
+    "adaCancelCount",
+    "benAvailability",
+    "benRequestCount"
+  ],
+  "R-002.preserve1": [
+    "historyHeading",
+    "memberNavigation",
+    "navigationAboveHistory",
+    "signOutVisible",
+    "emptyHistory"
+  ],
+  "R-002.preserve2": [
+    "requestIds",
+    "historyTitles",
+    "historyStatuses",
+    "rowOrder"
+  ],
+  "R-002.preserve3": [
+    "alertVisible",
+    "alertText",
+    "navigationUsable"
+  ],
+  "R-004.preserve1": [
+    "queueHeading",
+    "emptyQueue",
+    "pendingRowCount"
+  ],
+  "R-005.preserve1": [
+    "adaIdentity",
+    "benIdentity",
+    "livIdentity",
+    "adaSignOut",
+    "benSignOut",
+    "livSignOut"
+  ],
+  "R-005.preserve2": [
+    "signInControls",
+    "signInOrder",
+    "memberNavigation",
+    "navigationAboveCatalogue",
+    "catalogueHeading",
+    "requestControls"
+  ],
+  "R-005.preserve3": [
+    "historyHeading",
+    "memberNavigation",
+    "navigationAboveHistory",
+    "signOutVisible",
+    "emptyHistory"
+  ],
+  "R-005.preserve5": [
+    "queueHeading",
+    "queueNavigation",
+    "navigationAboveQueue",
+    "rowTitle",
+    "rowMember",
+    "approveControl",
+    "rowOrder",
+    "emptyQueue"
+  ],
+  "R-005.preserve7": [
+    "adaStatus",
+    "adaCancelCount",
+    "benAvailability",
+    "benRequestCount"
+  ],
+  "R-005.preserve8": [
+    "requestIds",
+    "historyTitles",
+    "historyStatuses",
+    "rowOrder"
+  ],
+  "R-005.preserve9": [
+    "alertVisible",
+    "alertText",
+    "navigationUsable"
+  ],
+  "R-007.preserve3": [
+    "adaStatus",
+    "adaCancelCount",
+    "benAvailability",
+    "benRequestCount"
+  ]
+}

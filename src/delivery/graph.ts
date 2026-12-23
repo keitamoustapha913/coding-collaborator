@@ -326,6 +326,15 @@ export function linkVerification(tasks: Task[], t: Task, writer: Task) {
 }
 
 export function bindVerification(tasks: Task[]) {
+  // Capture triggering paths before adding the other writer's remaining files.
+  const inferred: { task: string; writer: string; paths: string[] }[] = [];
+  const explain = (t: Task, writer: Task, inputs: Set<string>) => {
+    inferred.push({
+      task: t.id,
+      writer: writer.id,
+      paths: writer.writes.filter((path) => inputs.has(path)),
+    });
+  };
   for (const t of tasks) {
     if (
       t.origin !== "planned" ||
@@ -341,8 +350,10 @@ export function bindVerification(tasks: Task[]) {
           !downstream.has(writer.id) &&
           !t.depends.includes(writer.id) &&
           writer.writes.some((path) => inputs.has(path))
-        )
+        ) {
+          if (!after.has(writer.id)) explain(t, writer, inputs);
           after.add(writer.id);
+        }
     }
     if (after.size) {
       t.verifyAfter = [...after];
@@ -380,11 +391,14 @@ export function bindVerification(tasks: Task[]) {
         !dependencyIssues(
           tasks.map((x) => (x === t ? { ...x, verifyAfter: after } : x)),
         ).length
-      )
+      ) {
+        explain(t, writer, inputs);
         t.verifyAfter = after;
+      }
     }
   }
   validateVerification(tasks);
+  return inferred;
 }
 
 export function awaitingEdit(t: Task) {

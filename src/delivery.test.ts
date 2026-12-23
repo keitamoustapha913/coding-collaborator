@@ -17613,3 +17613,22 @@ test("combined overflow preserves bounded failure hints without reusing any obse
   assert.equal((await run(c, execute, signal, "key")).ok, true);
   assert.equal(calls, 4);
 });
+
+test("verification explains inferred input gates without attributing added or explicit paths", async (t) => {
+  const { prepare } = setup(t, 2);
+  const { tasks } = await prepare();
+  const { bindVerification } = await import("./delivery/graph.ts");
+  const [a, b] = tasks;
+  a.writes = ["a.py"];
+  b.writes = ["b.ts", "c.ts"];
+  a.depends = b.depends = [];
+  a.reads = ["b.ts"];
+  b.reads = ["a.py"];
+  a.verifyAfter = [];
+  b.verifyAfter = [a.id];
+  assert.deepEqual(bindVerification(tasks), [
+    { task: a.id, writer: b.id, paths: ["b.ts"] },
+  ]);
+  assert.deepEqual(a.verifyAfter, [b.id]);
+  assert.deepEqual(bindVerification(tasks), []);
+});

@@ -894,7 +894,7 @@ export async function plan(
       );
       sharePreservation(tasks);
       validateAssignments(tasks);
-      bindVerification(tasks);
+      const inferred = bindVerification(tasks);
       // A disposable copy needs the modules imported by its entry points.
       // Stay within the proposed paths and show additions to the reviewer.
       const allowed = new Set(tasks.flatMap((t) => [...t.reads, ...t.writes]));
@@ -1018,6 +1018,9 @@ export async function plan(
         ]),
         integrationIds: linkedEdits(tasks),
         interactionRisks: interactionRisks(tasks),
+        inferredVerification: inferred.length
+          ? inferred.slice(0, 12)
+          : undefined,
         recheckRisks: recheckRisks(tasks),
         sharedWriters: sharedWriters(tasks),
         replayOptions: replayOptions(tasks),

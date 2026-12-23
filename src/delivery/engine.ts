@@ -679,6 +679,28 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
   const busyDrafts = () =>
     Number(finalDraft.busy) +
     [...dependentDrafts.values()].filter((d) => d.busy).length;
+  // Keep the approved component sequence serial. Only the sole active
+  // FINAL job may spend idle slots inside an isolated local script.
+  function replaySlots(owner: Task, source: Task) {
+    const access = source.readiness?.access;
+    return owner.origin === "integration" &&
+      active.size === 1 &&
+      active.has(owner.id) &&
+      p.mode === "autonomous" &&
+      !opts.verify &&
+      !opts.manual &&
+      source.suite?.isolated &&
+      localSuite(source) &&
+      !source.services?.length &&
+      !source.runnerSettings?.length &&
+      access?.authorized &&
+      access.requested?.includes("workspace-write") &&
+      !access.pending?.length &&
+      !access.missing.length &&
+      !source.readiness?.missing.length
+      ? Math.max(1, limit - busyDrafts())
+      : 1;
+  }
   function beginDraft(t: Task, draft = finalDraft) {
     const dependent = draft !== finalDraft;
     draft.start(stop, async (draftSignal) => {
@@ -2612,6 +2634,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                     );
               },
               stop,
+              undefined,
+              replaySlots(t, source),
             );
             if (!fresh()) return;
             executedComponents.set(id, part.storage);
@@ -2679,6 +2703,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 }),
               stop,
               key,
+              replaySlots(t, t),
             );
             if (allowSetup && repairKey && !part.ok)
               problem = setupProblem(t.supplement, part.output);

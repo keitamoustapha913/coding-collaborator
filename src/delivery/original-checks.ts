@@ -1,5 +1,7 @@
 import { inventoryReading } from "./inventory.ts";
 import { setupProblem } from "./runner-environment.ts";
+import { guardRepair } from "./verification-contract.ts";
+import { patchProcedure, unchangedScript } from "./procedures.ts";
 import { splitCases } from "./isolated.ts";
 import { ready, type Task, type Project } from "./graph.ts";
 import type { Agent } from "./agents.ts";
@@ -367,6 +369,7 @@ export async function collectOriginals(
             save();
           }
         }
+        let rejected: Check | undefined;
         for (let attempt = 0; attempt < 3 && missing().length; attempt++) {
           current();
           const outstanding = missing();
@@ -390,9 +393,18 @@ export async function collectOriginals(
               "Retrying only missing original examples · " +
                 cases.map((c) => c.id).join(", "),
             );
+          // A whole batch can fail on one shared helper. Let Luna patch
+          // only that batch once, never an already recorded case.
+          const template =
+            attempt === 1 &&
+            rejected &&
+            rejected.caseIds?.length === cases.length &&
+            cases.every((c) => rejected!.caseIds!.includes(c.id))
+              ? rejected
+              : undefined;
           let check: Check;
           try {
-            check = await usage.run(
+            const proposal = await usage.run(
               {
                 ...usage.getStore()!,
                 task: "baseline " + ids,
@@ -409,6 +421,12 @@ export async function collectOriginals(
                       verification: r,
                     },
                     originalCases: cases,
+                    ...(template
+                      ? {
+                          focusedRepair: true,
+                          repairTemplate: structuredClone(template),
+                        }
+                      : {}),
                     ...(attempt === 2 ? { originalRecovery: true } : {}),
                     originalCommand: t.suite!.before,
                     sources,
@@ -417,9 +435,21 @@ export async function collectOriginals(
                   signal,
                 ),
             );
+            if (template) {
+              if (
+                Object.keys(proposal).some(
+                  (k) => k !== "edits" && k !== "repairFeedback",
+                )
+              )
+                throw Error("Expected original script edits only");
+              check = patchProcedure(template, proposal.edits);
+              guardRepair(template, check);
+              if (!unchangedScript(p, check.script))
+                throw Error("Original script requires redaction");
+            } else check = proposal;
           } catch (error) {
             signal.throwIfAborted();
-            issue = reason(error);
+            if (!template) issue = reason(error);
             continue;
           }
           await workspaceReady;
@@ -446,6 +476,14 @@ export async function collectOriginals(
             issue = "Incomplete original case assignments";
             continue;
           }
+          if (
+            !attempt &&
+            parts &&
+            check.script.length >= 2400 &&
+            cases.every((c) => c.original?.requiredFields?.length) &&
+            unchangedScript(p, check.script)
+          )
+            rejected = structuredClone(check);
           const problems: string[] = [];
           for (const part of parts ?? [{ id: "", check }]) {
             current();

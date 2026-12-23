@@ -19,3 +19,17 @@ The [patch](feature.patch.gz) changed three approved files. [Original readings](
 ## Separate recovery on 7b58a38
 
 After preserving the blocked results, the operator restarted Deliberator, resumed session 1 and explicitly resolved FINAL with unchanged permissions and checks. All three components ran afresh and the [independent final review](recovery-review.json) approved the result. The application diff still matched the externally audited patch byte for byte. [Six additional calls](recovery.csv) used 128,427 tokens and $0.5434 over 6m45s including the resolution readback. Combined execution through recovery cost $3.3708 for 917,989 tokens and took 26m29s including the restart interval. This was an assisted recovery across versions.
+
+## Isolated verification timing experiment
+
+After recovery, the same approved scripts were run again on the unchanged workspace via the Codex command runner using the original grants. These timings exclude agent generation, primary commands, review and planning.
+
+| Group | Cases | Serial | Up to three workers |
+|---|---:|---:|---:|
+| R-002 | 7 | 22.051s | 10.686s |
+| R-004 | 6 | 20.067s | 8.465s |
+| R-005 | 3 | 8.565s | 3.459s |
+| FINAL supplement | 12 | 41.456s | 17.568s |
+| Overall wall time | 28 | 92.139s | 40.180s |
+
+An initial 38.115s attempt changed an inventory count because concurrent scratch directories were visible. After isolating directory scans, all four complete observation objects matched serial execution, including outputs and proof hashes. The application diff remained byte-identical. This single paired measurement shows a 56.4% reduction for these scripts only. Caching by the host and load may influence timing.

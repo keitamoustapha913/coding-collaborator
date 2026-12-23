@@ -78,6 +78,7 @@ export function isolatedRunner() {
     run: (part: Check) => Promise<Observation>,
     signal: AbortSignal,
     key?: string,
+    slots = 1,
   ): Promise<Observation> => {
     const cases = splitCases(script);
     if (!cases) return run(script);
@@ -95,7 +96,47 @@ export function isolatedRunner() {
       newScratchSQLiteFiles: 0,
       absentBeforeControllerCleanup: 0,
     };
-    for (const { id, check } of cases) {
+    // Only independent, fresh cases can overlap. Keep evidence, error
+    // precedence and proof hashes in declaration order regardless of timing.
+    const width =
+      key || !Number.isInteger(slots)
+        ? 1
+        : Math.max(1, Math.min(3, slots, cases.length));
+    const results: Observation[] = [];
+    if (width > 1) {
+      let next = 0,
+        stopped = false;
+      // Each child owns a scratch directory. Workspace scans must see
+      // the same directory set as a serial run, including ignored entries.
+      const scans = cases.map(({ check }) =>
+        /\b(?:walk|fwalk|glob|globSync|iglob|rglob|scandir|listdir|iterdir|readdir|readdirSync|opendir|opendirSync)\s*\(|\bgit\b[^\n]{0,40}\b(?:ls-files|status|diff)\b/.test(
+          check.script,
+        ),
+      );
+      let end = 0;
+      async function worker() {
+        try {
+          while (!stopped && next < end) {
+            signal.throwIfAborted();
+            const i = next++;
+            results[i] = await run(cases![i].check);
+          }
+        } catch (error) {
+          stopped = true;
+          throw error;
+        }
+      }
+      while (next < cases.length) {
+        end = next + 1;
+        if (!scans[next]) while (end < cases.length && !scans[end]) end++;
+        const workers = await Promise.allSettled(
+          Array.from({ length: Math.min(width, end - next) }, worker),
+        );
+        for (const result of workers)
+          if (result.status === "rejected") throw result.reason;
+      }
+    }
+    for (const [index, { id, check }] of cases.entries()) {
       signal.throwIfAborted();
       // A sibling's binding is metadata, not part of this executable.
       // Keep every local binding, setup byte, runtime and permission.
@@ -109,7 +150,7 @@ export function isolatedRunner() {
           .sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0));
       const stamp = hash(JSON.stringify([id, { ...check, bindings: own }]));
       const saved = previous?.get(stamp);
-      const o = saved ?? (await run(check));
+      const o = saved ?? (width > 1 ? results[index] : await run(check));
       signal.throwIfAborted();
       const ok = o.ok && o.exit === 0 && !!o.output.trim();
       if (ok) {

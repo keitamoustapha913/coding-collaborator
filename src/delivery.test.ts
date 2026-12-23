@@ -15133,3 +15133,191 @@ test("an isolated Python case cannot borrow another process's import", async (t)
   await inspect("from temporary_module import start_service as launch\n");
   await inspect("def launch(): return 1\n");
 });
+test("fresh isolated case workers preserve serial results and proofs while bounding parallelism", async () => {
+  const { isolatedRunner, packCases } = await import("./delivery/isolated.ts");
+  const check = packCases(
+    { runtime: "node", script: "// shared" },
+    ["A", "B", "C", "D"].map((id) => ({
+      id,
+      body: "console.log('" + id + "')",
+    })),
+  );
+  const signal = new AbortController().signal;
+  let active = 0,
+    peak = 0,
+    fail = false;
+  const run = async (c: import("./delivery/workspace.ts").Check) => {
+    active++;
+    peak = Math.max(peak, active);
+    await new Promise((r) => setTimeout(r, c.script.includes("'A'") ? 20 : 2));
+    active--;
+    const bad = fail && /['"](?:A|C)['"]/.test(c.script);
+    return {
+      ok: !bad,
+      exit: bad ? 1 : 0,
+      output: c.script,
+      comparisonsChecked: 1,
+      storage: { newScratchSQLiteFiles: 1, absentBeforeControllerCleanup: 1 },
+    };
+  };
+  const one = async (width: number, key?: string) =>
+    isolatedRunner()(
+      { ...check, bindings: { change: "case:A" } },
+      run,
+      signal,
+      key,
+      width,
+    );
+  const expected = await one(1);
+  assert.equal(peak, 1);
+  assert.deepEqual(await one(9), expected);
+  assert.equal(peak, 3);
+  assert.equal(Object.keys(expected.caseProofs ?? {}).length, 4);
+  peak = 0;
+  await one(3, "planned retry");
+  assert.equal(peak, 1);
+  fail = true;
+  const failed = await one(3);
+  assert.deepEqual(failed, await one(1));
+  assert.deepEqual(failed.failedCases, ["A", "C"]);
+});
+test("fresh isolated runners drain started siblings after a worker throws", async () => {
+  const { isolatedRunner, packCases } = await import("./delivery/isolated.ts");
+  const check = packCases(
+    { runtime: "node", script: "// shared" },
+    ["A", "B", "C"].map((id) => ({ id, body: "console.log('" + id + "')" })),
+  );
+  let launched = 0,
+    finished = 0;
+  await assert.rejects(
+    isolatedRunner()(
+      check,
+      async () => {
+        if (++launched === 1) throw Error("environment unavailable");
+        await new Promise((r) => setTimeout(r, 10));
+        finished++;
+        return pass();
+      },
+      new AbortController().signal,
+      undefined,
+      2,
+    ),
+    /environment unavailable/,
+  );
+  assert.deepEqual([launched, finished], [2, 1]);
+});
+for (const valid of [true, false])
+  test(
+    "original setup repair " +
+      (valid ? "edits once" : "restores full drafting on invalid edits") +
+      " and remeasures every missing field",
+    async (t) => {
+      const { root, p, x, opts } = await localReviewFixture(t);
+      const { collectOriginals } =
+        await import("./delivery/original-checks.ts");
+      const { baselinePlan } = await import("./delivery/baseline.ts");
+      const { environment } = await import("./delivery/environment.ts");
+      const { packCases } = await import("./delivery/isolated.ts");
+      x.suite!.before = x.suite!.check;
+      x.acceptance!.preserve = ["a", "b"].map((action) => ({
+        action,
+        expected: "keep",
+        before: { action, expected: "see count", requiredFields: ["count"] },
+      }));
+      x.acceptance!.procedure = {
+        ...sampleProcedure,
+        originalChecks: ["preserve1", "preserve2"],
+      };
+      p.baseline = baselinePlan(root, p.tasks, ["fixture.js"]);
+      const b = p.baseline![x.id];
+      b.status = "observed";
+      const r = await environment(root, opts.signal).inspect(x.tools!, {
+        permissions: x.permissions,
+        approvedPermissions: x.approvedPermissions,
+      });
+      let calls = 0,
+        runs = 0;
+      const broken = "const read = wrongHelper;",
+        fixed = "const read = rightHelper;";
+      await collectOriginals(
+        root,
+        p,
+        new Map([[x, r]]),
+        async (_, job: any) => {
+          calls++;
+          if (calls === 2) {
+            assert.equal(job.focusedRepair, true);
+            assert.match(job.previousFailure, /wrongHelper/);
+            return {
+              edits: [{ before: valid ? broken : "absent", after: fixed }],
+            };
+          }
+          if (calls === 3) {
+            assert.equal(job.originalRecovery, true);
+            assert.ok(!job.repairTemplate);
+          }
+          return packCases(
+            {
+              runtime: "node",
+              script:
+                "//" + "x".repeat(2500) + "\n" + (calls === 1 ? broken : fixed),
+            },
+            job.originalCases.map(({ id }: { id: string }) => ({
+              id,
+              body: "read('" + id + "')",
+            })),
+          );
+        },
+        opts.signal,
+        noop,
+        noop,
+        async (_, check) => {
+          runs++;
+          if (check.script.includes(broken))
+            return { ok: false, exit: 1, output: "wrongHelper is undefined" };
+          const id = check.script.match(/read\('([^']+)'\)/)![1];
+          return {
+            ok: true,
+            exit: 0,
+            output: JSON.stringify({ [id]: { count: 0 } }),
+          };
+        },
+      );
+      assert.equal(calls, valid ? 2 : 3);
+      assert.equal(runs, 4);
+      assert.deepEqual(Object.values(b.originals ?? {}), [
+        '{"count":0}',
+        '{"count":0}',
+      ]);
+    },
+  );
+test("workspace inventory runs after earlier isolated cases clean up and before later cases start", async () => {
+  const { isolatedRunner, packCases } = await import("./delivery/isolated.ts");
+  const check = packCases(
+    { runtime: "python", script: "# shared" },
+    ["first()", "second()", "os.walk('.')", "last()"].map((body, i) => ({
+      id: "S" + (i + 1),
+      body,
+    })),
+  );
+  let active = 0,
+    finished = 0;
+  await isolatedRunner()(
+    check,
+    async (c) => {
+      if (c.script.includes("walk"))
+        assert.deepEqual([active, finished], [0, 2]);
+      if (c.script.includes("last"))
+        assert.deepEqual([active, finished], [0, 3]);
+      active++;
+      await new Promise((r) => setTimeout(r, 5));
+      finished++;
+      active--;
+      return pass();
+    },
+    new AbortController().signal,
+    undefined,
+    3,
+  );
+  assert.equal(finished, 4);
+});

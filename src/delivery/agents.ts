@@ -1712,6 +1712,9 @@ export const codexAgent: Agent = async (role, context, signal) => {
       const answer = await exchange(
         input,
         editGuide +
+          (data.originalCases
+            ? "Correct only the failing original observations. Each isolated process must emit one JSON object with its exact case ID and every required field measured from the unmodified application. Keep disposable setup, cleanup and genuine failure signals. Never substitute expected values. "
+            : "") +
           (data.behaviour?.refresh
             ? "Use refresh as a hint only. Re-selecting the active view may not reload it. After cross-session changes verify fresh data, preserving all immediate observations before reload. "
             : "") +

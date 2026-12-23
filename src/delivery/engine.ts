@@ -3690,6 +3690,11 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         });
         if (!fresh()) return;
         const keys = exampleKeys(t.acceptance);
+        // An aggregate check can have a separate assigned case for its
+        // supplemental procedure. It is a repair target, not a new verdict.
+        const gapKeys = t.supplement?.bindings?.supplement?.startsWith("case:")
+          ? [...keys, "supplement"]
+          : keys;
         const missingCoverage = (r: any) =>
           keys.length > 0 &&
           (r.bindingKeys?.length ||
@@ -3742,7 +3747,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           const gaps = Array.isArray(result.missingChecks)
             ? result.missingChecks.filter(
                 (g: any) =>
-                  keys.includes(g?.key) &&
+                  gapKeys.includes(g?.key) &&
                   typeof g.observe === "string" &&
                   g.observe.trim(),
               )
@@ -3933,7 +3938,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             result.missingChecks.length &&
             result.missingChecks.every(
               (m: any) =>
-                keys.includes(m?.key) &&
+                gapKeys.includes(m?.key) &&
                 m.observe?.trim() &&
                 t.supplement?.bindings?.[m.key]?.startsWith("case:"),
             );
@@ -3951,7 +3956,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             )
               evidence.sourceReviewKey = binding;
             if (Array.isArray(result.missingChecks)) {
-              evidence.missingChecks = keys.flatMap((key) => {
+              evidence.missingChecks = gapKeys.flatMap((key) => {
                 const row = result.missingChecks.find(
                   (r: any) =>
                     r?.key === key &&
@@ -3970,6 +3975,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                     ]
                   : [];
               });
+              if (evidence.missingChecks.some((g) => g.key === "supplement"))
+                delete evidence.sourceReviewKey;
               if (evidence.sourceReviewKey === binding && binding) {
                 const confirmed = isolatedGap
                   ? undefined

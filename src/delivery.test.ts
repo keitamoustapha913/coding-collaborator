@@ -13429,14 +13429,16 @@ const g=await gate(page,'failure');await start('Order',g);await abort();await mi
   }
 });
 
-for (const mixed of [false, true, "extend"])
+for (const mixed of [false, true, "extend", "supplement"])
   test(
     "Run 36 fresh independent review after " +
-      (mixed === "extend"
-        ? "adding an observation without an existing destination"
-        : mixed
-          ? "combined observation and binding"
-          : "binding-only") +
+      (mixed === "supplement"
+        ? "a supplement-only gap"
+        : mixed === "extend"
+          ? "adding an observation without an existing destination"
+          : mixed
+            ? "combined observation and binding"
+            : "binding-only") +
       " repair",
     async (t) => {
       const { s, p, x, opts, ask } = await localReviewFixture(t);
@@ -13453,8 +13455,9 @@ for (const mixed of [false, true, "extend"])
           supplement: "case:order",
         },
       };
+      const supplement = mixed === "supplement";
       const extend = mixed === "extend";
-      const target = extend ? "case:account" : "case:order";
+      const target = extend || supplement ? "case:account" : "case:order";
       const item = extend ? "profile" : "invoice";
       let reviews = 0,
         maps = 0,
@@ -13502,10 +13505,15 @@ for (const mixed of [false, true, "extend"])
                 reason: "wrong case",
                 failure: "evidence",
                 correction: "Assign change to order",
-                bindingKeys: ["change"],
+                bindingKeys: supplement ? [] : ["change"],
                 bindingsOnly: !mixed,
                 missingChecks: mixed
-                  ? [{ key: "change", observe: "show total" }]
+                  ? [
+                      {
+                        key: supplement ? "supplement" : "change",
+                        observe: "show total",
+                      },
+                    ]
                   : [],
               };
             assert.equal(c.supplement.bindings.change, target);
@@ -13524,7 +13532,10 @@ for (const mixed of [false, true, "extend"])
         },
       });
       assert.equal(p.status, "complete", JSON.stringify(p.events.slice(-6)));
-      assert.deepEqual([reviews, maps, lines], [2, 1, mixed ? 1 : 0]);
+      assert.deepEqual(
+        [reviews, maps, lines],
+        [2, supplement ? 0 : 1, mixed ? 1 : 0],
+      );
       assert.equal(calls.filter((s) => s.includes("invoice")).length, 2);
       assert.equal(
         p.evidence.find((e) => e.id === x.id)!.supplement!.bindings!.change,

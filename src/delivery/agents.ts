@@ -1689,7 +1689,17 @@ export const codexAgent: Agent = async (role, context, signal) => {
             ),
           }
         : {}),
-      missingChecks: list(record({ key: options(...keys), observe: text })),
+      missingChecks: list(
+        record({
+          key: options(
+            ...keys,
+            ...(job.supplement?.bindings?.supplement?.startsWith("case:")
+              ? ["supplement"]
+              : []),
+          ),
+          observe: text,
+        }),
+      ),
       coverage: record(
         Object.fromEntries(
           keys
@@ -1949,7 +1959,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
           ? "Treat detectedServices and initial verification as inventory hints. Judge effective verificationPlan readiness. When a missing local noncredential setting is created by the actual test runner, reject and supply runnerSettings with the exact service, setting name, affected task IDs, source path and a unique literal single-line anchor showing creation including the name (max 300 characters). Never quote secrets. Mere reads, defaults without proof, remote settings and user-provided configuration do not qualify. If the source is missing request it. Otherwise return []. On recheck independently validate each input runnerSettings binding at the named source line and its use by each assigned check. Reject unsupported exclusions. "
           : "") +
         (role === "reviewer"
-          ? "When rejecting for missing evidence, in missingChecks where available give the exact coverage key and the smallest missing observation (actor, starting state, action and expected observable result). Leave it empty otherwise. Check linked setup excerpts and actual outputs before requesting a repeat. Name prerequisite IDs in observe to retrieve omitted records. Never infer truncated values. An excerpt shows test procedure only, never its result. "
+          ? "When rejecting for missing evidence, in missingChecks where available give the exact coverage key and the smallest missing observation (actor, starting state, action and expected observable result). Where offered, use the supplement key for missing observations in the designated supplement case. Do not select a key bound to a different case just because it describes the general outcome. Leave it empty otherwise. Check linked setup excerpts and actual outputs before requesting a repeat. Name prerequisite IDs in observe to retrieve omitted records. Never infer truncated values. An excerpt shows test procedure only, never its result. "
           : "") +
         (role === "verifier" && data.draftOnly
           ? "Draft only the assigned supplemental program. Prerequisite reviews are still in progress. The listed fresh components describe scheduled replays. Assume no observations or successes. The controller checks compatibility again before executing any draft after all prerequisites pass. "

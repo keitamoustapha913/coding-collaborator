@@ -13413,10 +13413,14 @@ const g=await gate(page,'failure');await start('Order',g);await abort();await mi
   }
 });
 
-for (const mixed of [false, true])
+for (const mixed of [false, true, "extend"])
   test(
     "Run 36 fresh independent review after " +
-      (mixed ? "combined observation and binding" : "binding-only") +
+      (mixed === "extend"
+        ? "adding an observation without an existing destination"
+        : mixed
+          ? "combined observation and binding"
+          : "binding-only") +
       " repair",
     async (t) => {
       const { s, p, x, opts, ask } = await localReviewFixture(t);
@@ -13433,6 +13437,9 @@ for (const mixed of [false, true])
           supplement: "case:order",
         },
       };
+      const extend = mixed === "extend";
+      const target = extend ? "case:account" : "case:order";
+      const item = extend ? "profile" : "invoice";
       let reviews = 0,
         maps = 0,
         lines = 0;
@@ -13457,13 +13464,17 @@ for (const mixed of [false, true])
               });
               assert.equal(c.repairTemplate, undefined);
               assert.equal(c.sources, undefined);
-              return { locations: { change: "order" } };
+              return { locations: { change: extend ? "" : "order" } };
             }
             if (c.repairTemplate) {
               lines++;
-              assert.equal(c.repairTemplate.bindings.change, "case:order");
+              assert.equal(c.repairTemplate.bindings.change, target);
+              if (extend)
+                assert.match(c.repairFeedback, /change in case:account/);
               return {
-                edits: [{ before: "'invoice'", after: "'invoice total'" }],
+                edits: [
+                  { before: "'" + item + "'", after: "'" + item + " total'" },
+                ],
               };
             }
             return structuredClone(script);
@@ -13481,12 +13492,15 @@ for (const mixed of [false, true])
                   ? [{ key: "change", observe: "show total" }]
                   : [],
               };
-            assert.equal(c.supplement.bindings.change, "case:order");
+            assert.equal(c.supplement.bindings.change, target);
             assert.equal(c.supplement.bindings.preserve1, "case:account");
             assert.equal(
               c.supplement.script,
               mixed
-                ? script.script.replace("'invoice'", "'invoice total'")
+                ? script.script.replace(
+                    "'" + item + "'",
+                    "'" + item + " total'",
+                  )
                 : script.script,
             );
           }

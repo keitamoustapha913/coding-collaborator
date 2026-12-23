@@ -2034,6 +2034,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               components.map((x) => x.id),
             );
           let mapOnly = false;
+          let extension: string | undefined;
           if (template && previous) {
             const request = repairCapability(previous, template);
             if (request) {
@@ -2064,8 +2065,19 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 answer,
                 checkScript,
                 t,
+                previous.missingChecks,
               );
               mapOnly = request.only;
+              const retained = request.keys.filter(
+                (k) => template!.bindings![k] === current[k],
+              );
+              if (retained.length) {
+                extension =
+                  "Add the missing real observations within the existing assigned cases: " +
+                  retained.map((k) => k + " in " + current[k]).join(", ") +
+                  ". If a new scenario was requested, run it independently with fresh setup inside that case. Do not add a case ID, change the link, remove previous steps or rely on earlier evidence.";
+                label("Extending existing cases for " + retained.join(", "));
+              }
             }
           }
           const repairCases =
@@ -2103,7 +2115,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                     )
                   : undefined,
               ...(specialistRepair ? { specialistRepair: true } : {}),
-              repairFeedback,
+              repairFeedback: extension
+                ? [extension, repairFeedback].filter(Boolean).join(" ")
+                : repairFeedback,
               caseRepair,
               requiredApproach: t.repairStrategy?.approach,
               ...(guidanceNeeded ? { guidanceNeeded } : {}),
@@ -2222,6 +2236,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                   clarification: t.clarification,
                 },
                 focusedRepair: true,
+                repairFeedback: extension,
                 caseRepair,
                 missingChecks: last.missingChecks,
                 supplementFor: checkScript,
@@ -2303,7 +2318,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                     rebuildSupplement: template,
                     failedCases: repairCases,
                     issue: last.direction ?? last.diagnosis,
-                    feedback,
+                    feedback: extension
+                      ? [extension, feedback].filter(Boolean).join(" ")
+                      : feedback,
                   },
                   stop,
                 );

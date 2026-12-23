@@ -56,6 +56,7 @@ export function applyBindings(
   answer: unknown,
   primary: Check,
   t: Task,
+  gaps: { key: string }[] = [],
 ): Check {
   if (
     !answer ||
@@ -78,6 +79,15 @@ export function applyBindings(
     const id = Object.hasOwn(map, key)
       ? (map as Record<string, unknown>)[key]
       : undefined;
+    // Empty means no existing destination. A real missing observation
+    // can instead be added to its original case. Never relax map-only fixes.
+    if (
+      !request.only &&
+      typeof id === "string" &&
+      gaps.some((g) => g.key === key) &&
+      (id === "" || bindings[key] === "case:" + id)
+    )
+      continue;
     if (
       typeof id !== "string" ||
       !base.caseIds?.includes(id) ||

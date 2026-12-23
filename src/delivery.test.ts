@@ -7905,6 +7905,26 @@ test("repair within delivery retains a passing case and still requires independe
   assert.deepEqual([proposals, reviews], [2, 1]);
 });
 
+test("compact reports preserve repeated label order and distinguish changed actual values", async () => {
+  const { compareReadings, liveComparisons } =
+    await import("./delivery/check-library.ts");
+  const line = (n: number) =>
+    "@@deliberator.compare " + JSON.stringify(["same label", n, n]);
+  const lines = Array.from({ length: 500 }, (_, i) => line(i % 2));
+  const result = compareReadings({
+    ok: true,
+    exit: 0,
+    output: lines.join("\n"),
+  });
+  assert.equal(result.comparisonsChecked, 500);
+  assert.equal(liveComparisons(result)?.length, 500);
+  assert.match(
+    result.output,
+    /^#1 .*actual 0 = expected\n#2 .*actual 1 = expected\n= #1\n= #2/,
+  );
+  assert.equal(result.output.split("\n").length, 500);
+});
+
 test("large repeated comparisons retain each label, independent mismatches and bounded output", async (t) => {
   const { root, opts } = setup(t, 1);
   const read = (tail: string) =>

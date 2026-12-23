@@ -2222,7 +2222,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
         (data.jobs ?? [data]).some(
           (j: any) => j.observation?.comparisonsChecked,
         )
-          ? "The runner compared compare(label,actual,expected) JSON values independently. Confirm each actual comes from the real app and expectations match the approved examples. Count alone proves no coverage. "
+          ? "The runner compared compare(label,actual,expected) JSON values independently. In each process = #N repeats the identical checked label and values at #N in order. Never infer missing references. Confirm each actual comes from the real app and expectations match the approved examples. Count alone proves no coverage. "
           : "") +
         (role === "verifier" &&
         (data.jobs ?? [data]).some((j: any) =>

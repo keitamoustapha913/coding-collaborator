@@ -97,77 +97,87 @@ export function compareReadings(
   let malformed = false;
   let count = 0,
     failed = false;
-  const output = o.output
-    .split("\n")
-    .map((line) => {
-      if (!line.includes(prefix)) return line;
-      try {
-        if (!line.startsWith(prefix)) throw Error();
-        const row = JSON.parse(
-          line.slice(prefix.length),
-          (_, v, context?: { source?: string }) => {
+  const repeated = new Map<string, { line: number; index: number }>();
+  const references = new Map<number, number>();
+  const lines = o.output.split("\n").map((line, position) => {
+    if (!line.includes(prefix)) return line;
+    try {
+      if (!line.startsWith(prefix)) throw Error();
+      const row = JSON.parse(
+        line.slice(prefix.length),
+        (_, v, context?: { source?: string }) => {
+          if (
+            typeof v === "number" &&
+            (!Number.isFinite(v) ||
+              (Number.isInteger(v) && !Number.isSafeInteger(v)))
+          ) {
             if (
-              typeof v === "number" &&
-              (!Number.isFinite(v) ||
-                (Number.isInteger(v) && !Number.isSafeInteger(v)))
-            ) {
-              if (
-                runtime === "python" &&
-                context?.source &&
-                /^-?\d+$/.test(context.source)
-              )
-                return BigInt(context.source);
-              throw Error();
-            }
-            return v;
-          },
-        );
-        if (
-          !Array.isArray(row) ||
-          row.length !== 3 ||
-          typeof row[0] !== "string" ||
-          !row[0].trim() ||
-          row[0].length > 160
-        )
-          throw Error();
-        const [label, actual, expected] = row;
-        const match = isDeepStrictEqual(actual, expected);
-        labels.push(label);
-        count++;
-        if (!match) failed = true;
-        const value = display(actual);
-        if (compact && match && value.length >= 120) {
-          const prior = seen.get(value);
-          if (prior && isDeepStrictEqual(prior.value, actual))
-            return (
-              JSON.stringify(label) +
-              " actual same as comparison " +
-              prior.index +
-              " = expected"
-            );
-          seen.set(value, { index: count, value: actual });
+              runtime === "python" &&
+              context?.source &&
+              /^-?\d+$/.test(context.source)
+            )
+              return BigInt(context.source);
+            throw Error();
+          }
+          return v;
+        },
+      );
+      if (
+        !Array.isArray(row) ||
+        row.length !== 3 ||
+        typeof row[0] !== "string" ||
+        !row[0].trim() ||
+        row[0].length > 160
+      )
+        throw Error();
+      const [label, actual, expected] = row;
+      const match = isDeepStrictEqual(actual, expected);
+      labels.push(label);
+      count++;
+      if (!match) failed = true;
+      if (compact && match) {
+        const first = repeated.get(line);
+        if (first) {
+          references.set(first.line, first.index);
+          return "= #" + first.index;
+        }
+        repeated.set(line, { line: position, index: count });
+      }
+      const value = display(actual);
+      if (compact && match && value.length >= 120) {
+        const prior = seen.get(value);
+        if (prior && isDeepStrictEqual(prior.value, actual))
           return (
             JSON.stringify(label) +
-            " actual (comparison " +
-            count +
-            ") " +
-            value +
+            " actual same as comparison " +
+            prior.index +
             " = expected"
           );
-        }
+        seen.set(value, { index: count, value: actual });
         return (
           JSON.stringify(label) +
-          " actual " +
+          " actual (comparison " +
+          count +
+          ") " +
           value +
-          (match ? " = expected" : " != expected " + display(expected))
+          " = expected"
         );
-      } catch {
-        malformed = true;
-        failed = true;
-        return "Invalid comparison record";
       }
-    })
-    .join("\n");
+      return (
+        JSON.stringify(label) +
+        " actual " +
+        value +
+        (match ? " = expected" : " != expected " + display(expected))
+      );
+    } catch {
+      malformed = true;
+      failed = true;
+      return "Invalid comparison record";
+    }
+  });
+  for (const [line, index] of references)
+    lines[line] = "#" + index + " " + lines[line];
+  const output = lines.join("\n");
   const observation =
     !count || failed
       ? {

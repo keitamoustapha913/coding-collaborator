@@ -32,6 +32,38 @@ export type Acceptance = {
   linkedCases?: (Example & { source: string })[];
 };
 
+// Keep the full named objects in the plan. Count the exact table sent
+// to agents, preserving one-based row positions and every literal value.
+type LinkedCases = NonNullable<Acceptance["linkedCases"]>;
+export function linkedPacket(cases: LinkedCases) {
+  const columns = ["source", "action", "expected", "needsSupplement"];
+  if (
+    cases.length < 8 ||
+    !cases.every(
+      (entry) =>
+        entry &&
+        typeof entry.source === "string" &&
+        typeof entry.action === "string" &&
+        typeof entry.expected === "string" &&
+        (!Object.hasOwn(entry, "needsSupplement") ||
+          typeof entry.needsSupplement === "boolean") &&
+        Object.keys(entry).every((key) => columns.includes(key)),
+    )
+  )
+    return cases;
+  return {
+    columns,
+    rows: cases.map(({ source, action, expected, needsSupplement }) =>
+      needsSupplement === undefined
+        ? [source, action, expected]
+        : [source, action, expected, needsSupplement],
+    ),
+  };
+}
+export function linkedSize(cases: LinkedCases) {
+  return JSON.stringify(linkedPacket(cases)).length;
+}
+
 export function exampleKeys(a?: Acceptance) {
   return a
     ? [
@@ -253,8 +285,7 @@ export function linkFinalCases(tasks: Task[]) {
         if (
           !repeats.has(id) &&
           (linked.length >= replayLimits.maxChecks ||
-            JSON.stringify([...linked, check]).length >
-              replayLimits.maxCharacters)
+            linkedSize([...linked, check]) > replayLimits.maxCharacters)
         ) {
           (acceptance.taskOnlyChecks ??= []).push(check.source);
           return;
@@ -269,7 +300,7 @@ export function linkFinalCases(tasks: Task[]) {
       a.regressions?.forEach((v, i) => add("regression" + (i + 1), v));
     }
     const linked = acceptance.linkedCases ?? [];
-    const size = JSON.stringify(linked).length;
+    const size = linkedSize(linked);
     const limit = linkedCheckLimit(tasks);
     if (
       repeats.size > replayLimits.maxMixedMatrices &&

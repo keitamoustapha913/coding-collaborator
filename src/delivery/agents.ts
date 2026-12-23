@@ -20,7 +20,7 @@ import {
 } from "./review-sharing.ts";
 import { operations, walkGuide, compactWalk } from "./walkthrough.ts";
 import { compactReadings, compactDesign, shareReadSets } from "./compact.ts";
-import { exampleKeys } from "./acceptance.ts";
+import { exampleKeys, linkedPacket } from "./acceptance.ts";
 import { canonicalLog } from "./corrections.ts";
 import { splitScenarios } from "./scenarios.ts";
 import { sections } from "./plan-repair.ts";
@@ -1855,6 +1855,10 @@ export const codexAgent: Agent = async (role, context, signal) => {
           },
         }
       : data,
+    (key, value) =>
+      key === "linkedCases" && Array.isArray(value)
+        ? linkedPacket(value)
+        : value,
   );
   const scope = usage.getStore();
   const send = async () => {
@@ -2054,7 +2058,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
         (role === "planReview" &&
         data.replayOptions?.length &&
         !confirmingReplay
-          ? "Map FINAL once by evidence source. Every FINAL checkpoint requires an additional executable observation. Put timing, failure and preservation details in the owning acceptance examples. Use repeatCases for their complete fresh executions. In FINAL timing name the owner IDs and what to compare. Reserve checkpoints for uncovered transitions, cross-feature journeys and expressly required separate repeats. If the owner cannot replay, retain the complete linked checks for fresh supplemental execution. Never drop an original comparison, regression, actor, order or observation. "
+          ? "Map FINAL once by evidence source. Every FINAL checkpoint requires an additional executable observation. Put timing, failure and preservation details in the owning acceptance examples. Use repeatCases for their complete fresh executions. Prioritize owners with many original comparisons to avoid recreating those checks. In FINAL timing name the owner IDs and what to compare. Reserve checkpoints for uncovered transitions, cross-feature journeys and expressly required separate repeats. If the owner cannot replay, retain the complete linked checks for fresh supplemental execution. Never drop an original comparison, regression, actor, order or observation. "
           : "") +
         (role === "planReview" && data.recheckRisks
           ? "In recheckRisks a later writer changes an input to a prerequisite review, forcing another check. Preserve genuine dependencies, user ordering and unresolved interfaces. Where only the tests depend on both edits, specify the complete interface in sharedDecisions and suggest verifyAfter on both sides before approval. Keep all relevant reads. Never waive re-verification of changed inputs. "
@@ -2181,7 +2185,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
             j.task?.acceptance?.linkedCases?.length ||
             j.task?.acceptance?.procedure?.checkpoints?.length,
         )
-          ? "checkpointN maps to procedure.checkpoints and linkedN to acceptance.linkedCases, one-based. Require fresh evidence for each. For timing checks identify the exact event held, inspect intermediate state on the correct side of that event and observe after release. Share one setup and sequence where compatible. Earlier verdicts cannot prove any case. "
+          ? "checkpointN maps to procedure.checkpoints and linkedN to acceptance.linkedCases, one-based. For tables count rows from 1 using columns in order. An omitted trailing needsSupplement is unset. Require fresh evidence for each. For timing checks identify the exact event held, inspect intermediate state on the correct side of that event and observe after release. Share one setup and sequence where compatible. Earlier verdicts cannot prove any case. "
           : "") +
         (role === "verifier" &&
         (data.jobs ?? [data]).some((j: any) => j.prerequisiteReview)

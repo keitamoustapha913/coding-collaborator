@@ -14799,6 +14799,30 @@ test("long reviewed setup can serve an extended local suite only under the same 
   reject();
 });
 
+test("linked case tables preserve literal actions, source order and optional fields under the same character limit", async () => {
+  const { linkedPacket, linkedSize } = await import("./delivery/acceptance.ts");
+  const examples = Array.from({ length: 44 }, (_, i) => ({
+    source: "R-1.edge" + i,
+    action: "a".repeat(115),
+    expected: "b".repeat(117),
+    ...(i % 2 ? { needsSupplement: true } : {}),
+  }));
+  const packet = linkedPacket(examples);
+  assert.ok(!Array.isArray(packet));
+  if (Array.isArray(packet)) return;
+  assert.deepEqual(
+    packet.rows.map((row) =>
+      Object.fromEntries(row.map((v, i) => [packet.columns[i], v])),
+    ),
+    examples,
+  );
+  assert.ok(JSON.stringify(examples).length > 12000);
+  assert.ok(linkedSize(examples) <= 12000);
+  assert.equal(JSON.stringify(packet).length, linkedSize(examples));
+  const extended = examples.map((x) => ({ ...x, scope: "shared" as const }));
+  assert.equal(linkedPacket(extended), extended);
+});
+
 test("a fifth fresh local group requires complete replay eligibility and the same evidence budget", async (t) => {
   const { prepare } = setup(t, 5);
   const { tasks } = await prepare();

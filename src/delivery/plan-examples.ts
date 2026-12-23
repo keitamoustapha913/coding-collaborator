@@ -6,6 +6,7 @@ import {
 import { retryGeneration } from "../retry-generation.ts";
 import {
   linkFinalCases,
+  linkedSize,
   replayLimits,
   attachRows,
   attachExamples,
@@ -254,7 +255,7 @@ export async function repairSelection(
       repeatCases,
       replace,
       checks: linked.length,
-      characters: JSON.stringify(linked).length,
+      characters: linkedSize(linked),
       slots,
     });
   }
@@ -356,7 +357,7 @@ export function replayBudget(tasks: Task[]) {
   return {
     limits: { ...replayLimits, maxChecks: linkedCheckLimit(tasks) },
     checks: linked.length,
-    characters: JSON.stringify(linked).length,
+    characters: linkedSize(linked),
     checkpoints: a?.procedure?.checkpoints?.length ?? 0,
     sources: linked.map((c) => c.source),
   };

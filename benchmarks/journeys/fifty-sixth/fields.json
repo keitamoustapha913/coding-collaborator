@@ -1,0 +1,77 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "emptyMessage",
+    "articleCount"
+  ],
+  "R-001.preserve2": [
+    "heading",
+    "atlasId",
+    "birchId",
+    "orderedIds",
+    "displayedTitles",
+    "displayedStatuses",
+    "approvedCancelCount"
+  ],
+  "R-001.preserve3": [
+    "heading",
+    "alertText",
+    "alertVisible",
+    "emptyMessage",
+    "failedRowCount",
+    "navigationUsable",
+    "recoveredTitles",
+    "recoveredStatuses",
+    "recoveredAlertCount"
+  ],
+  "R-002.preserve3": [
+    "pendingTitle",
+    "pendingOwner",
+    "approveAvailable",
+    "emptyMessage",
+    "queueRowCount"
+  ],
+  "R-005.preserve1": [
+    "adaNavigation",
+    "benNavigation",
+    "livNavigation",
+    "memberHeading",
+    "queueHeading"
+  ],
+  "R-005.preserve4": [
+    "approvedId",
+    "approvedStatus",
+    "cancelCount",
+    "benAvailability",
+    "requestCount",
+    "reservationStatus",
+    "reservationBody",
+    "ownerAfter",
+    "statusAfter"
+  ],
+  "R-005.preserve5": [
+    "heading",
+    "emptyMessage",
+    "articleCount"
+  ],
+  "R-005.preserve6": [
+    "heading",
+    "atlasId",
+    "birchId",
+    "orderedIds",
+    "displayedTitles",
+    "displayedStatuses",
+    "approvedCancelCount"
+  ],
+  "R-005.preserve7": [
+    "heading",
+    "alertText",
+    "alertVisible",
+    "emptyMessage",
+    "failedRowCount",
+    "navigationUsable",
+    "recoveredTitles",
+    "recoveredStatuses",
+    "recoveredAlertCount"
+  ]
+}

@@ -1,0 +1,151 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "headingAboveRows": true,
+    "historyIds": [
+      2,
+      1
+    ],
+    "historyTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "historyStatuses": [
+      "pending",
+      "pending"
+    ],
+    "visibleTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "visibleStatuses": [
+      "pending",
+      "pending"
+    ],
+    "reopenedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "reopenedStatuses": [
+      "pending",
+      "pending"
+    ]
+  },
+  "R-001.preserve2": {
+    "loadingHeading": "My requests",
+    "loadingText": "No requests yet",
+    "loadingRowCount": 0,
+    "emptyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "emptyRowCount": 0
+  },
+  "R-001.preserve3": {
+    "responseStatus": 503,
+    "responseDetail": "History unavailable",
+    "heading": "My requests",
+    "alertText": "History unavailable",
+    "emptyText": "No requests yet",
+    "rowCount": 0
+  },
+  "R-002.preserve2": {
+    "initialHeading": "Pending requests",
+    "initialEmptyText": "Queue empty",
+    "refreshedHeading": "Pending requests",
+    "headingAboveRows": true,
+    "requestId": 1,
+    "queueId": 1,
+    "queueTitle": "Atlas",
+    "queueMember": "Ada",
+    "approveVisible": true,
+    "approvalStatus": "approved",
+    "finalQueue": [],
+    "finalEmptyText": "Queue empty"
+  },
+  "R-004.preserve1": {
+    "heading": "Member and librarian sign in",
+    "fieldLabels": [
+      "Name",
+      "Password"
+    ],
+    "formOrder": [
+      "Name",
+      "Password",
+      "Sign in"
+    ],
+    "signInVisible": true,
+    "failedStatus": 401,
+    "failedAlert": "Sign-in failed",
+    "formAfterFailure": [
+      "Name",
+      "Password",
+      "Sign in"
+    ],
+    "recoveryStatus": 200,
+    "memberName": "Ada",
+    "navigationLabels": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationAboveCatalogue": true
+  },
+  "R-004.preserve6": {
+    "loadingHeading": "My requests",
+    "loadingText": "No requests yet",
+    "loadingRowCount": 0,
+    "emptyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "emptyRowCount": 0
+  },
+  "R-004.preserve7": {
+    "responseStatus": 503,
+    "responseDetail": "History unavailable",
+    "heading": "My requests",
+    "alertText": "History unavailable",
+    "emptyText": "No requests yet",
+    "rowCount": 0
+  },
+  "R-004.preserve4": {
+    "navigationLabels": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationAboveCatalogue": true,
+    "title": "Atlas",
+    "author": "M. Turner",
+    "requestBesideTitle": true,
+    "pendingTitle": "Atlas",
+    "pendingStatus": "pending",
+    "historyHeading": "My requests",
+    "headingAboveRows": true,
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "cancelCount": 0,
+    "reservedText": "Reserved",
+    "requestCount": 0
+  },
+  "R-004.preserve5": {
+    "initialHeading": "Pending requests",
+    "initialEmptyText": "Queue empty",
+    "refreshedHeading": "Pending requests",
+    "headingAboveRows": true,
+    "requestId": 1,
+    "queueId": 1,
+    "queueTitle": "Atlas",
+    "queueMember": "Ada",
+    "approveVisible": true,
+    "approvalStatus": "approved",
+    "finalQueue": [],
+    "finalEmptyText": "Queue empty"
+  },
+  "R-004.preserve8": {
+    "logoutStatus": 200,
+    "signInVisible": true,
+    "memberNavigationCount": 0,
+    "meStatus": 401,
+    "meDetail": "Please sign in",
+    "reloadedHeading": "Member and librarian sign in",
+    "reloadedSignInVisible": true
+  }
+}

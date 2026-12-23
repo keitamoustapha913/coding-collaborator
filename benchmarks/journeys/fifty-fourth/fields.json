@@ -1,0 +1,111 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "headingAboveRows",
+    "historyIds",
+    "historyTitles",
+    "historyStatuses",
+    "visibleTitles",
+    "visibleStatuses",
+    "reopenedTitles",
+    "reopenedStatuses"
+  ],
+  "R-001.preserve2": [
+    "loadingHeading",
+    "loadingText",
+    "loadingRowCount",
+    "emptyHeading",
+    "emptyText",
+    "emptyRowCount"
+  ],
+  "R-001.preserve3": [
+    "responseStatus",
+    "responseDetail",
+    "heading",
+    "alertText",
+    "emptyText",
+    "rowCount"
+  ],
+  "R-002.preserve2": [
+    "initialHeading",
+    "initialEmptyText",
+    "refreshedHeading",
+    "headingAboveRows",
+    "requestId",
+    "queueId",
+    "queueTitle",
+    "queueMember",
+    "approveVisible",
+    "approvalStatus",
+    "finalQueue",
+    "finalEmptyText"
+  ],
+  "R-004.preserve1": [
+    "heading",
+    "fieldLabels",
+    "formOrder",
+    "signInVisible",
+    "failedStatus",
+    "failedAlert",
+    "formAfterFailure",
+    "recoveryStatus",
+    "memberName",
+    "navigationLabels",
+    "navigationAboveCatalogue"
+  ],
+  "R-004.preserve4": [
+    "navigationLabels",
+    "navigationAboveCatalogue",
+    "title",
+    "author",
+    "requestBesideTitle",
+    "pendingTitle",
+    "pendingStatus",
+    "historyHeading",
+    "headingAboveRows",
+    "approvedTitle",
+    "approvedStatus",
+    "cancelCount",
+    "reservedText",
+    "requestCount"
+  ],
+  "R-004.preserve5": [
+    "initialHeading",
+    "initialEmptyText",
+    "refreshedHeading",
+    "headingAboveRows",
+    "requestId",
+    "queueId",
+    "queueTitle",
+    "queueMember",
+    "approveVisible",
+    "approvalStatus",
+    "finalQueue",
+    "finalEmptyText"
+  ],
+  "R-004.preserve6": [
+    "loadingHeading",
+    "loadingText",
+    "loadingRowCount",
+    "emptyHeading",
+    "emptyText",
+    "emptyRowCount"
+  ],
+  "R-004.preserve7": [
+    "responseStatus",
+    "responseDetail",
+    "heading",
+    "alertText",
+    "emptyText",
+    "rowCount"
+  ],
+  "R-004.preserve8": [
+    "logoutStatus",
+    "signInVisible",
+    "memberNavigationCount",
+    "meStatus",
+    "meDetail",
+    "reloadedHeading",
+    "reloadedSignInVisible"
+  ]
+}

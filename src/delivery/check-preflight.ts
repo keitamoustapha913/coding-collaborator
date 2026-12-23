@@ -77,13 +77,15 @@ else:
     # Each isolated child has the same helper definitions, but only
     # references in the Python parent can report independent comparisons.
     if helpers and not any(token in source for token in ("globals(", "locals(", "exec(", "eval(", "getattr(")):
-        wrappers={fn.name for fn in tree.body if isinstance(fn,ast.FunctionDef)
+        # A shared driver can compare deep inside a context manager or
+        # coroutine. Count references outside it, including callback uses.
+        functions=(ast.FunctionDef,ast.AsyncFunctionDef)
+        wrappers={fn.name for fn in tree.body if isinstance(fn,functions)
                   and not fn.decorator_list and not fn.args.defaults and not fn.args.kw_defaults
-                  and isinstance(fn.body[0],ast.Expr)
-                  and isinstance(fn.body[0].value,ast.Call)
-                  and getattr(fn.body[0].value.func,"id",None) in helpers}
+                  and any(isinstance(n,ast.Call) and getattr(n.func,"id",None) in helpers
+                          for stmt in fn.body for n in ast.walk(stmt))}
         if wrappers:
-            refs={n.id for root in tree.body if not (isinstance(root,ast.FunctionDef) and root.name in wrappers)
+            refs={n.id for root in tree.body if not (isinstance(root,functions) and root.name in wrappers)
                   for n in ast.walk(root) if isinstance(n,ast.Name) and isinstance(n.ctx,ast.Load)}
             if not refs.intersection(wrappers|helpers):
                 print("Unused comparison wrapper: "+", ".join(sorted(wrappers)))

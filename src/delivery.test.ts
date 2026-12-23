@@ -15081,6 +15081,22 @@ test("preflight identifies every isolated process missing a comparison without r
   assert.equal(await issue("check('parent',value,2)"), undefined);
   assert.equal(await issue("compare('parent',value,2)"), undefined);
   assert.equal(await issue("report(check)"), undefined);
+  const nested = (body: string) =>
+    scriptProblem(
+      root,
+      {
+        runtime: "python",
+        script:
+          "from deliberator_checks import compare\nasync def browser_case(title):\n    with session() as page:\n        compare(title, page.read(), expected)\n" +
+          body,
+      },
+      { ...x, tools: ["python"] },
+      opts.signal,
+    );
+  assert.match((await nested("print(result)"))!, /Unused comparison wrapper/);
+  assert.equal(await nested("run(browser_case('first'))"), undefined);
+  assert.equal(await nested("compare('second', result, expected)"), undefined);
+  assert.equal(await nested("register(browser_case)"), undefined);
   const source = "from deliberator_checks import compare\n";
   const check = packCases({ runtime: "python", script: source }, [
     { id: "S1", body: "print(first)" },

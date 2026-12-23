@@ -148,6 +148,10 @@ else:
                     print("Line %d: %s is imported in another isolated case. Each case runs separately. Import it in this case or in shared setup and retain all assertions."%(n.lineno,n.func.id))
                     break
     for n in ast.walk(tree):
+        if (isinstance(n,ast.Await) and isinstance(n.value,ast.Call) and isinstance(n.value.func,ast.Name)
+                and [getattr(arg,"id",None) for arg in n.value.args]==["scope","receive","send"]
+                and not n.value.keywords and ("http.request" in source or "http.response" in source)):
+            print("Line %d: unbounded ASGI dispatch. Import invoke from deliberator_asgi and await invoke(%s,scope,receive,send,timeout=10) in the main interpreter. Preserve callbacks and every assertion."%(n.lineno,n.value.func.id))
         if not (isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute)
                 and isinstance(n.func.value,ast.Name) and n.func.value.id=="asyncio"
                 and n.func.attr=="wait_for" and n.args and isinstance(n.args[0],ast.Call)):

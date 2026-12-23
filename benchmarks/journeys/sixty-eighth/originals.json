@@ -1,0 +1,223 @@
+{
+  "R-001.preserve1": {
+    "historyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "catalogueHeading": "Catalogue"
+  },
+  "R-001.preserve2": {
+    "atlasId": 1,
+    "birchId": 2,
+    "orderedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "orderedStatuses": [
+      "pending",
+      "pending"
+    ],
+    "historyRowCount": 2
+  },
+  "R-001.preserve3": {
+    "requestId": 1,
+    "historyTitle": "Atlas",
+    "historyStatus": "approved",
+    "historyControls": []
+  },
+  "R-002.preserve1": {
+    "historyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "catalogueHeading": "Catalogue"
+  },
+  "R-003.preserve1": {
+    "emptyQueueHeading": "Pending requests",
+    "emptyQueueText": "Queue empty",
+    "requestId": 1,
+    "queueRequestId": 1,
+    "queueTitle": "Atlas",
+    "queueMember": "Ada",
+    "approveControl": "Approve",
+    "detailsBeforeApprove": true
+  },
+  "R-003.preserve2": {
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationAboveList": true,
+    "requestBesideTitle": true,
+    "requestStatus": 200,
+    "requestBody": {
+      "id": 1,
+      "status": "pending"
+    },
+    "requestId": 1,
+    "reservedFeedback": "Reserved",
+    "approvalStatus": 200,
+    "approvalBody": {
+      "id": 1,
+      "status": "approved"
+    },
+    "approvedId": 1,
+    "approvedState": "approved",
+    "availability": 0
+  },
+  "R-006.preserve3": {
+    "historyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "catalogueHeading": "Catalogue"
+  },
+  "R-006.preserve6": {
+    "atlasId": 1,
+    "birchId": 2,
+    "orderedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "orderedStatuses": [
+      "pending",
+      "pending"
+    ],
+    "historyRowCount": 2
+  },
+  "R-006.preserve2": {
+    "failureStatus": 401,
+    "failureDetail": "Sign-in failed",
+    "visibleAlert": "Sign-in failed",
+    "signedOutControls": {
+      "name": true,
+      "password": true,
+      "signIn": true,
+      "signOut": 0,
+      "catalogue": 0
+    },
+    "recoveryStatus": 200,
+    "recoveryHeading": "Catalogue",
+    "recoveryNavigation": "Ada\nCatalogue\nMy requests\nSign out"
+  },
+  "R-006.preserve7": {
+    "benBeforeStatus": "Reserved",
+    "benBeforeControls": [],
+    "benDuringStatus": "Reserved",
+    "benDuringControls": [],
+    "benAfterStatus": "Reserved",
+    "benAfterControls": [],
+    "adaApprovedId": 1,
+    "adaApprovedStatus": "approved",
+    "adaApprovedControls": [],
+    "signedOutControl": "Sign in",
+    "returnId": 1,
+    "returnStatus": "approved"
+  },
+  "R-006.preserve4": {
+    "emptyQueueHeading": "Pending requests",
+    "emptyQueueText": "Queue empty",
+    "requestStatus": 200,
+    "requestBody": {
+      "id": 1,
+      "status": "pending"
+    },
+    "requestId": 1,
+    "catalogueFeedback": "Reserved",
+    "historyRequestId": 1,
+    "historyStatus": "pending",
+    "queueRequestId": 1,
+    "queueTitle": "Atlas",
+    "queueMember": "Ada",
+    "approveControl": "Approve",
+    "detailsBeforeApprove": true
+  },
+  "R-006.preserve8": {
+    "bookId": 1,
+    "beforeAvailability": "Reserved",
+    "beforeControls": [],
+    "beforeRequestId": 1,
+    "beforeStatus": "approved",
+    "rejectionStatus": 409,
+    "rejectionDetail": "Book already reserved",
+    "afterAvailability": "Reserved",
+    "afterControls": [],
+    "afterRequestId": 1,
+    "afterStatus": "approved"
+  },
+  "R-006.preserve5": {
+    "approvalStatus": 200,
+    "approvalBody": {
+      "id": 1,
+      "status": "approved"
+    },
+    "queueEmptyText": "Queue empty",
+    "requestId": 1,
+    "approvedId": 1,
+    "historyStatus": "approved",
+    "historyControls": [],
+    "catalogueAvailability": "Reserved",
+    "catalogueControls": []
+  },
+  "R-006.preserve9": {
+    "failureStatus": 503,
+    "failureDetail": "History unavailable",
+    "historyHeading": "My requests",
+    "visibleAlert": "History unavailable",
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "emptyText": "No requests yet",
+    "recoveryStatus": 200,
+    "recoveryRows": [
+      {
+        "id": 1,
+        "title": "Atlas",
+        "status": "pending"
+      }
+    ],
+    "recoveryAlert": 0
+  },
+  "R-006.preserve10": {
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationAboveList": true,
+    "requestBesideTitle": true,
+    "requestStatus": 200,
+    "requestBody": {
+      "id": 1,
+      "status": "pending"
+    },
+    "requestId": 1,
+    "reservedFeedback": "Reserved",
+    "approvalStatus": 200,
+    "approvalBody": {
+      "id": 1,
+      "status": "approved"
+    },
+    "approvedId": 1,
+    "approvedState": "approved",
+    "availability": 0
+  },
+  "R-006.preserve1": {
+    "adaNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "benNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "livNavigation": [
+      "Sign out"
+    ],
+    "adaHeading": "Catalogue",
+    "benHeading": "Catalogue",
+    "livHeading": "Pending requests"
+  }
+}

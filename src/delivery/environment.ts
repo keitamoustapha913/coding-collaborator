@@ -514,6 +514,17 @@ export async function execute(
     originalRoot,
   );
 }
+function captureExceeded(output: string): Observation {
+  return {
+    ok: false,
+    exit: 1,
+    output:
+      "Verification output reached the capture limit. Report compact per-case observations and preserve errors. Rerun all checks.\n" +
+      output.slice(0, 2048) +
+      "\n[truncated]\n" +
+      output.slice(-4096),
+  };
+}
 async function runCheck(
   root: string,
   check: Check,
@@ -553,7 +564,11 @@ async function runCheck(
   const commands = nativeCheck(check, tools);
   if (!commands) {
     const result = await run();
-    return usesLibrary(check) ? compareReadings(result, check.runtime) : result;
+    if (!usesLibrary(check)) return result;
+    const measured = compareReadings(result, check.runtime);
+    if (Buffer.byteLength(measured.output) >= 65536)
+      return captureExceeded(measured.output);
+    return measured;
   }
   const observations: string[] = [];
   for (const native of commands) {
@@ -597,12 +612,15 @@ async function runCheck(
                   !!access.requested?.includes("local-server"),
               ),
           ];
+    // Structured comparisons carry both actual and expected. Bound the raw
+    // transport separately and keep the original limit on reviewed output.
+    const wireLimit = !native && usesLibrary(check) ? 262144 : 65536;
     const result = await appServer(root, executionFlags(access), signal, (r) =>
       r("command/exec", {
         command,
         cwd: root,
         timeoutMs: 60000,
-        outputBytesCap: 65536,
+        outputBytesCap: wireLimit,
         env: {
           ...(roots.length ? { PYTHONPATH: roots.join(delimiter) } : {}),
           ...(scratch ? { TMPDIR: scratch, TEMP: scratch, TMP: scratch } : {}),
@@ -628,18 +646,10 @@ async function runCheck(
       .trim();
     if (
       [result.stdout, result.stderr].some(
-        (stream) => Buffer.byteLength(stream ?? "") >= 65536,
+        (stream) => Buffer.byteLength(stream ?? "") >= wireLimit,
       )
     )
-      return {
-        ok: false,
-        exit: 1,
-        output:
-          "Verification output reached the capture limit. Report compact per-case observations and preserve errors. Rerun all checks.\n" +
-          output.slice(0, 2048) +
-          "\n[truncated]\n" +
-          output.slice(-4096),
-      };
+      return captureExceeded(output);
     if (
       result.exitCode !== 0 &&
       (/ModuleNotFoundError: No module named|spawn(?:Sync)? .* ENOENT|Cannot find (?:package|module) ['"][@a-zA-Z]|command not found|Permission denied|operation not permitted/i.test(

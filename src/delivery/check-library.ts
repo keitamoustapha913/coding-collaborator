@@ -90,6 +90,10 @@ export function compareReadings(
 ): Observation {
   if (!o.ok || o.exit !== 0) return o;
   const labels: string[] = [];
+  // Compare every pair before deduplicating the display. Preserve each
+  // label and position, and always show a mismatch in full.
+  const seen = new Map<string, { index: number; value: unknown }>();
+  const compact = o.output.length > 16000;
   let malformed = false;
   let count = 0,
     failed = false;
@@ -131,10 +135,30 @@ export function compareReadings(
         labels.push(label);
         count++;
         if (!match) failed = true;
+        const value = display(actual);
+        if (compact && match && value.length >= 120) {
+          const prior = seen.get(value);
+          if (prior && isDeepStrictEqual(prior.value, actual))
+            return (
+              JSON.stringify(label) +
+              " actual same as comparison " +
+              prior.index +
+              " = expected"
+            );
+          seen.set(value, { index: count, value: actual });
+          return (
+            JSON.stringify(label) +
+            " actual (comparison " +
+            count +
+            ") " +
+            value +
+            " = expected"
+          );
+        }
         return (
           JSON.stringify(label) +
           " actual " +
-          display(actual) +
+          value +
           (match ? " = expected" : " != expected " + display(expected))
         );
       } catch {

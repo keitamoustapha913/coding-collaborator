@@ -73,6 +73,15 @@ else:
     calls={getattr(n.func,"id",getattr(n.func,"attr","")) for n in ast.walk(tree) if isinstance(n,ast.Call)}
     helpers={a.asname or a.name for imp in ast.walk(tree) if isinstance(imp,ast.ImportFrom)
              and imp.module=="deliberator_checks" and not imp.level for a in imp.names if a.name=="compare"}
+    direct={a.asname or a.name for imp in tree.body if isinstance(imp,ast.ImportFrom)
+            and imp.module=="deliberator_checks" and not imp.level for a in imp.names if a.name=="compare"}
+    for owner in tree.body:
+        if not isinstance(owner,(ast.FunctionDef,ast.AsyncFunctionDef)): continue
+        for node in [owner,*owner.body]:
+            if not isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef)) or node.name not in direct: continue
+            if node is not owner and any(isinstance(n,ast.Name) and n.id==node.name and isinstance(n.ctx,ast.Load)
+                for other in tree.body if other is not owner for n in ast.walk(other)): continue
+            print("Line %d: local function shadows the imported compare reporter. Rename the local assertion helper and retain real compact comparisons via the imported function. Preserve all failures."%node.lineno)
     for node in ast.walk(tree):
         if not (isinstance(node,ast.Call) and isinstance(node.func,ast.Name)
                 and node.func.id in helpers and len(node.args)==3): continue

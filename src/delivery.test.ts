@@ -7905,6 +7905,34 @@ test("repair within delivery retains a passing case and still requires independe
   assert.deepEqual([proposals, reviews], [2, 1]);
 });
 
+test("large repeated comparisons retain each label, independent mismatches and bounded output", async (t) => {
+  const { root, opts } = setup(t, 1);
+  const read = (tail: string) =>
+    execute(
+      root,
+      {
+        runtime: "node",
+        script:
+          "const {compare}=globalThis.deliberatorChecks;const state='a'.repeat(1200); for(let i=0;i<40;i++)compare('row '+i,state,state.slice());" +
+          tail,
+      },
+      opts.signal,
+      undefined,
+      ["node"],
+    );
+  const ok = await read("");
+  assert.ok(ok.ok);
+  assert.equal(ok.comparisonsChecked, 40);
+  assert.match(ok.output, /row 39.*same as comparison 1/);
+  assert.ok(ok.output.length < 5000);
+  const changed = await read("compare('last',state,'different')");
+  assert.equal(changed.ok, false);
+  assert.match(changed.output, /last.*!= expected/);
+  const clipped = await read("console.log('b'.repeat(80000))");
+  assert.equal(clipped.ok, false);
+  assert.match(clipped.output, /capture limit/);
+});
+
 test("runner compares Python and Node readings independently and fails closed on empty, unsafe or mismatching data", async (t) => {
   const { root, opts } = setup(t, 1);
   const { compareReadings } = await import("./delivery/check-library.ts");
@@ -15263,6 +15291,29 @@ test("preflight identifies every isolated process missing a comparison without r
   assert.equal(await nested("run(browser_case('first'))"), undefined);
   assert.equal(await nested("compare('second', result, expected)"), undefined);
   assert.equal(await nested("register(browser_case)"), undefined);
+  assert.match(
+    (await issue(
+      "def compare(label,a,b):\n    assert a==b\ncompare('sample',value,2)",
+    ))!,
+    /shadows.*compare/,
+  );
+  const nestedCompare =
+    "async def scenario():\n    def compare(label,a,b): assert a==b\n    compare('a',value,2)";
+  const inspectCompare = (body: string) =>
+    scriptProblem(
+      root,
+      {
+        runtime: "python",
+        script: "from deliberator_checks import compare\n" + body,
+      },
+      { ...x, tools: ["python"] },
+      opts.signal,
+    );
+  assert.match((await inspectCompare(nestedCompare))!, /shadows.*compare/);
+  assert.equal(
+    await inspectCompare(nestedCompare + "\ncompare('other',value,2)"),
+    undefined,
+  );
   const source = "from deliberator_checks import compare\n";
   const check = packCases({ runtime: "python", script: source }, [
     { id: "S1", body: "print(first)" },

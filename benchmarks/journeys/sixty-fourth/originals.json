@@ -1,0 +1,57 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationAboveList": true,
+    "emptyText": "No requests yet",
+    "catalogueHeading": "Catalogue"
+  },
+  "R-001.preserve2": {
+    "member": "Ada",
+    "title": "Atlas",
+    "status": "approved",
+    "cancelCount": 0,
+    "sameArticle": true
+  },
+  "R-001.preserve3": {
+    "readStatus": 503,
+    "readDetail": "History unavailable",
+    "alertText": "History unavailable",
+    "alertVisible": true
+  },
+  "R-005.preserve3": {
+    "member": "Ada",
+    "title": "Atlas",
+    "status": "approved",
+    "cancelCount": 0,
+    "sameArticle": true
+  },
+  "R-005.preserve1": {
+    "signInHeading": "Member and librarian sign in",
+    "formOrder": [
+      "Name",
+      "Password",
+      "Sign in"
+    ],
+    "memberHeading": "Catalogue",
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "librarianHeading": "Pending requests",
+    "librarianNavigation": [
+      "Sign out"
+    ],
+    "navigationAboveList": true
+  },
+  "R-005.preserve5": {
+    "signInVisible": true,
+    "historyStatus": 401,
+    "historyDetail": "Please sign in"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "navigation",
+    "navigationAboveList",
+    "emptyText",
+    "catalogueHeading"
+  ],
+  "R-001.preserve2": [
+    "member",
+    "title",
+    "status",
+    "cancelCount",
+    "sameArticle"
+  ],
+  "R-001.preserve3": [
+    "readStatus",
+    "readDetail",
+    "alertText",
+    "alertVisible"
+  ],
+  "R-005.preserve1": [
+    "signInHeading",
+    "formOrder",
+    "memberHeading",
+    "memberNavigation",
+    "librarianHeading",
+    "librarianNavigation",
+    "navigationAboveList"
+  ],
+  "R-005.preserve3": [
+    "member",
+    "title",
+    "status",
+    "cancelCount",
+    "sameArticle"
+  ],
+  "R-005.preserve5": [
+    "signInVisible",
+    "historyStatus",
+    "historyDetail"
+  ]
+}

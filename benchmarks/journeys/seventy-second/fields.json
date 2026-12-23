@@ -1,0 +1,121 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "navigation",
+    "signOutVisible",
+    "emptyText",
+    "catalogueHeading",
+    "returnHeading"
+  ],
+  "R-001.preserve2": [
+    "initialHeading",
+    "initialText",
+    "initialArticleCount",
+    "requestIds",
+    "titles",
+    "statuses",
+    "displayOrder"
+  ],
+  "R-001.preserve3": [
+    "alertText",
+    "emptyText",
+    "failedArticleCount",
+    "recoveredTitles",
+    "recoveredStatuses"
+  ],
+  "R-002.preserve3": [
+    "navigation",
+    "catalogueHeading",
+    "title",
+    "author",
+    "requestVisible",
+    "reservedVisible",
+    "queueHeading",
+    "emptyText",
+    "pendingMember",
+    "approveVisible"
+  ],
+  "R-005.preserve1": [
+    "heading",
+    "accountLabels",
+    "signInVisible",
+    "failureStatus",
+    "failureDetail",
+    "alertText",
+    "authenticatedNavigationVisible"
+  ],
+  "R-005.preserve2": [
+    "successfulStatus",
+    "memberName",
+    "navigation",
+    "catalogueHeading",
+    "historyHeading",
+    "returnHeading",
+    "logoutStatus",
+    "logoutBody",
+    "signedOutHeading",
+    "reloadedSessionStatus"
+  ],
+  "R-005.preserve5": [
+    "approvedStatus",
+    "cancelCount",
+    "reservedText",
+    "requestCount",
+    "competingStatus",
+    "competingDetail",
+    "adaBefore",
+    "benBefore",
+    "adaAfter",
+    "benAfter"
+  ],
+  "R-005.preserve6": [
+    "initialHeading",
+    "initialText",
+    "initialArticleCount",
+    "requestIds",
+    "titles",
+    "statuses",
+    "displayOrder"
+  ],
+  "R-005.preserve7": [
+    "alertText",
+    "emptyText",
+    "failedArticleCount",
+    "recoveredTitles",
+    "recoveredStatuses"
+  ],
+  "R-005.preserve8": [
+    "heading",
+    "navigation",
+    "signOutVisible",
+    "emptyText",
+    "catalogueHeading",
+    "returnHeading"
+  ],
+  "R-005.preserve9": [
+    "heading",
+    "loadingText",
+    "loadingCount",
+    "loadedTitles",
+    "emptyText",
+    "emptyCount",
+    "failureAlert",
+    "failedCount",
+    "recoveredTitles",
+    "recoveredAuthors",
+    "recoveredControls"
+  ],
+  "R-005.preserve10": [
+    "heading",
+    "loadingText",
+    "loadingCount",
+    "emptyText",
+    "pendingTitles",
+    "pendingMembers",
+    "approveVisible",
+    "failureAlert",
+    "failureText",
+    "recoveredTitles",
+    "recoveredControls"
+  ]
+}

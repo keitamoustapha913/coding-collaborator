@@ -1,0 +1,227 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "signOutVisible": true,
+    "emptyText": "No requests yet",
+    "catalogueHeading": "Catalogue",
+    "returnHeading": "My requests"
+  },
+  "R-001.preserve2": {
+    "initialHeading": "My requests",
+    "initialText": "No requests yet",
+    "initialArticleCount": 0,
+    "requestIds": [
+      2,
+      1
+    ],
+    "titles": [
+      "Birch",
+      "Atlas"
+    ],
+    "statuses": [
+      "pending",
+      "approved"
+    ],
+    "displayOrder": [
+      "Birch",
+      "Atlas"
+    ]
+  },
+  "R-001.preserve3": {
+    "alertText": "History unavailable",
+    "emptyText": "No requests yet",
+    "failedArticleCount": 0,
+    "recoveredTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "recoveredStatuses": [
+      "pending",
+      "approved"
+    ]
+  },
+  "R-002.preserve3": {
+    "navigation": [
+      "Ada",
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "catalogueHeading": "Catalogue",
+    "title": "Atlas",
+    "author": "M. Turner",
+    "requestVisible": true,
+    "reservedVisible": true,
+    "queueHeading": "Pending requests",
+    "emptyText": "Queue empty",
+    "pendingMember": "Ada",
+    "approveVisible": true
+  },
+  "R-005.preserve1": {
+    "heading": "Member and librarian sign in",
+    "accountLabels": [
+      "Name",
+      "Password"
+    ],
+    "signInVisible": true,
+    "failureStatus": 401,
+    "failureDetail": "Sign-in failed",
+    "alertText": "Sign-in failed",
+    "authenticatedNavigationVisible": false
+  },
+  "R-005.preserve2": {
+    "successfulStatus": 200,
+    "memberName": "Ada",
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "catalogueHeading": "Catalogue",
+    "historyHeading": "My requests",
+    "returnHeading": "Catalogue",
+    "logoutStatus": 200,
+    "logoutBody": {
+      "ok": true
+    },
+    "signedOutHeading": "Member and librarian sign in",
+    "reloadedSessionStatus": 401
+  },
+  "R-005.preserve8": {
+    "heading": "My requests",
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "signOutVisible": true,
+    "emptyText": "No requests yet",
+    "catalogueHeading": "Catalogue",
+    "returnHeading": "My requests"
+  },
+  "R-005.preserve6": {
+    "initialHeading": "My requests",
+    "initialText": "No requests yet",
+    "initialArticleCount": 0,
+    "requestIds": [
+      2,
+      1
+    ],
+    "titles": [
+      "Birch",
+      "Atlas"
+    ],
+    "statuses": [
+      "pending",
+      "approved"
+    ],
+    "displayOrder": [
+      "Birch",
+      "Atlas"
+    ]
+  },
+  "R-005.preserve7": {
+    "alertText": "History unavailable",
+    "emptyText": "No requests yet",
+    "failedArticleCount": 0,
+    "recoveredTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "recoveredStatuses": [
+      "pending",
+      "approved"
+    ]
+  },
+  "R-005.preserve5": {
+    "approvedStatus": "approved",
+    "cancelCount": 0,
+    "reservedText": "Reserved",
+    "requestCount": 0,
+    "competingStatus": 409,
+    "competingDetail": "Book already reserved",
+    "adaBefore": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "approved",
+        "title": "Atlas"
+      }
+    ],
+    "benBefore": [],
+    "adaAfter": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "approved",
+        "title": "Atlas"
+      }
+    ],
+    "benAfter": []
+  },
+  "R-005.preserve9": {
+    "heading": "Catalogue",
+    "loadingText": "Chapter House\nAda\nCatalogue\nMy requests\nSign out\nCatalogue",
+    "loadingCount": 0,
+    "loadedTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "emptyText": "Chapter House\nAda\nCatalogue\nMy requests\nSign out\nCatalogue",
+    "emptyCount": 0,
+    "failureAlert": "Catalogue unavailable",
+    "failedCount": 0,
+    "recoveredTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "recoveredAuthors": [
+      "M. Turner",
+      "L. Day",
+      "E. Cole",
+      "V. Shaw"
+    ],
+    "recoveredControls": [
+      {
+        "title": "Atlas",
+        "control": "Request"
+      },
+      {
+        "title": "Birch",
+        "control": "Request"
+      },
+      {
+        "title": "Coral",
+        "control": "Request"
+      },
+      {
+        "title": "Delta",
+        "control": "Request"
+      }
+    ]
+  },
+  "R-005.preserve10": {
+    "heading": "Pending requests",
+    "loadingText": "Chapter House\nLiv\nSign out\nPending requests\n\nQueue empty",
+    "loadingCount": 0,
+    "emptyText": "Queue empty",
+    "pendingTitles": [
+      "Atlas"
+    ],
+    "pendingMembers": [
+      "Ada"
+    ],
+    "approveVisible": true,
+    "failureAlert": true,
+    "failureText": "Queue unavailable",
+    "recoveredTitles": [
+      "Atlas"
+    ],
+    "recoveredControls": [
+      "Approve"
+    ]
+  }
+}

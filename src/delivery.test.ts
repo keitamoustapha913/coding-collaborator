@@ -16778,6 +16778,16 @@ test("verification drafting distinguishes actual storage isolation from fixture-
     task: { acceptance: browser },
     isolateScenarios: true,
   });
+  const cross = verificationGuide({
+    task: {
+      acceptance: "browser history after refresh by another user, compare IDs",
+    },
+    isolateScenarios: true,
+  });
+  assert.match(cross, /pre-refresh/);
+  assert.match(cross, /actual query/);
+  assert.match(cross, /distinct candidate/);
+  assert.doesNotMatch(guide, /pre-refresh|actual query|distinct candidate/);
   assert.match(guide, /actual application requests/);
   assert.match(guide, /after cleanup/);
   assert.equal(verificationGuide({ task: { acceptance: browser } }), "");

@@ -46,13 +46,30 @@ export function verificationGuide(job: {
     return "For standalone scripts with a multi-step sharedCheck, define and invoke one sharedCheck() helper executing the entire ordered sequence. Bind its exact invocation. Reuse component assertions within it. Keep independent fixtures separate when earlier actions consume the state needed later. ";
   if (!job.isolateScenarios && !job.repairTemplate) return "";
   const contract = JSON.stringify(job.task?.acceptance ?? {});
+  if (!/browser|playwright|chrome|chromium/i.test(contract)) return "";
+  let guide = "";
   if (
-    !/browser|playwright|chrome/i.test(contract) ||
+    /refresh|another (?:actor|user|member)|cross[- ](?:session|user)|stale/i.test(
+      contract,
+    )
+  )
+    guide +=
+      "After a different actor writes, distinguish a stale mounted view from fresh state. Observe any required pre-refresh state first. At the approved refresh step, actually refetch and wait for the new response and render before asserting. ";
+  if (/history|ordering|sort(?:ed)?|list of/i.test(contract))
+    guide +=
+      "Derive list order from the actual query and renderer, never insertion order by default. Preserve ordered assertions wherever required. ";
+  if (/identifier|\bIDs?\b|[a-z]Id\b/.test(contract))
+    guide +=
+      "When proving which identifier was sent, arrange distinct candidate values in that same bound scenario and assert they differ before comparing the actual outgoing request. ";
+  if (
     !/database|storage|sqlite/i.test(contract) ||
     !/teardown|cleanup|clean.up|isolat|separate temporary/i.test(contract)
   )
-    return "";
-  return "For independent scenarios create fresh disposable state inside each iteration. Where storage isolation is required, trace actual application requests to the configured stores in each environment. Correlate distinct test records with each store, compare identities privately and verify removal after cleanup when required. Empty stand-in databases prove nothing. Check private destinations on actual requests. Report only safe comparisons. ";
+    return guide;
+  return (
+    guide +
+    "For independent scenarios create fresh disposable state inside each iteration. Where storage isolation is required, trace actual application requests to the configured stores in each environment. Correlate distinct test records with each store, compare identities privately and verify removal after cleanup when required. Empty stand-in databases prove nothing. Check private destinations on actual requests. Report only safe comparisons. "
+  );
 }
 
 // Supply interception advice only when the approved scenario needs it.
@@ -2205,7 +2222,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
           ? "Each __DELIBERATOR_CASE__ line starts a separate body executed with the common prefix in a new process. Preserve separators, IDs and all required assertions. Keep each named scenario invocation in its own case exactly once. Move a misplaced call by replacing its destination placeholder and deleting the source line in the same edit set. No empty or pass-only bodies. caseRepair refers to original lines. Follow exactMove alone when present. Otherwise preserve the bodies listed in keepVerbatim. "
           : "") +
         (["verifier", "reviewer", "repairAdvice"].includes(role)
-          ? "When reusing a browser across iterations, navigate to the correct view at each iteration start. For transient states, compare before the response, after it settles and before reload where relevant. Exercise identifiers with distinct values when checking which ID is sent. When timing explicitly requires execution in journey order or in declaration order, list cases in that order, including any final inventory last. Otherwise isolated cases may overlap. When the approved procedure requires a case to run last, prefix that body with its own first line # @after-others (Node: // @after-others). Marked cases run serially after all unmarked cases in declaration order. Check actual log order. Never move or rename case separators. "
+          ? "When reusing a browser across iterations, navigate to the correct view at each iteration start. For transient states, compare before the response, after it settles and before reload where relevant. When timing explicitly requires execution in journey order or in declaration order, list cases in that order, including any final inventory last. Otherwise isolated cases may overlap. When the approved procedure requires a case to run last, prefix that body with its own first line # @after-others (Node: // @after-others). Marked cases run serially after all unmarked cases in declaration order. Check actual log order. Never move or rename case separators. "
           : "") +
         (role === "verifier" &&
         (data.jobs ?? [data]).some(

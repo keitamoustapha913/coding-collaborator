@@ -1,0 +1,168 @@
+{
+  "R-001.preserve1": {
+    "historyHeading": "My requests",
+    "emptyHistory": "No requests yet",
+    "returnDestination": "Catalogue"
+  },
+  "R-001.preserve2": {
+    "historyHeading": "My requests",
+    "headingAboveHistory": true,
+    "title": "Atlas",
+    "status": "approved",
+    "cancelCount": 0
+  },
+  "R-002.preserve1": {
+    "queueHeading": "Pending requests",
+    "headingAboveRow": true,
+    "rowTitle": "Atlas",
+    "rowMember": "Ada",
+    "approveControl": "Approve",
+    "emptyQueue": "Queue empty"
+  },
+  "R-004.preserve1": {
+    "historyTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "historyStatuses": [
+      "pending",
+      "pending"
+    ],
+    "headingAboveHistory": true,
+    "catalogueTitles": [
+      "Atlas",
+      "Birch"
+    ],
+    "reservationStates": {
+      "Atlas": "Reserved",
+      "Birch": "Reserved"
+    }
+  },
+  "R-005.preserve6": {
+    "historyTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "historyStatuses": [
+      "pending",
+      "pending"
+    ],
+    "headingAboveHistory": true,
+    "catalogueTitles": [
+      "Atlas",
+      "Birch"
+    ],
+    "reservationStates": {
+      "Atlas": "Reserved",
+      "Birch": "Reserved"
+    }
+  },
+  "R-005.preserve1": {
+    "heading": "Member and librarian sign in",
+    "nameControl": "Name",
+    "passwordControl": "Password",
+    "submitControl": "Sign in"
+  },
+  "R-005.preserve2": {
+    "alert": "Sign-in failed",
+    "formUsable": true,
+    "sessionStatus": 401,
+    "sessionBody": {
+      "detail": "Please sign in"
+    }
+  },
+  "R-005.preserve3": {
+    "memberDestination": "Catalogue",
+    "navigationAboveBooks": {
+      "above": true,
+      "navBottom": 200.40625,
+      "bookTop": 276.21875
+    },
+    "memberControls": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "librarianDestination": "Pending requests",
+    "emptyQueue": {
+      "text": "Queue empty",
+      "rows": []
+    }
+  },
+  "R-005.preserve4": {
+    "historyHeading": "My requests",
+    "emptyHistory": "No requests yet",
+    "returnDestination": "Catalogue"
+  },
+  "R-005.preserve9": {
+    "pendingStatus": 409,
+    "pendingBody": {
+      "detail": "Book already reserved"
+    },
+    "pendingHistory": {
+      "ada": [
+        {
+          "id": 1,
+          "member": "Ada",
+          "book": 1,
+          "status": "pending",
+          "title": "Atlas"
+        }
+      ],
+      "ben": []
+    },
+    "approvedStatus": 409,
+    "approvedBody": {
+      "detail": "Book already reserved"
+    },
+    "approvedHistory": {
+      "ada": [
+        {
+          "id": 1,
+          "member": "Ada",
+          "book": 1,
+          "status": "approved",
+          "title": "Atlas"
+        }
+      ],
+      "ben": []
+    },
+    "catalogueState": [
+      {
+        "id": 1,
+        "title": "Atlas",
+        "author": "M. Turner",
+        "available": 0
+      }
+    ],
+    "requestCount": 1
+  },
+  "R-005.preserve8": {
+    "historyHeading": "My requests",
+    "headingAboveHistory": true,
+    "title": "Atlas",
+    "status": "approved",
+    "cancelCount": 0
+  },
+  "R-005.preserve11": {
+    "sessionStatus": 401,
+    "sessionBody": {
+      "detail": "Please sign in"
+    },
+    "signInVisible": true,
+    "reloadedForm": {
+      "visible": true,
+      "name": true,
+      "password": true,
+      "signIn": true
+    }
+  },
+  "R-005.preserve7": {
+    "queueHeading": "Pending requests",
+    "headingAboveRow": true,
+    "rowTitle": "Atlas",
+    "rowMember": "Ada",
+    "approveControl": "Approve",
+    "emptyQueue": "Queue empty"
+  }
+}

@@ -1,0 +1,153 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "headingAboveEmpty": true,
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ]
+  },
+  "R-001.preserve2": {
+    "alert": "Requests unavailable",
+    "emptyText": "No requests yet",
+    "catalogueHeading": "Catalogue",
+    "reopenedHeading": "My requests",
+    "recoveredRows": 0
+  },
+  "R-001.preserve3": {
+    "heading": "My requests",
+    "headingAboveList": true,
+    "book": "Atlas",
+    "status": "pending",
+    "sameArticle": true,
+    "catalogueHeading": "Catalogue"
+  },
+  "R-004.preserve3": {
+    "url": "/api/books/1/request",
+    "method": "POST",
+    "contentType": "application/json",
+    "body": "{}",
+    "resultId": 1,
+    "resultStatus": "pending",
+    "failureStatus": 409,
+    "failureDetail": "Book already reserved"
+  },
+  "R-005.preserve2": {
+    "bookOrder": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "borrowingPlacement": [
+      {
+        "title": "Atlas",
+        "control": "Request",
+        "adjacent": true
+      },
+      {
+        "title": "Birch",
+        "control": "Request",
+        "adjacent": true
+      },
+      {
+        "title": "Coral",
+        "control": "Request",
+        "adjacent": true
+      },
+      {
+        "title": "Delta",
+        "control": "Request",
+        "adjacent": true
+      }
+    ],
+    "queueTitle": "Pending requests",
+    "queueMember": "Ada",
+    "approvalPlacement": true,
+    "emptyQueue": "Queue empty"
+  },
+  "R-006.preserve4": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "headingAboveEmpty": true,
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ]
+  },
+  "R-006.preserve5": {
+    "alert": "Requests unavailable",
+    "emptyText": "No requests yet",
+    "catalogueHeading": "Catalogue",
+    "reopenedHeading": "My requests",
+    "recoveredRows": 0
+  },
+  "R-006.preserve3": {
+    "loginStatus": 401,
+    "alert": "Sign-in failed",
+    "recoveredHeading": "Catalogue",
+    "accountName": "Ada",
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "accountAboveContent": true
+  },
+  "R-006.preserve6": {
+    "bookOrder": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "borrowingPlacement": [
+      {
+        "title": "Atlas",
+        "control": "Request",
+        "adjacent": true
+      },
+      {
+        "title": "Birch",
+        "control": "Request",
+        "adjacent": true
+      },
+      {
+        "title": "Coral",
+        "control": "Request",
+        "adjacent": true
+      },
+      {
+        "title": "Delta",
+        "control": "Request",
+        "adjacent": true
+      }
+    ],
+    "queueTitle": "Pending requests",
+    "queueMember": "Ada",
+    "approvalPlacement": true,
+    "emptyQueue": "Queue empty"
+  },
+  "R-006.preserve7": {
+    "alert": "Failed to fetch",
+    "pendingTitle": "Atlas",
+    "approveEnabled": true,
+    "retryStatus": 200,
+    "approvedId": 1,
+    "approvedStatus": "approved",
+    "emptyQueue": true
+  },
+  "R-006.preserve8": {
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "cancelCount": 0,
+    "benAvailability": "Reserved",
+    "requestCount": 0,
+    "signedOutControl": "Sign in",
+    "meStatus": 401,
+    "reloadedControl": "Sign in"
+  }
+}

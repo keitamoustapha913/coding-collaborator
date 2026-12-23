@@ -1,0 +1,89 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "emptyText",
+    "headingAboveEmpty",
+    "navigation"
+  ],
+  "R-001.preserve2": [
+    "alert",
+    "emptyText",
+    "catalogueHeading",
+    "reopenedHeading",
+    "recoveredRows"
+  ],
+  "R-001.preserve3": [
+    "heading",
+    "headingAboveList",
+    "book",
+    "status",
+    "sameArticle",
+    "catalogueHeading"
+  ],
+  "R-004.preserve3": [
+    "url",
+    "method",
+    "contentType",
+    "body",
+    "resultId",
+    "resultStatus",
+    "failureStatus",
+    "failureDetail"
+  ],
+  "R-005.preserve2": [
+    "bookOrder",
+    "borrowingPlacement",
+    "queueTitle",
+    "queueMember",
+    "approvalPlacement",
+    "emptyQueue"
+  ],
+  "R-006.preserve3": [
+    "loginStatus",
+    "alert",
+    "recoveredHeading",
+    "accountName",
+    "navigation",
+    "accountAboveContent"
+  ],
+  "R-006.preserve4": [
+    "heading",
+    "emptyText",
+    "headingAboveEmpty",
+    "navigation"
+  ],
+  "R-006.preserve5": [
+    "alert",
+    "emptyText",
+    "catalogueHeading",
+    "reopenedHeading",
+    "recoveredRows"
+  ],
+  "R-006.preserve6": [
+    "bookOrder",
+    "borrowingPlacement",
+    "queueTitle",
+    "queueMember",
+    "approvalPlacement",
+    "emptyQueue"
+  ],
+  "R-006.preserve7": [
+    "alert",
+    "pendingTitle",
+    "approveEnabled",
+    "retryStatus",
+    "approvedId",
+    "approvedStatus",
+    "emptyQueue"
+  ],
+  "R-006.preserve8": [
+    "approvedTitle",
+    "approvedStatus",
+    "cancelCount",
+    "benAvailability",
+    "requestCount",
+    "signedOutControl",
+    "meStatus",
+    "reloadedControl"
+  ]
+}

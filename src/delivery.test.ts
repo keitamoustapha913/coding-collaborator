@@ -16910,3 +16910,48 @@ for (const recovered of [true, false])
       assert.equal(b.originals?.[id], recovered ? '{"count":2}' : undefined);
     },
   );
+
+test("preflight follows literal Node input through a Python forwarding wrapper and checks locator arguments", async (t) => {
+  const { root, opts, prepare } = setup(t, 1);
+  const task = (await prepare()).tasks[0];
+  task.tools = ["python"];
+  const { scriptProblem } = await import("./delivery/check-preflight.ts");
+  const inspect = (script: string) =>
+    scriptProblem(root, { runtime: "python", script }, task, opts.signal);
+  const s = `import subprocess
+def child(code):
+    subprocess.run(["node","-e",code])
+helpers = """
+async function place(p,row,button){
+  const a=await row.boundingBox(),b=await button.boundingBox();
+}
+async function open(){return browser.newPage()}
+"""
+def scenario(body):
+    code=helpers+"(async()=>{const browser=await chromium.launch();"+body+"})();"
+    child(code)
+scenario("await place(row,button);")`;
+  assert.match((await inspect(s))!, /place omits button.*boundingBox/);
+  const fixed = s.replace("p,row,button", "row,button");
+  assert.match((await inspect(fixed))!, /browser is out of scope/);
+  const complete = fixed.replace("open()", "open(browser)");
+  assert.equal(await inspect(complete), undefined);
+  assert.equal(
+    await inspect(
+      complete
+        .replace("row,button){", "row,button=row){")
+        .replace("place(row,button);", "place(row);"),
+    ),
+    undefined,
+  );
+  assert.equal(
+    await inspect(complete.replace("place(row,button);", "place(...args);")),
+    undefined,
+  );
+  assert.equal(
+    await inspect(
+      s.replace("child(code)\nscenario", "child(dynamic(code))\nscenario"),
+    ),
+    undefined,
+  );
+});

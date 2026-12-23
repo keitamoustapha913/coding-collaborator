@@ -64,10 +64,30 @@ export const embeddedScripts = String.raw`
             # A string literal's contents cannot introduce a JS declaration.
             yield [n.lineno,json.dumps(labels[0].value)]
         elif isinstance(n,ast.Name):
-            vals=[args[n.id]] if n.id in args else bindings.get(n.id,[])
+            if n.id in args:
+                value,outer=args[n.id]
+                yield from resolve(value,outer,depth+1)
+                return
+            vals=bindings.get(n.id,[])
             if len(vals)!=1: raise ValueError()
             yield from resolve(vals[0],args,depth+1)
         else: raise ValueError()
+    # Resolve at most one forwarding wrapper. Arguments belong to the
+    # caller; a wrapper often passes its own same-named local to the child.
+    def caller_contexts(owner,depth=0):
+        if not owner or depth>1:
+            yield {}
+            return
+        found=False
+        for use in nodes:
+            if not isinstance(use,ast.Call) or getattr(use.func,'id',None)!=owner.name: continue
+            parent=next((f for f in functions.values() if f.lineno<use.lineno<=f.end_lineno),None)
+            if parent is owner: continue
+            for outer in caller_contexts(parent,depth+1):
+                found=True
+                yield {a.arg:(v,outer) for a,v in zip(owner.args.args,use.args)}
+        if not found: yield {}
+    import itertools
     budget=48000
     for call in nodes:
         if not (isinstance(call,ast.Call) and isinstance(call.func,ast.Attribute)
@@ -83,11 +103,7 @@ export const embeddedScripts = String.raw`
         else: continue
         if expr is None: continue
         owner=next((f for f in functions.values() if f.lineno<call.lineno<=f.end_lineno),None)
-        inputs=[{}]
-        if owner:
-            inputs=[dict(zip((a.arg for a in owner.args.args),n.args)) for n in nodes
-                    if isinstance(n,ast.Call) and getattr(n.func,'id',None)==owner.name] or [{}]
-        for args in inputs[:16]:
+        for args in itertools.islice(caller_contexts(owner),16):
             try:
                 chunks=[]
                 for chunk in resolve(expr,args):

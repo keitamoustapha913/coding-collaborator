@@ -13,6 +13,7 @@ export function scopeProblem(source: string, line: (n: number) => number) {
     source.length > 48000 ||
     (!routes &&
       !source.includes("deliberatorChecks") &&
+      !source.includes(".boundingBox(") &&
       !/(?:\.launch\s*\(|\bnew\s+Promise\s*\()/.test(source))
   )
     return;
@@ -51,8 +52,63 @@ export function scopeProblem(source: string, line: (n: number) => number) {
     );
     const declarations = new Map<string, VariableDeclaration[]>();
     let invalidComparison: number | undefined;
+    let missingBox: { call: number; param: string; name: string } | undefined;
     let invalidMatcher: number | undefined;
     function collect(node: Node) {
+      // JavaScript allows missing parameters. Diagnose only a local
+      // helper that immediately measures an omitted, unguarded locator.
+      if (
+        !missingBox &&
+        source.includes(".boundingBox(") &&
+        ts.isCallExpression(node) &&
+        ts.isIdentifier(node.expression) &&
+        !node.arguments.some((a) => ts.isSpreadElement(a))
+      ) {
+        const fn = program
+          .getTypeChecker()
+          .getSymbolAtLocation(node.expression)?.valueDeclaration;
+        if (
+          fn &&
+          ts.isFunctionDeclaration(fn) &&
+          fn.body &&
+          node.arguments.length < fn.parameters.length
+        ) {
+          const first = fn.body.statements[0];
+          if (first && ts.isVariableStatement(first))
+            for (const d of first.declarationList.declarations) {
+              const init = d.initializer;
+              if (
+                !init ||
+                !ts.isAwaitExpression(init) ||
+                !ts.isCallExpression(init.expression)
+              )
+                continue;
+              const method = init.expression.expression;
+              if (
+                !ts.isPropertyAccessExpression(method) ||
+                method.questionDotToken ||
+                method.name.text !== "boundingBox" ||
+                !ts.isIdentifier(method.expression)
+              )
+                continue;
+              const param = program
+                .getTypeChecker()
+                .getSymbolAtLocation(method.expression)?.valueDeclaration;
+              if (
+                param &&
+                ts.isParameter(param) &&
+                !param.initializer &&
+                !param.dotDotDotToken &&
+                fn.parameters.indexOf(param) >= node.arguments.length
+              )
+                missingBox = {
+                  call: node.getStart(file),
+                  param: method.expression.text,
+                  name: node.expression.text,
+                };
+            }
+        }
+      }
       // Playwright compares predicate objects by identity. Only diagnose
       // literal functions or a local const factory returning a fresh function.
       if (
@@ -134,6 +190,16 @@ export function scopeProblem(source: string, line: (n: number) => number) {
     collect(file);
     const at = (pos: number) =>
       line(file.getLineAndCharacterOfPosition(pos).line + 1);
+    if (missingBox)
+      return (
+        "Line " +
+        at(missingBox.call) +
+        ": " +
+        missingBox.name +
+        " omits " +
+        missingBox.param +
+        " used immediately for boundingBox(). Align the helper parameters with every call. Preserve both locators and all geometry assertions."
+      );
     if (invalidMatcher !== undefined)
       return (
         "Line " +

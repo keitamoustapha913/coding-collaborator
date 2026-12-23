@@ -66,6 +66,7 @@ import {
   repairTemplate,
   patchProcedure,
   procedureHints,
+  originalSetupHints,
   verifiedCorrections,
   peerLessons,
   expandSetup,
@@ -772,6 +773,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
       const primary = task.suite!.check;
       const job = {
         draftOnly: true,
+        procedureHints: originalSetupHints(p, task),
         task: {
           ...stepContext(task),
           preEdit,
@@ -802,7 +804,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         { root: s.root, session: p.session, task: t.id, revision: t.revision },
         () => ask("verifier", structuredClone(job), draftSignal),
       );
-      return { key, check };
+      const expanded = expandSetup(check, originalSetupHints(p, task));
+      if (expanded !== check) event(p, t.id + " · Draft reused original setup");
+      return { key, check: expanded };
     });
   }
   function replayContext(t: Task, ids: string[]) {
@@ -2550,7 +2554,14 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           const borrowedSetup = extra?.script?.includes("__DELIBERATOR_SETUP_");
           if (!saved) {
             try {
-              if (borrowedSetup) extra = expandSetup(extra, hints());
+              if (borrowedSetup) {
+                const offers = hints();
+                extra = expandSetup(extra, offers);
+                if (
+                  offers?.some((h) => "originalSetup" in h && h.originalSetup)
+                )
+                  event(p, t.id + " · Reused original setup");
+              }
               if (
                 deferred ||
                 setupChecked === extra.script ||

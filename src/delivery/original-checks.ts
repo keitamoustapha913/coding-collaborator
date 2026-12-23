@@ -1,7 +1,11 @@
 import { inventoryReading } from "./inventory.ts";
 import { setupProblem } from "./runner-environment.ts";
 import { guardRepair } from "./verification-contract.ts";
-import { patchProcedure, unchangedScript } from "./procedures.ts";
+import {
+  patchProcedure,
+  unchangedScript,
+  rememberOriginalSetup,
+} from "./procedures.ts";
 import { packCases, splitCases } from "./isolated.ts";
 import { ready, type Task, type Project } from "./graph.ts";
 import type { Agent } from "./agents.ts";
@@ -645,6 +649,13 @@ export async function collectOriginals(
             current();
             save();
           }
+          if (parts && !problems.length && !missing().length)
+            for (const task of tasks)
+              rememberOriginalSetup(
+                p,
+                { ...task, readiness: eligible.get(task)! },
+                check,
+              );
           issue =
             problems.join(" · ").slice(0, 600) ||
             "Incomplete original observations";

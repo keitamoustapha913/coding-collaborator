@@ -16697,3 +16697,69 @@ test("a shared writer can verify an already implemented outcome without inventin
   assert.deepEqual(seen, ["analyst", "execute", "reviewer"]);
   assert.equal(p.status, "complete");
 });
+
+test("a successful isolated original offers only its setup to the same live task", async (t) => {
+  const { root, p, x, opts } = await localReviewFixture(t);
+  const { collectOriginals } = await import("./delivery/original-checks.ts");
+  const { baselinePlan } = await import("./delivery/baseline.ts");
+  const { environment } = await import("./delivery/environment.ts");
+  const { packCases } = await import("./delivery/isolated.ts");
+  const { procedureHints, expandSetup } =
+    await import("./delivery/procedures.ts");
+  x.suite!.before = x.suite!.check;
+  x.acceptance!.preserve[0].before = {
+    action: "open view",
+    expected: "two entries",
+    requiredFields: ["count"],
+  };
+  x.acceptance!.procedure = {
+    ...sampleProcedure,
+    originalChecks: ["preserve1"],
+  };
+  p.baseline = baselinePlan(root, [x], ["fixture.js"]);
+  const b = p.baseline[x.id];
+  b.status = "observed";
+  x.readiness = await environment(root, opts.signal).inspect(x.tools!, {
+    permissions: x.permissions,
+    approvedPermissions: x.approvedPermissions,
+  });
+  const id = x.id + ".preserve1";
+  const prefix = "function count(){return 2}\n//" + "x".repeat(400);
+  await collectOriginals(
+    root,
+    p,
+    new Map([[x, x.readiness]]),
+    async () =>
+      packCases(
+        { runtime: "node", script: prefix },
+        [{ id, body: "console.log('old body')" }],
+        [id],
+      ),
+    opts.signal,
+    noop,
+    noop,
+    async () => ({
+      ok: true,
+      exit: 0,
+      output: JSON.stringify({ [id]: { count: 2 } }),
+    }),
+  );
+  const offer = () => procedureHints(root, p, x);
+  const hint = offer()?.[0];
+  assert.ok(hint?.setupRef, b.originalIssue);
+  assert.equal(hint.setup, prefix);
+  const check = packCases({ runtime: "node", script: hint.setupRef }, [
+    { id: "S1", body: "console.log(count())" },
+  ]);
+  const expanded = expandSetup(check, offer());
+  assert.match(expanded.script, /function count/);
+  assert.doesNotMatch(expanded.script, /old body/);
+  assert.equal(procedureHints(root, structuredClone(p), x), undefined);
+  assert.ok(!JSON.stringify(p).includes(prefix));
+  x.approvedPermissions = [];
+  assert.equal(offer(), undefined);
+  x.approvedPermissions = ["workspace-write"];
+  assert.ok(offer());
+  x.acceptance!.procedure.setup = "different";
+  assert.throws(() => expandSetup(check, offer()), /current offered/);
+});

@@ -349,6 +349,96 @@ const runnerKey = (a: Task) =>
     a.readiness?.pythonPath,
   ]);
 
+// A successful original probe can supply boilerplate to the same task's
+// first isolated draft. Keep only the setup in memory, never its outcomes.
+type OriginalSetup = {
+  runtime: Check["runtime"];
+  setup: string;
+  stamp: string;
+};
+const originalSetups = new WeakMap<Project, Map<string, OriginalSetup>>();
+function originalSetupStamp(p: Project, t: Task) {
+  const b = p.baseline?.[t.id],
+    proc = t.acceptance?.procedure,
+    r = t.readiness;
+  if (
+    !b?.snapshot ||
+    b.status !== "observed" ||
+    !proc?.supplement ||
+    !t.suite?.isolated ||
+    !t.suite.before ||
+    !localSuite(t) ||
+    !t.approvedPermissions?.includes("workspace-write") ||
+    t.runnerSettings?.length ||
+    t.services?.length ||
+    !r?.access?.authorized ||
+    r.access.pending?.length ||
+    r.access.missing.length ||
+    r.missing.length
+  )
+    return;
+  return hash(
+    JSON.stringify([
+      t.id,
+      b.snapshot,
+      runnerKey(t),
+      t.suite.before,
+      proc.setup,
+      proc.setupCalls,
+    ]),
+  );
+}
+export function rememberOriginalSetup(p: Project, t: Task, check: Check) {
+  const stamp = originalSetupStamp(p, t);
+  if (
+    !stamp ||
+    !check.caseIds?.length ||
+    !["python", "node"].includes(check.runtime)
+  )
+    return;
+  const [setup] = check.script.split(/\n(?:#|\/\/) __DELIBERATOR_CASE__ /, 1);
+  if (
+    setup === check.script ||
+    setup.length < 300 ||
+    setup.length > 6400 ||
+    /__DELIBERATOR_|__PLAN_|\[redacted\]/.test(setup) ||
+    !unchangedScript(p, setup)
+  )
+    return;
+  let cache = originalSetups.get(p);
+  if (!cache) originalSetups.set(p, (cache = new Map()));
+  if (!cache.has(t.id))
+    cache.set(t.id, { stamp, runtime: check.runtime, setup });
+}
+export function originalSetupHints(p: Project, t: Task) {
+  const entry = originalSetups.get(p)?.get(t.id);
+  if (
+    !entry ||
+    t.finding ||
+    t.failures ||
+    t.escalations ||
+    p.baseline?.[t.id]?.originalIssue ||
+    entry.stamp !== originalSetupStamp(p, t) ||
+    !unchangedScript(p, entry.setup)
+  )
+    return;
+  return [
+    {
+      id: t.id,
+      runtime: entry.runtime,
+      setup: entry.setup,
+      matchingRunner: true,
+      truncated: false,
+      originalSetup: true,
+      previousSetup: undefined,
+      setupRef:
+        "__DELIBERATOR_SETUP_" +
+        hash(JSON.stringify(entry)).slice(0, 20) +
+        "__",
+    },
+  ];
+}
+
 // A reference is available only for a complete controller-delimited prefix.
 // Re-resolve the offer from current evidence before expansion.
 export function expandSetup(
@@ -508,6 +598,8 @@ export function procedureHints(
   t: Task,
   omit: string[] = [],
 ) {
+  const original = originalSetupHints(p, t);
+  if (original) return original;
   const hints = [];
   let budget = 3200;
   const services = p.tasks.flatMap((x) => x.services ?? []);

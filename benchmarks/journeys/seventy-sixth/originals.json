@@ -1,0 +1,136 @@
+{
+  "R-001.preserve1": {
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "heading": "My requests",
+    "navigationAboveList": true,
+    "loadingText": "No requests yet",
+    "emptyText": "No requests yet"
+  },
+  "R-001.preserve2": {
+    "heading": "My requests",
+    "title": "Atlas",
+    "status": "pending",
+    "sameArticle": true,
+    "headingAboveArticle": true
+  },
+  "R-001.preserve3": {
+    "title": "Atlas",
+    "status": "approved",
+    "cancelCount": 0
+  },
+  "R-004.preserve1": {
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationAboveList": true,
+    "heading": "Catalogue",
+    "title": "Atlas",
+    "author": "M. Turner",
+    "requestControl": "Request",
+    "sameArticle": true
+  },
+  "R-004.preserve2": {
+    "heading": "Pending requests",
+    "loadingText": "Queue empty",
+    "emptyText": "Queue empty",
+    "navigation": [
+      "Sign out"
+    ]
+  },
+  "R-004.preserve3": {
+    "title": "Atlas",
+    "member": "Ada",
+    "approveControl": "Approve",
+    "sameArticle": true,
+    "busyDisabled": true,
+    "emptyText": "Queue empty"
+  },
+  "R-005.preserve2": {
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationAboveList": true,
+    "heading": "Catalogue",
+    "title": "Atlas",
+    "author": "M. Turner",
+    "requestControl": "Request",
+    "sameArticle": true
+  },
+  "R-005.preserve4": {
+    "heading": "Pending requests",
+    "loadingText": "Queue empty",
+    "emptyText": "Queue empty",
+    "navigation": [
+      "Sign out"
+    ]
+  },
+  "R-005.preserve6": {
+    "title": "Atlas",
+    "status": "approved",
+    "cancelCount": 0
+  },
+  "R-005.preserve7": {
+    "title": "Atlas",
+    "reservationText": "Reserved",
+    "requestCount": 0
+  },
+  "R-005.preserve5": {
+    "title": "Atlas",
+    "member": "Ada",
+    "approveControl": "Approve",
+    "sameArticle": true,
+    "busyDisabled": true,
+    "emptyText": "Queue empty"
+  },
+  "R-005.preserve9": {
+    "sessionStatus": 401,
+    "signedOutHeading": "Member and librarian sign in",
+    "signInVisible": true,
+    "authenticatedNavigation": 0
+  },
+  "R-005.preserve1": {
+    "heading": "Member and librarian sign in",
+    "formLabels": [
+      "Name",
+      "Password"
+    ],
+    "controlOrder": [
+      "Name",
+      "Password",
+      "Sign in"
+    ],
+    "buttonRelativePosition": {
+      "buttonBelowName": false,
+      "buttonBelowPassword": false,
+      "buttonRightOfName": true,
+      "buttonRightOfPassword": true,
+      "bounds": {
+        "Name": {
+          "x": 249,
+          "y": 256.8125,
+          "width": 247,
+          "height": 43
+        },
+        "Password": {
+          "x": 510,
+          "y": 256.8125,
+          "width": 247,
+          "height": 43
+        },
+        "Sign in": {
+          "x": 771,
+          "y": 243.3125,
+          "width": 83.40625,
+          "height": 43
+        }
+      }
+    },
+    "signedInName": "Ada",
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "catalogueHeading": "Catalogue"
+  }
+}

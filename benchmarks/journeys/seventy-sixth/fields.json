@@ -1,0 +1,92 @@
+{
+  "R-001.preserve1": [
+    "navigation",
+    "heading",
+    "navigationAboveList",
+    "loadingText",
+    "emptyText"
+  ],
+  "R-001.preserve2": [
+    "heading",
+    "title",
+    "status",
+    "sameArticle",
+    "headingAboveArticle"
+  ],
+  "R-001.preserve3": [
+    "title",
+    "status",
+    "cancelCount"
+  ],
+  "R-004.preserve1": [
+    "navigation",
+    "navigationAboveList",
+    "heading",
+    "title",
+    "author",
+    "requestControl",
+    "sameArticle"
+  ],
+  "R-004.preserve2": [
+    "heading",
+    "loadingText",
+    "emptyText",
+    "navigation"
+  ],
+  "R-004.preserve3": [
+    "title",
+    "member",
+    "approveControl",
+    "sameArticle",
+    "busyDisabled",
+    "emptyText"
+  ],
+  "R-005.preserve1": [
+    "heading",
+    "formLabels",
+    "controlOrder",
+    "buttonRelativePosition",
+    "signedInName",
+    "navigation",
+    "catalogueHeading"
+  ],
+  "R-005.preserve2": [
+    "navigation",
+    "navigationAboveList",
+    "heading",
+    "title",
+    "author",
+    "requestControl",
+    "sameArticle"
+  ],
+  "R-005.preserve4": [
+    "heading",
+    "loadingText",
+    "emptyText",
+    "navigation"
+  ],
+  "R-005.preserve5": [
+    "title",
+    "member",
+    "approveControl",
+    "sameArticle",
+    "busyDisabled",
+    "emptyText"
+  ],
+  "R-005.preserve6": [
+    "title",
+    "status",
+    "cancelCount"
+  ],
+  "R-005.preserve7": [
+    "title",
+    "reservationText",
+    "requestCount"
+  ],
+  "R-005.preserve9": [
+    "sessionStatus",
+    "signedOutHeading",
+    "signInVisible",
+    "authenticatedNavigation"
+  ]
+}

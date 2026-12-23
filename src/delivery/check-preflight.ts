@@ -74,6 +74,19 @@ else:
                 or isinstance(actual,ast.Name) and isinstance(expected,ast.Name) and actual.id==expected.id):
             print("Line %d: comparison has no independent observation. Pass actual application readings and separately derived expectations, never two constants or the same variable. Retain the underlying assertions and report the measured values."%node.lineno)
             break
+    # Each isolated child has the same helper definitions, but only
+    # references in the Python parent can report independent comparisons.
+    if helpers and not any(token in source for token in ("globals(", "locals(", "exec(", "eval(", "getattr(")):
+        wrappers={fn.name for fn in tree.body if isinstance(fn,ast.FunctionDef)
+                  and not fn.decorator_list and not fn.args.defaults and not fn.args.kw_defaults
+                  and isinstance(fn.body[0],ast.Expr)
+                  and isinstance(fn.body[0].value,ast.Call)
+                  and getattr(fn.body[0].value.func,"id",None) in helpers}
+        if wrappers:
+            refs={n.id for root in tree.body if not (isinstance(root,ast.FunctionDef) and root.name in wrappers)
+                  for n in ast.walk(root) if isinstance(n,ast.Name) and isinstance(n.ctx,ast.Load)}
+            if not refs.intersection(wrappers|helpers):
+                print("Unused comparison wrapper: "+", ".join(sorted(wrappers)))
     # run_path returns a namespace. A literal namespace["helper"](...)
     # invokes the same runner entry point without introducing an alias.
     imported=any(isinstance(n,ast.Import) and any(a.name=="runpy" and not a.asname for a in n.names) for n in tree.body)
@@ -253,6 +266,7 @@ export async function preflight(
     ? routeMethods(root, project, t)
     : undefined;
   const missingSetupCases: string[] = [];
+  const unusedCases: string[] = [];
   async function inspect(input: Check, useHints = true, collectSetup = false) {
     try {
       input = bindPlanningHashes(input, hashes);
@@ -300,6 +314,7 @@ export async function preflight(
     // A shared helper may be missing in several processes. Report those
     // case IDs together so one patch can fix them without touching siblings.
     const setupIssues: string[] = [];
+    const unused: string[] = [];
     const caseImports =
       input.runtime === "python"
         ? [
@@ -325,6 +340,11 @@ export async function preflight(
         useHints ? methods : undefined,
         caseImports,
       );
+      if (issue?.startsWith("Unused comparison wrapper:")) {
+        if (input === check) unusedCases.push(part.id);
+        unused.push(part.id);
+        continue;
+      }
       if (collectSetup && issue?.startsWith("Missing required setup calls:")) {
         missingSetupCases.push(part.id);
         setupIssues.push("Case " + part.id + ": " + issue);
@@ -343,6 +363,12 @@ export async function preflight(
         );
     }
     if (setupIssues.length) return setupIssues.join("\n");
+    if (unused.length)
+      return (
+        "Unused comparison wrapper in isolated cases " +
+        unused.join(", ") +
+        ". The Python parent defines the helper but never calls it. Child output alone cannot register comparisons. After verifying child success, parse its measured readings and call compare in the parent with independent expectations for each affected case. Preserve every assertion and keep working comparisons."
+      );
   }
   const problem = runtimeProblem ?? (await inspect(check, true, true));
   if (!problem) return bindPlanningHashes(check, hashes);
@@ -368,10 +394,16 @@ export async function preflight(
     !project.evidence.some((e) => e.id === t.id) &&
     (!!missingSetup ||
       problem.startsWith("No comparison reference in isolated cases ") ||
+      problem.startsWith("Unused comparison wrapper in isolated cases ") ||
       /Line [0-9]+: call required runner helper/.test(problem));
   const affected = untried
     ? splitCases(check)
-        ?.filter((part) => missingComparison(part.check))
+        ?.filter(
+          (part) =>
+            missingComparison(part.check) ||
+            (problem.startsWith("Unused comparison wrapper") &&
+              unusedCases.includes(part.id)),
+        )
         .map((part) => part.id)
     : undefined;
   let previousFailure: string | undefined;

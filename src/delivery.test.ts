@@ -14777,6 +14777,23 @@ test("preflight identifies every isolated process missing a comparison without r
   const { packCases, splitCases } = await import("./delivery/isolated.ts");
   const { preflight } = await import("./delivery/check-preflight.ts");
   const { missingComparison } = await import("./delivery/check-library.ts");
+  const { scriptProblem } = await import("./delivery/check-preflight.ts");
+  const wrapper =
+    "from deliberator_checks import compare\ndef check(label,a,b):\n    compare(label,a,b)\n    if a!=b: raise AssertionError(label)\n";
+  const issue = (body: string) =>
+    scriptProblem(
+      root,
+      { runtime: "python", script: wrapper + body },
+      { ...x, tools: ["python"] },
+      opts.signal,
+    );
+  assert.match(
+    (await issue("print(\"check('child',value,2)\")"))!,
+    /Unused comparison wrapper/,
+  );
+  assert.equal(await issue("check('parent',value,2)"), undefined);
+  assert.equal(await issue("compare('parent',value,2)"), undefined);
+  assert.equal(await issue("report(check)"), undefined);
   const source = "from deliberator_checks import compare\n";
   const check = packCases({ runtime: "python", script: source }, [
     { id: "S1", body: "print(first)" },

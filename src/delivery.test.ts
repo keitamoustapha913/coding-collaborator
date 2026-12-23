@@ -4068,6 +4068,21 @@ test("linked evidence binds approved transitive results to live files, redacts a
     [b.id, a.id],
   );
   assert.equal(linkedEvidence(root, p, a), undefined);
+  const peer = { ...dependent, depends: [], verifyAfter: [a.id, b.id] };
+  assert.equal(linkedEvidence(root, p, peer), undefined);
+  assert.deepEqual(
+    linkedEvidence(root, p, peer, a.id)?.map((e) => e.id),
+    [a.id],
+  );
+  peer.acceptance.procedure.supplement = "Link " + a.id + " for stored records";
+  assert.deepEqual(
+    linkedEvidence(root, p, peer)?.map((e) => e.id),
+    [a.id],
+  );
+  assert.equal(
+    linkedEvidence(root, p, { ...peer, verifyAfter: [b.id] }),
+    undefined,
+  );
   const entries = linkedEvidence(root, p, final)!;
   assert.equal(entries.length, 3);
   assert.deepEqual(entries[1], {
@@ -4104,6 +4119,7 @@ test("linked evidence binds approved transitive results to live files, redacts a
   b.revision++;
   c.stage = "blocked";
   writeFileSync(join(root, a.writes[0]), "stale");
+  assert.equal(linkedEvidence(root, p, peer), undefined);
   assert.equal(linkedEvidence(root, p, final), undefined);
   assert.deepEqual(
     linkedOriginalIds(dependent, linkedEvidence(root, p, c), a.id),

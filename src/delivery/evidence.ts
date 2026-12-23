@@ -87,8 +87,6 @@ export function linkedEvidence(
   const ids = new Set(t.depends);
   for (const id of ids)
     for (const parent of byId.get(id)?.depends ?? []) ids.add(parent);
-  const latest = new Map<string, Project["evidence"][number]>();
-  for (const e of p.evidence) if (ids.has(e.id)) latest.set(e.id, e);
   const references = (value: string) => {
     const text = value.toUpperCase();
     const found = new Set(text.match(/\b(?:R|REQ|P)-\d+\b/g));
@@ -114,6 +112,13 @@ export function linkedEvidence(
       t.acceptance?.procedure?.supplement,
     ].join(" "),
   );
+  // Verification peers may be mutually ordered for edits. Never traverse
+  // their dependencies or wait on them. Only offer explicitly cited peers
+  // that pass the same live evidence checks as prerequisites below.
+  for (const id of t.verifyAfter ?? [])
+    if (named.has(id) || requested.has(id)) ids.add(id);
+  const latest = new Map<string, Project["evidence"][number]>();
+  for (const e of p.evidence) if (ids.has(e.id)) latest.set(e.id, e);
   const services = p.tasks.flatMap(
     (x) => x.readiness?.services ?? x.services ?? [],
   );

@@ -1,3 +1,4 @@
+import { scopeProblem } from "./script-scope.ts";
 import { Script } from "node:vm";
 import { spawnSync } from "node:child_process";
 
@@ -20,6 +21,23 @@ export const embeddedScripts = String.raw`
         elif isinstance(n,ast.BinOp) and isinstance(n.op,ast.Add):
             yield from resolve(n.left,args,depth+1)
             yield from resolve(n.right,args,depth+1)
+        elif (isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute)
+              and getattr(n.func.value,'id',None)=='json' and n.func.attr=='dumps'
+              and len(n.args)==1 and not n.keywords and isinstance(n.args[0],ast.Name)):
+            # Expand only a direct loop over literal scenario labels. No eval.
+            matches=[loop for loop in nodes if isinstance(loop,ast.For)
+                and getattr(loop.target,'id',None)==n.args[0].id
+                and len(loop.body)==1 and isinstance(loop.body[0],ast.Expr)
+                and loop.lineno<=n.lineno<=loop.end_lineno and isinstance(loop.iter,(ast.List,ast.Tuple))]
+            if len(matches)!=1: raise ValueError()
+            if not any(isinstance(expr,ast.BinOp) and isinstance(expr.op,ast.Add) and expr.right is n
+                    and isinstance(expr.left,ast.Constant) and isinstance(expr.left.value,str)
+                    and expr.left.value.strip().startswith(('const ','let ','var ')) and expr.left.value.rstrip().endswith('=')
+                    for expr in nodes): raise ValueError()
+            labels=matches[0].iter.elts
+            if not labels or not all(isinstance(v,ast.Constant) and isinstance(v.value,str) for v in labels): raise ValueError()
+            # A string literal's contents cannot introduce a JS declaration.
+            yield [n.lineno,json.dumps(labels[0].value)]
         elif isinstance(n,ast.Name):
             vals=[args[n.id]] if n.id in args else bindings.get(n.id,[])
             if len(vals)!=1: raise ValueError()
@@ -31,7 +49,8 @@ export const embeddedScripts = String.raw`
             and getattr(call.func.value,'id',None)=='subprocess' and call.args
             and isinstance(call.args[0],(ast.List,ast.Tuple))): continue
         argv=call.args[0].elts
-        if len(argv)<2 or getattr(argv[0],'value',None)!='node': continue
+        if not argv or getattr(argv[0],'value',None)!='node': continue
+        if len(argv)==1: argv.append(ast.Constant(value='-'))
         if getattr(argv[1],'value',None) in ('--input-type=module','--input-type=commonjs') and len(argv)>=3: argv=[argv[0],*argv[2:]]
         flag=getattr(argv[1],'value',None)
         if flag in ('-e','--eval') and len(argv)>2: expr=argv[2]
@@ -148,6 +167,7 @@ export function browserProblem(
     );
   }
   return (
+    scopeProblem(source, line) ??
     (methods && responseConflict(source, methods, line)) ??
     reloadConflict(source, controls, line) ??
     activeViewConflict(source, landing, line) ??

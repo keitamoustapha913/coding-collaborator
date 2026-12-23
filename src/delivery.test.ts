@@ -14998,3 +14998,66 @@ test("spare slots draft a blocked dependent but never execute it before approval
   );
   assert.ok(log.includes("review R-002") && log.includes("review FINAL"));
 });
+test("browser scope preflight identifies inaccessible launch bindings and shadowed promise gates", async () => {
+  const { browserProblem } = await import("./delivery/browser-preflight.ts");
+  const outer = "async function login(){return browser.newPage()}\n";
+  const inner =
+    "async function run(){const browser=await chromium.launch();await login()}";
+  assert.match(
+    browserProblem([
+      [9, outer],
+      [42, inner],
+    ]) ?? "",
+    /Line 9: browser is out of scope.*line 42/,
+  );
+  assert.equal(
+    browserProblem([
+      [
+        1,
+        outer.replace("login()", "login(browser)") +
+          inner.replace("login()", "login(browser)"),
+      ],
+    ]),
+    undefined,
+  );
+  const gate =
+    "async function run(){let gate; if(true){gate=await hold();const gate=new Promise(resolve=>release=resolve);await gate}}";
+  assert.match(
+    browserProblem([[6, gate]]) ?? "",
+    /Line 6: gate is used before/,
+  );
+  assert.equal(
+    browserProblem([
+      [
+        6,
+        gate
+          .replace("const gate", "const retry")
+          .replace("await gate", "await retry"),
+      ],
+    ]),
+    undefined,
+  );
+});
+test("embedded browser scope handles default stdin and JSON-encoded loop labels without evaluating Python", async (t) => {
+  const { root, prepare, opts } = setup(t, 1);
+  const x = (await prepare()).tasks[0];
+  x.tools = ["python"];
+  const { scriptProblem } = await import("./delivery/check-preflight.ts");
+  const inspect = (script: string) =>
+    scriptProblem(root, { runtime: "python", script }, x, opts.signal);
+  assert.match(
+    (await inspect(`import subprocess
+subprocess.run(['node'],input="async function open(){return b.newPage()} async function main(){const b=await chromium.launch()}",text=True)`))!,
+    /out of scope/,
+  );
+  const loop = `import subprocess, json
+def run(body):
+    subprocess.run(['node','--input-type=module','-e',body])
+for mode in ['success','failure']:
+    run('const mode='+json.dumps(mode)+'; { let gate; if(mode){gate=await hold(); const gate=new Promise(resolve=>resolve());} }')`;
+  assert.match((await inspect(loop))!, /used before/);
+  assert.equal(
+    await inspect(loop.replace("json.dumps(mode)", "other(mode)")),
+    undefined,
+  );
+});

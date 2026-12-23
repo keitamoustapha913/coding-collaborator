@@ -17039,6 +17039,11 @@ test("multi-component final review receives only complete matching fresh scripts
   current[0].check.script = "y".repeat(18000);
   current[0].digest = executed[0].digest = hash(current[0].check.script);
   assert.equal(initialReplaySources(current, executed), undefined);
+  assert.equal(initialReplaySources(current, executed, 6615)?.length, 3);
+  assert.equal(initialReplaySources(current, executed, 30000), undefined);
+  current[0].check.script = "y".repeat(32000);
+  current[0].digest = executed[0].digest = hash(current[0].check.script);
+  assert.equal(initialReplaySources(current, executed, 0), undefined);
 });
 
 test("snapshot-bound integration analysis can overlap a local prerequisite check without permitting edits", async (t) => {

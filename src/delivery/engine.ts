@@ -3789,7 +3789,11 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           t.origin === "integration" &&
           (freshComponents?.length ?? 0) > 0 &&
           fresh()
-            ? initialReplaySources(finalComponents(root, p, t), freshComponents)
+            ? initialReplaySources(
+                finalComponents(root, p, t),
+                freshComponents,
+                t.supplement?.script.length ?? 0,
+              )
             : undefined;
         const reviewInput = {
           ...(initialSources ? { replaySources: initialSources } : {}),

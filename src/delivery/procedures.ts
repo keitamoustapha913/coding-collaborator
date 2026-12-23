@@ -1223,12 +1223,19 @@ export function replayCheck(root: string, p: Project, x: Task) {
 export function initialReplaySources(
   current: { id: string; revision: number; digest: string; check: Check }[],
   executed: Project["evidence"][number]["components"],
+  supplementLength = verificationScriptLimit,
 ) {
+  // Share unused supplement space with complete replay sources. Respect
+  // both the original total and the on-demand source expansion ceiling.
+  const budget = Math.min(
+    2 * verificationScriptLimit,
+    48000 + verificationScriptLimit - Math.max(0, supplementLength),
+  );
   if (
     (current.length < 2 && (current[0]?.check.caseIds?.length ?? 0) < 2) ||
     !sameReplay(current, executed) ||
     current.some((x) => x.check.script.length > verificationScriptLimit) ||
-    current.reduce((sum, x) => sum + x.check.script.length, 0) > 48000
+    current.reduce((sum, x) => sum + x.check.script.length, 0) > budget
   )
     return;
   return current.map(({ id, digest, check }) => ({

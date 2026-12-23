@@ -472,6 +472,9 @@ export async function preflight(
           t.suite?.check,
           t.acceptance,
           signal,
+          false,
+          undefined,
+          t,
         );
       const remaining = await inspect(fixed);
       if (remaining) throw Error(remaining);

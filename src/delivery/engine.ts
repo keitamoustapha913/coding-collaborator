@@ -2204,6 +2204,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                   checkScript,
                   t.acceptance,
                   stop,
+                  false,
+                  undefined,
+                  t,
                 );
               return updated;
             };
@@ -2408,6 +2411,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                   checkScript,
                   t.acceptance,
                   stop,
+                  false,
+                  undefined,
+                  t,
                 );
               extra = updated;
             } catch (error) {

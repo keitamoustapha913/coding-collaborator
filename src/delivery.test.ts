@@ -16374,3 +16374,38 @@ test("proposed original fields preserve explicit layout relationships without du
   );
   assert.deepEqual(fieldsFor("Both labels appear.", fields), fields);
 });
+
+test("evidence mapping includes the shared outcome in both repair passes", async () => {
+  const { ensureBindings } = await import("./delivery/agents.ts");
+  const task = {
+    action: "Remove a row",
+    expected: "List is empty",
+    unrelated: "omit",
+  };
+  const check = {
+    runtime: "python" as const,
+    script: "assert rows == []",
+    bindings: { sharedCheck: "bad" },
+  };
+  let calls = 0;
+  await ensureBindings(
+    ["sharedCheck"],
+    check,
+    undefined,
+    { id: "R", change: task, preserve: [], sharedCheck: "R" },
+    new AbortController().signal,
+    false,
+    async (input) => {
+      assert.deepEqual(JSON.parse(input).sharedCheck, {
+        action: task.action,
+        expected: task.expected,
+      });
+      return {
+        locations: { sharedCheck: ++calls === 1 ? "invalid" : "line:1" },
+      };
+    },
+    task,
+  );
+  assert.equal(calls, 2);
+  assert.equal(check.bindings.sharedCheck, check.script);
+});

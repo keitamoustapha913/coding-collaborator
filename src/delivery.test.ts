@@ -16784,6 +16784,8 @@ test("verification drafting distinguishes actual storage isolation from fixture-
     },
     isolateScenarios: true,
   });
+  assert.match(cross, /nonzero exit or timeout/);
+  assert.match(cross, /direct text/);
   assert.match(cross, /pre-refresh/);
   assert.match(cross, /actual query/);
   assert.match(cross, /distinct candidate/);

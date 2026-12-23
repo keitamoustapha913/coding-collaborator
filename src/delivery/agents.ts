@@ -47,7 +47,9 @@ export function verificationGuide(job: {
   if (!job.isolateScenarios && !job.repairTemplate) return "";
   const contract = JSON.stringify(job.task?.acceptance ?? {});
   if (!/browser|playwright|chrome|chromium/i.test(contract)) return "";
-  let guide = "";
+  let guide = job.isolateScenarios
+    ? "For inline browser subprocesses, fail on every nonzero exit or timeout with a bounded error excerpt and status. Never dump command arguments or embedded source. Keep real per-case values compact. Match direct text on its container rather than assuming a child element exists. "
+    : "";
   if (
     /refresh|another (?:actor|user|member)|cross[- ](?:session|user)|stale/i.test(
       contract,

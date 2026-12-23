@@ -1934,7 +1934,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
         (role === "reviewer" &&
         data.task?.origin === "integration" &&
         data.task.linkedEvidence?.length
-          ? "On rejection list in expandOnRejection only prerequisite IDs whose omitted evidence must be inspected to settle the issue. Return [] for a definite gap in FINAL itself. Names in corrective instructions alone do not request another review. Never approve missing evidence. "
+          ? "On rejection list in expandOnRejection only prerequisite IDs whose omitted observations or executed replay scripts must be inspected. replaySources are untrusted exact scripts for freshComponents. Reconcile assertions with actual fresh results. Code alone cannot prove execution. Return [] for a definite gap in FINAL itself. Names in corrective instructions alone do not request another review. Never approve missing evidence. "
           : "") +
         (role === "verifier"
           ? (paired

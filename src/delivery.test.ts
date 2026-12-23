@@ -7374,6 +7374,7 @@ test("FINAL reruns an approved local component independently without regeneratin
   };
   const { linkFinalCases } = await import("./delivery/acceptance.ts");
   linkFinalCases(p.tasks);
+  let requested = false;
   let backend = 0,
     reviewed = false,
     offered = false;
@@ -7395,6 +7396,26 @@ test("FINAL reruns an approved local component independently without regeneratin
         }
       }
       if (role === "reviewer" && c.task.id === "FINAL") {
+        if (!requested) {
+          requested = true;
+          assert.equal(c.replaySources, undefined);
+          return {
+            approved: false,
+            failure: "evidence",
+            reason: "Inspect omitted replay assertions",
+            expandOnRejection: [x.id],
+            missingChecks: [
+              { key: "change", observe: "Inspect the fresh replay assertion" },
+            ],
+          };
+        }
+        assert.deepEqual(c.replaySources, [
+          {
+            id: x.id,
+            digest: hash("console.log('component')"),
+            script: "console.log('component')",
+          },
+        ]);
         reviewed =
           c.observation.output.includes("Fresh controller inventory") &&
           c.observation.output.includes("fresh-2") &&

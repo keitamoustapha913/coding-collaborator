@@ -3761,6 +3761,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         // forward for independent review before requesting another execution.
         let records = reviewInput.task.linkedEvidence;
         const requests: string[] = [];
+        const replaySources: { id: string; digest: string; script: string }[] =
+          [];
+        let remainingSource = verificationScriptLimit;
         for (let attempt = 0; attempt < 2; attempt++) {
           const gaps = Array.isArray(result.missingChecks)
             ? result.missingChecks.filter(
@@ -3790,19 +3793,45 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             rejected && /\b(?:R|REQ|P)-\d+\b/i.test(request)
               ? linkedEvidence(root, p, t, requests.join(" "))
               : undefined;
-          const expanded = requestedEvidence?.some((e) => {
-            const old = records?.find((x) => x.id === e.id);
-            return (
-              "output" in e &&
-              (!old ||
-                ("output" in old && e.output.length > old.output.length) ||
-                (e.setup &&
-                  e.setup !== old.setup &&
-                  /setup|teardown|runner|procedure|script|environment|storage|isolation|database|cleanup/i.test(
-                    issue,
-                  )))
-            );
-          });
+          // A reviewer can request the actual assertions behind a fresh
+          // replay. Only send complete, sealed sources for this exact run.
+          const supplied = replaySources.length;
+          if (
+            rejected &&
+            targeted &&
+            ids.length &&
+            reviewInput.freshComponents?.length &&
+            fresh()
+          ) {
+            const current = finalComponents(root, p, t);
+            if (sameReplay(current, reviewInput.freshComponents)) {
+              for (const { id, digest, check } of current) {
+                if (
+                  !ids.includes(id) ||
+                  replaySources.some((x) => x.id === id) ||
+                  check.script.length > remainingSource
+                )
+                  continue;
+                replaySources.push({ id, digest, script: check.script });
+                remainingSource -= check.script.length;
+              }
+            }
+          }
+          const expanded =
+            replaySources.length > supplied ||
+            requestedEvidence?.some((e) => {
+              const old = records?.find((x) => x.id === e.id);
+              return (
+                "output" in e &&
+                (!old ||
+                  ("output" in old && e.output.length > old.output.length) ||
+                  (e.setup &&
+                    e.setup !== old.setup &&
+                    /setup|teardown|runner|procedure|script|environment|storage|isolation|database|cleanup/i.test(
+                      issue,
+                    )))
+              );
+            });
           if (attempt && !expanded) break;
           // An explicit gap confined to the extra script does not dispute
           // the shared command. The corrected result still needs review.
@@ -3854,7 +3883,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                     )
                   : ""),
             );
-            if (expanded) records = requestedEvidence;
+            if (expanded && requestedEvidence) records = requestedEvidence;
             fullReview = true;
             result = await ask(
               "reviewer",
@@ -3862,6 +3891,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 ...reviewInput,
                 task: { ...reviewInput.task, linkedEvidence: records },
                 specialistReview: true,
+                replaySources: replaySources.length ? replaySources : undefined,
                 openIssue: expanded ? issue.trim() : result.reason,
               },
               stop,

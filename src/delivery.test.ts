@@ -15206,10 +15206,14 @@ test("fresh isolated runners drain started siblings after a worker throws", asyn
   );
   assert.deepEqual([launched, finished], [2, 1]);
 });
-for (const valid of [true, false])
+for (const valid of [true, false, "partial"])
   test(
     "original setup repair " +
-      (valid ? "edits once" : "restores full drafting on invalid edits") +
+      (valid === "partial"
+        ? "edits only missing cases"
+        : valid
+          ? "edits once"
+          : "restores full drafting on invalid edits") +
       " and remeasures every missing field",
     async (t) => {
       const { root, p, x, opts } = await localReviewFixture(t);
@@ -15247,6 +15251,12 @@ for (const valid of [true, false])
           calls++;
           if (calls === 2) {
             assert.equal(job.focusedRepair, true);
+            if (valid === "partial") {
+              assert.deepEqual(job.repairTemplate.caseIds, [
+                x.id + ".preserve2",
+              ]);
+              assert.ok(!job.repairTemplate.script.includes("preserve1"));
+            }
             assert.match(job.previousFailure, /wrongHelper/);
             return {
               edits: [{ before: valid ? broken : "absent", after: fixed }],
@@ -15273,7 +15283,10 @@ for (const valid of [true, false])
         noop,
         async (_, check) => {
           runs++;
-          if (check.script.includes(broken))
+          if (
+            check.script.includes(broken) &&
+            !(valid === "partial" && check.script.includes("preserve1"))
+          )
             return { ok: false, exit: 1, output: "wrongHelper is undefined" };
           const id = check.script.match(/read\('([^']+)'\)/)![1];
           return {
@@ -15284,7 +15297,7 @@ for (const valid of [true, false])
         },
       );
       assert.equal(calls, valid ? 2 : 3);
-      assert.equal(runs, 4);
+      assert.equal(runs, valid === "partial" ? 3 : 4);
       assert.deepEqual(Object.values(b.originals ?? {}), [
         '{"count":0}',
         '{"count":0}',
@@ -15320,4 +15333,67 @@ test("workspace inventory runs after earlier isolated cases clean up and before 
     3,
   );
   assert.equal(finished, 4);
+});
+test("original drafts reclaim the disposable worker after it releases the workspace", async (t) => {
+  const { root, p, x, opts } = await localReviewFixture(t);
+  const { collectOriginals } = await import("./delivery/original-checks.ts");
+  const { baselinePlan } = await import("./delivery/baseline.ts");
+  const { environment } = await import("./delivery/environment.ts");
+  x.suite!.before = x.suite!.check;
+  x.acceptance!.preserve[0].before = {
+    action: "open view",
+    expected: "two entries",
+    requiredFields: ["count"],
+  };
+  x.acceptance!.procedure = {
+    ...sampleProcedure,
+    originalChecks: ["preserve1"],
+  };
+  const y = structuredClone(x);
+  y.id = y.acceptance!.id = "R-002";
+  y.tools = ["cmd:node", "node"];
+  p.tasks = [x, y];
+  p.baseline = baselinePlan(root, p.tasks, ["fixture.js"]);
+  for (const b of Object.values(p.baseline)) b.status = "observed";
+  const r = await environment(root, opts.signal).inspect(x.tools!, {
+    permissions: x.permissions,
+    approvedPermissions: x.approvedPermissions,
+  });
+  const release = Promise.withResolvers<void>(),
+    ready = Promise.withResolvers<void>();
+  const log: string[] = [];
+  await collectOriginals(
+    root,
+    p,
+    new Map([
+      [x, r],
+      [y, r],
+    ]),
+    async (_, job: any) => {
+      log.push(job.task.id);
+      if (job.task.id === x.id) {
+        release.resolve();
+        await Promise.race([
+          ready.promise,
+          new Promise((r) => setTimeout(r, 500)),
+        ]);
+      } else ready.resolve();
+      return { runtime: "node", script: "//" + job.originalCases[0].id };
+    },
+    opts.signal,
+    noop,
+    noop,
+    async (_, check) => {
+      log.push("execute");
+      return {
+        ok: true,
+        exit: 0,
+        output: JSON.stringify({ [check.script.slice(2)]: { count: 2 } }),
+      };
+    },
+    release.promise,
+    1,
+    true,
+  );
+  assert.deepEqual(log, [x.id, y.id, "execute", "execute"]);
 });

@@ -253,6 +253,7 @@ export async function captureBaselines(
     verify,
     backend,
     slots - Number(!!separate.size),
+    !!separate.size,
   );
   const results = await Promise.allSettled([backend, drafts]);
   for (const result of results)

@@ -2,7 +2,7 @@ import { inventoryReading } from "./inventory.ts";
 import { setupProblem } from "./runner-environment.ts";
 import { guardRepair } from "./verification-contract.ts";
 import { patchProcedure, unchangedScript } from "./procedures.ts";
-import { splitCases } from "./isolated.ts";
+import { packCases, splitCases } from "./isolated.ts";
 import { ready, type Task, type Project } from "./graph.ts";
 import type { Agent } from "./agents.ts";
 import { localSuite, localSuitePlan } from "./suite-runner.ts";
@@ -224,6 +224,24 @@ export function groupOriginals(cases: OriginalCase[]) {
   return [...groups.values()];
 }
 
+function originalTemplate(rejected: Check, ids: string[]) {
+  const parts = splitCases(rejected);
+  if (!parts || !ids.length || rejected.bindings) return;
+  const prefix = rejected.script.split(
+    /\n(?:#|\/\/) __DELIBERATOR_CASE__ /,
+    1,
+  )[0];
+  const rows = parts
+    .filter(({ id }) => ids.includes(id))
+    .map(({ id, check }) => ({
+      id,
+      body: check.script.slice(prefix.length + 1),
+    }));
+  if (rows.length !== ids.length) return;
+  const base = packCases({ ...rejected, script: prefix }, rows, ids);
+  if (base.script.length >= 2400) return base;
+}
+
 export async function collectOriginals(
   root: string,
   p: Project,
@@ -239,6 +257,7 @@ export async function collectOriginals(
   ) => Promise<Observation>,
   workspaceReady: Promise<void> = Promise.resolve(),
   workers = 3,
+  reclaimWorkspaceSlot = false,
 ) {
   const groups = new Map<string, Task[]>();
   let inventory: string | undefined;
@@ -393,14 +412,14 @@ export async function collectOriginals(
               "Retrying only missing original examples · " +
                 cases.map((c) => c.id).join(", "),
             );
-          // A whole batch can fail on one shared helper. Let Luna patch
-          // only that batch once, never an already recorded case.
+          // Failed bodies keep their exact setup. Remove successful cases
+          // from the editable program and from the subsequent execution.
           const template =
-            attempt === 1 &&
-            rejected &&
-            rejected.caseIds?.length === cases.length &&
-            cases.every((c) => rejected!.caseIds!.includes(c.id))
-              ? rejected
+            attempt === 1 && rejected
+              ? originalTemplate(
+                  rejected,
+                  cases.map((c) => c.id),
+                )
               : undefined;
           let check: Check;
           try {
@@ -604,9 +623,12 @@ export async function collectOriginals(
       save();
     }
   };
-  const results = await Promise.allSettled(
-    Array.from({ length: Math.min(limit, batches.length) }, worker),
-  );
+  const jobs = Array.from({ length: Math.min(limit, batches.length) }, worker);
+  // Reclaim the reserved slot only once the disposable observation has
+  // completed. The serial execution queue is still shared by all batches.
+  if (reclaimWorkspaceSlot && batches.length > limit)
+    jobs.push(workspaceReady.then(worker));
+  const results = await Promise.allSettled(jobs);
   for (const result of results)
     if (result.status === "rejected") throw result.reason;
 }

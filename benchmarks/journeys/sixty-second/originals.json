@@ -1,0 +1,169 @@
+{
+  "R-001.preserve1": {
+    "identity": "Ada",
+    "navigationLabels": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "heading": "My requests",
+    "headingAboveEntries": true,
+    "requestId": 1,
+    "title": "Atlas",
+    "status": "pending",
+    "rowCount": 1
+  },
+  "R-001.preserve2": {
+    "initialHeading": "My requests",
+    "emptyText": "No requests yet",
+    "entryCount": 0,
+    "catalogueHeading": "Catalogue",
+    "reopenedHeading": "My requests",
+    "reopenedEmptyText": "No requests yet"
+  },
+  "R-001.preserve3": {
+    "alertVisible": true,
+    "alertText": "Failed to fetch",
+    "rowsBefore": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "pending",
+        "title": "Atlas"
+      }
+    ],
+    "rowsAfter": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "pending",
+        "title": "Atlas"
+      }
+    ],
+    "reopenedRows": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "pending",
+        "title": "Atlas"
+      }
+    ],
+    "reopenedAlertVisible": false
+  },
+  "R-002.preserve1": {
+    "bookTitle": "Atlas",
+    "requestRelativePosition": "left of",
+    "requestId": 1,
+    "queueHeading": "Pending requests",
+    "headingAboveEntry": true,
+    "memberName": "Ada",
+    "approveRelativePosition": {
+      "title": "left of",
+      "member": "left of"
+    },
+    "emptyQueueText": "Queue empty",
+    "remainingQueueIds": [],
+    "navigationOrder": [
+      "Ada",
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ]
+  },
+  "R-005.preserve1": {
+    "identity": "Ada",
+    "navigationLabels": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "heading": "My requests",
+    "headingAboveEntries": true,
+    "requestId": 1,
+    "title": "Atlas",
+    "status": "pending",
+    "rowCount": 1
+  },
+  "R-005.preserve2": {
+    "initialHeading": "My requests",
+    "emptyText": "No requests yet",
+    "entryCount": 0,
+    "catalogueHeading": "Catalogue",
+    "reopenedHeading": "My requests",
+    "reopenedEmptyText": "No requests yet"
+  },
+  "R-005.preserve3": {
+    "alertVisible": true,
+    "alertText": "Failed to fetch",
+    "rowsBefore": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "pending",
+        "title": "Atlas"
+      }
+    ],
+    "rowsAfter": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "pending",
+        "title": "Atlas"
+      }
+    ],
+    "reopenedRows": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "pending",
+        "title": "Atlas"
+      }
+    ],
+    "reopenedAlertVisible": false
+  },
+  "R-005.preserve4": {
+    "signedOutHeading": "Member and librarian sign in",
+    "signInPosition": "above",
+    "identity": "Ada",
+    "navigationOrder": [
+      "Ada",
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "signOutPosition": "left of",
+    "catalogueHeading": "Catalogue",
+    "requestRelativePosition": "left of"
+  },
+  "R-005.preserve6": {
+    "queueHeading": "Pending requests",
+    "headingAboveEntry": true,
+    "queueRequestId": 1,
+    "bookTitle": "Atlas",
+    "memberName": "Ada",
+    "approveRelativePosition": {
+      "title": "left of",
+      "member": "left of"
+    },
+    "emptyQueueText": "Queue empty",
+    "remainingQueueIds": []
+  },
+  "R-005.preserve8": {
+    "approvedRequestId": 1,
+    "approvedStatus": "approved",
+    "cancelCount": 0,
+    "benAvailability": 0,
+    "benReservedText": "Reserved",
+    "benRequestCount": 0,
+    "signInVisible": true,
+    "sessionStatus": 401,
+    "rowsBeforeLogout": 1,
+    "rowsAfterLogout": 1
+  }
+}

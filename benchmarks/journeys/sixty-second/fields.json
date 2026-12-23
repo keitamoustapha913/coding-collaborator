@@ -1,0 +1,97 @@
+{
+  "R-001.preserve1": [
+    "identity",
+    "navigationLabels",
+    "heading",
+    "headingAboveEntries",
+    "requestId",
+    "title",
+    "status",
+    "rowCount"
+  ],
+  "R-001.preserve2": [
+    "initialHeading",
+    "emptyText",
+    "entryCount",
+    "catalogueHeading",
+    "reopenedHeading",
+    "reopenedEmptyText"
+  ],
+  "R-001.preserve3": [
+    "alertVisible",
+    "alertText",
+    "rowsBefore",
+    "rowsAfter",
+    "reopenedRows",
+    "reopenedAlertVisible"
+  ],
+  "R-002.preserve1": [
+    "bookTitle",
+    "requestRelativePosition",
+    "requestId",
+    "queueHeading",
+    "headingAboveEntry",
+    "memberName",
+    "approveRelativePosition",
+    "emptyQueueText",
+    "remainingQueueIds",
+    "navigationOrder"
+  ],
+  "R-005.preserve1": [
+    "identity",
+    "navigationLabels",
+    "heading",
+    "headingAboveEntries",
+    "requestId",
+    "title",
+    "status",
+    "rowCount"
+  ],
+  "R-005.preserve2": [
+    "initialHeading",
+    "emptyText",
+    "entryCount",
+    "catalogueHeading",
+    "reopenedHeading",
+    "reopenedEmptyText"
+  ],
+  "R-005.preserve3": [
+    "alertVisible",
+    "alertText",
+    "rowsBefore",
+    "rowsAfter",
+    "reopenedRows",
+    "reopenedAlertVisible"
+  ],
+  "R-005.preserve4": [
+    "signedOutHeading",
+    "signInPosition",
+    "identity",
+    "navigationOrder",
+    "signOutPosition",
+    "catalogueHeading",
+    "requestRelativePosition"
+  ],
+  "R-005.preserve6": [
+    "queueHeading",
+    "headingAboveEntry",
+    "queueRequestId",
+    "bookTitle",
+    "memberName",
+    "approveRelativePosition",
+    "emptyQueueText",
+    "remainingQueueIds"
+  ],
+  "R-005.preserve8": [
+    "approvedRequestId",
+    "approvedStatus",
+    "cancelCount",
+    "benAvailability",
+    "benReservedText",
+    "benRequestCount",
+    "signInVisible",
+    "sessionStatus",
+    "rowsBeforeLogout",
+    "rowsAfterLogout"
+  ]
+}

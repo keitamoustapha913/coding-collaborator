@@ -1,0 +1,3 @@
+Birch cancelled after Atlas failure and persisted after reload. Atlas still actionable.
+Birch cancelled during Atlas delay and persisted after reload. Atlas still actionable.
+Birch cancelled during Atlas delay and both cancellations persisted after reload.

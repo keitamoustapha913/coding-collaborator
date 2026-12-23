@@ -177,8 +177,9 @@ export function runnerBindings(
   calls: string[],
   sources: { path: string; content: string | null }[],
 ) {
+  const bySpec = /\bimportlib\.util\b/.test(setup);
   if (
-    !setup.includes("runpy.run_path") ||
+    bySpec === setup.includes("runpy.run_path") ||
     !calls.length ||
     calls.some((name) => !/^\w{1,60}$/.test(name))
   )
@@ -202,6 +203,17 @@ export function runnerBindings(
     )
   )
     return;
+  if (bySpec)
+    return [
+      "import importlib.util, sys",
+      'runner_spec = importlib.util.spec_from_file_location("_verification_runner", ' +
+        JSON.stringify(file) +
+        ")",
+      "runner = importlib.util.module_from_spec(runner_spec)",
+      "sys.modules[runner_spec.name] = runner",
+      "runner_spec.loader.exec_module(runner)",
+      ...calls.map((name) => name + " = runner." + name),
+    ].join("\n");
   return [
     "import runpy",
     "runner = runpy.run_path(" + JSON.stringify(file) + ")",

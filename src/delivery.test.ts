@@ -13160,6 +13160,16 @@ test("Run 34 setup recognizes literal runner calls without weakening setup prote
     },
   ];
   const recipe = runnerBindings(commands, setupText, calls, sources)!;
+  const spec = "Import tools/session.py by file path with importlib.util";
+  const moduleRecipe = runnerBindings(commands, spec, calls, sources)!;
+  assert.match(moduleRecipe, /spec_from_file_location/);
+  assert.match(moduleRecipe, /exec_module/);
+  assert.match(moduleRecipe, /start = runner.start/);
+  assert.equal(
+    runnerBindings(commands, spec + " or runpy.run_path", calls, sources),
+    undefined,
+  );
+  assert.equal(runnerBindings(commands, spec, ["absent"], sources), undefined);
   assert.match(recipe, /runner = runpy.run_path/);
   assert.equal(
     runnerBindings(commands, setupText, ["other"], sources),
@@ -16228,39 +16238,40 @@ test("only a missing Codex remount gets one serial replay after concurrent child
     { runtime: "node", script: "// shared" },
     ["A", "B", "C"].map((id) => ({ id, body: "console.log('" + id + "')" })),
   );
-  for (const retry of ["success", "persistent", "assertion"]) {
-    let attempts = 0,
-      ended = 0;
-    const messages: string[] = [];
-    const result = await isolatedRunner()(
-      check,
-      async (c) => {
-        if (c.script.includes("'A'")) {
-          if (++attempts > 1) {
-            assert.equal(ended, 2);
-            if (retry === "success") return pass();
+  for (const slots of [1, 3])
+    for (const retry of ["success", "persistent", "assertion"]) {
+      let attempts = 0,
+        ended = 0;
+      const messages: string[] = [];
+      const result = await isolatedRunner()(
+        check,
+        async (c) => {
+          if (c.script.includes("'A'")) {
+            if (++attempts > 1) {
+              assert.equal(ended, slots === 1 ? 0 : 2);
+              if (retry === "success") return pass();
+            }
+            return {
+              ok: false,
+              exit: 1,
+              launchFailure:
+                retry === "assertion" ? undefined : "missing-remount",
+              output: error.stderr,
+            };
           }
-          return {
-            ok: false,
-            exit: 1,
-            launchFailure:
-              retry === "assertion" ? undefined : "missing-remount",
-            output: error.stderr,
-          };
-        }
-        await new Promise((r) => setTimeout(r, 5));
-        ended++;
-        return pass();
-      },
-      new AbortController().signal,
-      undefined,
-      3,
-      (s) => messages.push(s),
-    );
-    assert.equal(attempts, retry === "assertion" ? 1 : 2);
-    assert.equal(messages.length, attempts - 1);
-    assert.equal(result.ok, retry === "success");
-  }
+          await new Promise((r) => setTimeout(r, 5));
+          ended++;
+          return pass();
+        },
+        new AbortController().signal,
+        undefined,
+        slots,
+        (s) => messages.push(s),
+      );
+      assert.equal(attempts, retry === "assertion" ? 1 : 2);
+      assert.equal(messages.length, attempts - 1);
+      assert.equal(result.ok, retry === "success");
+    }
 });
 for (const escalate of [false, true])
   test(

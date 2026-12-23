@@ -181,12 +181,7 @@ export function isolatedRunner() {
           : await run(check));
       // All parallel children have drained. A launch failure has no
       // product evidence. Repeat once in serial under the identical grant.
-      if (
-        width > 1 &&
-        !o.ok &&
-        o.exit === 1 &&
-        o.launchFailure === "missing-remount"
-      ) {
+      if (!o.ok && o.exit === 1 && o.launchFailure === "missing-remount") {
         signal.throwIfAborted();
         notify?.(
           "Retrying " + id + " alone after a Codex mount startup failure",

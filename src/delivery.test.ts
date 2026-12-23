@@ -15397,3 +15397,28 @@ test("original drafts reclaim the disposable worker after it releases the worksp
   );
   assert.deepEqual(log, [x.id, y.id, "execute", "execute"]);
 });
+test("Python preflight distinguishes a sibling local from shared closure and module bindings", async (t) => {
+  const { root, opts, prepare } = setup(t, 1);
+  const { scriptProblem } = await import("./delivery/check-preflight.ts");
+  const x = (await prepare()).tasks[0];
+  x.tools = ["python"];
+  const inspect = (script: string) =>
+    scriptProblem(root, { runtime: "python", script }, x, opts.signal);
+  const s = `async def main():
+    async def create():
+        actor, context = login()
+    async def verify():
+        await read(actor)
+    await verify()`;
+  assert.match(
+    (await inspect(s))!,
+    /Line 5: actor is unavailable in verify.*local to create/,
+  );
+  assert.equal(
+    await inspect(s.replace("verify():", "verify(actor):")),
+    undefined,
+  );
+  assert.equal(await inspect(s.replace("main():", "main(actor):")), undefined);
+  assert.equal(await inspect("actor = login()\n" + s), undefined);
+  assert.equal(await inspect("from actors import actor\n" + s), undefined);
+});

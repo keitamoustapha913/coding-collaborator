@@ -110,6 +110,29 @@ else:
     missing=[name for name in required if name not in calls]
     if missing:
         print("Missing required setup calls: "+", ".join(missing))
+    # Python's own symbol table distinguishes a real closure from a
+    # mistaken reference to a sibling's local. Never import project code.
+    if not any(token in source for token in ('exec(', 'globals(', 'locals(', 'import *')):
+        import builtins,symtable
+        module=symtable.symtable(source,"<check>","exec")
+        visible=set(dir(builtins))|{'__file__','__name__','__package__','__spec__','__cached__','__loader__','__builtins__'}
+        visible.update(s.get_name() for s in module.get_symbols() if s.is_local() or s.is_imported() or s.is_assigned() or s.is_declared_global())
+        functions_by_line={n.lineno:n for n in ast.walk(tree) if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef))}
+        def peer_scope(parent):
+            peers=[c for c in parent.get_children() if c.get_lineno() in functions_by_line and c.get_name()==functions_by_line[c.get_lineno()].name]
+            owners={s.get_name():child for child in peers for s in child.get_symbols() if s.is_local() and s.is_assigned()}
+            for child in peers:
+                node=functions_by_line[child.get_lineno()]
+                for symbol in child.get_symbols():
+                    name=symbol.get_name()
+                    if not (symbol.is_referenced() and symbol.is_global() and name in owners and name not in visible): continue
+                    use=next((v for v in ast.walk(node) if isinstance(v,ast.Name) and v.id==name and isinstance(v.ctx,ast.Load)),None)
+                    if use:
+                        owner=owners[name]
+                        print("Line %d: %s is unavailable in %s. It is local to %s (line %d). Pass the value explicitly or initialize an independent fixture in the failing function. Keep all checks."%(use.lineno,name,child.get_name(),owner.get_name(),owner.get_lineno()))
+                        return True
+                if peer_scope(child): return True
+        peer_scope(module)
     sibling_names=set(${JSON.stringify(caseImports)})
     if sibling_names:
         import builtins

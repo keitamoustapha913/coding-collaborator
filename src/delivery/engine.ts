@@ -1851,7 +1851,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           (t.acceptance?.procedure?.setupCalls?.length ||
             (checkScript.runtime === "python" &&
               (customAsgi(checkScript.script) ||
-                /\bnode\b/.test(checkScript.script))) ||
+                /\bnode\b|\bdef\s+\w+\s*\(/.test(checkScript.script))) ||
             checkScript.runtime === "node")
         ) {
           try {

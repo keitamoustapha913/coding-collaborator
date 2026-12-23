@@ -199,7 +199,7 @@ export function linkedEvidence(
     t.stage === "review" &&
     !t.writes.length &&
     t.suite?.isolated &&
-    t.depends.filter((id) => requested.has(id)).length >= 3;
+    t.depends.filter((id) => requested.has(id)).length >= 2;
   if (
     aggregate &&
     (!request ||
@@ -278,7 +278,9 @@ export function linkedEvidence(
           ? remaining - (count - 1) * Math.min(share, 1000)
           : share,
         named.has(id)
-          ? 16000
+          ? aggregate || t.stage === "review"
+            ? 32000
+            : 16000
           : requested.has(id) || e.supporting?.length
             ? 8000
             : 4000,

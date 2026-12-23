@@ -6166,6 +6166,25 @@ test("aggregate review keeps complete live observations when expanding only requ
     if (request)
       assert.ok(rows.find((r) => r.id === a.id)!.setup!.length > 4000);
   }
+  const pair = {
+    ...task,
+    depends: [a.id, b.id],
+    instructions: "Compare R-001 and R-002",
+  };
+  const report = p.evidence.findLast((row) => row.id === a.id)!.observation;
+  report.output = "a".repeat(9400) + "middle evidence" + "z".repeat(9400);
+  for (const request of ["", a.id]) {
+    const rows = linkedEvidence(root, p, pair, request)!;
+    assert.equal(rows.length, 2);
+    assert.ok(rows.every((r) => "output" in r && !r.truncated));
+  }
+  report.output = "a".repeat(39000);
+  const expanded = linkedEvidence(root, p, pair, a.id)!;
+  assert.ok(
+    expanded.reduce((n, r) => n + ("output" in r ? r.output.length : 0), 0) <=
+      40000,
+  );
+  assert.ok(expanded.some((r) => "output" in r && r.truncated));
   assert.ok(
     linkedEvidence(root, p, { ...task, stage: "verify" })!.some(
       (r) => "output" in r && r.truncated,

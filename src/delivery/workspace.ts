@@ -29,6 +29,7 @@ export type JourneyStep = {
   output: string;
 };
 export type Observation = {
+  launchFailure?: "missing-remount";
   storage?: {
     newScratchSQLiteFiles: number;
     absentBeforeControllerCleanup: number;

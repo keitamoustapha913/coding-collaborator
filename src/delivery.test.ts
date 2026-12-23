@@ -15439,3 +15439,58 @@ test("draft stamps tolerate original record priority only, never changed reading
   assert.notEqual(first, stamp([a]));
   assert.notEqual(stamp([a, b, a]), stamp([b, a, a]));
 });
+test("only a missing Codex remount gets one serial replay after concurrent children exit", async () => {
+  const { missingRemount } = await import("./delivery/environment.ts");
+  const { packCases, isolatedRunner } = await import("./delivery/isolated.ts");
+  const error = {
+    exitCode: 1,
+    stdout: "",
+    stderr:
+      "bwrap: Can't remount readonly on /newroot/tmp/app/.config: Unable to remount destination with correct flags: No such file or directory\n",
+  };
+  assert.ok(missingRemount(error));
+  for (const difference of [
+    { exitCode: 0 },
+    { stdout: "product ran" },
+    { stderr: error.stderr + "assertion failed" },
+    { stderr: "Permission denied" },
+  ])
+    assert.equal(missingRemount({ ...error, ...difference }), false);
+  const check = packCases(
+    { runtime: "node", script: "// shared" },
+    ["A", "B", "C"].map((id) => ({ id, body: "console.log('" + id + "')" })),
+  );
+  for (const retry of ["success", "persistent", "assertion"]) {
+    let attempts = 0,
+      ended = 0;
+    const messages: string[] = [];
+    const result = await isolatedRunner()(
+      check,
+      async (c) => {
+        if (c.script.includes("'A'")) {
+          if (++attempts > 1) {
+            assert.equal(ended, 2);
+            if (retry === "success") return pass();
+          }
+          return {
+            ok: false,
+            exit: 1,
+            launchFailure:
+              retry === "assertion" ? undefined : "missing-remount",
+            output: error.stderr,
+          };
+        }
+        await new Promise((r) => setTimeout(r, 5));
+        ended++;
+        return pass();
+      },
+      new AbortController().signal,
+      undefined,
+      3,
+      (s) => messages.push(s),
+    );
+    assert.equal(attempts, retry === "assertion" ? 1 : 2);
+    assert.equal(messages.length, attempts - 1);
+    assert.equal(result.ok, retry === "success");
+  }
+});

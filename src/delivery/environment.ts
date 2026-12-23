@@ -400,6 +400,22 @@ export function nativeCheck(check: Check, tools: readonly string[] = []) {
 }
 type RunCheck = (check: Check) => Promise<Observation>;
 
+// A concurrent Codex startup can lose a temporary read-only mount.
+// Classify only the exact launcher diagnostic with no command output.
+export function missingRemount(result: {
+  exitCode: number;
+  stdout?: string;
+  stderr?: string;
+}) {
+  return (
+    result.exitCode === 1 &&
+    result.stdout === "" &&
+    /^bwrap: Can't remount readonly on \/newroot\/[^\r\n]+: Unable to remount destination with correct flags: No such file or directory\n?$/.test(
+      result.stderr ?? "",
+    )
+  );
+}
+
 // Run a fixed create/write/read/delete probe under the actual Codex profile.
 // A host-side access() result cannot establish that the command can write.
 export async function withCheckDirectory(
@@ -440,6 +456,13 @@ fs.unlinkSync(file);fs.rmdirSync(dir);console.log("ready")`,
         ],
       }),
     );
+    if (missingRemount(tested))
+      return {
+        ok: false,
+        exit: 1,
+        launchFailure: "missing-remount",
+        output: tested.stderr.trim(),
+      };
     if (tested.exitCode !== 0 || tested.stdout.trim() !== "ready")
       return {
         ok: false,
@@ -573,6 +596,13 @@ async function runCheck(
         },
       }),
     );
+    if (!native && missingRemount(result))
+      return {
+        ok: false,
+        exit: 1,
+        launchFailure: "missing-remount",
+        output: result.stderr.trim(),
+      };
     const trace = probe?.read(result.stderr ?? "");
     const output = [result.stdout, trace?.stderr ?? result.stderr]
       .filter(Boolean)

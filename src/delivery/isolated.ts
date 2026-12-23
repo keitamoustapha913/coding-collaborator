@@ -79,6 +79,7 @@ export function isolatedRunner() {
     signal: AbortSignal,
     key?: string,
     slots = 1,
+    notify?: (message: string) => void,
   ): Promise<Observation> => {
     const cases = splitCases(script);
     if (!cases) return run(script);
@@ -150,7 +151,21 @@ export function isolatedRunner() {
           .sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0));
       const stamp = hash(JSON.stringify([id, { ...check, bindings: own }]));
       const saved = previous?.get(stamp);
-      const o = saved ?? (width > 1 ? results[index] : await run(check));
+      let o = saved ?? (width > 1 ? results[index] : await run(check));
+      // All parallel children have drained. A launch failure has no
+      // product evidence. Repeat once in serial under the identical grant.
+      if (
+        width > 1 &&
+        !o.ok &&
+        o.exit === 1 &&
+        o.launchFailure === "missing-remount"
+      ) {
+        signal.throwIfAborted();
+        notify?.(
+          "Retrying " + id + " alone after a Codex mount startup failure",
+        );
+        o = await run(check);
+      }
       signal.throwIfAborted();
       const ok = o.ok && o.exit === 0 && !!o.output.trim();
       if (ok) {

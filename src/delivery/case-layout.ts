@@ -163,14 +163,30 @@ export function caseRepairScope(
 
 // Scope the editor to the cases identified by the reviewer. This never
 // marks another case as passed or removes it from the fresh execution.
-export function correctionCases(check: Check, gaps?: { key: string }[]) {
+export function correctionCases(
+  check: Check,
+  gaps?: { key: string }[],
+  coverageTarget?: string,
+) {
   if (!check.caseIds?.length || !check.bindings || !gaps?.length) return;
   const ids = new Set<string>();
   for (const gap of gaps) {
     const value = check.bindings[gap.key];
     if (!value?.startsWith("case:") || !check.caseIds.includes(value.slice(5)))
       return;
-    ids.add(value.slice(5));
+    // A supplement can span more cases than its single binding. A
+    // reviewer naming a unique case first can narrow that umbrella gap.
+    const named =
+      gap.key === "supplement" && coverageTarget
+        ? check.caseIds.filter((id) =>
+            coverageTarget.split(/[^-.\w]+/).includes(id),
+          )
+        : [];
+    ids.add(
+      named.length === 1 && coverageTarget?.split(/[^-.\w]+/)[0] === named[0]
+        ? named[0]
+        : value.slice(5),
+    );
   }
   return [...ids];
 }

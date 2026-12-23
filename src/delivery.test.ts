@@ -13494,6 +13494,17 @@ test("Run 34 independent case proofs ignore sibling bindings but invalidate on c
   );
   assert.deepEqual(correctionCases(check, [{ key: "b" }]), ["Two"]);
   assert.equal(correctionCases(check, [{ key: "other" }]), undefined);
+  const umbrella = {
+    ...check,
+    bindings: { ...check.bindings, supplement: "case:One" },
+  };
+  const gap = [{ key: "supplement" }];
+  assert.deepEqual(correctionCases(umbrella, gap, "Two — missing comparison"), [
+    "Two",
+  ]);
+  for (const target of ["TwoExtra", "One and Two", "see Two", undefined])
+    assert.deepEqual(correctionCases(umbrella, gap, target), ["One"]);
+  assert.deepEqual(correctionCases(umbrella, [{ key: "b" }], "One"), ["Two"]);
   let ran = 0;
   const run = isolatedRunner();
   const exec = async (script: typeof check) =>

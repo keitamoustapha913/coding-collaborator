@@ -2225,7 +2225,13 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           const repairCases =
             previous?.observation.failedCases ??
             (template && previous?.observation.ok
-              ? correctionCases(template, previous.missingChecks)
+              ? correctionCases(
+                  template,
+                  previous.missingChecks,
+                  previous.direction?.category === "coverage"
+                    ? previous.direction.target
+                    : undefined,
+                )
               : undefined);
           const ordered =
             template &&

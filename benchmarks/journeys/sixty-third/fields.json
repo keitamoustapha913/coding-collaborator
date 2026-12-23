@@ -1,0 +1,139 @@
+{
+  "R-001.preserve1": [
+    "memberName",
+    "navigationLabels",
+    "heading",
+    "navigationAboveHeading",
+    "historyRows",
+    "emptyText"
+  ],
+  "R-001.preserve2": [
+    "memberName",
+    "heading",
+    "title",
+    "status",
+    "sameArticle",
+    "headingAboveArticle"
+  ],
+  "R-001.preserve3": [
+    "memberName",
+    "title",
+    "status",
+    "actionLabels"
+  ],
+  "R-002.preserve1": [
+    "memberName",
+    "navigationLabels",
+    "navigationAboveRows",
+    "titles",
+    "authors",
+    "initialControls",
+    "rowAssociations",
+    "selectedTitle",
+    "requestStatus",
+    "requestId",
+    "submittedStatus",
+    "submissionFeedback",
+    "finalAvailability"
+  ],
+  "R-002.preserve2": [
+    "librarianName",
+    "heading",
+    "headingAboveRows",
+    "initialEmptyText",
+    "title",
+    "requestMember",
+    "queueId",
+    "approvalLabel",
+    "sameArticle",
+    "approvalStatus",
+    "approvedId",
+    "approvalFeedback",
+    "finalEmptyText",
+    "finalQueue"
+  ],
+  "R-005.preserve1": [
+    "formHeading",
+    "fieldLabels",
+    "signInLabel",
+    "formControlOrder",
+    "signedInNames",
+    "accountControlLabels",
+    "accountControlOrder",
+    "accountAboveContent",
+    "destinationHeadings",
+    "signInFeedback"
+  ],
+  "R-005.preserve2": [
+    "memberName",
+    "navigationLabels",
+    "navigationAboveRows",
+    "titles",
+    "authors",
+    "initialControls",
+    "rowAssociations",
+    "selectedTitle",
+    "requestStatus",
+    "requestId",
+    "submittedStatus",
+    "submissionFeedback",
+    "finalAvailability"
+  ],
+  "R-005.preserve3": [
+    "librarianName",
+    "heading",
+    "headingAboveRows",
+    "initialEmptyText",
+    "title",
+    "requestMember",
+    "queueId",
+    "approvalLabel",
+    "sameArticle",
+    "approvalStatus",
+    "approvedId",
+    "approvalFeedback",
+    "finalEmptyText",
+    "finalQueue"
+  ],
+  "R-005.preserve4": [
+    "memberName",
+    "title",
+    "status",
+    "actionLabels"
+  ],
+  "R-005.preserve5": [
+    "bookTitle",
+    "benAvailability",
+    "benControlLabels",
+    "responseStatus",
+    "responseBody",
+    "rowsBefore",
+    "rowsAfter",
+    "availabilityBefore",
+    "availabilityAfter",
+    "adaApprovedId",
+    "benHistory"
+  ],
+  "R-007.preserve1": [
+    "memberName",
+    "navigationLabels",
+    "heading",
+    "navigationAboveHeading",
+    "historyRows",
+    "emptyText"
+  ],
+  "R-007.preserve2": [
+    "memberName",
+    "heading",
+    "title",
+    "status",
+    "sameArticle",
+    "headingAboveArticle"
+  ],
+  "R-007.preserve3": [
+    "memberName",
+    "title",
+    "status",
+    "actionLabels"
+  ]
+}

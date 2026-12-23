@@ -1,0 +1,574 @@
+{
+  "R-001.preserve1": {
+    "memberName": "Ada",
+    "navigationLabels": [
+      "Ada",
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "heading": "My requests",
+    "navigationAboveHeading": true,
+    "historyRows": 0,
+    "emptyText": "No requests yet"
+  },
+  "R-001.preserve2": {
+    "memberName": "Ada",
+    "heading": "My requests",
+    "title": "Atlas",
+    "status": "pending",
+    "sameArticle": true,
+    "headingAboveArticle": true
+  },
+  "R-001.preserve3": {
+    "memberName": "Ada",
+    "title": "Atlas",
+    "status": "approved",
+    "actionLabels": []
+  },
+  "R-002.preserve1": {
+    "memberName": {
+      "Atlas": "Ada",
+      "Birch": "Ada"
+    },
+    "navigationLabels": {
+      "Atlas": [
+        "Catalogue",
+        "My requests",
+        "Sign out"
+      ],
+      "Birch": [
+        "Catalogue",
+        "My requests",
+        "Sign out"
+      ]
+    },
+    "navigationAboveRows": {
+      "Atlas": true,
+      "Birch": true
+    },
+    "titles": {
+      "Atlas": [
+        "Atlas",
+        "Birch",
+        "Coral",
+        "Delta"
+      ],
+      "Birch": [
+        "Atlas",
+        "Birch",
+        "Coral",
+        "Delta"
+      ]
+    },
+    "authors": {
+      "Atlas": [
+        "M. Turner",
+        "L. Day",
+        "E. Cole",
+        "V. Shaw"
+      ],
+      "Birch": [
+        "M. Turner",
+        "L. Day",
+        "E. Cole",
+        "V. Shaw"
+      ]
+    },
+    "initialControls": {
+      "Atlas": [
+        "Request",
+        "Request",
+        "Request",
+        "Request"
+      ],
+      "Birch": [
+        "Request",
+        "Request",
+        "Request",
+        "Request"
+      ]
+    },
+    "rowAssociations": {
+      "Atlas": [
+        [
+          "Atlas",
+          "M. Turner",
+          "Request"
+        ],
+        [
+          "Birch",
+          "L. Day",
+          "Request"
+        ],
+        [
+          "Coral",
+          "E. Cole",
+          "Request"
+        ],
+        [
+          "Delta",
+          "V. Shaw",
+          "Request"
+        ]
+      ],
+      "Birch": [
+        [
+          "Atlas",
+          "M. Turner",
+          "Request"
+        ],
+        [
+          "Birch",
+          "L. Day",
+          "Request"
+        ],
+        [
+          "Coral",
+          "E. Cole",
+          "Request"
+        ],
+        [
+          "Delta",
+          "V. Shaw",
+          "Request"
+        ]
+      ]
+    },
+    "selectedTitle": {
+      "Atlas": "Atlas",
+      "Birch": "Birch"
+    },
+    "requestStatus": {
+      "Atlas": 200,
+      "Birch": 200
+    },
+    "requestId": {
+      "Atlas": 1,
+      "Birch": 1
+    },
+    "submittedStatus": {
+      "Atlas": "pending",
+      "Birch": "pending"
+    },
+    "submissionFeedback": {
+      "Atlas": "Reserved",
+      "Birch": "Reserved"
+    },
+    "finalAvailability": {
+      "Atlas": "Reserved",
+      "Birch": "Reserved"
+    }
+  },
+  "R-002.preserve2": {
+    "librarianName": {
+      "Atlas": "Liv",
+      "Birch": "Liv"
+    },
+    "heading": {
+      "Atlas": "Pending requests",
+      "Birch": "Pending requests"
+    },
+    "headingAboveRows": {
+      "Atlas": true,
+      "Birch": true
+    },
+    "initialEmptyText": {
+      "Atlas": "Queue empty",
+      "Birch": "Queue empty"
+    },
+    "title": {
+      "Atlas": "Atlas",
+      "Birch": "Birch"
+    },
+    "requestMember": {
+      "Atlas": "Ada",
+      "Birch": "Ada"
+    },
+    "queueId": {
+      "Atlas": 1,
+      "Birch": 1
+    },
+    "approvalLabel": {
+      "Atlas": "Approve",
+      "Birch": "Approve"
+    },
+    "sameArticle": {
+      "Atlas": true,
+      "Birch": true
+    },
+    "approvalStatus": {
+      "Atlas": "approved",
+      "Birch": "approved"
+    },
+    "approvedId": {
+      "Atlas": 1,
+      "Birch": 1
+    },
+    "approvalFeedback": {
+      "Atlas": "Queue empty",
+      "Birch": "Queue empty"
+    },
+    "finalEmptyText": {
+      "Atlas": "Queue empty",
+      "Birch": "Queue empty"
+    },
+    "finalQueue": {
+      "Atlas": 0,
+      "Birch": 0
+    }
+  },
+  "R-005.preserve4": {
+    "memberName": "Ada",
+    "title": "Atlas",
+    "status": "approved",
+    "actionLabels": []
+  },
+  "R-005.preserve5": {
+    "bookTitle": "Atlas",
+    "benAvailability": "Reserved",
+    "benControlLabels": [],
+    "responseStatus": 409,
+    "responseBody": {
+      "detail": "Book already reserved"
+    },
+    "rowsBefore": 1,
+    "rowsAfter": 1,
+    "availabilityBefore": 0,
+    "availabilityAfter": 0,
+    "adaApprovedId": 1,
+    "benHistory": []
+  },
+  "R-005.preserve2": {
+    "memberName": {
+      "Atlas": "Ada",
+      "Birch": "Ada"
+    },
+    "navigationLabels": {
+      "Atlas": [
+        "Catalogue",
+        "My requests",
+        "Sign out"
+      ],
+      "Birch": [
+        "Catalogue",
+        "My requests",
+        "Sign out"
+      ]
+    },
+    "navigationAboveRows": {
+      "Atlas": true,
+      "Birch": true
+    },
+    "titles": {
+      "Atlas": [
+        "Atlas",
+        "Birch",
+        "Coral",
+        "Delta"
+      ],
+      "Birch": [
+        "Atlas",
+        "Birch",
+        "Coral",
+        "Delta"
+      ]
+    },
+    "authors": {
+      "Atlas": [
+        "M. Turner",
+        "L. Day",
+        "E. Cole",
+        "V. Shaw"
+      ],
+      "Birch": [
+        "M. Turner",
+        "L. Day",
+        "E. Cole",
+        "V. Shaw"
+      ]
+    },
+    "initialControls": {
+      "Atlas": [
+        "Request",
+        "Request",
+        "Request",
+        "Request"
+      ],
+      "Birch": [
+        "Request",
+        "Request",
+        "Request",
+        "Request"
+      ]
+    },
+    "rowAssociations": {
+      "Atlas": [
+        [
+          "Atlas",
+          "M. Turner",
+          "Request"
+        ],
+        [
+          "Birch",
+          "L. Day",
+          "Request"
+        ],
+        [
+          "Coral",
+          "E. Cole",
+          "Request"
+        ],
+        [
+          "Delta",
+          "V. Shaw",
+          "Request"
+        ]
+      ],
+      "Birch": [
+        [
+          "Atlas",
+          "M. Turner",
+          "Request"
+        ],
+        [
+          "Birch",
+          "L. Day",
+          "Request"
+        ],
+        [
+          "Coral",
+          "E. Cole",
+          "Request"
+        ],
+        [
+          "Delta",
+          "V. Shaw",
+          "Request"
+        ]
+      ]
+    },
+    "selectedTitle": {
+      "Atlas": "Atlas",
+      "Birch": "Birch"
+    },
+    "requestStatus": {
+      "Atlas": 200,
+      "Birch": 200
+    },
+    "requestId": {
+      "Atlas": 1,
+      "Birch": 1
+    },
+    "submittedStatus": {
+      "Atlas": "pending",
+      "Birch": "pending"
+    },
+    "submissionFeedback": {
+      "Atlas": "Reserved",
+      "Birch": "Reserved"
+    },
+    "finalAvailability": {
+      "Atlas": "Reserved",
+      "Birch": "Reserved"
+    }
+  },
+  "R-005.preserve3": {
+    "librarianName": {
+      "Atlas": "Liv",
+      "Birch": "Liv"
+    },
+    "heading": {
+      "Atlas": "Pending requests",
+      "Birch": "Pending requests"
+    },
+    "headingAboveRows": {
+      "Atlas": true,
+      "Birch": true
+    },
+    "initialEmptyText": {
+      "Atlas": "Queue empty",
+      "Birch": "Queue empty"
+    },
+    "title": {
+      "Atlas": "Atlas",
+      "Birch": "Birch"
+    },
+    "requestMember": {
+      "Atlas": "Ada",
+      "Birch": "Ada"
+    },
+    "queueId": {
+      "Atlas": 1,
+      "Birch": 1
+    },
+    "approvalLabel": {
+      "Atlas": "Approve",
+      "Birch": "Approve"
+    },
+    "sameArticle": {
+      "Atlas": true,
+      "Birch": true
+    },
+    "approvalStatus": {
+      "Atlas": "approved",
+      "Birch": "approved"
+    },
+    "approvedId": {
+      "Atlas": 1,
+      "Birch": 1
+    },
+    "approvalFeedback": {
+      "Atlas": "Queue empty",
+      "Birch": "Queue empty"
+    },
+    "finalEmptyText": {
+      "Atlas": "Queue empty",
+      "Birch": "Queue empty"
+    },
+    "finalQueue": {
+      "Atlas": 0,
+      "Birch": 0
+    }
+  },
+  "R-005.preserve1": {
+    "formHeading": {
+      "Ada": "Member and librarian sign in",
+      "Ben": "Member and librarian sign in",
+      "Liv": "Member and librarian sign in"
+    },
+    "fieldLabels": {
+      "Ada": [
+        "Name",
+        "Password"
+      ],
+      "Ben": [
+        "Name",
+        "Password"
+      ],
+      "Liv": [
+        "Name",
+        "Password"
+      ]
+    },
+    "signInLabel": {
+      "Ada": "Sign in",
+      "Ben": "Sign in",
+      "Liv": "Sign in"
+    },
+    "formControlOrder": {
+      "Ada": [
+        "Name",
+        "Password",
+        "Sign in"
+      ],
+      "Ben": [
+        "Name",
+        "Password",
+        "Sign in"
+      ],
+      "Liv": [
+        "Name",
+        "Password",
+        "Sign in"
+      ]
+    },
+    "signedInNames": {
+      "Ada": "Ada",
+      "Ben": "Ben",
+      "Liv": "Liv"
+    },
+    "accountControlLabels": {
+      "Ada": [
+        "Catalogue",
+        "My requests",
+        "Sign out"
+      ],
+      "Ben": [
+        "Catalogue",
+        "My requests",
+        "Sign out"
+      ],
+      "Liv": [
+        "Sign out"
+      ]
+    },
+    "accountControlOrder": {
+      "Ada": [
+        "Ada",
+        "Catalogue",
+        "My requests",
+        "Sign out"
+      ],
+      "Ben": [
+        "Ben",
+        "Catalogue",
+        "My requests",
+        "Sign out"
+      ],
+      "Liv": [
+        "Liv",
+        "Sign out"
+      ]
+    },
+    "accountAboveContent": {
+      "Ada": true,
+      "Ben": true,
+      "Liv": true
+    },
+    "destinationHeadings": {
+      "Ada": [
+        "Catalogue",
+        "My requests"
+      ],
+      "Ben": [
+        "Catalogue",
+        "My requests"
+      ],
+      "Liv": [
+        "Pending requests"
+      ]
+    },
+    "signInFeedback": {
+      "Ada": {
+        "visibleAlerts": 0,
+        "destination": "Catalogue"
+      },
+      "Ben": {
+        "visibleAlerts": 0,
+        "destination": "Catalogue"
+      },
+      "Liv": {
+        "visibleAlerts": 0,
+        "destination": "Pending requests"
+      }
+    }
+  },
+  "R-007.preserve1": {
+    "memberName": "Ada",
+    "navigationLabels": [
+      "Ada",
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "heading": "My requests",
+    "navigationAboveHeading": true,
+    "historyRows": 0,
+    "emptyText": "No requests yet"
+  },
+  "R-007.preserve2": {
+    "memberName": "Ada",
+    "heading": "My requests",
+    "title": "Atlas",
+    "status": "pending",
+    "sameArticle": true,
+    "headingAboveArticle": true
+  },
+  "R-007.preserve3": {
+    "memberName": "Ada",
+    "title": "Atlas",
+    "status": "approved",
+    "actionLabels": []
+  }
+}

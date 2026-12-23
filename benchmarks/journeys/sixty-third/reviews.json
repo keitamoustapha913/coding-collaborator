@@ -1,0 +1,165 @@
+[
+  {
+    "id": "R-003",
+    "ranSuccessfully": true,
+    "bindings": {
+      "change": "eq('cancel', actual, expected)",
+      "preserve1": "eq('identities', identities, expected_identities)",
+      "preserve2": "eq('ordinary', ordinary, expected_ordinary)",
+      "preserve3": "eq('ordinary conflicts', conflicts, expected_conflicts)",
+      "edge1": "eq('repeat', repeat, expected_conflict)",
+      "edge2": "eq('other member', other, expected_conflict)",
+      "edge3": "eq('approved', approved, expected_conflict)",
+      "edge4": "eq('missing', missing, expected_conflict)",
+      "edge5": "eq('overflow', overflow, expected_overflow)",
+      "edge6": "eq('authorization', authorization, expected_authorization)",
+      "edge7": "eq('stale approval', stale, expected_conflict)",
+      "edge8": "eq('independent', independent, expected_independent)",
+      "sharedCheck": "eq('cancel', actual, expected)",
+      "regression1": "eq('overflow regression', regression, expected_regression)"
+    },
+    "review": "The implementation and individual observations satisfy the cancellation behavior, but sharedCheck is bound to the success assertion alone. It does not compare the complete required sequence together.",
+    "direction": {
+      "category": "assertion",
+      "target": "sharedCheck",
+      "expected": "One unique assertion compares the actual owned cancellation and all three unavailable cancellations against their expected responses and snapshots together.",
+      "observed": "Both change and sharedCheck bind to eq('cancel', actual, expected). That comparison precedes the repeat, other-member and approved attempts and contains none of their observations.",
+      "why": "The required multi-part shared assertion is missing despite successful individual comparisons.",
+      "fix": "After collecting approved, compare (actual, repeat, other, approved) against (expected, expected_conflict, expected_conflict, expected_conflict) under a unique label. Bind sharedCheck to it alone, retain change on cancel, and rerun.",
+      "preserve": "Keep the product edits, disposable configuration, separate authenticated sessions, complete snapshots and all existing per-step assertions.",
+      "confirm": "Fresh independent output must show the unique aggregate comparison with HTTP 200 followed by three 409 responses and the appropriate unchanged conflict snapshots."
+    },
+    "components": []
+  },
+  {
+    "id": "R-003",
+    "ranSuccessfully": true,
+    "bindings": {
+      "change": "eq('cancel', actual, expected)",
+      "preserve1": "eq('identities', identities, expected_identities)",
+      "preserve2": "eq('ordinary', ordinary, expected_ordinary)",
+      "preserve3": "eq('ordinary conflicts', conflicts, expected_conflicts)",
+      "edge1": "eq('repeat', repeat, expected_conflict)",
+      "edge2": "eq('other member', other, expected_conflict)",
+      "edge3": "eq('approved', approved, expected_conflict)",
+      "edge4": "eq('missing', missing, expected_conflict)",
+      "edge5": "eq('overflow', overflow, expected_overflow)",
+      "edge6": "eq('authorization', authorization, expected_authorization)",
+      "edge7": "eq('stale approval', stale, expected_conflict)",
+      "edge8": "eq('independent', independent, expected_independent)",
+      "sharedCheck": "eq('cancel', actual, expected)",
+      "regression1": "eq('overflow regression', regression, expected_regression)"
+    },
+    "review": "The fresh aggregate comparison passed, but script.bindings.sharedCheck still points to the individual cancel assertion instead of the unique cancellation sequence assertion. The product behavior and all individual observations pass.",
+    "direction": {
+      "category": "assertion",
+      "target": "script.bindings.sharedCheck",
+      "expected": "The sharedCheck binding uniquely identifies the aggregate cancellation sequence comparison.",
+      "observed": "The script contains a passing aggregate assertion annotated sharedCheck, but the supplied binding remains eq('cancel', actual, expected), identical to change.",
+      "why": "The recorded coverage mapping still assigns the shared requirement to the success-only assertion despite the corrected executable check.",
+      "fix": "Replace the sharedCheck binding with eq('cancellation sequence', (actual, repeat, other, approved), (expected, expected_conflict, expected_conflict, expected_conflict)). Retain the existing script and rerun.",
+      "preserve": "Keep both product edits, disposable configuration, authenticated sessions, complete snapshots, individual comparisons and the passing aggregate assertion unchanged.",
+      "confirm": "Fresh evidence must show the corrected unique sharedCheck binding and a passing aggregate comparison with HTTP 200 followed by three unchanged-state HTTP 409 responses."
+    },
+    "components": []
+  },
+  {
+    "id": "R-003",
+    "ranSuccessfully": true,
+    "bindings": {
+      "change": "eq('cancel', actual, expected)",
+      "preserve1": "eq('identities', identities, expected_identities)",
+      "preserve2": "eq('ordinary', ordinary, expected_ordinary)",
+      "preserve3": "eq('ordinary conflicts', conflicts, expected_conflicts)",
+      "edge1": "eq('repeat', repeat, expected_conflict)",
+      "edge2": "eq('other member', other, expected_conflict)",
+      "edge3": "eq('approved', approved, expected_conflict)",
+      "edge4": "eq('missing', missing, expected_conflict)",
+      "edge5": "eq('overflow', overflow, expected_overflow)",
+      "edge6": "eq('authorization', authorization, expected_authorization)",
+      "edge7": "eq('stale approval', stale, expected_conflict)",
+      "edge8": "eq('independent', independent, expected_independent)",
+      "sharedCheck": "eq('cancellation sequence', (actual, repeat, other, approved), (expected, expected_conflict, expected_conflict, expected_conflict))",
+      "regression1": "eq('overflow regression', regression, expected_regression)"
+    },
+    "review": "The corrected sharedCheck binding uniquely targets the aggregate cancellation sequence. The fresh independent ASGI run matched every individual and aggregate assertion, including unchanged snapshots for conflicts and both integer boundaries. The route and typed client conform to the approved contract.\nAda cancelled Atlas request 3 (book 1), receiving HTTP 200 with id 3 and cancelled status. Only its status changed; Atlas became available, remained in history and left the queue.\nSeparate authenticated sessions returned Ada/member, Ben/member and Liv/librarian through me, matching the original identities.\nBen received pending Birch ID 1; Ada received pending Coral ID 2. History and queue matched. Liv approved ID 2, which remained reserved and in history but left the queue. Ada then received pending Atlas ID 3.\nBen's duplicate Atlas request and Liv's repeated approval of Coral ID 2 each returned 409 with identical complete snapshots.\nAda repeated cancellation of Atlas ID 3: HTTP 409, with all rows and availability unchanged.\nAda attempted cancellation of Ben's Birch ID 1: HTTP 409; Birch stayed pending and reserved, with identical snapshots.\nAda attempted cancellation of approved Coral ID 2: HTTP 409; Coral remained approved and reserved, with identical snapshots.\nAda attempted cancellation of nonexistent ID 999: HTTP 409 with identical complete snapshots.\nAda submitted -9223372036854775809 and 9223372036854775808 separately. Both returned HTTP 409 with unchanged complete rows and availability.\nCancellation of ID 3 without a session returned 401; Liv's session returned 403. Neither changed records or reservations.\nLiv attempted approval of cancelled Atlas ID 3: HTTP 409. Atlas remained cancelled and available, with unchanged snapshots.\nAcross Atlas cancellation, Birch ID 1 stayed pending, reserved and queued; Coral ID 2 stayed approved, reserved and outside the queue. Both records were unchanged.\nThe uniquely bound cancellation sequence matched [200, 409, 409, 409] for owned Atlas, repeat Atlas, Ben's Birch and approved Coral respectively. Only the initial cancellation changed state.\nA separate repeat of both out-of-range IDs returned 409 for each and matched all three ordered stored rows before and after each attempt.",
+    "direction": null,
+    "components": []
+  },
+  {
+    "id": "R-003",
+    "ranSuccessfully": true,
+    "bindings": {
+      "change": "eq('cancel', actual, expected)",
+      "preserve1": "eq('identities', identities, expected_identities)",
+      "preserve2": "eq('ordinary', ordinary, expected_ordinary)",
+      "preserve3": "eq('ordinary conflicts', conflicts, expected_conflicts)",
+      "edge1": "eq('repeat', repeat, expected_conflict)",
+      "edge2": "eq('other member', other, expected_conflict)",
+      "edge3": "eq('approved', approved, expected_conflict)",
+      "edge4": "eq('missing', missing, expected_conflict)",
+      "edge5": "eq('overflow', overflow, expected_overflow)",
+      "edge6": "eq('authorization', authorization, expected_authorization)",
+      "edge7": "eq('stale approval', stale, expected_conflict)",
+      "edge8": "eq('independent', independent, expected_independent)",
+      "sharedCheck": "eq('cancellation sequence', (actual, repeat, other, approved), (expected, expected_conflict, expected_conflict, expected_conflict))",
+      "regression1": "eq('overflow regression', regression, expected_regression)"
+    },
+    "review": "The authenticated route uses one parameterized conditional update, checks rowcount and rejects out-of-range integers before binding. The typed client preserves existing API behavior. Independent ASGI verification confirmed all acceptance examples and the regression using disposable SQLite, complete snapshots and separate authenticated sessions.\nAda cancelled Atlas request 3 (book 1). HTTP 200 returned ID 3 and cancelled status. Only its status changed; Atlas became available, remained in history and left the queue.\nSeparate login and me checks matched Ada/member, Ben/member and Liv/librarian, preserving the original identities and roles.\nBen received pending Birch ID 1, Ada pending Coral ID 2 and Atlas ID 3. History and queue matched. Liv approved Coral ID 2; it left the queue and remained reserved.\nBen's duplicate Atlas request and Liv's repeated Coral approval both returned 409 with identical complete snapshots, preserving original conflict behavior.\nAda repeated cancellation of Atlas ID 3: 409 with unchanged rows, history, queue and availability.\nAda attempted cancellation of Ben's Birch ID 1: 409; Birch remained pending, reserved and queued with all snapshots unchanged.\nAda attempted cancellation of approved Coral ID 2: 409; Coral remained approved and reserved with identical snapshots.\nAda attempted cancellation of nonexistent ID 999: 409 with identical complete snapshots.\nAda submitted -9223372036854775809 and 9223372036854775808 separately. Both returned 409 with unchanged complete snapshots and no server error.\nCancellation of ID 3 without a session returned 401; Liv's session returned 403. Neither changed any record or availability.\nLiv attempted approval of cancelled Atlas ID 3: 409. Atlas stayed cancelled and available, with all other records unchanged.\nAcross Atlas cancellation, Birch ID 1 remained pending, reserved and queued; Coral ID 2 remained approved, reserved and outside the queue. Both records were unchanged.\nThe combined assertion matched owned, repeated, wrong-owner and approved cancellation results: [200, 409, 409, 409]. Only Atlas ID 3 changed on the first call; subsequent snapshots were identical.\nA separate repeat of both out-of-range cancellation IDs returned 409 each, with all three ordered stored rows identical before and after each attempt. Output: overflow regression matched.",
+    "direction": null,
+    "components": []
+  },
+  {
+    "id": "R-001",
+    "ranSuccessfully": false,
+    "bindings": {
+      "change": "case:S1",
+      "preserve1": "case:S2",
+      "preserve2": "case:S2",
+      "preserve3": "case:S2",
+      "edge1": "case:S3",
+      "edge2": "case:S4",
+      "edge3": "case:S5",
+      "edge4": "case:S3",
+      "sharedCheck": "case:S1",
+      "regression1": "case:S3",
+      "regression2": "case:S4",
+      "regression3": "case:S5",
+      "supplement": "case:S1"
+    },
+    "review": "",
+    "direction": {
+      "category": "assertion",
+      "target": "S5: single intercepted conflict; S3: edge4 initial interruption",
+      "expected": "One synthetic 409 followed by one real retry, with two matching POSTs overall. Birch remains pending and usable throughout the initial interruption.",
+      "observed": "S5 reports 2 !== 1 because install increments count before checking whether a configured slot exists. S3 aborts immediately and first inspects Birch after failure.",
+      "why": "The counter includes the forwarded retry, so the assertion rejects the intended recovery sequence and prevents persistence checks. The initial interruption lacks its required independent-control observation.",
+      "fix": "In S5 assert two matching POSTs and retain the one-shot conflict and successful retry assertions. In S3 gate the first intercepted POST before abort, inspect Birch pending with enabled Cancel, then release the abort and continue the existing sequence. Rerun both cases.",
+      "preserve": "Keep primary commands, case IDs, bindings, original comparisons, approved setup, real retry, held-response checks, stale approval and all existing persistence assertions unchanged. Do not edit product files.",
+      "confirm": "Observe Birch enabled while the first POST is intercepted, after failure and during held retry. In S5 capture the synthetic 409, immediate alert and enabled controls, successful retry without reload, two matching POSTs, retained cancelled Atlas, pending Birch, queue and availability."
+    },
+    "components": []
+  },
+  {
+    "id": "R-001",
+    "ranSuccessfully": true,
+    "bindings": {
+      "change": "case:S1",
+      "preserve1": "case:S2",
+      "preserve2": "case:S2",
+      "preserve3": "case:S2",
+      "edge1": "case:S3",
+      "edge2": "case:S4",
+      "edge3": "case:S5",
+      "edge4": "case:S3",
+      "sharedCheck": "case:S1",
+      "regression1": "case:S3",
+      "regression2": "case:S4",
+      "regression3": "case:S5",
+      "supplement": "case:S1"
+    },
+    "review": "Both primary journeys and all five supplemental cases passed. The repaired checks demonstrate independent controls during interruption and successful recovery after a one-shot conflict. Original layout and approved-row observations match the baseline. R-003 independently confirms ownership enforcement and conflict handling.\nS1: Ada cancelled Atlas request 2, distinct from its book ID. POST /api/requests/2/cancel returned 200 with ID 2 cancelled. The actionless row persisted after reload. Liv approved Ben’s replacement request 3, which displayed approved without actions.\nS2: After Ada’s history GET, navigation Ada, Catalogue, My requests, Sign out remained above My requests; zero articles and No requests yet matched the original.\nS2: Ada’s Atlas title and pending status appeared together in one article below My requests, matching the original.\nS2: Liv approved Ada’s Atlas request 1. Reloaded history showed approved with no action labels, matching the original.\nS3: Aborting Atlas before forwarding produced a visible nonempty alert and restored Cancel. The held real retry returned 200 while Atlas remained pending with disabled Cancelling…; delivery produced cancelled without actions.\nS4: Liv approved Atlas while Ada’s pending view remained open. Ada’s stale cancellation returned 409, displayed an alert and reconciled to approved without actions before reload. Stored approval persisted and Atlas availability was 0.\nS5: A synthetic 409 left Atlas pending with visible feedback and enabled Cancel. Retry without reload returned 200 cancelled. Two matching POSTs were observed; cancelled history persisted after reload.\nS3: Birch stayed pending with enabled Cancel during the initial intercepted Atlas POST, after failure, throughout the held retry and after release. Only Atlas became cancelled; Birch remained queued and reserved.\nS1 combined observation: Atlas pending with enabled Cancel, POST request 2 returned 200 cancelled, immediate and reloaded Atlas were cancelled with no actions, queue was empty, and Ben’s approved Atlas had no actions.\nS3: Interrupted Atlas request 1 was retried. While its successful response was held, Atlas showed pending and disabled Cancelling…; release changed it to cancelled without actions.\nS4: Liv’s approval preceded Ada’s stale cancellation. The real 409 produced immediate visible feedback and approved Atlas without Cancel. Authenticated history retained request 1 approved.\nS5: The one-shot pending conflict returned 409 with visible feedback and enabled Cancel on both Atlas and Birch. Retry without reload returned 200 cancelled; Birch remained pending and usable.",
+    "direction": null,
+    "components": []
+  }
+]

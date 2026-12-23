@@ -15582,3 +15582,29 @@ for (const escalate of [false, true])
       assert.equal(p.status, "complete");
     },
   );
+test("interception instructions follow approved overlapping browser scenarios only", async () => {
+  const { interceptionGuide } = await import("./delivery/agents.ts");
+  const job = {
+    isolateScenarios: true,
+    task: { action: "Use Chrome with two requests in flight" },
+  };
+  assert.match(interceptionGuide(job), /persistent route dispatcher/);
+  assert.match(
+    interceptionGuide({
+      repairTemplate: { script: "await p.route(pattern,handler)" },
+    }),
+    /fallback/,
+  );
+  assert.equal(
+    interceptionGuide({ ...job, task: { action: "Use Chrome to submit" } }),
+    "",
+  );
+  assert.equal(
+    interceptionGuide({
+      ...job,
+      task: { action: "Concurrent local commands" },
+    }),
+    "",
+  );
+  assert.equal(interceptionGuide({ task: job.task }), "");
+});

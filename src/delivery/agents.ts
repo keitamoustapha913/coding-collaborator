@@ -29,6 +29,41 @@ import { webTask } from "./environment.ts";
 import { usage } from "../usage.ts";
 import { permissions } from "./permissions.ts";
 import { exchange } from "../server.ts";
+// Supply interception advice only when the approved scenario needs it.
+export function interceptionGuide(job: {
+  task?: { acceptance?: unknown; action?: string };
+  originalCases?: unknown;
+  repairTemplate?: { script?: string };
+  isolateScenarios?: boolean;
+  supplementFor?: unknown;
+}) {
+  if (
+    !job.originalCases &&
+    !job.supplementFor &&
+    !job.isolateScenarios &&
+    !job.repairTemplate
+  )
+    return "";
+  const scope = JSON.stringify([
+    job.task?.acceptance,
+    job.task?.action,
+    job.originalCases,
+  ]);
+  if (
+    !/\b(?:browser|chrome|chromium|playwright)\b/i.test(scope) &&
+    !job.repairTemplate?.script?.includes(".route(")
+  )
+    return "";
+  if (
+    !/\b(?:overlap\w*|concurrent\w*|simultaneous\w*|in.flight|withhold\w*|held|intercept\w*|reverse.order|out.of.order)\b/i.test(
+      scope,
+    ) &&
+    !job.repairTemplate?.script?.includes(".route(")
+  )
+    return "";
+  return "For overlapping Playwright requests use one persistent route dispatcher keyed by method and exact path. Use route.fallback() for unmatched traffic. Never let one handler bypass another with continue() or expire a held handler via times:1. Count each arrival, keep separate release controls, distinguish holding before forwarding from withholding a real fetched response. Await every release and settlement before cleanup. Preserve the approved order and assertions. ";
+}
+
 const text = { type: "string" },
   list = (items: object) => ({ type: "array", items });
 const options = (...values: string[]) => ({ ...text, enum: values });
@@ -1712,6 +1747,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
       const answer = await exchange(
         input,
         editGuide +
+          interceptionGuide(data) +
           (data.originalCases
             ? "Correct only the failing original observations. Each isolated process must emit one JSON object with its exact case ID and every required field measured from the unmodified application. Keep disposable setup, cleanup and genuine failure signals. Never substitute expected values. "
             : "") +
@@ -1799,6 +1835,9 @@ export const codexAgent: Agent = async (role, context, signal) => {
           : "") +
         (role === "reviewer" && data.scriptDiagnosis
           ? "Diagnose only failed isolated test code. Passing case bodies are omitted. Never approve. Return failure verification and a precise direction only for a proven setup, syntax, selector or timing mistake. Preserve all requirements, assertions, access and working steps. For possible product defects, ambiguous failures or missing context set uncertain true for independent specialist diagnosis. "
+          : "") +
+        (role === "verifier"
+          ? ((data.jobs ?? [data]).map(interceptionGuide).find(Boolean) ?? "")
           : "") +
         (role === "reviewer" ? directionGuide : "") +
         (role === "reviewer" &&

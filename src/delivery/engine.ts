@@ -16,7 +16,11 @@ import {
 } from "./repair-capability.ts";
 import { behaviourChannel, prepareBehaviour } from "./behaviour.ts";
 import { routeCompilerFailure } from "./compiler.ts";
-import { caseRepairScope, correctionCases } from "./case-layout.ts";
+import {
+  caseRepairScope,
+  correctionCases,
+  requestedOrdering,
+} from "./case-layout.ts";
 import { VerificationEnvironment } from "./verification-environment.ts";
 import { setupProblem, runnerBindings } from "./runner-environment.ts";
 import {
@@ -2222,8 +2226,15 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             (template && previous?.observation.ok
               ? correctionCases(template, previous.missingChecks)
               : undefined);
+          const ordered =
+            template &&
+            t.origin === "integration" &&
+            previous?.observation.ok &&
+            previous.direction?.category === "coverage"
+              ? requestedOrdering(template, previous.direction.fix)
+              : [];
           const caseRepair = template
-            ? caseRepairScope(template, repairCases)
+            ? caseRepairScope(template, repairCases, ordered)
             : undefined;
           const fullRequest = (
             specialistRepair = false,
@@ -2307,6 +2318,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                     !!last.setupRepair ||
                     !!last.runnerRetry,
                   repairCases,
+                  ordered,
                 );
               } catch (error) {
                 if (error instanceof RepairConflict)

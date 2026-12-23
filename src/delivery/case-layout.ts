@@ -112,8 +112,31 @@ export function caseLayout(check: Check) {
   }
 }
 
+export function requestedOrdering(check: Check, fix: string) {
+  const marker = check.runtime === "python" ? "#" : "//";
+  const ids = [
+    ...fix.matchAll(
+      /\bmark\s+([-\w.]+(?:(?:,\s*(?:and\s+)?|\s+and\s+)[-\w.]+)*)\s+(#|\/\/) @after-others\b/gi,
+    ),
+  ]
+    .filter((m) => m[2] === marker)
+    .flatMap((m) => m[1].split(/,\s*(?:and\s+)?|\s+and\s+/i));
+  return check.caseIds?.filter((id) => ids.includes(id)) ?? [];
+}
+
 // Describe the immutable draft, never offsets from a rejected proposal.
-export function caseRepairScope(check: Check, failed?: string[]) {
+export function caseRepairScope(
+  check: Check,
+  failed?: string[],
+  ordered: string[] = [],
+):
+  | {
+      exactMove?: string;
+      failedBodies?: { id: string; first: number; last: number }[];
+      keepVerbatim?: string[];
+      prefixAfterOthersOnly?: string[];
+    }
+  | undefined {
   if (!check.caseIds?.length || !failed?.length) return;
   const layout = caseLayout(check);
   if (layout?.move && failed.includes(layout.move.id))
@@ -129,7 +152,12 @@ export function caseRepairScope(check: Check, failed?: string[]) {
         ? [{ id, first: i + 2, last: markers[index + 1]?.i ?? lines.length }]
         : [],
     ),
-    keepVerbatim: check.caseIds.filter((id) => !failed.includes(id)),
+    keepVerbatim: check.caseIds.filter(
+      (id) => !failed.includes(id) && !ordered.includes(id),
+    ),
+    ...(ordered.some((id) => !failed.includes(id))
+      ? { prefixAfterOthersOnly: ordered.filter((id) => !failed.includes(id)) }
+      : {}),
   };
 }
 

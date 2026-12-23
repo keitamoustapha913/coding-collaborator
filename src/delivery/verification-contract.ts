@@ -390,6 +390,7 @@ export function guardRepair(
   after: Check,
   setup: boolean | "extend" | "capture" = false,
   failed?: string[],
+  ordered: string[] = [],
 ) {
   if (
     before.runtime !== after.runtime ||
@@ -425,7 +426,16 @@ export function guardRepair(
     const beforeBodies = bodies(before),
       afterBodies = bodies(after);
     const index = parts.findIndex(
-      ({ id }, i) => !failed.includes(id) && beforeBodies[i] !== afterBodies[i],
+      ({ id }, i) =>
+        !failed.includes(id) &&
+        beforeBodies[i] !== afterBodies[i] &&
+        !(
+          ordered.includes(id) &&
+          afterBodies[i] ===
+            (before.runtime === "python" ? "#" : "//") +
+              " @after-others\n" +
+              beforeBodies[i]
+        ),
     );
     if (index >= 0) {
       const offset = before.script.indexOf(

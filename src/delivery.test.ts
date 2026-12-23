@@ -10244,6 +10244,32 @@ test("reject unrelated runner changes and passing-case edits while allowing a sc
     /runner configuration/,
   );
   const changed = edit("server =", "env = configure(env)\nserver =");
+  const { requestedOrdering, caseRepairScope } =
+    await import("./delivery/case-layout.ts");
+  const order = requestedOrdering(
+    check,
+    "3. Mark one and two # @after-others as their first body lines.",
+  );
+  assert.deepEqual(order, ["one", "two"]);
+  assert.deepEqual(
+    caseRepairScope(check, ["two"], order)?.prefixAfterOthersOnly,
+    ["one"],
+  );
+  const marked = edit("print(first)", "# @after-others\nprint(first)");
+  guardRepair(check, marked, false, ["two"], order);
+  assert.throws(() => guardRepair(check, marked, false, ["two"]), /passing/);
+  assert.throws(
+    () =>
+      guardRepair(
+        check,
+        edit("print(first)", "# @after-others\nprint(fake)"),
+        false,
+        ["two"],
+        order,
+      ),
+    /passing/,
+  );
+  assert.deepEqual(requestedOrdering(check, "Mark one // @after-others"), []);
   assert.throws(() => guardRepair(check, changed), /runner configuration/);
   assert.doesNotThrow(() => guardRepair(check, changed, true));
   assert.throws(

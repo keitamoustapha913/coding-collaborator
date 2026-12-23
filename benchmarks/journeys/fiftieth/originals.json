@@ -1,0 +1,284 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "articleCount": 0,
+    "headingBeforeEmpty": true
+  },
+  "R-001.preserve2": {
+    "responseStatus": 503,
+    "responseDetail": "Requests temporarily unavailable",
+    "heading": "My requests",
+    "alertText": "Requests temporarily unavailable",
+    "emptyText": "No requests yet",
+    "articleCount": 0
+  },
+  "R-001.preserve3": {
+    "heading": "My requests",
+    "headingBeforeRows": true,
+    "atlasRequestId": 1,
+    "birchRequestId": 2,
+    "historyIds": [
+      2,
+      1
+    ],
+    "articleCount": 2,
+    "rowTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "rowStatuses": [
+      "pending",
+      "pending"
+    ]
+  },
+  "R-001.preserve4": {
+    "requestId": 1,
+    "approvalStatus": "approved",
+    "approvalId": 1,
+    "historyId": 1,
+    "historyTitle": "Atlas",
+    "historyStatus": "approved",
+    "cancelCount": 0
+  },
+  "R-004.preserve1": {
+    "initialHeading": "Pending requests",
+    "initialEmptyText": "Queue empty",
+    "reloadedHeading": "Pending requests",
+    "reloadedEmptyText": "Queue empty",
+    "requestCount": 0
+  },
+  "R-004.preserve2": {
+    "requestId": 1,
+    "queueId": 1,
+    "queueTitle": "Atlas",
+    "queueMember": "Ada",
+    "approveControlAssociation": {
+      "title": "Atlas",
+      "member": "Ada",
+      "control": "Approve"
+    },
+    "approvalUrlId": 1,
+    "approvalStatus": 200,
+    "approvalId": 1,
+    "approvalBodyStatus": "approved",
+    "queueAfterApproval": [],
+    "catalogueState": {
+      "available": 0,
+      "display": "Reserved"
+    }
+  },
+  "R-005.preserve3": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "articleCount": 0,
+    "headingBeforeEmpty": true
+  },
+  "R-005.preserve5": {
+    "bookId": 1,
+    "requestTitle": "Atlas",
+    "requestEnabled": true,
+    "requestStatus": "pending",
+    "requestId": 1,
+    "responseStatus": 200,
+    "catalogueState": "Reserved",
+    "historyId": 1,
+    "historyTitle": "Atlas",
+    "historyStatus": "pending",
+    "queueId": 1,
+    "queueMember": "Ada",
+    "queueTitle": "Atlas",
+    "activeCount": 1
+  },
+  "R-005.preserve6": {
+    "firstAvailable": true,
+    "secondAvailable": true,
+    "pendingIdBefore": 1,
+    "pendingCountBefore": 1,
+    "firstStatus": 409,
+    "firstDetail": "Book already reserved",
+    "firstAlert": "Book already reserved",
+    "firstCatalogueState": "Reserved",
+    "firstRequestVisible": false,
+    "pendingIdAfter": 1,
+    "pendingStatusAfter": "pending",
+    "pendingCountAfter": 1,
+    "approvedIdBefore": 1,
+    "approvedCountBefore": 1,
+    "secondStatus": 409,
+    "secondDetail": "Book already reserved",
+    "secondAlert": "Book already reserved",
+    "secondCatalogueState": "Reserved",
+    "secondRequestVisible": false,
+    "approvedIdAfter": 1,
+    "approvedStatusAfter": "approved",
+    "approvedCountAfter": 1
+  },
+  "R-005.preserve7": {
+    "queueRequestId": 1,
+    "queueMember": "Ada",
+    "queueTitle": "Atlas",
+    "approveControlAssociation": true,
+    "approvalUrlId": 1,
+    "approvalStatus": 200,
+    "approvalId": 1,
+    "approvalBodyStatus": "approved",
+    "activeCount": 1,
+    "queueEmptyText": "Queue empty",
+    "historyId": 1,
+    "historyStatus": "approved",
+    "cancelCount": 0,
+    "catalogueState": "Reserved",
+    "requestVisible": false
+  },
+  "R-005.preserve8": {
+    "logoutStatus": 200,
+    "logoutOk": true,
+    "accountVisible": false,
+    "signInVisible": true,
+    "reloadedSignInVisible": true,
+    "reloadedMeStatus": 401
+  },
+  "R-005.preserve4": {
+    "initialHeading": "Pending requests",
+    "initialEmptyText": "Queue empty",
+    "reloadedHeading": "Pending requests",
+    "reloadedEmptyText": "Queue empty",
+    "requestCount": 0
+  },
+  "R-005.preserve1": {
+    "signedOutHeading": "Member and librarian sign in",
+    "signInVisible": true,
+    "adaLoginStatus": 200,
+    "adaAccount": "Ada",
+    "adaNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "adaAccountPlacement": {
+      "name": "Ada",
+      "container": "nav",
+      "beforeControls": true
+    },
+    "livLoginStatus": 200,
+    "livAccount": "Liv",
+    "livHeading": "Pending requests",
+    "livNavigation": [
+      "Sign out"
+    ],
+    "livAccountPlacement": {
+      "name": "Liv",
+      "container": "nav",
+      "beforeControls": true
+    }
+  },
+  "R-005.preserve2": {
+    "failureStatus": 401,
+    "failureDetail": "Sign-in failed",
+    "failureAlert": "Sign-in failed",
+    "formUsable": true,
+    "authenticatedAfterFailure": false,
+    "retryStatus": 200,
+    "retryAccount": {
+      "name": "Ada",
+      "role": "member"
+    },
+    "retryNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "retryAlert": false,
+    "retrySignOutVisible": true
+  },
+  "R-007.preserve1": {
+    "baselineExit": 0,
+    "baselineStdout": "Atlas Ada pending, queue Ada\nAtlas Ada approved, reserved, signed out\n",
+    "accountControls": {
+      "name": 1,
+      "password": 1,
+      "signIn": 1
+    },
+    "roleNavigation": {
+      "member": [
+        "Catalogue",
+        "My requests",
+        "Sign out"
+      ],
+      "librarian": [
+        "Sign out"
+      ]
+    },
+    "invalidLoginStatus": 401,
+    "invalidLoginFeedback": "Sign-in failed",
+    "retryStatus": 200,
+    "retryAccount": {
+      "name": "Ada",
+      "role": "member"
+    },
+    "emptyHistory": [],
+    "emptyQueue": [],
+    "requestId": 1,
+    "pendingHistory": {
+      "id": 1,
+      "member": "Ada",
+      "book": 1,
+      "status": "pending",
+      "title": "Atlas"
+    },
+    "pendingRejection": {
+      "status": 409,
+      "data": {
+        "detail": "Book already reserved"
+      }
+    },
+    "pendingRecord": {
+      "id": 1,
+      "member": "Ada",
+      "book": 1,
+      "status": "pending",
+      "title": "Atlas"
+    },
+    "approvalId": 1,
+    "approvalStatus": "approved",
+    "approvedRejection": {
+      "approval": {
+        "status": 409,
+        "data": {
+          "detail": "Request no longer pending"
+        }
+      },
+      "reservation": {
+        "status": 409,
+        "data": {
+          "detail": "Book already reserved"
+        }
+      }
+    },
+    "approvedRecord": {
+      "id": 1,
+      "member": "Ada",
+      "book": 1,
+      "status": "approved",
+      "title": "Atlas"
+    },
+    "approvedCancelCount": 0,
+    "reservedState": {
+      "title": "Atlas",
+      "available": 0,
+      "display": "Reserved",
+      "requestCount": 0
+    },
+    "signOutState": {
+      "signIn": 1,
+      "signOut": 0,
+      "accountStatus": 401
+    },
+    "reloadedSignOutState": {
+      "signIn": 1,
+      "signOut": 0,
+      "accountStatus": 401
+    }
+  }
+}

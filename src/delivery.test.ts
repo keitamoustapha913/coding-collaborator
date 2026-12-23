@@ -3995,6 +3995,38 @@ test("the correct original observation survives the six-result handoff limit", a
   assert.equal(result?.observed[0].result, "original 7");
 });
 
+test("early dependent checks prioritize cited originals before the six-record cutoff", async (t) => {
+  const { prepare } = setup(t, 1);
+  const x = (await prepare()).tasks[0];
+  const { linkedOriginalIds } = await import("./delivery/evidence.ts");
+  const depends = ["R-001", "R-002", "R-003", "R-004", "R-005", "R-006"];
+  const task = {
+    ...x,
+    writes: [],
+    depends,
+    acceptance: {
+      ...x.acceptance!,
+      linkedCases: [],
+      procedure: { ...sampleProcedure, supplement: "Compare R-006 and R-003" },
+    },
+  };
+  const rows = depends.map((id) => ({ id }));
+  const early = linkedOriginalIds(task, rows, "");
+  assert.deepEqual(early, [
+    "R-006",
+    "R-003",
+    "R-001",
+    "R-002",
+    "R-004",
+    "R-005",
+  ]);
+  assert.deepEqual(linkedOriginalIds(task, rows.toReversed(), ""), early);
+  assert.deepEqual(
+    linkedOriginalIds(task, rows.slice(0, 2), ""),
+    depends.slice(0, 2),
+  );
+});
+
 test("linked evidence binds approved transitive results to live files, redacts and deduplicates", async (t) => {
   const { s, root, prepare, opts } = setup(t, 3);
   const p = await prepare();

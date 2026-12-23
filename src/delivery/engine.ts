@@ -747,7 +747,15 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         p,
         files,
         t.id,
-        dependent ? t.depends : [],
+        // Predict the same bounded original-record selection without
+        // treating unreviewed prerequisites as verified results.
+        dependent
+          ? linkedOriginalIds(
+              t,
+              t.depends.map((id) => ({ id })),
+              "",
+            )
+          : [],
         true,
       );
       const key = draftStamp(root, p, task, replay, preEdit);

@@ -273,7 +273,7 @@ export function linkedEvidence(
 // pre-edit packet, ahead of the other inputs to a read-only comparison.
 export function linkedOriginalIds(
   t: Task,
-  linked: ReturnType<typeof linkedEvidence>,
+  linked: readonly { id: string }[] | undefined,
   request: string,
 ) {
   const cited = new Set(
@@ -288,7 +288,7 @@ export function linkedOriginalIds(
   const ids = linked?.map((e) => e.id) ?? [];
   return [
     ...[...cited].filter((id) => ids.includes(id)),
-    ...ids.filter((id) => direct && !cited.has(id) && t.depends.includes(id)),
+    ...t.depends.filter((id) => direct && !cited.has(id) && ids.includes(id)),
   ];
 }
 

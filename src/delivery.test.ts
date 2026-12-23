@@ -13988,6 +13988,55 @@ test("Run 36 link corrections require existing cases and cannot edit scripts or 
   }
 });
 
+test("scoped rebuild keeps every sibling and shared setup byte under the script limit", async () => {
+  const { caseRebuild, rebuiltCheck } =
+    await import("./delivery/repair-capability.ts");
+  const { packCases } = await import("./delivery/isolated.ts");
+  const { verificationScriptLimit } = await import("./delivery/workspace.ts");
+  const base = packCases(
+    { runtime: "python", script: "config()\n" },
+    ["A", "B", "C"].map((id) => ({ id, body: "assert " + id + "\n" })),
+  );
+  for (const id of base.caseIds!) {
+    const body = "assert " + id + "\n";
+    const target = caseRebuild(base, [id])!;
+    assert.equal(target.id, id);
+    assert.equal(
+      target.maxCharacters,
+      verificationScriptLimit - base.script.length + body.length,
+    );
+    assert.equal(
+      rebuiltCheck(base, { body: body + "assert observed" }, [id]).script,
+      base.script.replace(body, body + "assert observed"),
+    );
+    for (const bad of [
+      "",
+      body,
+      "build()",
+      "x".repeat(target.maxCharacters + 1),
+      "# __DELIBERATOR_CASE__ X\nassert ok",
+    ])
+      assert.throws(() => rebuiltCheck(base, { body: bad }, [id]));
+    assert.throws(() =>
+      rebuiltCheck(base, { body: "assert ok", permissions: [] }, [id]),
+    );
+  }
+  assert.equal(caseRebuild(base, ["A", "B"]), undefined);
+  assert.equal(caseRebuild(base, ["X"]), undefined);
+  const { patchProcedure } = await import("./delivery/procedures.ts");
+  assert.throws(
+    () =>
+      patchProcedure(base, [
+        {
+          before: "assert A",
+          after: "x".repeat(verificationScriptLimit - base.script.length + 10),
+        },
+      ]),
+    /exceeds the limit by 2 characters/,
+  );
+  assert.throws(() => rebuiltCheck(base, { body: "assert ok" }));
+});
+
 test("Run 36 empty line proposals switch once to a guarded replacement", async (t) => {
   const { s, p, x, opts, ask } = await localReviewFixture(t);
   const { canRebuild, rebuiltCheck } =

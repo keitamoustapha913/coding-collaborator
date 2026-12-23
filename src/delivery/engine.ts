@@ -10,6 +10,7 @@ import {
   repairCapability,
   applyBindings,
   canRebuild,
+  caseRebuild,
   availableRepair,
   rebuiltCheck,
 } from "./repair-capability.ts";
@@ -2447,14 +2448,18 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               ) {
                 t.rebuildRevision = t.revision;
                 save();
+                const target = caseRebuild(template, repairCases);
                 label(
-                  "Changing repair strategy · rebuild the supplemental script once",
+                  target
+                    ? "Changing repair strategy · rebuild only " + target.id
+                    : "Changing repair strategy · rebuild the supplemental script once",
                 );
                 const answer = await ask(
                   "verifier",
                   {
                     task: { id: t.id, expected: t.expected },
                     rebuildSupplement: template,
+                    rebuildCase: target,
                     failedCases: repairCases,
                     issue: last.direction ?? last.diagnosis,
                     feedback: extension

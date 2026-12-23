@@ -1,4 +1,5 @@
-import type { Check } from "./workspace.ts";
+import { caseRepairScope } from "./case-layout.ts";
+import { verificationScriptLimit, type Check } from "./workspace.ts";
 import type { Task, Project } from "./graph.ts";
 import { validateBindings, guardRepair } from "./verification-contract.ts";
 
@@ -115,7 +116,46 @@ export function canRebuild(t: Task, base: Check | undefined) {
   );
 }
 
+// Request only the body when the controller has identified exactly one
+// failed case. Keep the rest of the script as context for helper reuse.
+export function caseRebuild(base: Check, failed?: string[]) {
+  if (failed?.length !== 1 || (base.caseIds?.length ?? 0) < 2) return;
+  const target = caseRepairScope(base, failed)?.failedBodies?.[0];
+  if (!target) return;
+  const length = base.script
+    .split("\n")
+    .slice(target.first - 1, target.last)
+    .join("\n").length;
+  return {
+    ...target,
+    maxCharacters: verificationScriptLimit - base.script.length + length,
+  };
+}
+
 export function rebuiltCheck(base: Check, answer: unknown, failed?: string[]) {
+  const target = caseRebuild(base, failed);
+  if (target) {
+    if (
+      !answer ||
+      typeof answer !== "object" ||
+      Object.keys(answer).length !== 1 ||
+      !("body" in answer) ||
+      typeof answer.body !== "string" ||
+      !answer.body.trim() ||
+      answer.body.length > target.maxCharacters ||
+      answer.body.includes("__DELIBERATOR_CASE__")
+    )
+      throw Error(
+        "Return only the complete replacement body for " +
+          target.id +
+          " within " +
+          target.maxCharacters +
+          " characters.",
+      );
+    const lines = base.script.split("\n");
+    lines.splice(target.first - 1, target.last - target.first + 1, answer.body);
+    answer = { script: lines.join("\n") };
+  }
   if (
     !answer ||
     typeof answer !== "object" ||
@@ -124,7 +164,7 @@ export function rebuiltCheck(base: Check, answer: unknown, failed?: string[]) {
     typeof answer.script !== "string" ||
     !answer.script.trim() ||
     answer.script === base.script ||
-    answer.script.length > 32000
+    answer.script.length > verificationScriptLimit
   )
     throw Error("Expected one changed verification script.");
   const result = { ...base, script: answer.script };

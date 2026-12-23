@@ -953,11 +953,15 @@ export function patchProcedure(
     script = script.slice(0, index) + after + script.slice(end);
     limit = index;
   }
-  if (
-    !script.trim() ||
-    script === base.script ||
-    script.length > verificationScriptLimit
-  )
+  if (script.length > verificationScriptLimit)
+    throw Error(
+      "Repaired verification script exceeds the limit by " +
+        (script.length - verificationScriptLimit) +
+        " characters. Original remaining capacity: " +
+        (verificationScriptLimit - base.script.length) +
+        ". Reuse helpers and shorten only the affected code. Retain all assertions.",
+    );
+  if (!script.trim() || script === base.script)
     throw Error("Invalid repaired verification procedure.");
   return { ...base, script };
 }

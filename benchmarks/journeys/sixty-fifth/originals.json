@@ -1,0 +1,317 @@
+{
+  "R-001.preserve1": {
+    "memberName": "Ada",
+    "historyHeading": "My requests",
+    "emptyHistory": "No requests yet",
+    "historyRows": 0,
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "signOutControl": true
+  },
+  "R-001.preserve2": {
+    "atlasRequestId": 1,
+    "birchRequestId": 2,
+    "historyIds": [
+      2,
+      1
+    ],
+    "historyTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "historyStatuses": [
+      "pending",
+      "pending"
+    ]
+  },
+  "R-001.preserve3": {
+    "benRequestId": 1,
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "cancelCount": 0,
+    "reservedText": "Reserved",
+    "signInControl": true
+  },
+  "R-002.preserve1": {
+    "benRequestId": 1,
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "cancelCount": 0,
+    "reservedText": "Reserved",
+    "signInControl": true
+  },
+  "R-004.preserve2": {
+    "benRequestId": 1,
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "cancelCount": 0,
+    "reservedText": "Reserved"
+  },
+  "R-004.preserve1": {
+    "creationIds": [
+      1,
+      2,
+      3
+    ],
+    "queueIds": [
+      1,
+      2,
+      3
+    ],
+    "queueTitles": [
+      "Coral",
+      "Atlas",
+      "Birch"
+    ],
+    "queueMembers": [
+      "Ada",
+      "Ben",
+      "Ada"
+    ],
+    "approveControls": [
+      "Approve",
+      "Approve",
+      "Approve"
+    ]
+  },
+  "R-005.preserve2": {
+    "memberName": "Ada",
+    "historyHeading": "My requests",
+    "emptyHistory": "No requests yet",
+    "historyRows": 0,
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "signOutControl": true
+  },
+  "R-005.preserve3": {
+    "librarianName": "Liv",
+    "queueHeading": "Pending requests",
+    "emptyQueue": "Queue empty",
+    "queueRows": 0,
+    "librarianNavigation": [
+      "Sign out"
+    ],
+    "signOutControl": true
+  },
+  "R-005.preserve1": {
+    "signedOutHeading": "Chapter House",
+    "signInHeading": "Member and librarian sign in",
+    "formLabels": [
+      "Name",
+      "Password"
+    ],
+    "signInControl": "Sign in",
+    "failedStatus": 401,
+    "failedDetail": "Sign-in failed",
+    "failedAlert": "Sign-in failed",
+    "unauthenticatedControls": [
+      "Sign in"
+    ],
+    "memberName": "Ada",
+    "memberHeading": "Catalogue",
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ]
+  },
+  "R-005.preserve4": {
+    "catalogueHeading": "Catalogue",
+    "catalogueTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "catalogueAuthors": [
+      "M. Turner",
+      "L. Day",
+      "E. Cole",
+      "V. Shaw"
+    ],
+    "requestControls": [
+      "Request",
+      "Request",
+      "Request",
+      "Request"
+    ],
+    "navigationHeadings": [
+      "Catalogue",
+      "My requests",
+      "Catalogue",
+      "My requests"
+    ],
+    "atlasRequestId": 1,
+    "birchRequestId": 2,
+    "historyIds": [
+      2,
+      1
+    ],
+    "historyTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "historyStatuses": [
+      "pending",
+      "pending"
+    ],
+    "queueIds": [
+      1,
+      2
+    ],
+    "queueTitles": [
+      "Atlas",
+      "Birch"
+    ],
+    "queueMembers": [
+      "Ada",
+      "Ada"
+    ],
+    "approveControls": [
+      "Approve",
+      "Approve"
+    ],
+    "reservedTitles": [
+      "Atlas",
+      "Birch"
+    ]
+  },
+  "R-007.preserve3": {
+    "signedOutHeading": "Chapter House",
+    "signInHeading": "Member and librarian sign in",
+    "formLabels": [
+      "Name",
+      "Password"
+    ],
+    "signInControl": "Sign in",
+    "failedStatus": 401,
+    "failedDetail": "Sign-in failed",
+    "failedAlert": "Sign-in failed",
+    "unauthenticatedControls": [
+      "Sign in"
+    ],
+    "memberName": "Ada",
+    "memberHeading": "Catalogue",
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ]
+  },
+  "R-007.preserve4": {
+    "memberName": "Ada",
+    "historyHeading": "My requests",
+    "emptyHistory": "No requests yet",
+    "historyRows": 0,
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "signOutControl": "Sign out"
+  },
+  "R-007.preserve5": {
+    "librarianName": "Liv",
+    "queueHeading": "Pending requests",
+    "emptyQueue": "Queue empty",
+    "queueRows": 0,
+    "librarianNavigation": [
+      "Sign out"
+    ],
+    "signOutControl": "Sign out"
+  },
+  "R-007.preserve7": {
+    "approvedRequestId": 1,
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "cancelCount": 0,
+    "benAvailability": 0,
+    "benReservedText": "Reserved",
+    "benRequestCount": 0,
+    "signedOutHeading": "Member and librarian sign in",
+    "signInControl": "Sign in",
+    "meStatus": 401,
+    "meDetail": "Please sign in"
+  },
+  "R-007.preserve6": {
+    "catalogueHeading": "Catalogue",
+    "catalogueTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "catalogueAuthors": [
+      "M. Turner",
+      "L. Day",
+      "E. Cole",
+      "V. Shaw"
+    ],
+    "requestControls": [
+      [
+        "Request"
+      ],
+      [
+        "Request"
+      ],
+      [
+        "Request"
+      ],
+      [
+        "Request"
+      ]
+    ],
+    "navigationHeadings": [
+      "Catalogue",
+      "My requests",
+      "Catalogue",
+      "My requests",
+      "Catalogue",
+      "My requests"
+    ],
+    "atlasRequestId": 1,
+    "birchRequestId": 2,
+    "historyIds": [
+      2,
+      1
+    ],
+    "historyTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "historyStatuses": [
+      "pending",
+      "pending"
+    ],
+    "queueIds": [
+      1,
+      2
+    ],
+    "queueTitles": [
+      "Atlas",
+      "Birch"
+    ],
+    "queueMembers": [
+      "Ada",
+      "Ada"
+    ],
+    "approveControls": [
+      [
+        "Approve"
+      ],
+      [
+        "Approve"
+      ]
+    ],
+    "reservedTitles": [
+      "Atlas",
+      "Birch"
+    ]
+  }
+}

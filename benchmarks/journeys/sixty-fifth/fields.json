@@ -1,0 +1,165 @@
+{
+  "R-001.preserve1": [
+    "memberName",
+    "historyHeading",
+    "emptyHistory",
+    "historyRows",
+    "memberNavigation",
+    "signOutControl"
+  ],
+  "R-001.preserve2": [
+    "atlasRequestId",
+    "birchRequestId",
+    "historyIds",
+    "historyTitles",
+    "historyStatuses"
+  ],
+  "R-001.preserve3": [
+    "benRequestId",
+    "approvedTitle",
+    "approvedStatus",
+    "cancelCount",
+    "reservedText",
+    "signInControl"
+  ],
+  "R-002.preserve1": [
+    "benRequestId",
+    "approvedTitle",
+    "approvedStatus",
+    "cancelCount",
+    "reservedText",
+    "signInControl"
+  ],
+  "R-004.preserve1": [
+    "creationIds",
+    "queueIds",
+    "queueTitles",
+    "queueMembers",
+    "approveControls"
+  ],
+  "R-004.preserve2": [
+    "benRequestId",
+    "approvedTitle",
+    "approvedStatus",
+    "cancelCount",
+    "reservedText"
+  ],
+  "R-005.preserve1": [
+    "signedOutHeading",
+    "signInHeading",
+    "formLabels",
+    "signInControl",
+    "failedStatus",
+    "failedDetail",
+    "failedAlert",
+    "unauthenticatedControls",
+    "memberName",
+    "memberHeading",
+    "memberNavigation"
+  ],
+  "R-005.preserve2": [
+    "memberName",
+    "historyHeading",
+    "emptyHistory",
+    "historyRows",
+    "memberNavigation",
+    "signOutControl"
+  ],
+  "R-005.preserve3": [
+    "librarianName",
+    "queueHeading",
+    "emptyQueue",
+    "queueRows",
+    "librarianNavigation",
+    "signOutControl"
+  ],
+  "R-005.preserve4": [
+    "catalogueHeading",
+    "catalogueTitles",
+    "catalogueAuthors",
+    "requestControls",
+    "navigationHeadings",
+    "atlasRequestId",
+    "birchRequestId",
+    "historyIds",
+    "historyTitles",
+    "historyStatuses",
+    "queueIds",
+    "queueTitles",
+    "queueMembers",
+    "approveControls",
+    "reservedTitles"
+  ],
+  "R-005.preserve7": [
+    "approvedRequestId",
+    "approvedTitle",
+    "approvedStatus",
+    "cancelCount",
+    "benAvailability",
+    "benReservedText",
+    "benRequestCount",
+    "signedOutHeading",
+    "signInControl",
+    "meStatus",
+    "meDetail"
+  ],
+  "R-007.preserve3": [
+    "signedOutHeading",
+    "signInHeading",
+    "formLabels",
+    "signInControl",
+    "failedStatus",
+    "failedDetail",
+    "failedAlert",
+    "unauthenticatedControls",
+    "memberName",
+    "memberHeading",
+    "memberNavigation"
+  ],
+  "R-007.preserve4": [
+    "memberName",
+    "historyHeading",
+    "emptyHistory",
+    "historyRows",
+    "memberNavigation",
+    "signOutControl"
+  ],
+  "R-007.preserve5": [
+    "librarianName",
+    "queueHeading",
+    "emptyQueue",
+    "queueRows",
+    "librarianNavigation",
+    "signOutControl"
+  ],
+  "R-007.preserve6": [
+    "catalogueHeading",
+    "catalogueTitles",
+    "catalogueAuthors",
+    "requestControls",
+    "navigationHeadings",
+    "atlasRequestId",
+    "birchRequestId",
+    "historyIds",
+    "historyTitles",
+    "historyStatuses",
+    "queueIds",
+    "queueTitles",
+    "queueMembers",
+    "approveControls",
+    "reservedTitles"
+  ],
+  "R-007.preserve7": [
+    "approvedRequestId",
+    "approvedTitle",
+    "approvedStatus",
+    "cancelCount",
+    "benAvailability",
+    "benReservedText",
+    "benRequestCount",
+    "signedOutHeading",
+    "signInControl",
+    "meStatus",
+    "meDetail"
+  ]
+}

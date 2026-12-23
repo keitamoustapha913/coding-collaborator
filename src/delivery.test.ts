@@ -15797,6 +15797,16 @@ test("browser scope preflight identifies inaccessible launch bindings and shadow
     ]),
     undefined,
   );
+  const shadow =
+    "function response(){}\nasync function run(){\nconst waiting=response();\nconst response=await waiting;\n}";
+  assert.match(
+    browserProblem([[6, shadow]]) ?? "",
+    /Line 8: response is used before.*line 9/,
+  );
+  assert.equal(
+    browserProblem([[6, shadow.replace("const response=", "const received=")]]),
+    undefined,
+  );
   const gate =
     "async function run(){let gate; if(true){gate=await hold();const gate=new Promise(resolve=>release=resolve);await gate}}";
   assert.match(

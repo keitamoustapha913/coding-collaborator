@@ -14,6 +14,7 @@ export function scopeProblem(source: string, line: (n: number) => number) {
     (!routes &&
       !source.includes("deliberatorChecks") &&
       !source.includes(".boundingBox(") &&
+      !/\b(?:const|let)\s+\w+\s*=\s*await\b/.test(source) &&
       !/(?:\.launch\s*\(|\bnew\s+Promise\s*\()/.test(source))
   )
     return;
@@ -223,20 +224,27 @@ export function scopeProblem(source: string, line: (n: number) => number) {
       const vars = declarations.get(id);
       if (!vars) continue;
       if (d.code === 2448) {
-        const later = vars.find(
-          (v) =>
-            v.getStart() > d.start! &&
-            /^new\s+Promise\s*\(/.test(v.initializer!.getText(file)),
-        );
+        const later =
+          vars.find(
+            (v) =>
+              v.getStart() > d.start! &&
+              d.relatedInformation?.some(
+                (info) =>
+                  info.file === file && info.start === v.name.getStart(file),
+              ),
+          ) ??
+          (vars.length === 1 && vars[0].getStart() > d.start!
+            ? vars[0]
+            : undefined);
         if (later)
           return (
             "Line " +
             at(d.start) +
             ": " +
             id +
-            " is used before its local promise declaration on line " +
+            " is used before its local declaration on line " +
             at(later.getStart()) +
-            ". Give the promise a distinct name and update its references. Preserve the earlier binding and all assertions."
+            ". Give the later binding a distinct name and update its references. Preserve the earlier binding and all assertions."
           );
       } else if (
         vars.length === 1 &&

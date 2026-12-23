@@ -14909,6 +14909,11 @@ test("dense original comparisons use spare drafting slots without splitting unst
   assert.equal(originalDraftCount(fields, 3), 3);
   assert.equal(originalDraftCount(fields, 2), 2);
   assert.equal(originalDraftCount(fields.slice(0, 5), 4), 1);
+  assert.equal(originalDraftCount([5, 4, 7, 5, 3], 4, true), 2);
+  assert.equal(originalDraftCount([5, 4, 7, 5, 3], 1, true), 1);
+  assert.equal(originalDraftCount([5, 4, 7, 5, 0], 4, true), 1);
+  assert.equal(originalDraftCount([1, 1, 1, 1, 1], 4, true), 1);
+  assert.equal(originalDraftCount(fields.slice(0, 8), 4, true), 3);
   assert.equal(
     originalDraftCount(
       fields.map(() => 1),

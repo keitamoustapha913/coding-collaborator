@@ -280,11 +280,18 @@ function originalTemplate(rejected: Check, ids: string[]) {
   if (base.script.length >= 2400) return base;
 }
 
-// A dense group needs separate comparisons for many fields. Use a
-// spare authoring slot only when at least three cases can share setup.
-export function originalDraftCount(fields: number[], limit: number) {
+// Keep at least two cases per draft. A single busy group can use idle
+// slots for roughly three cases each, without splitting any journey.
+export function originalDraftCount(
+  fields: number[],
+  limit: number,
+  spare = false,
+) {
   if (!fields.length || fields.some((n) => !n)) return 1;
-  const dense = fields.reduce((a, b) => a + b, 0) >= 6 * fields.length;
+  const total = fields.reduce((a, b) => a + b, 0);
+  if (spare && fields.length >= 5 && total >= 4 * fields.length)
+    return Math.max(1, Math.min(limit, Math.round(fields.length / 3)));
+  const dense = total >= 6 * fields.length;
   return Math.max(
     1,
     Math.min(limit, Math.floor(fields.length / (dense ? 3 : 4))),
@@ -356,6 +363,7 @@ export async function collectOriginals(
       const count = originalDraftCount(
         unique.map(([c]) => c.original?.requiredFields?.length ?? 0),
         limit,
+        groups.size === 1 && group.length <= 6,
       );
       for (let j = 0; j < count; j++) {
         const selected = new Set(

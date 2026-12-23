@@ -37,6 +37,33 @@ export function interactionRisks(tasks: Task[]) {
   return overlap.length || stale.length ? { overlap, stale } : undefined;
 }
 
+// A later edit to an earlier review's input can force a second review.
+// This is planning advice only. Never rewrite a user-approved dependency.
+export function recheckRisks(tasks: Task[]) {
+  const writers = new Map(
+    tasks
+      .filter((t) => t.origin === "planned" && t.writes.length)
+      .map((t) => [t.id, t]),
+  );
+  const risks = [];
+  for (const writer of writers.values()) {
+    for (const id of writer.depends) {
+      const prerequisite = writers.get(id);
+      if (
+        !prerequisite ||
+        prerequisite.writes.some((path) => writer.writes.includes(path))
+      )
+        continue;
+      const path = writer.writes.find((path) =>
+        prerequisite.reads.includes(path),
+      );
+      if (path) risks.push({ prerequisite: id, writer: writer.id, path });
+      if (risks.length === 12) return risks;
+    }
+  }
+  return risks.length ? risks : undefined;
+}
+
 export function linkedEdits(tasks: Task[]) {
   return tasks
     .filter((t) => t.writes.length && t.depends.length)

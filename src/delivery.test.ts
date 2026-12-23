@@ -14179,6 +14179,29 @@ test("Run 37 evidence recovery respects dependency chains but leaves ordering ga
   assert.equal(d.stage, "verify");
 });
 
+test("plan review flags a later writer invalidating a prerequisite without changing order", async (t) => {
+  const { recheckRisks } = await import("./delivery/verification-plan.ts");
+  const { tasks } = await setup(t, 2).prepare();
+  const [a, b] = tasks;
+  a.writes = ["a.rs"];
+  a.reads = ["b.go"];
+  b.writes = ["b.go"];
+  b.depends = [a.id];
+  const before = structuredClone(tasks);
+  assert.deepEqual(recheckRisks(tasks), [
+    { prerequisite: a.id, writer: b.id, path: "b.go" },
+  ]);
+  assert.deepEqual(tasks, before);
+  b.depends = [];
+  b.verifyAfter = [a.id];
+  assert.equal(recheckRisks(tasks), undefined);
+  b.depends = [a.id];
+  b.writes.push("a.rs");
+  assert.equal(recheckRisks(tasks), undefined);
+  b.writes = ["c.sql"];
+  assert.equal(recheckRisks(tasks), undefined);
+});
+
 test("Run 37 planning flags stale state and overlapping actions in the affected tasks only", async (t) => {
   const { prepare, ask } = setup(
     t,

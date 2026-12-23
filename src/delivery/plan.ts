@@ -25,6 +25,7 @@ import { correctionReport } from "./corrections.ts";
 import {
   linkedEdits,
   interactionRisks,
+  recheckRisks,
   attachContracts,
   describeContract,
   verificationPlan,
@@ -1016,6 +1017,7 @@ export async function plan(
         ]),
         integrationIds: linkedEdits(tasks),
         interactionRisks: interactionRisks(tasks),
+        recheckRisks: recheckRisks(tasks),
         replayOptions: replayOptions(tasks),
         existingWrites,
         affected: existingWrites.length

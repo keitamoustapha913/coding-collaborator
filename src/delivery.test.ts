@@ -16581,3 +16581,58 @@ test("standalone repairs follow a moved assertion label without changing unrelat
     assert.equal(base.bindings.sharedCheck, ref);
   }
 });
+
+test("an incomplete early integration handoff waits once for approval before analysis resumes", async (t) => {
+  const { s, prepare, opts, ask } = setup(t, 2);
+  const p = await prepare();
+  p.status = "running";
+  const [owner, client] = p.tasks;
+  owner.tools = ["node"];
+  owner.permissions = [];
+  client.reads = [...owner.writes];
+  client.integration = {
+    interfaces: "settled",
+    changes: "connect",
+    preserve: "CLI",
+    combined: "run",
+    quick: [],
+  } as any;
+  client.tools = ["cmd:node"];
+  client.permissions = [];
+  client.suite = {
+    isolated: true,
+    check: {
+      runtime: "command",
+      script: JSON.stringify([
+        { argv: ["node", "R-002.js"], stdout: "result 2\n" },
+      ]),
+    },
+  };
+  const attempts: string[][] = [];
+  await run(s, p, {
+    ...opts,
+    verify: pass,
+    ask: async (role, c: any, signal) => {
+      assert.notEqual(role, "manager");
+      const r = await ask(role, c, signal);
+      if (c.task?.id === client.id && role === "analyst") {
+        attempts.push(c.awaiting);
+        if (c.awaiting.length) return { ...r, brief: { steps: [] } };
+        return {
+          ...r,
+          brief: {
+            interfaces: "CLI",
+            preserve: "output",
+            checks: "run",
+            steps: [{ path: client.writes[0], anchor: "NEW", change: "print" }],
+          },
+        };
+      }
+      if (c.task?.id === client.id && role === "implementer")
+        assert.equal(owner.stage, "done");
+      return r;
+    },
+  });
+  assert.deepEqual(attempts, [[owner.id], []]);
+  assert.equal(p.status, "complete");
+});

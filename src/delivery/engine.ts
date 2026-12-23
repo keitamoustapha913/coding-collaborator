@@ -622,6 +622,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
   const history = () => readings(s.root, p.session);
   let limit = 0;
   const active = new Map<string, Promise<void>>();
+  const deferredAnalysis = new Set<Task>();
   const replayRecovery = new Set<string>();
   const say = (msg: string) => {
     event(p, msg);
@@ -1293,15 +1294,29 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         if (transfer)
           label("Preparing integration instructions from current files");
         const inspected = paths(t);
+        const awaiting = p.tasks
+          .filter((x) => t.depends.includes(x.id) && x.stage !== "done")
+          .map((x) => x.id);
         const info = await call("analyst", {
-          awaiting: p.tasks
-            .filter((x) => t.depends.includes(x.id) && x.stage !== "done")
-            .map((x) => x.id),
+          awaiting,
           task: input(),
           inventory: files(root).slice(0, 2000),
           sources: packet(root, paths(t)),
         });
         if (!fresh()) return;
+        // An early read is optional. If the handoff needs a pending
+        // verdict, wait for the real prerequisite before escalating.
+        if (
+          awaiting.length &&
+          transfer &&
+          (info.missing?.trim() || !info.brief?.steps?.length)
+        ) {
+          deferredAnalysis.add(t);
+          label(
+            "Waiting for prerequisite approval before completing the handoff",
+          );
+          return;
+        }
         if (info.missing?.trim()) {
           route(t, stage, info.missing);
           return;
@@ -4246,7 +4261,13 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
     const eligibleWork = (lookAhead = false) => {
       const held = baselineGate(p);
       return ready(p.tasks, new Set(active.keys()), lookAhead).filter(
-        (t) => !held(t).length,
+        (t) =>
+          !held(t).length &&
+          !(
+            t.stage === "analyze" &&
+            deferredAnalysis.has(t) &&
+            p.tasks.some((x) => t.depends.includes(x.id) && x.stage !== "done")
+          ),
       );
     };
     while (true) {

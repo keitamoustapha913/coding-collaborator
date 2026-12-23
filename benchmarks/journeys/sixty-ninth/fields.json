@@ -1,0 +1,135 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "emptyText",
+    "requestId",
+    "title",
+    "status",
+    "rowBelowHeading",
+    "titleStatusSameRow"
+  ],
+  "R-001.preserve2": [
+    "requestId",
+    "approvedStatus",
+    "cancelCount",
+    "reservedText"
+  ],
+  "R-003.preserve1": [
+    "queueHeading",
+    "requestId",
+    "title",
+    "member",
+    "sameRow",
+    "approveBesideEntry",
+    "approvalStatus",
+    "queueEmptyText"
+  ],
+  "R-005.preserve3": [
+    "signedOutHeading",
+    "signInPlacement",
+    "failureStatus",
+    "failureDetail",
+    "visibleAlert",
+    "successStatus",
+    "accountName",
+    "accountPlacement",
+    "signOutPlacement"
+  ],
+  "R-005.preserve4": [
+    "memberControls",
+    "memberNavOrder",
+    "catalogueHeading",
+    "mineHeading",
+    "librarianControls",
+    "queueHeading",
+    "librarianNavOrder",
+    "navRelativeToHeading"
+  ],
+  "R-005.preserve5": [
+    "mineHeading",
+    "mineEmptyText",
+    "mineRowCount",
+    "queueHeading",
+    "queueEmptyText",
+    "queueRowCount"
+  ],
+  "R-005.preserve6": [
+    "waitingHeading",
+    "waitingRows",
+    "waitingFeedback",
+    "failureStatus",
+    "failureDetail",
+    "visibleAlert",
+    "failedRows",
+    "recoveredTitles",
+    "recoveredControls"
+  ],
+  "R-005.preserve7": [
+    "waitingHeading",
+    "waitingRows",
+    "waitingEmptyText",
+    "failureStatus",
+    "failureDetail",
+    "visibleAlert",
+    "failedEmptyText",
+    "recoveredRows",
+    "recoveredEmptyText"
+  ],
+  "R-005.preserve8": [
+    "waitingHeading",
+    "waitingRows",
+    "waitingEmptyText",
+    "failureStatus",
+    "failureDetail",
+    "visibleAlert",
+    "failedEmptyText",
+    "recoveredRows",
+    "recoveredEmptyText"
+  ],
+  "R-005.preserve9": [
+    "createdId",
+    "createdStatus",
+    "historyId",
+    "historyStatus",
+    "queueId",
+    "queueMember",
+    "adaReservedText",
+    "adaRequestCount",
+    "benReservedText",
+    "benRequestCount"
+  ],
+  "R-005.preserve10": [
+    "approvalId",
+    "approvalStatus",
+    "queueRows",
+    "queueEmptyText",
+    "historyId",
+    "historyStatus",
+    "cancelCount",
+    "benReservedText",
+    "benRequestCount",
+    "atlasAvailable"
+  ],
+  "R-005.preserve11": [
+    "adaRowsBefore",
+    "benRowsBefore",
+    "activeIdsBefore",
+    "availabilityBefore",
+    "responseStatus",
+    "responseDetail",
+    "adaRowsAfter",
+    "benRowsAfter",
+    "activeIdsAfter",
+    "availabilityAfter"
+  ],
+  "R-005.preserve12": [
+    "logoutStatus",
+    "logoutBody",
+    "immediateSignIn",
+    "immediateAccountControls",
+    "reloadedSignIn",
+    "reloadedAccountControls",
+    "identityStatus",
+    "identityDetail"
+  ]
+}

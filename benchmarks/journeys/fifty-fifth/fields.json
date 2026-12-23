@@ -1,0 +1,98 @@
+{
+  "R-001.preserve1": [
+    "historyHeading",
+    "emptyText",
+    "catalogueControl",
+    "catalogueHeading"
+  ],
+  "R-001.preserve2": [
+    "initialHeading",
+    "initialEmptyText",
+    "failureStatus",
+    "failureDetail",
+    "alertText",
+    "reopenedHeading",
+    "reopenedRows"
+  ],
+  "R-001.preserve3": [
+    "requestId",
+    "owner",
+    "title",
+    "status",
+    "cancelCount"
+  ],
+  "R-003.preserve1": [
+    "adaIdentity",
+    "benIdentity",
+    "livIdentity",
+    "adaNavigation",
+    "benNavigation",
+    "livNavigation",
+    "adaSignOut",
+    "benSignOut",
+    "livSignOut"
+  ],
+  "R-003.preserve4": [
+    "requestId",
+    "owner",
+    "title",
+    "status",
+    "cancelCount"
+  ],
+  "R-003.preserve5": [
+    "viewer",
+    "title",
+    "reservationText",
+    "requestCount"
+  ],
+  "R-003.preserve6": [
+    "historyHeading",
+    "emptyText",
+    "catalogueControl",
+    "catalogueHeading"
+  ],
+  "R-003.preserve7": [
+    "initialHeading",
+    "initialEmptyText",
+    "failureStatus",
+    "failureDetail",
+    "alertText",
+    "reopenedHeading",
+    "reopenedRows"
+  ],
+  "R-003.preserve8": [
+    "failureStatus",
+    "failureDetail",
+    "alertText",
+    "signedOutControls",
+    "recoveryIdentity",
+    "recoveryNavigation"
+  ],
+  "R-003.preserve9": [
+    "catalogueHeading",
+    "catalogueInitialRows",
+    "catalogueEmptyRows",
+    "catalogueFailureStatus",
+    "catalogueFailureDetail",
+    "catalogueAlert",
+    "catalogueRecoveryRows",
+    "queueHeading",
+    "queueInitialText",
+    "queueEmptyText",
+    "queueFailureStatus",
+    "queueFailureDetail",
+    "queueAlert",
+    "queueRecoveryRows"
+  ],
+  "R-003.preserve10": [
+    "requestId",
+    "firstApprovalStatus",
+    "firstApprovalBody",
+    "secondApprovalStatus",
+    "secondApprovalDetail",
+    "queueAlert",
+    "refreshedQueue",
+    "memberStatus",
+    "catalogueReservation"
+  ]
+}

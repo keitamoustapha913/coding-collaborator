@@ -1,0 +1,123 @@
+{
+  "R-001.preserve1": {
+    "historyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "catalogueControl": "Catalogue",
+    "catalogueHeading": "Catalogue"
+  },
+  "R-001.preserve2": {
+    "initialHeading": "My requests",
+    "initialEmptyText": "No requests yet",
+    "failureStatus": 503,
+    "failureDetail": "History unavailable",
+    "alertText": "History unavailable",
+    "reopenedHeading": "My requests",
+    "reopenedRows": [
+      "Atlaspending"
+    ]
+  },
+  "R-001.preserve3": {
+    "requestId": 1,
+    "owner": "Ada",
+    "title": "Atlas",
+    "status": "approved",
+    "cancelCount": 0
+  },
+  "R-003.preserve6": {
+    "historyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "catalogueControl": "Catalogue",
+    "catalogueHeading": "Catalogue"
+  },
+  "R-003.preserve7": {
+    "initialHeading": "My requests",
+    "initialEmptyText": "No requests yet",
+    "failureStatus": 503,
+    "failureDetail": "History unavailable",
+    "alertText": "History unavailable",
+    "reopenedHeading": "My requests",
+    "reopenedRows": [
+      "Atlaspending"
+    ]
+  },
+  "R-003.preserve4": {
+    "requestId": 1,
+    "owner": "Ada",
+    "title": "Atlas",
+    "status": "approved",
+    "cancelCount": 0
+  },
+  "R-003.preserve5": {
+    "viewer": "Ben",
+    "title": "Atlas",
+    "reservationText": "Reserved",
+    "requestCount": 0
+  },
+  "R-003.preserve8": {
+    "failureStatus": 401,
+    "failureDetail": "Sign-in failed",
+    "alertText": "Sign-in failed",
+    "signedOutControls": {
+      "signIn": true,
+      "signOut": 0,
+      "catalogue": 0
+    },
+    "recoveryIdentity": "Ada",
+    "recoveryNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ]
+  },
+  "R-003.preserve9": {
+    "catalogueHeading": "Catalogue",
+    "catalogueInitialRows": 0,
+    "catalogueEmptyRows": 0,
+    "catalogueFailureStatus": 503,
+    "catalogueFailureDetail": "Unable to load books",
+    "catalogueAlert": "Unable to load books",
+    "catalogueRecoveryRows": 4,
+    "queueHeading": "Pending requests",
+    "queueInitialText": "Queue empty",
+    "queueEmptyText": "Queue empty",
+    "queueFailureStatus": 503,
+    "queueFailureDetail": "Unable to load queue",
+    "queueAlert": "Unable to load queue",
+    "queueRecoveryRows": 0
+  },
+  "R-003.preserve10": {
+    "requestId": 1,
+    "firstApprovalStatus": 200,
+    "firstApprovalBody": {
+      "id": 1,
+      "status": "approved"
+    },
+    "secondApprovalStatus": 409,
+    "secondApprovalDetail": "Request no longer pending",
+    "queueAlert": "Request no longer pending",
+    "refreshedQueue": "Queue empty",
+    "memberStatus": "approved",
+    "catalogueReservation": "Reserved"
+  },
+  "R-003.preserve1": {
+    "adaIdentity": "Ada",
+    "adaNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "adaSignOut": "Sign out",
+    "benIdentity": "Ben",
+    "benNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "benSignOut": "Sign out",
+    "livIdentity": "Liv",
+    "livNavigation": [
+      "Sign out"
+    ],
+    "livSignOut": "Sign out"
+  }
+}

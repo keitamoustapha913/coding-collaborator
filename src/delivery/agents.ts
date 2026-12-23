@@ -70,7 +70,7 @@ export function interceptionGuide(job: {
     /\b(?:no|without|avoid|exclude|do not use)\s+playwright\b/i.test(scope)
   )
     return "Keep the exact approved browser driver, transport and dependencies. Use a persistent route dispatcher for only the specified requests. Use independent release controls and await all outstanding responses before cleanup. ";
-  return "Only for jobs already approved for Playwright, for overlapping requests use one persistent route dispatcher keyed by method and exact path. Use route.fallback() for unmatched traffic. Never let one handler bypass another with continue() or expire a held handler via times:1. Count each arrival, keep separate release controls, distinguish holding before forwarding from withholding a real fetched response. Capture transient states atomically while held. Register response waits before triggering actions. For recovery wait for the actual settled control state, not visibility followed by an immediate isEnabled() snapshot. Await every release and settlement before cleanup. Preserve the approved order and assertions. ";
+  return "Only for jobs already approved for Playwright, for overlapping requests use one persistent route dispatcher keyed by method and exact path. Use route.fallback() for unmatched traffic. Never let one handler bypass another with continue() or expire a held handler via times:1. Consume each one-shot fault or hold once. Disarm it before retry or persistence reads. Count each arrival, keep separate release controls, distinguish holding before forwarding from withholding a real fetched response. Capture transient states atomically while held. Register response waits before triggering actions. For recovery wait for the actual settled control state, not visibility followed by an immediate isEnabled() snapshot. Await every release and settlement before cleanup. Preserve the approved order and assertions. ";
 }
 
 const text = { type: "string" },
@@ -2203,7 +2203,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
           : "") +
         (["verifier", "reviewer"].includes(role) &&
         (data.jobs ?? [data]).some((j: any) => j.task?.acceptance?.sharedCheck)
-          ? "acceptance.sharedCheck identifies one shared specification and blueprint check. Use task.action and task.expected once for both. For multi-part checks trace all per-step observations from the sharedCheck binding. Accept multiple assertions that jointly prove the full outcome without requiring a redundant combined assertion. In review give the actual observation in coverage.sharedCheck. Reject missing evidence. "
+          ? "acceptance.sharedCheck identifies one shared specification and blueprint check. Use task.action and task.expected once for both. When a continuous sequence is specified, execute all steps in order in the same scenario and bind its invocation, not only the first step. For multi-part checks trace all per-step observations from the sharedCheck binding. Accept multiple assertions that jointly prove the full outcome without requiring a redundant combined assertion. In review give the actual observation in coverage.sharedCheck. Reject missing evidence. "
           : "") +
         (["verifier", "reviewer"].includes(role) &&
         (data.jobs ?? [data]).some((j: any) => j.task?.acceptance?.blueprint)

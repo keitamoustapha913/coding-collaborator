@@ -17066,6 +17066,25 @@ scenario("await place(row,button);")`;
   assert.match((await inspect(fixed))!, /browser is out of scope/);
   const complete = fixed.replace("open()", "open(browser)");
   assert.equal(await inspect(complete), undefined);
+  const overlap = complete.replace(
+    "button.boundingBox();",
+    "button.boundingBox();\nassert.ok(Math.max(a.y,b.y) < Math.min(a.y+a.height,b.y));",
+  );
+  assert.match((await inspect(overlap))!, /strict overlap.*b.y/);
+  assert.equal(
+    await inspect(overlap.replace("height,b.y", "height,b.y+b.height")),
+    undefined,
+  );
+  assert.equal(await inspect(overlap.replace(" < ", " <= ")), undefined);
+  assert.equal(
+    await inspect(
+      overlap
+        .replace("assert.ok(", "assert.ok(!(")
+        .replace("height,b.y));", "height,b.y)));"),
+    ),
+    undefined,
+  );
+
   assert.equal(
     await inspect(
       complete

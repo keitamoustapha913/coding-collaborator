@@ -54,8 +54,39 @@ export function scopeProblem(source: string, line: (n: number) => number) {
     const declarations = new Map<string, VariableDeclaration[]>();
     let invalidComparison: number | undefined;
     let missingBox: { call: number; param: string; name: string } | undefined;
+    let impossibleOverlap: { pos: number; edge: string } | undefined;
     let invalidMatcher: number | undefined;
     function collect(node: Node) {
+      // A strict intersection cannot have a common lower and upper
+      // bound. Only inspect direct positive assertions on box edges.
+      if (
+        !impossibleOverlap &&
+        source.includes(".boundingBox(") &&
+        ts.isCallExpression(node) &&
+        /^(?:assert|assert\.ok)$/.test(node.expression.getText(file))
+      ) {
+        const test = node.arguments[0];
+        if (
+          test &&
+          ts.isBinaryExpression(test) &&
+          test.operatorToken.kind === ts.SyntaxKind.LessThanToken &&
+          ts.isCallExpression(test.left) &&
+          ts.isCallExpression(test.right) &&
+          test.left.expression.getText(file) === "Math.max" &&
+          test.right.expression.getText(file) === "Math.min"
+        ) {
+          const lower = new Set(
+            test.left.arguments.map((a) => a.getText(file)),
+          );
+          for (const arg of test.right.arguments) {
+            const edge = arg.getText(file);
+            if (/^\w+\.(x|y|left|top)$/.test(edge) && lower.has(edge)) {
+              impossibleOverlap = { pos: arg.getStart(file), edge };
+              break;
+            }
+          }
+        }
+      }
       // JavaScript allows missing parameters. Diagnose only a local
       // helper that immediately measures an omitted, unguarded locator.
       if (
@@ -191,6 +222,14 @@ export function scopeProblem(source: string, line: (n: number) => number) {
     collect(file);
     const at = (pos: number) =>
       line(file.getLineAndCharacterOfPosition(pos).line + 1);
+    if (impossibleOverlap)
+      return (
+        "Line " +
+        at(impossibleOverlap.pos) +
+        ": strict overlap is impossible because " +
+        impossibleOverlap.edge +
+        " appears in both Math.max and Math.min. Compare start edges against end edges on the same axis. Preserve the strict assertion."
+      );
     if (missingBox)
       return (
         "Line " +

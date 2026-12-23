@@ -7,7 +7,8 @@ import { currentReuse, localSuite, localSuitePlan } from "./suite-runner.ts";
 import { redact } from "./services.ts";
 
 export const replayLimits = {
-  maxMatrices: 4,
+  maxMatrices: 5,
+  maxMixedMatrices: 4,
   maxChecks: 24,
   maxReplayChecks: 48,
   maxCharacters: 12000,

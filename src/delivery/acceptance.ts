@@ -271,6 +271,13 @@ export function linkFinalCases(tasks: Task[]) {
     const linked = acceptance.linkedCases ?? [];
     const size = JSON.stringify(linked).length;
     const limit = linkedCheckLimit(tasks);
+    if (
+      repeats.size > replayLimits.maxMixedMatrices &&
+      limit !== replayLimits.maxReplayChecks
+    )
+      throw Error(
+        "Narrow repeatCases. A fifth matrix requires full local replay eligibility for every selected group.",
+      );
     if (linked.length > limit || size > replayLimits.maxCharacters)
       throw Error(
         "Narrow repeatCases to the required full matrices. Use checkpoints for individual examples. Expanded " +

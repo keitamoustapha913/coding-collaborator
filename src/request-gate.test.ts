@@ -65,6 +65,7 @@ test("request gates preserve pending requests, isolate exact matches and release
     arm(page, "POST", "https://example.com/"),
     /same-origin/,
   );
+  await assert.rejects(arm(page, "POST", "/action?x=1", "unknown"), /mode/);
   const g = await arm(page, "POST", "/action?x=1", "response");
   const pending = handle(route);
   assert.equal((await g.wait()).response.status, 200);
@@ -76,7 +77,12 @@ test("request gates preserve pending requests, isolate exact matches and release
   await assert.rejects(g.release(), /once/);
   assert.deepEqual(actions, ["fetched", "pass", "sent 200", "remove"]);
   for (const outcome of ["abort", { status: 409 }, undefined]) {
-    const h = await arm(page, "POST", "/action?x=1");
+    const h = await arm(
+      page,
+      "POST",
+      "/action?x=1",
+      outcome === "abort" ? "request" : undefined,
+    );
     const op = handle(route);
     assert.equal((await h.wait()).response, null);
     await h.release(outcome);

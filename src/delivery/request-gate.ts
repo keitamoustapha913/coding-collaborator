@@ -2,9 +2,10 @@
 // navigation, application selectors, expected values or credentials.
 export const requestGate = String.raw`
 async function armRequest(page, method, path, mode='before') {
+  if(mode==='request') mode='before';
   const target=new URL(path,page.url());
   if(target.origin!==new URL(page.url()).origin || !['before','response'].includes(mode))
-    throw Error('Expected same-origin request and before or response mode');
+    throw Error('Expected same-origin request and before (request) or response mode');
   let hit,fail,send,finish,consumed=false,released=false;
   const seen=new Promise((ok,no)=>{hit=ok;fail=no});
   const action=new Promise(ok=>send=ok);

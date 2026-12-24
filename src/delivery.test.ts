@@ -13389,8 +13389,11 @@ test("Run 34 setup recognizes literal runner calls without weakening setup prote
       procedure: { ...sampleProcedure, setup: spec, setupCalls: calls },
     },
   };
+  const bindCalls =
+    calls.map((n) => n + ' = runner["' + n + '"]').join("\n") +
+    "\nconfig(); build(); start()";
   const incorrect =
-    'import runpy\nrunner=runpy.run_path("tools/session.py")\nconfig(); build(); start()';
+    'import runpy\nrunner=runpy.run_path("tools/session.py")\n' + bindCalls;
   assert.match(
     (await scriptProblem(
       root,
@@ -13443,9 +13446,7 @@ test("Run 34 setup recognizes literal runner calls without weakening setup prote
   );
   assert.ok(fixed?.script.includes("exec_module"));
   assert.ok(
-    fixed?.script.endsWith(
-      "runner = vars(_delib_loader_module)\nconfig(); build(); start()",
-    ),
+    fixed?.script.endsWith("runner = vars(_delib_loader_module)\n" + bindCalls),
   );
   const plain = "Load tools/session.py through importlib";
   assert.equal(runnerBindings(commands, plain, calls, sources), moduleRecipe);

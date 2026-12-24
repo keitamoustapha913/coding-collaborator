@@ -57,3 +57,48 @@ export function extendDraft(
   guardRepair(check, next);
   return next;
 }
+
+// A malformed proposal invalidates its whole scenario, never an independent
+// sibling. Resolve line numbers against the untouched draft before any edits.
+export function extendIndependentCases(
+  check: Check,
+  keys: string[],
+  additions: { key: string; afterLine: number; lines: string }[],
+) {
+  if (!Array.isArray(additions) || additions.length > 6) return check;
+  const rows = check.script.split("\n");
+  const groups = new Map<
+    string,
+    { key: string; after: string; lines: string }[]
+  >();
+  let current = "";
+  const owners = rows.map((row) => {
+    const marker = /^(?:#|\/\/) __DELIBERATOR_CASE__ ([-.\w]+)$/.exec(row);
+    if (!marker) return current;
+    current = "case:" + marker[1];
+    return "";
+  });
+  for (const edit of additions) {
+    if (!keys.includes(edit?.key)) continue;
+    const owner = check.bindings?.[edit.key];
+    if (!owner?.startsWith("case:")) continue;
+    const index = edit.afterLine - 1;
+    const after =
+      Number.isSafeInteger(edit.afterLine) && owners[index] === owner
+        ? rows[index]
+        : "";
+    const group = groups.get(owner) ?? [];
+    group.push({ key: edit.key, after, lines: edit.lines });
+    groups.set(owner, group);
+  }
+  let draft = check;
+  for (const group of groups.values()) {
+    try {
+      const next = extendDraft(draft, keys, group);
+      if (next.script.length <= check.script.length + 6000) draft = next;
+    } catch {
+      // A protected setup or layout is never relaxed for optional additions.
+    }
+  }
+  return draft;
+}

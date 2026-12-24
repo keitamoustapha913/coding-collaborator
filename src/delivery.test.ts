@@ -19344,3 +19344,37 @@ for status,partial in [(500,False),(500,True),(200,False)]:
   });
   assert.equal(result.status, 0, result.stderr);
 });
+test("coverage proposals fail together only within their bound scenario", async () => {
+  const { extendIndependentCases } =
+    await import("./delivery/draft-coverage.ts");
+  const { packCases } = await import("./delivery/isolated.ts");
+  const check = packCases(
+    {
+      runtime: "node",
+      script: "setup();",
+      bindings: { a: "case:A", b: "case:B", c: "case:C" },
+    },
+    ["A", "B", "C"].map((id) => ({ id, body: id + "();\nclose();" })),
+  );
+  const keys = ["a", "b", "c"];
+  const proposals = keys.map((key) => ({
+    key,
+    afterLine: check.script.split("\n").indexOf(key.toUpperCase() + "();") + 1,
+    lines: "assert(" + key + ");",
+  }));
+  const result = extendIndependentCases(check, keys, [
+    ...proposals,
+    { ...proposals[0], key: "b" },
+  ]);
+  assert.equal(
+    result.script,
+    check.script
+      .replace("A();", "A();\nassert(a);")
+      .replace("C();", "C();\nassert(c);"),
+  );
+  assert.deepEqual(result.bindings, check.bindings);
+  assert.equal(
+    extendIndependentCases(check, keys, [{ ...proposals[0], afterLine: 1 }]),
+    check,
+  );
+});

@@ -1,0 +1,73 @@
+{
+  "R-001.preserve1": [
+    "loadingHeading",
+    "loadingEmptyText",
+    "loadedHeading",
+    "loadedEmptyText",
+    "entryCount"
+  ],
+  "R-001.preserve2": [
+    "historyHeading",
+    "headingAboveEntry",
+    "entryTitle",
+    "entryStatus",
+    "sameEntry",
+    "catalogueHeading",
+    "atlasAvailability"
+  ],
+  "R-001.preserve3": [
+    "entryTitle",
+    "entryStatus",
+    "cancelCount"
+  ],
+  "R-001.preserve4": [
+    "responseStatus",
+    "responseDetail",
+    "alertText",
+    "emptyText"
+  ],
+  "R-004.preserve1": [
+    "entryTitle",
+    "entryStatus",
+    "cancelCount"
+  ],
+  "R-005.preserve2": [
+    "queueHeading",
+    "emptyText",
+    "approvalRowCount"
+  ],
+  "R-006.preserve1": [
+    "loginStatus",
+    "alertText",
+    "formVisible",
+    "signInEnabled",
+    "authenticatedControlCount"
+  ],
+  "R-006.preserve2": [
+    "retryStatus",
+    "formVisible",
+    "alertCount",
+    "accountName",
+    "catalogueVisible",
+    "myRequestsEnabled",
+    "signOutEnabled"
+  ],
+  "R-006.preserve5": [
+    "entryTitle",
+    "entryStatus",
+    "cancelCount"
+  ],
+  "R-006.preserve6": [
+    "availabilityText",
+    "requestCount",
+    "requestStatus",
+    "requestDetail",
+    "benAtlasCount"
+  ],
+  "R-006.preserve7": [
+    "signInVisible",
+    "sessionStatus",
+    "sessionDetail",
+    "authenticatedControlCount"
+  ]
+}

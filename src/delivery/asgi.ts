@@ -121,3 +121,34 @@ async def invoke(app,scope,receive,send,timeout=10):
     ",'<verification>','exec'),{'__name__':'__main__'})\nexcept AssertionError:\n if m._recent: print('Recent ASGI statuses: '+', '.join(m._recent),file=sys.stderr,flush=True)\n raise"
   );
 }
+
+// Source hints only. A prefix can belong to a different router, so leave
+// composition and dynamic mounts to the verifier inspecting the application.
+export function routeDeclarations(sources: { content: string | null }[]) {
+  const result = new Set<string>();
+  for (const { content } of sources) {
+    if (!content) continue;
+    for (const line of content.split("\n")) {
+      const route =
+        /^\s*@[\w.]+\.(get|post|patch|put|delete|head|options)\(\s*["'](\/[\w/{}:.-]{0,88})["']/.exec(
+          line,
+        );
+      const prefix =
+        /^\s*[\w.]+\.include_router\([^#]*?\bprefix\s*=\s*["'](\/[\w/.-]{0,48})["']/.exec(
+          line,
+        );
+      const hint = route
+        ? route[1].toUpperCase() + " " + route[2]
+        : prefix
+          ? "mount " + prefix[1]
+          : undefined;
+      if (
+        hint &&
+        !/secret|password|credential|token|\d{5}|[\w-]{30}/i.test(hint)
+      )
+        result.add(hint);
+      if (result.size > 24) return;
+    }
+  }
+  if (result.size) return [...result];
+}

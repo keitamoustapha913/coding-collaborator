@@ -3,7 +3,7 @@ import {
   originalAssertion,
   assertionGuard,
 } from "./baseline-recovery.ts";
-import { customAsgi } from "./asgi.ts";
+import { customAsgi, routeDeclarations } from "./asgi.ts";
 import { preflight } from "./check-preflight.ts";
 import {
   requiredLocalOriginal,
@@ -531,12 +531,23 @@ async function captureRows(
             return structuredClone(peer.observation);
           }
           const sources = packet(root, b.files);
+          const routeHints =
+            temporary && /\bASGI\b/i.test(t.acceptance?.procedure?.setup ?? "")
+              ? routeDeclarations(sources)
+              : undefined;
           const request = (correction?: string): Promise<Check> =>
             ask(
               "verifier",
               {
                 task: { ...task, preEdit: priorEvidence(root, p, b.files) },
                 sources,
+                ...(routeHints
+                  ? {
+                      routeHints,
+                      routing:
+                        "Verify each method, mount prefix and path against the original source. These declarations are partial. Never infer a route from a page label.",
+                    }
+                  : {}),
                 ...(correction &&
                 check &&
                 unchangedScript(p, check.script) &&

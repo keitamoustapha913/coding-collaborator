@@ -18440,3 +18440,53 @@ launch()`;
   assert.match(other.stderr, /RuntimeError: Browser child failed/);
   assert.doesNotMatch(other.stderr, /Child failure at/);
 });
+test("local route hints separate mount points from declarations and skip sensitive or oversized maps", async () => {
+  const { routeDeclarations } = await import("./delivery/asgi.ts");
+  const content = `app.include_router(area,prefix="/v2")
+@area.get("/things/{id}")
+@area.post("/things/{id}/archive")
+@area.get("/token")
+# @area.get("/guess")`;
+  assert.deepEqual(routeDeclarations([{ content }, { content }]), [
+    "mount /v2",
+    "GET /things/{id}",
+    "POST /things/{id}/archive",
+  ]);
+  assert.equal(
+    routeDeclarations([
+      {
+        content: Array.from(
+          { length: 25 },
+          (_, n) => '@area.get("/item' + n + '")',
+        ).join("\n"),
+      },
+    ]),
+    undefined,
+  );
+});
+test("inline original assertions retain independent expression checks after a missing route", async () => {
+  const { originalAssertion, assertionGuard } =
+    await import("./delivery/baseline-recovery.ts");
+  const { spawnSync } = await import("node:child_process");
+  const script = 'status=get("/old"); assert status == 200';
+  const failure = {
+    ok: false,
+    exit: 1,
+    output:
+      'Recent ASGI statuses: GET 404\n  File "<verification>", line 1, in check\nAssertionError',
+  };
+  const result = originalAssertion({ runtime: "python", script }, failure);
+  assert.match(result?.correction ?? "", /mount prefix/);
+  const judge = (after: string) =>
+    spawnSync("python3", ["-B", "-c", assertionGuard(script, after).script])
+      .status;
+  assert.equal(judge(script.replace("/old", "/v2/things")), 0);
+  assert.equal(judge(script.replace("200", "404")), 1);
+  assert.equal(
+    originalAssertion(
+      { runtime: "python", script: "run(); assert False" },
+      failure,
+    ),
+    undefined,
+  );
+});

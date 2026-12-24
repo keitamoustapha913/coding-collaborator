@@ -1,0 +1,64 @@
+{
+  "R-001.preserve1": {
+    "loadingHeading": true,
+    "loadingEmptyText": true,
+    "loadedHeading": true,
+    "loadedEmptyText": true,
+    "entryCount": 0
+  },
+  "R-001.preserve3": {
+    "entryTitle": "Atlas",
+    "entryStatus": "approved",
+    "cancelCount": 0
+  },
+  "R-001.preserve4": {
+    "responseStatus": 503,
+    "responseDetail": "History unavailable",
+    "alertText": "History unavailable",
+    "emptyText": "No requests yet"
+  },
+  "R-001.preserve2": {
+    "historyHeading": "My requests",
+    "headingAboveEntry": true,
+    "entryTitle": "Atlas",
+    "entryStatus": "pending",
+    "sameEntry": true,
+    "catalogueHeading": "Catalogue",
+    "atlasAvailability": "Reserved"
+  },
+  "R-004.preserve1": {
+    "entryTitle": "Atlas",
+    "entryStatus": "approved",
+    "cancelCount": 0
+  },
+  "R-005.preserve2": {
+    "queueHeading": "Pending requests",
+    "emptyText": "Queue empty",
+    "approvalRowCount": 0
+  },
+  "R-006.preserve5": {
+    "entryTitle": "Atlas",
+    "entryStatus": "approved",
+    "cancelCount": 0
+  },
+  "R-006.preserve1": {
+    "loginStatus": 401,
+    "alertText": "Sign-in failed",
+    "formVisible": true,
+    "signInEnabled": true,
+    "authenticatedControlCount": 0
+  },
+  "R-006.preserve6": {
+    "availabilityText": "Reserved",
+    "requestCount": 0,
+    "requestStatus": 409,
+    "requestDetail": "Book already reserved",
+    "benAtlasCount": 0
+  },
+  "R-006.preserve7": {
+    "signInVisible": true,
+    "sessionStatus": 401,
+    "sessionDetail": "Please sign in",
+    "authenticatedControlCount": 0
+  }
+}

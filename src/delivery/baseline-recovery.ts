@@ -106,7 +106,7 @@ export function originalAssertion(check: Check, failed: Observation) {
     );
   if (
     !frame ||
-    !/^\s*assert\b(?!\s+(?:False|None|0)\s*(?:#.*)?$)/.test(
+    !/(?:^|;)\s*assert\b(?!\s+(?:False|None|0)\s*(?:#.*)?$)/.test(
       check.script.split("\n")[Number(frame[1]) - 1] ?? "",
     )
   )
@@ -125,6 +125,9 @@ export function originalAssertion(check: Check, failed: Observation) {
       (failed.output.match(
         /^Recent ASGI statuses: (?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|OTHER) [1-5]\d\d(?:, (?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|OTHER) [1-5]\d\d){0,11}$/m,
       )?.[0] ?? "") +
+      (/^Recent ASGI statuses: .* (404|405)$/m.test(failed.output)
+        ? " Check for an incorrect method, mount prefix or path in the fixture against the source. Keep intentional rejection checks."
+        : "") +
       " Line " +
       frame[1] +
       " in the generated original check raised AssertionError. Inspect original sources and setup for a provable fixture or actor mistake. Only fix that setup. Retain every assert and compare expression verbatim and in order, keep all connected actions and print actual readings. Never catch failures, change expected data or weaken a check. If an assertion reflects a product defect or the cause is uncertain, keep the failing test.",

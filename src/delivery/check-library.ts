@@ -80,6 +80,12 @@ const display = (value: unknown) =>
   );
 // Only live, parsed comparisons can authorize a fixture diagnosis.
 // Keep these labels out of persistent evidence and model handoffs.
+// Only a live, parsed mismatch can identify a possible representation error.
+// Values still fail strict comparison. Never infer this from printed text.
+const numericFlags = new WeakMap<Observation, Map<number, number>>();
+export function flagMismatches(o: Observation) {
+  return numericFlags.get(o);
+}
 const comparisonLabels = new WeakMap<Observation, string[]>();
 export function liveComparisons(observation: Observation) {
   return comparisonLabels.get(observation);
@@ -94,6 +100,8 @@ export function compareReadings(
   // label and position, and always show a mismatch in full.
   const seen = new Map<string, { index: number; value: unknown }>();
   const compact = o.output.length > 16000;
+  const flags = new Map<number, number>();
+  let otherMismatch = false;
   let malformed = false;
   let count = 0,
     failed = false;
@@ -134,7 +142,15 @@ export function compareReadings(
       const match = isDeepStrictEqual(actual, expected);
       labels.push(label);
       count++;
-      if (!match) failed = true;
+      if (!match) {
+        failed = true;
+        if (
+          typeof expected === "boolean" &&
+          Object.is(actual, Number(expected))
+        )
+          flags.set(count - 1, actual);
+        else otherMismatch = true;
+      }
       if (compact && match) {
         const first = repeated.get(line);
         if (first) {
@@ -188,5 +204,7 @@ export function compareReadings(
         }
       : { ...o, output, comparisonsChecked: count };
   if (count && !malformed) comparisonLabels.set(observation, labels);
+  if (!malformed && !otherMismatch && flags.size)
+    numericFlags.set(observation, flags);
   return observation;
 }

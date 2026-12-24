@@ -428,7 +428,7 @@ async function captureRows(
         },
         permissions: temporary ? t.permissions : [],
         instructions: temporary
-          ? "Before edits, check only the original preservation examples. Do not exercise proposed operations, simulate an implementation, or infer success from a missing route. Use a declared Python or Node script in a disposable copy of the listed sources. Only temporary files under TMPDIR are writable for the check. Follow the actual project fixture setup, initialize disposable data before loading the app, and use real public entry points. No installation, product edits, server or network. Print observed results for each example."
+          ? "Before edits, check only the original preservation examples. Do not exercise proposed operations, simulate an implementation, or infer success from a missing route. Use a declared Python or Node script in a disposable copy of the listed sources. Only temporary files under TMPDIR are writable for the check. Follow the actual project fixture setup, initialize disposable data before loading the app, and use real public entry points. No installation, product edits, server or network. Print observed results for each example. Derive exact JSON types from the original serialization path. SQL flags may be numbers. Never coerce them into booleans."
           : "Before edits. For source audits inspect the unchanged source and inventory, using related recorded observations for runtime context. Never claim a runtime result based on source alone. Observe only these existing examples with local read-only checks. Report actual results for each. Use only declared runtimes. For multiple commands use a declared harness, literal argument arrays and captured stdout. Check exit status against zero. Avoid matching source formatting. No setup, edits or external services.",
       };
       const observed = await usage.run(
@@ -566,7 +566,10 @@ async function captureRows(
           };
           let check: Check | undefined;
 
-          const attempt = async (correction?: string) => {
+          const attempt = async (
+            correction?: string,
+            permitted?: (candidate: Check) => boolean,
+          ) => {
             const prepare = async (
               cwd: string,
               run: (c: Check) => Promise<Observation>,
@@ -600,6 +603,10 @@ async function captureRows(
                 if (!eligible(check))
                   throw Error("Invalid original check repair.");
               }
+              if (permitted && !permitted(check))
+                throw Error(
+                  "The numeric flag proposal changed more than the expected literal.",
+                );
               return verify ? verify(cwd, check, signal) : run(check);
             };
             if (!temporary)
@@ -674,16 +681,29 @@ async function captureRows(
             unchangedScript(p, result.output)
               ? baselineMismatch(failedCheck, result)
               : undefined;
+          const requirement = mismatch?.numericFlag
+            ? p.items.find((item) => item.id === t.requirement)
+            : undefined;
           if (
             mismatch &&
+            (!mismatch.numericFlag ||
+              (requirement &&
+                !/\b(?:bool(?:ean)?s?|true|false)\b/i.test(
+                  JSON.stringify([requirement, task.expected, task.action]),
+                ))) &&
             failedCheck &&
             signature(root, b.files) === b.snapshot
           ) {
             notify(
               t.id +
-                " · Checking whether the original test mixed independent scenarios",
+                (mismatch.numericFlag
+                  ? " · Checking the original flag representation"
+                  : " · Checking whether the original test mixed independent scenarios"),
             );
-            const fresh = await attempt(mismatch.correction);
+            const fresh = await attempt(
+              mismatch.correction,
+              mismatch.exactRepair,
+            );
             signal.throwIfAborted();
             if (
               check &&
@@ -697,6 +717,8 @@ async function captureRows(
                 {
                   specialistReview: true,
                   baselineReview: true,
+                  numericFlag: mismatch.numericFlag,
+                  requirement,
                   task,
                   sources,
                   failedBaseline: failedCheck.script,
@@ -708,7 +730,17 @@ async function captureRows(
               );
               signal.throwIfAborted();
               if (
-                judgment?.verdict === "fixture-only" &&
+                judgment?.verdict ===
+                  (mismatch.numericFlag ? "numeric-flag" : "fixture-only") &&
+                (!mismatch.numericFlag ||
+                  (typeof judgment.anchor === "string" &&
+                    judgment.anchor.trim().length >= 8 &&
+                    !judgment.anchor.includes("\n") &&
+                    sources.some(
+                      (s) =>
+                        s.path === judgment.path &&
+                        s.content?.includes(judgment.anchor),
+                    ))) &&
                 judgment.reason?.trim() &&
                 judgment.preserved === true &&
                 judgment.observed === true
@@ -716,7 +748,9 @@ async function captureRows(
                 result = fresh;
                 notify(
                   t.id +
-                    " · Original test isolation independently verified · " +
+                    (mismatch.numericFlag
+                      ? " · Original numeric flag independently verified · "
+                      : " · Original test isolation independently verified · ") +
                     redact(judgment.reason, t.services ?? []).slice(0, 240),
                 );
               }

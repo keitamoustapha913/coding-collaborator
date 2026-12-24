@@ -13488,6 +13488,98 @@ test("Run 34 setup recognizes literal runner calls without weakening setup prote
   );
 });
 
+test("original numeric flags require fresh strict equality, literal-only changes and a source-backed independent verdict", async (t) => {
+  const { root, prepare, assignments, opts } = setup(t, 1);
+  writeFileSync(join(root, "record.py"), "def available(): return 0\n");
+  Object.assign(assignments[0], {
+    reads: ["record.py"],
+    tools: ["python"],
+    permissions: ["workspace-write"],
+  });
+  const p = await prepare();
+  p.status = "running";
+  p.mode = "autonomous";
+  const x = p.tasks[0];
+  x.approvedPermissions = ["workspace-write"];
+  const before = { action: "read availability", expected: "unavailable" };
+  x.acceptance!.preserve[0].before = before;
+  const { captureBaselines, baselinePlan } =
+    await import("./delivery/baseline.ts");
+  const { baselineMismatch } = await import("./delivery/baseline-recovery.ts");
+  const { compareReadings } = await import("./delivery/check-library.ts");
+  const bad = {
+    runtime: "python" as const,
+    script:
+      "from deliberator_checks import compare\nfrom record import available\ncompare('available', available(), False)",
+  };
+  const fixed = { ...bad, script: bad.script.replace("False", "0") };
+  const fail = compareReadings({
+    ok: true,
+    exit: 0,
+    output: '@@deliberator.compare ["available",0,false]',
+  });
+  assert.equal(fail.ok, false);
+  const gate = baselineMismatch(bad, fail)!;
+  assert.equal(gate.numericFlag, true);
+  assert.ok(gate.exactRepair(fixed));
+  for (const script of [
+    fixed.script.replace("available()", "0"),
+    fixed.script.replace("0", "1"),
+    fixed.script + "\npass",
+  ])
+    assert.ok(!gate.exactRepair({ ...fixed, script }));
+  assert.equal(
+    baselineMismatch(
+      bad,
+      compareReadings({
+        ok: true,
+        exit: 0,
+        output: '@@deliberator.compare ["available",1,false]',
+      }),
+    )?.numericFlag,
+    false,
+  );
+  for (const mode of ["missing", "uncertain", "numeric-flag", "explicit"]) {
+    p.baseline = baselinePlan(root, [x], ["record.py"]);
+    let calls = 0,
+      reviews = 0;
+    if (mode === "explicit") before.expected = "Boolean false";
+    await captureBaselines(
+      root,
+      p,
+      async (role, c: any) => {
+        if (role === "reviewer") {
+          reviews++;
+          assert.equal(c.numericFlag, true);
+          assert.ok(c.requirement);
+          return {
+            verdict: mode === "uncertain" ? "uncertain" : "numeric-flag",
+            path: "record.py",
+            anchor:
+              mode === "missing" ? "invented" : "def available(): return 0",
+            reason: "original returns 0",
+            preserved: true,
+            observed: true,
+          };
+        }
+        return ++calls === 1 ? bad : fixed;
+      },
+      opts.signal,
+      noop,
+      noop,
+    );
+    assert.equal(
+      reviews,
+      mode === "explicit" ? 0 : 1,
+      p.baseline[x.id].evidence,
+    );
+    assert.equal(
+      p.baseline[x.id].status,
+      mode === "numeric-flag" ? "observed" : "failed check",
+    );
+  }
+});
+
 test("Run 34 original comparison recovery requires fresh complete readings and independent approval", async (t) => {
   const { root, prepare, assignments, opts } = setup(t, 1);
   writeFileSync(join(root, "record.py"), "def rows(): return [1]\n");

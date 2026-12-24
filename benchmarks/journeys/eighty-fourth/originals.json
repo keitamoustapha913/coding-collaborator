@@ -1,0 +1,98 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "emptyText": "No requests yet",
+    "rowCount": 0
+  },
+  "R-001.preserve2": {
+    "requestIds": [
+      2,
+      1
+    ],
+    "titles": [
+      "Birch",
+      "Atlas"
+    ],
+    "statuses": [
+      "approved",
+      "pending"
+    ],
+    "displayOrder": [
+      "Birch\napproved",
+      "Atlas\npending"
+    ]
+  },
+  "R-001.preserve3": {
+    "responseStatus": 503,
+    "responseDetail": "history service unavailable",
+    "alertText": "history service unavailable",
+    "heading": "My requests"
+  },
+  "R-004.preserve1": {
+    "requestIds": [
+      2,
+      1
+    ],
+    "titles": [
+      "Birch",
+      "Atlas"
+    ],
+    "statuses": [
+      "approved",
+      "pending"
+    ],
+    "displayOrder": [
+      "Birch\napproved",
+      "Atlas\npending"
+    ]
+  },
+  "R-005.preserve1": {
+    "initialEmptyText": "Queue empty",
+    "pendingId": 1,
+    "pendingTitle": "Atlas",
+    "memberLabel": "Ada",
+    "approveLabel": "Approve",
+    "finalEmptyText": "Queue empty"
+  },
+  "R-006.preserve2": {
+    "adaHeading": "Catalogue",
+    "adaNavigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "benHeading": "Catalogue",
+    "benNavigation": "Ben\nCatalogue\nMy requests\nSign out",
+    "livHeading": "Pending requests",
+    "livNavigation": "Liv\nSign out"
+  },
+  "R-006.preserve3": {
+    "failureStatus": 401,
+    "failureText": "Sign-in failed",
+    "failedIdentityStatus": 401,
+    "retryStatus": 200,
+    "retryIdentityStatus": 200,
+    "landingHeading": "Catalogue"
+  },
+  "R-006.preserve4": {
+    "requestId": 1,
+    "historyStatus": "approved",
+    "cancelCount": 0,
+    "catalogueStatus": "Reserved",
+    "requestCount": 0
+  },
+  "R-006.preserve5": {
+    "memberLogoutStatus": 200,
+    "memberScreen": "Member and librarian sign in",
+    "memberMeStatus": 401,
+    "librarianLogoutStatus": 200,
+    "librarianScreen": "Member and librarian sign in",
+    "librarianMeStatus": 401
+  },
+  "R-008.preserve1": {
+    "temporaryDirectory": "TemporaryDirectory context in tests/run.py",
+    "databaseSelection": "LIBRARY_DB points to folder/'test.db'",
+    "generatedSettings": "LIBRARY_SIGNING token_urlsafe; LIBRARY_BUNDLE points into temp folder",
+    "generatedIdentities": "DEMO_Ada, DEMO_Ben, DEMO_Liv each assigned token_urlsafe",
+    "loopbackStartup": "uvicorn started with host 127.0.0.1 and allocated port",
+    "serverCleanup": "finally terminates server and waits",
+    "separateContexts": "login() creates browser.newPage per actor; journey logs in Ada, Ben, Liv separately"
+  }
+}

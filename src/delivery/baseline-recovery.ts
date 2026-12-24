@@ -1,5 +1,9 @@
 import type { Check, Observation } from "./workspace.ts";
-import { liveComparisons, usesLibrary } from "./check-library.ts";
+import {
+  flagMismatches,
+  liveComparisons,
+  usesLibrary,
+} from "./check-library.ts";
 
 // Only the controller's comparison format is eligible. Require the exact
 // ordered labels (including repetitions), a fresh process and independent
@@ -18,9 +22,47 @@ export function baselineMismatch(check: Check, failed: Observation) {
     return;
   const labels = liveComparisons(failed);
   if (!labels?.length || failed.output.length > 16000) return;
+  const flags = flagMismatches(failed);
+  // Limit type repairs to standalone literal comparisons. No expression,
+  // fixture, cast, other assertion or label may change.
+  const allowed = new Map<string, number>();
+  if (flags) {
+    for (const [index, n] of flags) {
+      const label = labels[index];
+      if (labels.indexOf(label) !== labels.lastIndexOf(label)) return;
+      allowed.set(label, n);
+    }
+  }
+  const exactRepair = (candidate: Check) => {
+    if (!flags) return true;
+    const remaining = new Map(allowed);
+    const lines = check.script.split("\n"),
+      next = candidate.script.split("\n");
+    if (next.length !== lines.length) return false;
+    for (const [i, line] of lines.entries()) {
+      if (line === next[i]) continue;
+      const m =
+        /^\s*compare\(\s*(['"])([^'"\\]+)\1\s*,.+,\s*(true|false)(\s*\)\s*;?\s*)$/i.exec(
+          line,
+        );
+      if (!m || !remaining.has(m[2])) return false;
+      const value = remaining.get(m[2])!;
+      if (
+        Number(m[3].toLowerCase() === "true") !== value ||
+        next[i] !== line.slice(0, -m[3].length - m[4].length) + value + m[4]
+      )
+        return false;
+      remaining.delete(m[2]);
+    }
+    return remaining.size === 0;
+  };
   return {
+    numericFlag: !!flags,
+    exactRepair,
     correction:
-      "Diagnose the original comparison failure. Check whether earlier scenarios left data in this fixture. Isolate independent examples in fresh disposable state, keeping shared state for connected journeys. Preserve every comparison and label in order. Never fit expectations to output, filter out unexpected rows, or change the approved behavior. If the original app violates the contract retain the failing assertion. " +
+      (flags
+        ? "Inspect the original source for an integer flag returned directly. Only if the approved contract describes the state without requiring a Boolean and the source independently establishes its numeric encoding, replace just the final Boolean literal of each affected compare call with the source-defined integer. Keep all other bytes identical. Never coerce actual values or infer expectations from output. Otherwise retain the failure. "
+        : "Diagnose the original comparison failure. Check whether earlier scenarios left data in this fixture. Isolate independent examples in fresh disposable state, keeping shared state for connected journeys. Preserve every comparison and label in order. Never fit expectations to output, filter out unexpected rows, or change the approved behavior. If the original app violates the contract retain the failing assertion. ") +
       failed.output
         .split("\n")
         .filter((l) => l.includes(" != expected "))
@@ -30,6 +72,7 @@ export function baselineMismatch(check: Check, failed: Observation) {
       return (
         candidate.runtime === check.runtime &&
         candidate.script !== check.script &&
+        exactRepair(candidate) &&
         candidate.script.length <= 16000 &&
         usesLibrary(candidate) &&
         fresh.ok &&

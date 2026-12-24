@@ -1,0 +1,416 @@
+{
+  "R-001.preserve1": {
+    "historyHeading": "My requests",
+    "navigationOrder": [
+      "Ada",
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationPositions": [
+      {
+        "label": "Ada",
+        "x": 230,
+        "y": 168.40625
+      },
+      {
+        "label": "Catalogue",
+        "x": 289.453125,
+        "y": 168.40625
+      },
+      {
+        "label": "My requests",
+        "x": 417.0625,
+        "y": 168.40625
+      },
+      {
+        "label": "Sign out",
+        "x": 562.78125,
+        "y": 168.40625
+      }
+    ],
+    "requestTitle": "Atlas",
+    "requestStatus": "pending",
+    "historyOrder": [
+      "Atlas"
+    ]
+  },
+  "R-002.preserve1": {
+    "historyStatus": 200,
+    "requestIds": [
+      2,
+      1
+    ],
+    "requestTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "requestStatuses": [
+      "pending",
+      "pending"
+    ],
+    "displayedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "displayedStatuses": [
+      "pending",
+      "pending"
+    ],
+    "displayedOrder": [
+      "Birch",
+      "Atlas"
+    ]
+  },
+  "R-003.preserve1": {
+    "historyStatus": 200,
+    "requestIds": [
+      2,
+      1
+    ],
+    "requestTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "requestStatuses": [
+      "pending",
+      "pending"
+    ],
+    "displayedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "displayedStatuses": [
+      "pending",
+      "pending"
+    ],
+    "bookIds": [
+      2,
+      1
+    ],
+    "members": [
+      "Ada",
+      "Ada"
+    ],
+    "displayedOrder": [
+      "Birch",
+      "Atlas"
+    ]
+  },
+  "R-004.preserve1": {
+    "catalogueHeading": "Catalogue",
+    "catalogueNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "cataloguePositions": [
+      [
+        230,
+        223,
+        820,
+        31
+      ],
+      [
+        230,
+        157,
+        820,
+        43
+      ],
+      [
+        230,
+        276,
+        820,
+        81
+      ],
+      [
+        230,
+        369,
+        820,
+        81
+      ],
+      [
+        230,
+        462,
+        820,
+        81
+      ],
+      [
+        230,
+        555,
+        820,
+        81
+      ]
+    ],
+    "catalogueTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "requestControls": [
+      "Request"
+    ],
+    "pendingReservation": "pending",
+    "queueHeading": "Pending requests",
+    "queueNavigation": [
+      "Sign out"
+    ],
+    "queueOrder": [
+      "Atlas"
+    ],
+    "queueMembers": [
+      "Ada"
+    ],
+    "approvalControls": [
+      "Approve"
+    ],
+    "approvalPositions": [
+      [
+        230,
+        223,
+        820,
+        31
+      ],
+      [
+        230,
+        157,
+        820,
+        43
+      ],
+      [
+        249,
+        306,
+        52,
+        21
+      ],
+      [
+        886,
+        306,
+        34,
+        21
+      ],
+      [
+        934,
+        295,
+        97,
+        43
+      ]
+    ],
+    "approvalStatus": 200,
+    "approvedReservation": "approved",
+    "emptyQueue": "Queue empty"
+  },
+  "R-006.preserve3": {
+    "heading": "Member and librarian sign in",
+    "controlOrder": [
+      "name",
+      "password",
+      "Sign in"
+    ],
+    "relativePositions": [
+      [
+        230,
+        157,
+        820,
+        31
+      ],
+      [
+        249,
+        257,
+        247,
+        43
+      ],
+      [
+        510,
+        257,
+        247,
+        43
+      ],
+      [
+        771,
+        243,
+        83,
+        43
+      ]
+    ],
+    "requiredFields": [
+      true,
+      true
+    ],
+    "failureStatus": 401,
+    "failureAlert": "Sign-in failed",
+    "controlsUsable": [
+      true,
+      true,
+      true
+    ],
+    "recoveryStatus": 200,
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "landingHeading": "Catalogue",
+    "historyHeading": "My requests",
+    "emptyHistory": "No requests yet"
+  },
+  "R-006.preserve5": {
+    "catalogueLoading": {
+      "heading": "Catalogue",
+      "rows": 0
+    },
+    "catalogueEmpty": {
+      "heading": "Catalogue",
+      "rows": 0
+    },
+    "catalogueAlert": "Disposable load failure",
+    "catalogueRecovery": {
+      "heading": "Catalogue",
+      "titles": [
+        "Atlas",
+        "Birch",
+        "Coral",
+        "Delta"
+      ],
+      "alerts": 0
+    },
+    "catalogueControlPositions": [
+      [
+        230,
+        223,
+        820,
+        31
+      ],
+      [
+        249,
+        306,
+        52,
+        21
+      ],
+      [
+        936,
+        295,
+        95,
+        43
+      ]
+    ],
+    "historyLoading": {
+      "heading": "My requests",
+      "message": "No requests yet",
+      "rows": 0
+    },
+    "historyEmpty": {
+      "message": "No requests yet",
+      "rows": 0
+    },
+    "historyAlert": "Disposable load failure",
+    "historyRecovery": {
+      "heading": "My requests",
+      "message": "No requests yet",
+      "alerts": 0
+    },
+    "historyOrder": [
+      "Chapter House",
+      "AdaCatalogueMy requestsSign out",
+      "My requests",
+      "No requests yet"
+    ],
+    "queueLoading": {
+      "heading": "Pending requests",
+      "rows": 0,
+      "message": "Queue empty"
+    },
+    "queueEmpty": {
+      "heading": "Pending requests",
+      "rows": 0,
+      "message": "Queue empty"
+    },
+    "queueAlert": "Disposable load failure",
+    "queueRecovery": {
+      "heading": "Pending requests",
+      "titles": [],
+      "alerts": 0
+    },
+    "queueControlPositions": [
+      [
+        230,
+        223,
+        820,
+        31
+      ],
+      [
+        230,
+        276,
+        820,
+        21
+      ]
+    ],
+    "navigationOrder": {
+      "member": [
+        "Catalogue",
+        "My requests",
+        "Sign out"
+      ],
+      "librarian": [
+        "Sign out"
+      ]
+    },
+    "navigationPositions": {
+      "member": [
+        [
+          278,
+          157,
+          114,
+          43
+        ],
+        [
+          406,
+          157,
+          132,
+          43
+        ],
+        [
+          552,
+          157,
+          96,
+          43
+        ]
+      ],
+      "librarian": [
+        [
+          270,
+          157,
+          96,
+          43
+        ]
+      ]
+    }
+  },
+  "R-006.preserve4": {
+    "requestStatus": 200,
+    "requestId": 1,
+    "pendingRow": "Atlas\npending",
+    "queueRow": "Atlas\nAda\nApprove",
+    "approvalStatus": 200,
+    "approvedId": 1,
+    "approvedRow": "Atlas\napproved",
+    "cancelCount": 0,
+    "benAvailability": "Reserved",
+    "benRequestCount": 0,
+    "conflictStatus": 409,
+    "conflictDetail": "Book already reserved",
+    "storedApproval": {
+      "id": 1,
+      "status": "approved",
+      "member": "Ada"
+    },
+    "logoutStatus": 200,
+    "signedOutControls": [
+      true,
+      true,
+      true
+    ],
+    "reloadedSessionStatus": 401
+  }
+}

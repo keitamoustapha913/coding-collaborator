@@ -108,7 +108,15 @@ export function isolatedRunner() {
     // A partially marked tail must not reorder a procedure that explicitly
     // calls for the entire journey in sequence. Never cache its siblings.
     if (
-      /\bin (?:strict )?(?:journey|declaration) order\b/i.test(timing) &&
+      (/\bin (?:strict )?(?:journey|declaration) order\b/i.test(timing) ||
+        timing.split(/[.;!?\n]/).some((sentence) => {
+          const verb = sentence.search(/\b(?:exercise|run|execute|replay)\b/i);
+          return (
+            verb >= 0 &&
+            /\bin (?:strict )?order\s*$/i.test(sentence) &&
+            (sentence.slice(verb).match(/\bR-\d+\b/gi)?.length ?? 0) >= 2
+          );
+        })) &&
       !/\b(?:not|except|unless|parallel|concurrent(?:ly)?)\b/i.test(timing)
     ) {
       for (const c of cases) c.last = true;

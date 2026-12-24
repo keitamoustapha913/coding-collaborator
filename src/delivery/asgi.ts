@@ -28,7 +28,7 @@ def decode_body(headers,body):
         return json.loads(body)
     return body
 
-async def request(app, method, url, body=b"", headers=()):
+async def request(app, method, url, body=b"", headers=(), *, fault_response=None):
     target=urlsplit(url)
     path=target.path or "/"
     scope=dict(type="http",asgi={"version":"3.0","spec_version":"2.3"},
@@ -56,7 +56,16 @@ async def request(app, method, url, body=b"", headers=()):
             chunks.append(message.get("body",b""))
             if not message.get("more_body",False): done.set()
         else: raise RuntimeError("Unexpected ASGI event")
-    await invoke(app,scope,receive,send)
+    if fault_response is not None and (type(fault_response) is not list or fault_response):
+        raise ValueError("Supply a fresh empty fault_response list per request")
+    try:
+        await invoke(app,scope,receive,send)
+    except Exception:
+        # Some middleware emits a complete 5xx before re-raising.
+        # Preserve the exception, including unexpected protocol errors.
+        if fault_response is not None and done.is_set() and type(status) is int and 500<=status<=599:
+            fault_response.append((status,response,b"".join(chunks)))
+        raise
     if not done.is_set(): raise RuntimeError("Incomplete HTTP response")
     if type(status) is int and 100<=status<=599:
         verb=scope["method"]
@@ -71,7 +80,7 @@ class Session:
         self._app=app
         self._cookies=CookieJar()
 
-    async def request(self, method, url, body=b"", headers=()):
+    async def request(self, method, url, body=b"", headers=(), *, fault_response=None):
         from urllib.request import Request
         from email.message import Message
         from types import SimpleNamespace
@@ -86,7 +95,7 @@ class Session:
         if cookie:
             pairs.append((b"cookie",cookie.encode("latin-1")))
         pairs.append((b"host",b"localhost"))
-        result=await request(self._app,method,url,body,pairs)
+        result=await request(self._app,method,url,body,pairs,fault_response=fault_response)
         info=Message()
         for name,value in result[1]:
             if name.lower()==b"set-cookie":

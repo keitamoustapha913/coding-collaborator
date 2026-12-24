@@ -16556,7 +16556,10 @@ test("explicit journey order overrides partial tail markers on every fresh attem
   for (const timing of [
     "Execute checks in journey order.",
     "Execute checks in declaration order.",
+    "Then freshly exercise R-012 preservation, R-003 and R-021 recovery in order. Compare scope.",
     "Do not run in journey order.",
+    "Do not run R-001 and R-002 in order.",
+    "Run R-001 and R-002 in order to compare results.",
   ]) {
     const seen: string[] = [];
     await runner(
@@ -16575,7 +16578,7 @@ test("explicit journey order overrides partial tail markers on every fresh attem
     );
     assert.deepEqual(
       seen,
-      timing.startsWith("Do not")
+      timing.startsWith("Do not") || timing.includes("in order to")
         ? ["B()", "A()", "C()"]
         : ["A()", "B()", "C()"],
     );
@@ -19313,4 +19316,31 @@ test("preflight rejects unbound runner callbacks before replaying approved compo
     undefined,
   );
   assert.equal(await inspect("def outer(config):\n    " + callback), undefined);
+});
+test("ASGI fault capture requires a complete server error and still raises", async () => {
+  const { pythonScript } = await import("./delivery/asgi.ts");
+  const { spawnSync } = await import("node:child_process");
+  const script = `import asyncio
+from deliberator_asgi import Session,request
+class Fault(Exception): pass
+fault=Fault("induced")
+async def app(scope,receive,send):
+ await send(dict(type="http.response.start",status=status))
+ await send(dict(type="http.response.body",body=b"failed",more_body=partial))
+ raise fault
+for status,partial in [(500,False),(500,True),(200,False)]:
+ for client in (Session(app).request,lambda *a,**kw:request(app,*a,**kw)):
+  out=[]
+  try: asyncio.run(client("POST","/",fault_response=out))
+  except Fault as e: assert e is fault
+  else: raise AssertionError("exception swallowed")
+  assert out==([(500,[],b"failed")] if status==500 and not partial else [])
+  if out:
+   try: asyncio.run(client("POST","/",fault_response=out))
+   except ValueError: pass
+   else: raise AssertionError("stale response accepted")`;
+  const result = spawnSync("python3", ["-B", "-c", pythonScript(script)], {
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 0, result.stderr);
 });

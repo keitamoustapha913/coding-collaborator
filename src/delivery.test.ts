@@ -19497,3 +19497,32 @@ test("only FINAL preservation can reference a scheduled linked preservation owne
     );
   }
 });
+test("a checkpoint correction can target all reviewed variants including its bound case", async () => {
+  const { reviewedGaps, correctionCases } =
+    await import("./delivery/case-layout.ts");
+  const check = {
+    runtime: "node" as const,
+    script: "",
+    caseIds: ["S1", "S2", "S3"],
+    bindings: { checkpoint3: "case:S2" },
+  };
+  const targets = (editCases: string[]) =>
+    correctionCases(
+      check,
+      reviewedGaps(
+        ["checkpoint3"],
+        [
+          {
+            key: "checkpoint3",
+            observe: "Check both variants. S3 is context only.",
+            editCases,
+          },
+        ],
+        check.caseIds,
+        (s) => s,
+      ),
+    );
+  assert.deepEqual(targets(["S1", "S2"]), ["S1", "S2"]);
+  for (const ids of [[], ["S1"], ["S2", "unknown"]])
+    assert.deepEqual(targets(ids), ["S2"]);
+});

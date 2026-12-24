@@ -163,6 +163,11 @@ export function caseRepairScope(
 
 // A single supplemental key can have independent missing observations.
 // Keep each instruction and only accept case IDs from the executed script.
+function combinedObservation(key: string) {
+  return (
+    key === "supplement" || key === "change" || /^checkpoint[1-9]\d*$/.test(key)
+  );
+}
 export function reviewedGaps(
   keys: string[],
   rows: { key: string; observe: string; editCases?: string[] }[],
@@ -174,22 +179,22 @@ export function reviewedGaps(
       (r) =>
         r?.key === key && typeof r.observe === "string" && r.observe.trim(),
     );
-    return (
-      key === "supplement" || key === "change" ? matches : matches.slice(0, 1)
-    ).map((row) => {
-      const ids =
-        (key === "supplement" || key === "change") &&
-        Array.isArray(row.editCases) &&
-        row.editCases.length &&
-        row.editCases.every((id) => cases.includes(id))
-          ? [...new Set(row.editCases)]
-          : undefined;
-      return {
-        key,
-        observe: clean(row.observe.trim()).slice(0, 480),
-        ...(ids ? { editCases: ids } : {}),
-      };
-    });
+    return (combinedObservation(key) ? matches : matches.slice(0, 1)).map(
+      (row) => {
+        const ids =
+          combinedObservation(key) &&
+          Array.isArray(row.editCases) &&
+          row.editCases.length &&
+          row.editCases.every((id) => cases.includes(id))
+            ? [...new Set(row.editCases)]
+            : undefined;
+        return {
+          key,
+          observe: clean(row.observe.trim()).slice(0, 480),
+          ...(ids ? { editCases: ids } : {}),
+        };
+      },
+    );
   });
 }
 
@@ -209,10 +214,12 @@ export function correctionCases(
     // A single supplemental binding is only an anchor. Prefer explicit
     // scenario lists in the reviewer's missing observations. Do not unlock
     // cases merely mentioned as context or named in a different gap.
-    if ((gap.key === "supplement" || gap.key === "change") && gap.observe) {
+    if (combinedObservation(gap.key) && gap.observe) {
       const explicit = gap.editCases;
       if (
         explicit?.length &&
+        (!gap.key.startsWith("checkpoint") ||
+          explicit.includes(value.slice(5))) &&
         explicit.every((id) => check.caseIds!.includes(id))
       ) {
         for (const id of explicit) ids.add(id);

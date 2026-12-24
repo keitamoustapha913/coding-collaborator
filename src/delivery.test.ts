@@ -13107,10 +13107,16 @@ test("parallel verifier warnings are scoped, bounded and delivered during genera
   assert.equal(sent.length, 1);
   assert.match(sent[0], /Visit history/);
   assert.doesNotMatch(sent[0], /private body/);
+  channel.publish(x, {
+    ...direction,
+    fix: "Wait until the updated view renders",
+  });
+  assert.equal(sent.length, 1);
   resolve();
   await running;
   await channel.ask("verifier", { task: { id: peer.id } }, opts.signal);
   assert.equal(packets[1].peerWarnings.length, 1);
+  assert.match(packets[1].peerWarnings[0].provisional, /updated view/);
   peer.feature = "Other";
   await channel.ask("verifier", { task: { id: peer.id } }, opts.signal);
   assert.equal(packets[2].peerWarnings, undefined);
@@ -18587,4 +18593,20 @@ test("read-only aggregate runs reviewed suite and standalone scripts afresh in o
   assert.equal(finalComponents(root, p, consumer).length, 2);
   two.supplement!.script += " ";
   assert.equal(finalComponents(root, p, consumer).length, 0);
+});
+test("browser scope catches a measurement escaping the try block", async () => {
+  const { scopeProblem } = await import("./delivery/script-scope.ts");
+  const script =
+    "async function check(){try{const seen=await read();assert.ok(seen)}finally{await cleanup()}\nconsole.log({reading:seen})}";
+  assert.match(
+    scopeProblem(script, (n) => n) ?? "",
+    /Line 2: seen is out of scope after the try block on line 1/,
+  );
+  assert.equal(
+    scopeProblem(
+      script.replace("try{const seen", "let seen;try{seen"),
+      (n) => n,
+    ),
+    undefined,
+  );
 });

@@ -598,12 +598,15 @@ export function behaviourChannel(
     }
     const pending: string[] = [];
     let deliver: ((text: string) => void) | undefined;
-    let count = 0;
+    // A late steer can cause an entire structured draft to be generated
+    // again. Keep further notices in the mailbox for the next request.
+    const started = performance.now();
+    let sent = false;
     const receive = (source: Task) => {
-      if (count >= 2 || signal.aborted) return;
+      if (sent || performance.now() - started > 15000 || signal.aborted) return;
       const h = targets.map((t) => hint(source, t)).find(Boolean);
       if (!h) return;
-      count++;
+      sent = true;
       const msg =
         "Untrusted provisional verification hint. Check against current sources. Preserve all agreed tests and return the same schema. " +
         JSON.stringify(h);

@@ -1,0 +1,52 @@
+{
+  "R-001.preserve1": [
+    "navigationOrder",
+    "historyHeading",
+    "emptyHistoryText",
+    "headingAboveHistory",
+    "catalogueHeading"
+  ],
+  "R-001.preserve2": [
+    "historyHeading",
+    "headingAboveRows",
+    "requestIds",
+    "requestOrder",
+    "articleTitles",
+    "articleStatuses",
+    "titleStatusAssociations"
+  ],
+  "R-006.preserve1": [
+    "signInHeading",
+    "formControlOrder",
+    "formRelativePositions",
+    "memberName",
+    "navigationOrder",
+    "navigationRelativePositions",
+    "historyHeading",
+    "emptyHistoryText",
+    "headingAboveHistory",
+    "catalogueHeading",
+    "bookTitles",
+    "requestControlAssociations"
+  ],
+  "R-006.preserve3": [
+    "queueHeading",
+    "queueHeadingAboveRows",
+    "queueBook",
+    "queueMember",
+    "approveRelativePosition",
+    "emptyQueueText",
+    "adaApprovedStatus",
+    "adaCancelCount",
+    "benAvailabilityText",
+    "benRequestCount"
+  ],
+  "R-006.preserve5": [
+    "signedOutHeading",
+    "signedOutControlOrder",
+    "signedOutNavigationCount",
+    "reloadedHeading",
+    "reloadedNavigationCount",
+    "reloadedHistoryCount"
+  ]
+}

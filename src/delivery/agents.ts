@@ -89,7 +89,7 @@ export function verificationGuide(
     )
   )
     guide +=
-      "After a different actor writes, distinguish a stale mounted view from fresh state. Observe any required pre-refresh state first. At the approved refresh step, actually refetch and wait for the new response and render before asserting. ";
+      "Reload returns to the actual landing view. If the target requires another navigation, await landing first, then arm the target wait and navigate. If an observer must see a change, open or refresh its view after setup writes. After a different actor writes, distinguish a stale mounted view from fresh state. Observe any required pre-refresh state first. At the approved refresh step, actually refetch and wait for the new response and render before asserting. ";
   if (/history|ordering|sort(?:ed)?|list of/i.test(contract))
     guide +=
       "Derive list order from the actual query and renderer, never insertion order by default. Preserve ordered assertions wherever required. ";
@@ -2115,7 +2115,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
         (data.jobs ?? [data]).some(
           (j: any) => j.supplement?.caseIds?.length && j.supplement.bindings,
         )
-          ? "Where provided, bindingKeys lists ONLY incorrect existing case:ID links. Give exact existing replacement case IDs for each in direction.fix. Use [] when a new observation is needed in the currently assigned case. For a new scenario, specify the disposable setup boundary inside an existing case without adding case IDs. A fresh browser context does not reset server data. Set bindingsOnly true solely for a rejection where the script already demonstrated everything and only these links are wrong. List missing real observations separately in missingChecks. Never approve with a pending correction. "
+          ? "Inspect all executable cases even when links are wrong. Report all missing observations in this review so one repair can address them together. Where provided, bindingKeys lists ONLY incorrect existing case:ID links. Give exact existing replacement case IDs for each in direction.fix. Use [] when a new observation is needed in the currently assigned case. For a new scenario, specify the disposable setup boundary inside an existing case without adding case IDs. A fresh browser context does not reset server data. Set bindingsOnly true solely for a rejection where the script already demonstrated everything and only these links are wrong. List missing real observations separately in missingChecks. Never approve with a pending correction. "
           : "") +
         (role === "reviewer" &&
         (data.task?.origin === "integration" ||

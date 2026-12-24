@@ -287,6 +287,25 @@ export function scopeProblem(source: string, line: (n: number) => number) {
           );
       } else if (
         vars.length === 1 &&
+        d.start > vars[0].end &&
+        ts.isAwaitExpression(vars[0].initializer!) &&
+        !source.includes("globalThis") &&
+        !source.includes("window.") &&
+        ts.isBlock(vars[0].parent.parent.parent) &&
+        ts.isTryStatement(vars[0].parent.parent.parent.parent) &&
+        d.start >= vars[0].parent.parent.parent.end
+      ) {
+        return (
+          "Line " +
+          at(d.start) +
+          ": " +
+          id +
+          " is out of scope after the try block on line " +
+          at(vars[0].getStart()) +
+          ". Declare a binding before try and assign the actual reading inside it. Preserve failure propagation, cleanup, assertions and output."
+        );
+      } else if (
+        vars.length === 1 &&
         /\.launch\s*\(/.test(vars[0].initializer!.getText(file)) &&
         /^\s*\.\s*(newPage|newContext|contexts|close)\s*\(/.test(
           source.slice(d.start + d.length),

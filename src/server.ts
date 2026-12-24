@@ -73,6 +73,7 @@ export async function appServer<T>(
     timer.refresh();
     const id = ++seq;
     send({ id, method, params });
+    let streaming = false;
     while (true) {
       const line = await stream.next();
       if (timedOut) {
@@ -96,7 +97,7 @@ export async function appServer<T>(
               : undefined;
         if (expectedTurnId)
           unsubscribe = updates((text) => {
-            if (!signal.aborted && child.stdin.writable)
+            if (!streaming && !signal.aborted && child.stdin.writable)
               send({
                 id: ++seq,
                 method: "turn/steer",
@@ -138,6 +139,8 @@ export async function appServer<T>(
         m.params?.threadId === (params as any).threadId
       ) {
         timer.refresh();
+        if (m.method === "item/agentMessage/delta" && m.params.delta)
+          streaming = true;
         notify?.(m.method, m.params);
         if (m.method === "turn/completed") return m.params.turn;
       }

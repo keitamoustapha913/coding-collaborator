@@ -1,0 +1,82 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "emptyText",
+    "navigationLabels",
+    "navigationAboveHistory",
+    "returnHeading"
+  ],
+  "R-001.preserve2": [
+    "loadingHeading",
+    "loadingEmptyText",
+    "failureAlert",
+    "failureEmptyText",
+    "navigationLabels"
+  ],
+  "R-001.preserve3": [
+    "atlasId",
+    "birchId",
+    "orderedTitles",
+    "orderedStatuses"
+  ],
+  "R-003.preserve1": [
+    "atlasId",
+    "birchId",
+    "orderedTitles",
+    "orderedStatuses"
+  ],
+  "R-004.preserve1": [
+    "queueHeading",
+    "emptyText",
+    "bookTitle",
+    "memberName",
+    "approveLabel",
+    "sameRow"
+  ],
+  "R-006.preserve1": [
+    "signInHeading",
+    "controlLabels",
+    "controlOrder",
+    "adaHeading",
+    "benHeading",
+    "livHeading",
+    "signOutAvailable"
+  ],
+  "R-006.preserve2": [
+    "heading",
+    "emptyText",
+    "navigationLabels",
+    "navigationAboveHistory",
+    "returnHeading"
+  ],
+  "R-006.preserve3": [
+    "loadingHeading",
+    "loadingEmptyText",
+    "failureAlert",
+    "failureEmptyText",
+    "navigationLabels"
+  ],
+  "R-006.preserve4": [
+    "queueHeading",
+    "emptyText",
+    "bookTitle",
+    "memberName",
+    "approveLabel",
+    "sameRow"
+  ],
+  "R-006.preserve6": [
+    "requestPath",
+    "requestId",
+    "approvalPath",
+    "approvalId",
+    "approvedTitle",
+    "approvedStatus",
+    "cancelCount",
+    "queueEmptyText"
+  ],
+  "R-006.preserve8": [
+    "signedOutHeading",
+    "signInVisible",
+    "identityStatus"
+  ]
+}

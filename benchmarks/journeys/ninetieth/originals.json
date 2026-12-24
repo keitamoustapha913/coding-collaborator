@@ -1,0 +1,49 @@
+{
+  "R-004.preserve1": {
+    "queueHeading": "Pending requests",
+    "emptyText": 1,
+    "bookTitle": "Atlas",
+    "memberName": "Ada",
+    "approveLabel": "Approve",
+    "sameRow": true
+  },
+  "R-006.preserve4": {
+    "queueHeading": "Pending requests",
+    "emptyText": 1,
+    "bookTitle": "Atlas",
+    "memberName": "Ada",
+    "approveLabel": "Approve",
+    "sameRow": true
+  },
+  "R-006.preserve6": {
+    "requestPath": "/api/books/1/request",
+    "requestId": 1,
+    "approvalPath": "/api/requests/1/approve",
+    "approvalId": 1,
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "cancelCount": 0,
+    "queueEmptyText": "Queue empty"
+  },
+  "R-006.preserve8": {
+    "signedOutHeading": "Member and librarian sign in",
+    "signInVisible": true,
+    "identityStatus": 401
+  },
+  "R-006.preserve1": {
+    "signInHeading": "Member and librarian sign in",
+    "controlLabels": [
+      "Name",
+      "Password"
+    ],
+    "controlOrder": [
+      "Name",
+      "Password",
+      "Sign in"
+    ],
+    "adaHeading": "Catalogue",
+    "signOutAvailable": true,
+    "benHeading": "Catalogue",
+    "livHeading": "Pending requests"
+  }
+}

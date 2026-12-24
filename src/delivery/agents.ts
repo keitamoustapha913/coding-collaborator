@@ -1915,10 +1915,11 @@ export const codexAgent: Agent = async (role, context, signal) => {
             originalCases: job.originalCases,
             previousFailure: job.previousFailure,
             setup: job.originalSetups ?? job.requiredSetup,
-            script: job.repairTemplate?.script,
+            script: job.repairTemplate?.script ?? job.diagnosticScript,
           },
           signal,
         );
+        delete job.diagnosticScript;
       }
     }
   if (
@@ -2335,7 +2336,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
           ? "For jobs with freshInventory the controller independently compares the approved file inventory and hashes against allowed writes after checks. Omit duplicate inventory scans. Still verify every specific content, behaviour and preservation requirement. "
           : "") +
         (role === "verifier" && data.originalCases
-          ? "Observe only originalCases on the unchanged application. Follow each owner’s originalSetups for fixture initialization and browser driver, never post-edit actions. A Python launcher for a Node browser driver must run that driver in Node. Do not assume the same package exists in Python. Use the approved server child for its own imports. Use the existing runner setup, disposable state and approved local runtime. Each original field is the before example. Context explains it and never authorizes exercising a new feature. Use runner locators and verify roles against rendered markup. Titles need not be headings. Wait for data to load. Return one originalBodies entry per original case. When original.requiredFields is present the value MUST be an object with every named field populated directly from execution. For absence wait for the settled state and measure a count, visibility boolean or matching list. Measure relativePosition from actual rendered bounds where requested. Keep measured 0, false and empty lists. Null, blank strings and placeholders are rejected. Never default an unobserved field. No summaries, placeholders or secrets. Check actual identifier relationships before normalization. Each body prints only a JSON object with its single exact id as a key and a short string or compact JSON object of actual observed values (max 1600 characters, quote large integers) per key. Exit nonzero on any failure. No product edits or installations. "
+          ? "Observe only originalCases on the unchanged application. Follow each owner’s originalSetups for fixture initialization and browser driver, never post-edit actions. A Python launcher for a Node browser driver must run that driver in Node. Do not assume the same package exists in Python. Use the approved server child for its own imports. Use the existing runner setup, disposable state and approved local runtime. Each original field is the before example. Context explains it and never authorizes exercising a new feature. Use runner locators and verify roles against rendered markup. Titles need not be headings. Wait for data to load. Capture child stderr with check=True. Measure before values rather than asserting guessed text, ordering or shape. Preserve explicit expectations and validate fixture readiness. Return one originalBodies entry per original case. When original.requiredFields is present the value MUST be an object with every named field populated directly from execution. For absence wait for the settled state and measure a count, visibility boolean or matching list. Measure relativePosition from actual rendered bounds where requested. Keep measured 0, false and empty lists. Null, blank strings and placeholders are rejected. Never default an unobserved field. No summaries, placeholders or secrets. Check actual identifier relationships before normalization. Each body prints only a JSON object with its single exact id as a key and a short string or compact JSON object of actual observed values (max 1600 characters, quote large integers) per key. Exit nonzero on any failure. No product edits or installations. "
           : "") +
         (role === "verifier" &&
         (data.jobs ?? [data]).some(

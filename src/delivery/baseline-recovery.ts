@@ -106,7 +106,9 @@ export function originalAssertion(check: Check, failed: Observation) {
     );
   if (
     !frame ||
-    !/^\s*assert\b/.test(check.script.split("\n")[Number(frame[1]) - 1] ?? "")
+    !/^\s*assert\b(?!\s+(?:False|None|0)\s*(?:#.*)?$)/.test(
+      check.script.split("\n")[Number(frame[1]) - 1] ?? "",
+    )
   )
     return;
   const exactRepair = (candidate: Check) =>

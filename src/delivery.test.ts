@@ -16712,6 +16712,8 @@ for (const valid of [true, false, "partial"])
           }
           if (calls === 3) {
             assert.equal(job.originalRecovery, true);
+            assert.match(job.diagnosticScript, /wrongHelper/);
+            assert.match(job.previousFailure, /Repair rejected/);
             assert.ok(!job.repairTemplate);
           }
           return packCases(
@@ -18359,6 +18361,34 @@ assert status==200`;
   );
   assert.equal(diagnostic?.correction.match(/POST 409/g)?.length, 12);
   const pass = run(script.replace("==200", "==409"));
+  assert.equal(pass.status, 0);
+  assert.equal(pass.stderr, "");
+});
+test("child diagnostics preserve failure without echoing commands or captured secrets", async () => {
+  const { runnerEnvironment } =
+    await import("./delivery/runner-environment.ts");
+  const { spawnSync } = await import("node:child_process");
+  const script = `import sys,subprocess
+subprocess.run([sys.executable,"-c","import sys;sys.exit('secret TimeoutError at journey.mjs:4:16')"],capture_output=True,check=True)`;
+  const run = (s: string) =>
+    spawnSync(
+      "python3",
+      ["-B", "-c", runnerEnvironment({ runtime: "python", script: s }, s, [])],
+      { encoding: "utf8" },
+    );
+  const fail = run(script);
+  assert.equal(fail.status, 1);
+  assert.match(
+    fail.stderr,
+    /launcher line 2 child exit 1 TimeoutError child line 4:16/,
+  );
+  assert.doesNotMatch(fail.stderr, /secret/);
+  const pass = run(
+    script.replace(
+      "sys.exit('secret TimeoutError at journey.mjs:4:16')",
+      "sys.exit(0)",
+    ),
+  );
   assert.equal(pass.status, 0);
   assert.equal(pass.stderr, "");
 });

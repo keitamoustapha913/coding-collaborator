@@ -16,13 +16,16 @@ export function runnerEnvironment(
   scratch?: string,
   allowServer = false,
 ) {
+  const child =
+    check.runtime === "python" && /\bsubprocess\b/.test(check.script);
+  const wrapped = child ? childDiagnostics(program) : program;
   if (
     check.runtime !== "python" ||
     !/^\s*(?:from\s+deliberator_runner\s+import|import\s+deliberator_runner\b)/m.test(
       check.script,
     )
   )
-    return program;
+    return wrapped;
   const helper = `
 import os,sys
 ${allowServer && scratch && /\bplaywright_routes\b/.test(check.script) ? "playwright_routes=" + JSON.stringify(requestGate) : ""}
@@ -121,7 +124,7 @@ def local_server(config,start,build=None,required=()):
     "import types,sys\nm=types.ModuleType('deliberator_runner')\nexec(" +
     JSON.stringify(helper) +
     ",m.__dict__)\nsys.modules[m.__name__]=m\nexec(compile(" +
-    JSON.stringify(program) +
+    JSON.stringify(wrapped) +
     ",'<verification>','exec'),{'__name__':'__main__'})"
   );
 }
@@ -253,4 +256,25 @@ export function runnerBindings(
     "runner = runpy.run_path(" + JSON.stringify(file) + ")",
     ...calls.map((name) => name + " = runner[" + JSON.stringify(name) + "]"),
   ].join("\n");
+}
+
+// A CalledProcessError normally prints the entire command, often an inline
+// program, hiding the captured failure. Keep the nonzero exit and expose
+// only recognized failure categories and numeric source positions.
+function childDiagnostics(program: string) {
+  return `import subprocess as _child,sys as _sys,re as _re
+try:
+ exec(compile(${JSON.stringify(program)},'<verification>','exec'),{'__name__':'__main__'})
+except _child.CalledProcessError as _err:
+ _raw=_err.stderr or b""
+ _text=(_raw.decode("utf8","replace") if isinstance(_raw,bytes) else str(_raw))[-8192:]
+ _kind=next((k for k in ("AssertionError","TimeoutError","strict mode violation","SyntaxError","ReferenceError","TypeError","ERR_MODULE_NOT_FOUND","ECONNREFUSED","TargetClosedError") if k in _text),"unclassified" if _text else "no captured stderr")
+ _pos=_re.search(r"(?:\\.m?js|\\[eval\\]|<anonymous>):([0-9]{1,6}:[0-9]{1,6})",_text)
+ _tb=_err.__traceback__
+ _line=0
+ while _tb:
+  if _tb.tb_frame.f_code.co_filename=='<verification>': _line=_tb.tb_lineno
+  _tb=_tb.tb_next
+ print("CalledProcessError at launcher line",_line,"child exit",int(_err.returncode),_kind,"child line "+_pos[1] if _pos else "",file=_sys.stderr)
+ raise SystemExit(1)`;
 }

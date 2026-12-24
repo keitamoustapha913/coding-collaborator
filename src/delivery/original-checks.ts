@@ -580,7 +580,17 @@ export async function collectOriginals(
                           repairTemplate: structuredClone(template),
                         }
                       : {}),
-                    ...(attempt === 2 ? { originalRecovery: true } : {}),
+                    ...(attempt === 2
+                      ? {
+                          originalRecovery: true,
+                          diagnosticScript: rejected
+                            ? originalTemplate(
+                                rejected,
+                                cases.map((c) => c.id),
+                              )?.script
+                            : undefined,
+                        }
+                      : {}),
                     ...(attempt === 3
                       ? {
                           preflight: issue + repairHint,
@@ -610,6 +620,11 @@ export async function collectOriginals(
           } catch (error) {
             signal.throwIfAborted();
             if (!template) issue = reason(error);
+            else
+              issue =
+                issue.slice(0, 420) +
+                " · Repair rejected: " +
+                reason(error).slice(0, 150);
             continue;
           }
           await workspaceReady;
@@ -637,7 +652,7 @@ export async function collectOriginals(
             continue;
           }
           if (
-            !attempt &&
+            attempt < 2 &&
             parts &&
             check.script.length >= 2400 &&
             cases.every((c) => c.original?.requiredFields?.length) &&

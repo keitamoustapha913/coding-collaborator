@@ -1,0 +1,58 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "navigationOrder",
+    "emptyMessage"
+  ],
+  "R-001.preserve2": [
+    "heading",
+    "navigationOrder",
+    "requestIds",
+    "titles",
+    "statuses",
+    "headingAboveRows"
+  ],
+  "R-001.preserve3": [
+    "title",
+    "status",
+    "cancelCount"
+  ],
+  "R-001.preserve4": [
+    "alertRole",
+    "alertText",
+    "heading"
+  ],
+  "R-006.preserve1": [
+    "signInHeading",
+    "formControlOrder",
+    "formAlignment",
+    "adaHeading",
+    "benHeading",
+    "livHeading",
+    "memberNavigation",
+    "librarianNavigation"
+  ],
+  "R-006.preserve3": [
+    "catalogueControlOrder",
+    "navigationAboveBooks",
+    "bookActionSameRow",
+    "queueTitle",
+    "queueMember",
+    "approveSameRow"
+  ],
+  "R-006.preserve4": [
+    "title",
+    "status",
+    "cancelCount"
+  ],
+  "R-006.preserve5": [
+    "availabilityText",
+    "requestCount",
+    "responseStatus",
+    "responseDetail",
+    "benHistoryBefore",
+    "benHistoryAfter",
+    "adaApprovedId",
+    "adaApprovedStatus"
+  ]
+}

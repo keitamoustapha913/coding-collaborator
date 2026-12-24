@@ -1,0 +1,92 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "navigationOrder": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "emptyMessage": "No requests yet"
+  },
+  "R-001.preserve2": {
+    "heading": "My requests",
+    "navigationOrder": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "requestIds": [
+      2,
+      1
+    ],
+    "titles": [
+      "Birch",
+      "Atlas"
+    ],
+    "statuses": [
+      "pending",
+      "pending"
+    ],
+    "headingAboveRows": true
+  },
+  "R-001.preserve3": {
+    "title": "Atlas",
+    "status": "approved",
+    "cancelCount": 0
+  },
+  "R-001.preserve4": {
+    "alertRole": "alert",
+    "alertText": "History load failed",
+    "heading": "My requests"
+  },
+  "R-006.preserve4": {
+    "title": "Atlas",
+    "status": "approved",
+    "cancelCount": 0
+  },
+  "R-006.preserve1": {
+    "signInHeading": "Member and librarian sign in",
+    "formControlOrder": [
+      "Name",
+      "Password",
+      "Sign in"
+    ],
+    "formAlignment": {
+      "aligned": true,
+      "leftToRight": true
+    },
+    "adaHeading": "Catalogue",
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "benHeading": "Catalogue",
+    "livHeading": "Pending requests",
+    "librarianNavigation": [
+      "Sign out"
+    ]
+  },
+  "R-006.preserve3": {
+    "catalogueControlOrder": [
+      "Atlas",
+      "M. Turner",
+      "Request"
+    ],
+    "navigationAboveBooks": true,
+    "bookActionSameRow": true,
+    "queueTitle": "Atlas",
+    "queueMember": "Ada",
+    "approveSameRow": true
+  },
+  "R-006.preserve5": {
+    "availabilityText": "Reserved",
+    "requestCount": 1,
+    "responseStatus": 409,
+    "responseDetail": "Book already reserved",
+    "benHistoryBefore": 0,
+    "benHistoryAfter": 0,
+    "adaApprovedId": 1,
+    "adaApprovedStatus": "approved"
+  }
+}

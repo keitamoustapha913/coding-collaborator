@@ -30,6 +30,7 @@ export type JourneyStep = {
   output: string;
 };
 export type Observation = {
+  captureExceeded?: true;
   launchFailure?: "missing-remount" | "scratch-probe";
   storage?: {
     newScratchSQLiteFiles: number;

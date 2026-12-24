@@ -521,6 +521,7 @@ export async function execute(
 }
 function captureExceeded(output: string): Observation {
   return {
+    captureExceeded: true,
     ok: false,
     exit: 1,
     output:

@@ -5946,6 +5946,7 @@ test("long verification output preserves late evidence and refuses an incomplete
   assert.match(complete.output, /last observation\s+diagnostic detail$/);
   const clipped = await check(90000);
   assert.equal(clipped.ok, false);
+  assert.equal(clipped.captureExceeded, true);
   assert.match(clipped.output, /capture limit/);
   assert.match(clipped.output, /diagnostic detail/);
 });
@@ -7992,6 +7993,7 @@ test("large repeated comparisons retain each label, independent mismatches and b
   assert.match(changed.output, /last.*!= expected/);
   const clipped = await read("console.log('b'.repeat(80000))");
   assert.equal(clipped.ok, false);
+  assert.equal(clipped.captureExceeded, true);
   assert.match(clipped.output, /capture limit/);
 });
 
@@ -19245,4 +19247,69 @@ emit("if (true) {")`;
     await inspect(source.replace("+helpers+", "+dynamic(helpers)+")),
     undefined,
   );
+});
+
+test("oversized standalone observations get one local repair and require full fresh review", async (t) => {
+  const { s, p, x, opts, ask } = await localReviewFixture(t);
+  delete x.suite;
+  x.tools = ["node"];
+  delete x.acceptance!.procedure;
+  let runs = 0,
+    repairs = 0,
+    reviews = 0;
+  await run(s, p, {
+    ...opts,
+    verify: async (_, c) => {
+      if (c.script.includes("report")) {
+        runs++;
+        if (runs === 1)
+          return {
+            ok: false,
+            exit: 1,
+            output: "clipped",
+            captureExceeded: true,
+          };
+        assert.match(c.script, /small/);
+      }
+      return pass();
+    },
+    ask: async (role, c: any, signal) => {
+      if (c.task?.id === x.id) {
+        if (role === "verifier") {
+          if (!c.preflight)
+            return { runtime: "node", script: "console.log('report large')" };
+          assert.match(c.preflight, /64 KiB/);
+          repairs++;
+          return { edits: [{ before: "report large", after: "report small" }] };
+        }
+        if (role === "reviewer") {
+          reviews++;
+          assert.equal(runs, 2);
+          assert.ok(c.observation.ok);
+        }
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(p.status, "complete", x.finding);
+  assert.deepEqual([runs, repairs, reviews], [2, 1, 1]);
+});
+
+test("preflight rejects unbound runner callbacks before replaying approved components", async (t) => {
+  const { root, opts, prepare } = setup(t, 1);
+  const task = (await prepare()).tasks[0];
+  task.tools = ["python"];
+  const { scriptProblem } = await import("./delivery/check-preflight.ts");
+  const inspect = (script: string) =>
+    scriptProblem(root, { runtime: "python", script }, task, opts.signal, [
+      "config",
+    ]);
+  const callback = "f=lambda folder,config=config: config(folder)";
+  assert.match((await inspect(callback))!, /Unbound runner helpers: config/);
+  assert.equal(await inspect("config=runner.config\n" + callback), undefined);
+  assert.equal(
+    await inspect("from runner import config\n" + callback),
+    undefined,
+  );
+  assert.equal(await inspect("def outer(config):\n    " + callback), undefined);
 });

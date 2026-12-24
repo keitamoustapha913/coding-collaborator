@@ -205,6 +205,12 @@ else:
         module=symtable.symtable(source,"<check>","exec")
         visible=set(dir(builtins))|{'__file__','__name__','__package__','__spec__','__cached__','__loader__','__builtins__'}
         visible.update(s.get_name() for s in module.get_symbols() if s.is_local() or s.is_imported() or s.is_assigned() or s.is_declared_global())
+        # Default arguments are evaluated in the enclosing scope. A
+        # lambda parameter with the same name cannot supply its own value.
+        unbound_setup=sorted(s.get_name() for s in module.get_symbols()
+            if s.is_referenced() and s.get_name() in required and s.get_name() not in visible)
+        if unbound_setup:
+            print("Unbound runner helpers: "+", ".join(unbound_setup)+". Load the approved runner and bind its real functions before constructing callbacks. A lambda default cannot define its own input. Preserve setup order, assertions and cleanup.")
         functions_by_line={n.lineno:n for n in ast.walk(tree) if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef))}
         def peer_scope(parent):
             peers=[c for c in parent.get_children() if c.get_lineno() in functions_by_line and c.get_name()==functions_by_line[c.get_lineno()].name]

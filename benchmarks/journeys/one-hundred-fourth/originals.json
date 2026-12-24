@@ -1,0 +1,151 @@
+{
+  "R-001.preserve2": {
+    "heading": "My requests",
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "loadingText": "No requests yet",
+    "emptyText": "No requests yet",
+    "emptyRows": 0,
+    "atlasRequestId": 1,
+    "birchRequestId": 2,
+    "historyIds": [
+      2,
+      1
+    ],
+    "historyOwners": [
+      "Ada",
+      "Ada"
+    ],
+    "historyTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "historyStatuses": [
+      "pending",
+      "pending"
+    ],
+    "returnHeading": "Catalogue"
+  },
+  "R-001.preserve3": {
+    "failureStatus": 503,
+    "failureDetail": "History unavailable",
+    "visibleAlert": "History unavailable",
+    "emptyText": "No requests yet",
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "reentryStatus": 200,
+    "reentryRows": [
+      {
+        "id": 1,
+        "title": "Atlas",
+        "status": "pending",
+        "member": "Ada"
+      }
+    ],
+    "reentryAlert": 0
+  },
+  "R-002.preserve2": {
+    "catalogueHeading": "Catalogue",
+    "bookTitle": "Atlas",
+    "bookAuthor": "M. Turner",
+    "requestLabel": "Request",
+    "requestRelativePosition": {
+      "title": {
+        "x": 249,
+        "y": 306,
+        "width": 52,
+        "height": 21
+      },
+      "author": {
+        "x": 838,
+        "y": 306,
+        "width": 84,
+        "height": 21
+      },
+      "request": {
+        "x": 936,
+        "y": 295,
+        "width": 95,
+        "height": 43
+      }
+    },
+    "pendingReservation": "Reserved",
+    "queueHeading": "Pending requests",
+    "initialEmptyText": "Queue empty",
+    "queuedTitle": "Atlas",
+    "queuedMember": "Ada",
+    "approveLabel": "Approve",
+    "approveRelativePosition": {
+      "title": {
+        "x": 249,
+        "y": 306,
+        "width": 52,
+        "height": 21
+      },
+      "member": {
+        "x": 886,
+        "y": 306,
+        "width": 34,
+        "height": 21
+      },
+      "approve": {
+        "x": 934,
+        "y": 295,
+        "width": 97,
+        "height": 43
+      }
+    },
+    "approvedEmptyText": "Queue empty",
+    "approvedReservation": "Reserved"
+  },
+  "R-005.preserve2": {
+    "signInFormLayout": {
+      "name": {
+        "x": 249,
+        "y": 257,
+        "width": 247,
+        "height": 43
+      },
+      "password": {
+        "x": 510,
+        "y": 257,
+        "width": 247,
+        "height": 43
+      },
+      "signIn": {
+        "x": 771,
+        "y": 243,
+        "width": 83,
+        "height": 43
+      }
+    },
+    "invalidStatus": 401,
+    "invalidDetail": "Sign-in failed",
+    "visibleFailure": "Sign-in failed",
+    "recoveryStatus": 200,
+    "authenticatedIdentity": {
+      "name": "Ada",
+      "role": "member"
+    },
+    "memberNavigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "requestStatus": 200,
+    "requestId": 1,
+    "pendingRow": "Atlas\npending",
+    "queuedRow": "Atlas\nAda\nApprove",
+    "approvalStatus": 200,
+    "approvedId": 1,
+    "approvedHistory": "Atlas\napproved",
+    "approvedActions": [],
+    "benCatalogue": "Atlas\nM. Turner\nReserved",
+    "benRequestStatus": 409,
+    "benRequestDetail": "Book already reserved",
+    "persistedReservation": {
+      "id": 1,
+      "member": "Ada",
+      "status": "approved"
+    },
+    "logoutStatus": 200,
+    "immediateSignedOut": "Sign in",
+    "immediateIdentityStatus": 401,
+    "reloadedSignedOut": "Sign in",
+    "reloadedIdentityStatus": 401
+  }
+}

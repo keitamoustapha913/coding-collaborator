@@ -3274,7 +3274,14 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           declaredScript(t, checkScript) &&
           t.readiness.access?.authorized
         ) {
-          problem = setupProblem(checkScript, observed.output);
+          problem =
+            observed.captureExceeded &&
+            !t.suite &&
+            !priorSetup.length &&
+            !t.failures &&
+            !t.escalations
+              ? "Output exceeded 64 KiB. Edit reporting only. Compare full snapshots in memory and emit compact actual differences, IDs, statuses and preservation readings for each case. Keep every action, assertion, setup, error diagnostic and observation. No truncation. All checks must run again."
+              : setupProblem(checkScript, observed.output);
         }
         t.observation = observed;
         t.snapshot = start;
@@ -3342,7 +3349,11 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           if (problem && !setupRetry) {
             const entry = p.evidence.at(-1)!;
             entry.diagnosis = problem;
-            label("Repairing generated check setup before another run");
+            label(
+              observed.captureExceeded
+                ? "Reducing oversized verification output before a fresh run"
+                : "Repairing generated check setup before another run",
+            );
             const patched = await preflight(
               root,
               t,
@@ -3355,6 +3366,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               entry.setupRepair === "specialist",
             );
             if (!fresh()) return;
+            if (observed.captureExceeded) guardRepair(checkScript, patched);
             t.check = patched;
             t.finding = problem;
             t.verificationIssue ??= "verification";

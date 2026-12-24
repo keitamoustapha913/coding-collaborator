@@ -16924,6 +16924,30 @@ for (const escalate of [false, true])
       assert.equal(p.status, "complete");
     },
   );
+test("browser handoffs flag repeated navigation labels only inside assigned source files", async () => {
+  const { verificationGuide } = await import("./delivery/agents.ts");
+  const job = {
+    task: { acceptance: "browser" },
+    isolateScenarios: true,
+    sources: [
+      { featureSource: 0 },
+      { content: "<h2>Orders</h2><h2>Reports</h2><h1>Secret</h1>" },
+    ],
+  };
+  const shared = [
+    { content: "<button onClick={go}>Orders</button><a>Secret</a>" },
+    { content: "<button>Reports</button>" },
+  ];
+  const hint = verificationGuide(job, shared);
+  assert.match(hint, /Orders/);
+  assert.doesNotMatch(hint, /Reports|Secret/);
+  assert.doesNotMatch(verificationGuide(job), /collisions/);
+  assert.equal(
+    verificationGuide({ ...job, task: { acceptance: "API" } }, shared),
+    "",
+  );
+});
+
 test("verification drafting distinguishes actual storage isolation from fixture-only setup", async () => {
   const { verificationGuide } = await import("./delivery/agents.ts");
   const browser = {

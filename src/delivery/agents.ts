@@ -32,13 +32,39 @@ import { permissions } from "./permissions.ts";
 import { exchange } from "../server.ts";
 // Keep guidance specific to the verification contract. These hints never
 // grant access to data or add requirements to an approved project.
-export function verificationGuide(job: {
-  requiredChecks?: string[];
-  task?: { acceptance?: unknown };
-  isolateScenarios?: boolean;
-  supplementFor?: unknown;
-  repairTemplate?: unknown;
-}) {
+// Source hints only. Matching labels can occur on different pages.
+type BrowserSource = { content?: string | null; featureSource?: number };
+function overlappingLabels(sources: BrowserSource[], shared: BrowserSource[]) {
+  const headings = new Set<string>(),
+    controls = new Set<string>();
+  for (const src of sources) {
+    const source =
+      src.content ??
+      (src.featureSource !== undefined
+        ? shared[src.featureSource]?.content
+        : undefined);
+    if (typeof source !== "string") continue;
+    for (const [, tag, value] of source.matchAll(
+      /<(button|a|h[1-6])\b[^<>]{0,400}>\s*([\p{L}][\p{L} .’'-]{0,47})<\/\1>/giu,
+    )) {
+      const label = value.trim();
+      if (!/password|secret|token|credential/i.test(label))
+        (/^h/i.test(tag) ? headings : controls).add(label);
+    }
+  }
+  return [...headings].filter((v) => controls.has(v)).slice(0, 6);
+}
+export function verificationGuide(
+  job: {
+    sources?: BrowserSource[];
+    requiredChecks?: string[];
+    task?: { acceptance?: unknown };
+    isolateScenarios?: boolean;
+    supplementFor?: unknown;
+    repairTemplate?: unknown;
+  },
+  shared: BrowserSource[] = [],
+) {
   if (
     !job.supplementFor &&
     !job.isolateScenarios &&
@@ -51,6 +77,12 @@ export function verificationGuide(job: {
   let guide = job.isolateScenarios
     ? "Return values from page.evaluate to the driver before using Node assertions. For inline browser subprocesses, fail on every nonzero exit or timeout with a bounded error excerpt and status. Never dump command arguments or embedded source. Keep real per-case values compact. Match direct text on its container rather than assuming a child element exists. "
     : "";
+  const overlaps = overlappingLabels(job.sources ?? [], shared);
+  if (overlaps.length)
+    guide +=
+      "Possible heading and navigation label collisions in source: " +
+      JSON.stringify(overlaps) +
+      ". Confirm actual roles. Scope every affected click and readiness wait by role and exact name, including helper calls. Never use first() to hide ambiguity. ";
   if (
     /refresh|another (?:actor|user|member)|cross[- ](?:session|user)|stale/i.test(
       contract,
@@ -1582,7 +1614,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
       if (bindings.length) job.requiredChecks = bindings;
       const routes = interceptionGuide(job);
       if (routes && !job.repairTemplate) job.requestControls = routes;
-      const guide = verificationGuide(job);
+      const guide = verificationGuide(job, data.featureSources);
       if (guide) job.executionGuidance = guide;
       const keys = finalChecklist(job);
       if (keys) job.finalChecklist = keys;

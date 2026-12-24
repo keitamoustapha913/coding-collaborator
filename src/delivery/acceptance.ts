@@ -1,6 +1,6 @@
 import {
   replayLimits,
-  linkedCheckLimit,
+  linkedLimits,
   validateProcedure,
   type Procedure,
 } from "./procedures.ts";
@@ -301,15 +301,15 @@ export function linkFinalCases(tasks: Task[]) {
     }
     const linked = acceptance.linkedCases ?? [];
     const size = linkedSize(linked);
-    const limit = linkedCheckLimit(tasks);
+    const { maxChecks: limit, maxCharacters } = linkedLimits(tasks);
     if (
       repeats.size > replayLimits.maxMixedMatrices &&
-      limit !== replayLimits.maxReplayChecks
+      limit === replayLimits.maxChecks
     )
       throw Error(
         "Narrow repeatCases. A fifth matrix requires full local replay eligibility for every selected group.",
       );
-    if (linked.length > limit || size > replayLimits.maxCharacters)
+    if (linked.length > limit || size > maxCharacters)
       throw Error(
         "Narrow repeatCases to the required full matrices. Use checkpoints for individual examples. Expanded " +
           linked.length +
@@ -318,7 +318,7 @@ export function linkFinalCases(tasks: Task[]) {
           " examples and " +
           size +
           "/" +
-          replayLimits.maxCharacters +
+          maxCharacters +
           " characters.",
       );
   }

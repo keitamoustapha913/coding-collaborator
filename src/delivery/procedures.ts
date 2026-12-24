@@ -11,6 +11,7 @@ export const replayLimits = {
   maxMixedMatrices: 4,
   maxChecks: 24,
   maxReplayChecks: 48,
+  fullLocalReplay: { maxChecks: 56, maxCharacters: 14400 },
   maxCharacters: 12000,
   maxCheckpoints: 12,
 };
@@ -1438,14 +1439,22 @@ export function selectReplays(tasks: Task[]) {
 
 // Price full matrices against actual eligibility, never a proposed list
 // of replayScripts. A partial prefix still needs generated coverage.
-export function linkedCheckLimit(tasks: Task[]) {
+export function linkedLimits(tasks: Task[]) {
   const ids = tasks.find((t) => t.origin === "integration")?.acceptance
     ?.procedure?.repeatCases;
   return ids?.length &&
     ids.length <= replayLimits.maxMatrices &&
     replayCandidates(tasks).length === ids.length
-    ? replayLimits.maxReplayChecks
-    : replayLimits.maxChecks;
+    ? ids.length === replayLimits.maxMatrices
+      ? replayLimits.fullLocalReplay
+      : {
+          maxChecks: replayLimits.maxReplayChecks,
+          maxCharacters: replayLimits.maxCharacters,
+        }
+    : {
+        maxChecks: replayLimits.maxChecks,
+        maxCharacters: replayLimits.maxCharacters,
+      };
 }
 
 // Hints have no execution authority. Match the same commands and expected

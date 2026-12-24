@@ -14932,7 +14932,7 @@ test("linked case tables preserve literal actions, source order and optional fie
   assert.equal(linkedPacket(extended), extended);
 });
 
-test("a fifth fresh local group requires complete replay eligibility and the same evidence budget", async (t) => {
+test("only five fully eligible groups receive extra space for fresh local replay", async (t) => {
   const { prepare } = setup(t, 5);
   const { tasks } = await prepare();
   const { linkFinalCases, exampleKeys } =
@@ -14965,12 +14965,22 @@ test("a fifth fresh local group requires complete replay eligibility and the sam
   selectReplays(tasks);
   assert.deepEqual(proc.replayScripts, ids);
   assert.ok(f.acceptance!.linkedCases!.length > 24);
+  for (const x of tasks.slice(0, 5)) {
+    x.acceptance!.edgeCases = Array.from({ length: 9 }, (_, i) => ({
+      action: x.id + " boundary " + i,
+      expected: "x".repeat(240),
+    }));
+  }
+  linkFinalCases(tasks);
+  assert.ok(f.acceptance!.linkedCases!.length > 48);
+  const { linkedSize } = await import("./delivery/acceptance.ts");
+  assert.ok(linkedSize(f.acceptance!.linkedCases!) > 12000);
   tasks[4].permissions!.push("external-network");
   assert.throws(() => linkFinalCases(tasks), /fifth matrix/);
   tasks[4].permissions!.pop();
   for (const x of tasks.slice(0, 5))
     for (const e of x.acceptance!.edgeCases!) e.expected = "x".repeat(400);
-  assert.throws(() => linkFinalCases(tasks), /12000 characters/);
+  assert.throws(() => linkFinalCases(tasks), /14400 characters/);
 });
 
 test("Run 41 keeps large fully replayable matrices intact and rejects partial or oversized plans", async (t) => {

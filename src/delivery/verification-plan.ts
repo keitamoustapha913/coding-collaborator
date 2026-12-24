@@ -1,4 +1,4 @@
-import { linkedCheckLimit } from "./procedures.ts";
+import { linkedLimits } from "./procedures.ts";
 import { exampleKeys, linkedSize, replayLimits } from "./acceptance.ts";
 import type { Task, Project } from "./graph.ts";
 import type { JourneyStep } from "./workspace.ts";
@@ -181,11 +181,11 @@ export function verificationPlan(p: Project) {
               "Final replay · " +
                 (a.linkedCases?.length ?? 0) +
                 "/" +
-                linkedCheckLimit(p.tasks) +
+                linkedLimits(p.tasks).maxChecks +
                 " linked examples · " +
                 linkedSize(a.linkedCases ?? []) +
                 "/" +
-                replayLimits.maxCharacters +
+                linkedLimits(p.tasks).maxCharacters +
                 " characters · " +
                 (a.procedure?.checkpoints?.length ?? 0) +
                 "/" +

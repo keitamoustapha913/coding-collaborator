@@ -887,7 +887,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
       prerequisiteReview: aggregate
         ? {
             primaryCommands: "controller",
-            freshScript: ids[0] ?? null,
+            freshScript: ids.length > 1 ? ids : (ids[0] ?? null),
             candidateOwners: t.depends.filter((id) => !ids.includes(id)),
           }
         : undefined,

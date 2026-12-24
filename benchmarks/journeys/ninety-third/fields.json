@@ -1,0 +1,120 @@
+{
+  "R-001.preserve1": [
+    "navigation",
+    "headingPosition",
+    "loadingPresentation",
+    "emptyMessage",
+    "returnView"
+  ],
+  "R-001.preserve2": [
+    "errorText",
+    "errorRole",
+    "emptyMessage",
+    "navigation"
+  ],
+  "R-002.preserve1": [
+    "headingPosition",
+    "navigation",
+    "loadingPresentation",
+    "emptyMessage",
+    "pendingTitle",
+    "pendingMember",
+    "approvalControl"
+  ],
+  "R-004.preserve1": [
+    "navigation",
+    "headingPosition",
+    "loadingPresentation",
+    "emptyMessage",
+    "returnView"
+  ],
+  "R-004.preserve2": [
+    "errorText",
+    "errorRole",
+    "emptyMessage",
+    "navigation"
+  ],
+  "R-004.preserve3": [
+    "requestId",
+    "title",
+    "status",
+    "cancelCount"
+  ],
+  "R-005.preserve1": [
+    "signedOutHeading",
+    "formArrangement",
+    "failureStatus",
+    "failureText",
+    "failureRole",
+    "adaEntry",
+    "benEntry",
+    "livEntry",
+    "memberNavigation",
+    "librarianNavigation"
+  ],
+  "R-005.preserve2": [
+    "navigation",
+    "headingPosition",
+    "loadingPresentation",
+    "emptyMessage",
+    "returnView"
+  ],
+  "R-005.preserve3": [
+    "errorText",
+    "errorRole",
+    "emptyMessage",
+    "navigation"
+  ],
+  "R-005.preserve4": [
+    "headingPosition",
+    "navigation",
+    "loadingPresentation",
+    "emptyMessage",
+    "pendingTitle",
+    "pendingMember",
+    "approvalControl"
+  ],
+  "R-005.preserve5": [
+    "queueErrorText",
+    "queueErrorRole",
+    "emptyMessage",
+    "navigation"
+  ],
+  "R-005.preserve7": [
+    "requestId",
+    "title",
+    "status",
+    "cancelCount"
+  ],
+  "R-005.preserve8": [
+    "availabilityText",
+    "requestCount",
+    "duplicateStatus",
+    "duplicateBody",
+    "originalId",
+    "storedId",
+    "storedOwner",
+    "storedStatus"
+  ],
+  "R-005.preserve9": [
+    "startingView",
+    "logoutStatus",
+    "signedOutView",
+    "meStatus",
+    "reloadedView"
+  ],
+  "R-005.preserve10": [
+    "startingView",
+    "logoutStatus",
+    "signedOutView",
+    "meStatus",
+    "reloadedView"
+  ],
+  "R-005.preserve11": [
+    "startingView",
+    "logoutStatus",
+    "signedOutView",
+    "meStatus",
+    "reloadedView"
+  ]
+}

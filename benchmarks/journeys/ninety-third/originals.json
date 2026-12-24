@@ -1,0 +1,304 @@
+{
+  "R-001.preserve1": {
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "headingPosition": {
+      "heading": {
+        "x": 230,
+        "y": 222.8125,
+        "width": 820,
+        "height": 31
+      },
+      "navigation": {
+        "x": 230,
+        "y": 157.40625,
+        "width": 820,
+        "height": 43
+      },
+      "siteHeading": {
+        "x": 230,
+        "y": 91.296875,
+        "width": 820,
+        "height": 42
+      },
+      "belowNavigation": true
+    },
+    "loadingPresentation": {
+      "heading": "My requests",
+      "emptyVisible": true,
+      "emptyText": [
+        "No requests yet"
+      ],
+      "alerts": [],
+      "articles": 0
+    },
+    "emptyMessage": "No requests yet",
+    "returnView": {
+      "heading": "Catalogue",
+      "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+      "atlasVisible": true
+    }
+  },
+  "R-001.preserve2": {
+    "errorText": "Failed to fetch",
+    "errorRole": "alert",
+    "emptyMessage": "No requests yet",
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out"
+  },
+  "R-002.preserve1": {
+    "headingPosition": {
+      "heading": {
+        "x": 230,
+        "y": 222.8125,
+        "width": 820,
+        "height": 31
+      },
+      "navigation": {
+        "x": 230,
+        "y": 157.40625,
+        "width": 820,
+        "height": 43
+      },
+      "siteHeading": {
+        "x": 230,
+        "y": 91.296875,
+        "width": 820,
+        "height": 42
+      },
+      "belowNavigation": true
+    },
+    "navigation": "Liv\nSign out",
+    "loadingPresentation": {
+      "heading": "Pending requests",
+      "emptyVisible": true,
+      "emptyText": [
+        "Queue empty"
+      ],
+      "alerts": [],
+      "articles": 0
+    },
+    "emptyMessage": "Queue empty",
+    "pendingTitle": "Atlas",
+    "pendingMember": "Ada",
+    "approvalControl": {
+      "text": "Approve",
+      "enabled": true
+    }
+  },
+  "R-004.preserve3": {
+    "requestId": 1,
+    "title": "Atlas",
+    "status": "approved",
+    "cancelCount": 0
+  },
+  "R-004.preserve1": {
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "headingPosition": {
+      "heading": {
+        "x": 230,
+        "y": 222.8125,
+        "width": 820,
+        "height": 31
+      },
+      "navigation": {
+        "x": 230,
+        "y": 157.40625,
+        "width": 820,
+        "height": 43
+      },
+      "siteHeading": {
+        "x": 230,
+        "y": 91.296875,
+        "width": 820,
+        "height": 42
+      },
+      "belowNavigation": true
+    },
+    "loadingPresentation": {
+      "heading": "My requests",
+      "emptyVisible": true,
+      "emptyText": [
+        "No requests yet"
+      ],
+      "alerts": [],
+      "articles": 0
+    },
+    "emptyMessage": "No requests yet",
+    "returnView": {
+      "heading": "Catalogue",
+      "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+      "atlasVisible": true
+    }
+  },
+  "R-004.preserve2": {
+    "errorText": "Failed to fetch",
+    "errorRole": "alert",
+    "emptyMessage": "No requests yet",
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out"
+  },
+  "R-005.preserve8": {
+    "availabilityText": "Reserved",
+    "requestCount": 0,
+    "duplicateStatus": 409,
+    "duplicateBody": {
+      "detail": "Book already reserved"
+    },
+    "originalId": 1,
+    "storedId": 1,
+    "storedOwner": "Ada",
+    "storedStatus": "approved"
+  },
+  "R-005.preserve7": {
+    "requestId": 1,
+    "title": "Atlas",
+    "status": "approved",
+    "cancelCount": 0
+  },
+  "R-005.preserve2": {
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "headingPosition": {
+      "heading": {
+        "x": 230,
+        "y": 222.8125,
+        "width": 820,
+        "height": 31
+      },
+      "navigation": {
+        "x": 230,
+        "y": 157.40625,
+        "width": 820,
+        "height": 43
+      },
+      "siteHeading": {
+        "x": 230,
+        "y": 91.296875,
+        "width": 820,
+        "height": 42
+      },
+      "belowNavigation": true
+    },
+    "loadingPresentation": {
+      "heading": "My requests",
+      "emptyVisible": true,
+      "emptyText": [
+        "No requests yet"
+      ],
+      "alerts": [],
+      "articles": 0
+    },
+    "emptyMessage": "No requests yet",
+    "returnView": {
+      "heading": "Catalogue",
+      "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+      "atlasVisible": true
+    }
+  },
+  "R-005.preserve9": {
+    "startingView": "Catalogue",
+    "logoutStatus": 200,
+    "signedOutView": "Member and librarian sign in",
+    "meStatus": 401,
+    "reloadedView": "Member and librarian sign in"
+  },
+  "R-005.preserve1": {
+    "signedOutHeading": "Member and librarian sign in",
+    "formArrangement": [
+      {
+        "control": "Name",
+        "x": 249,
+        "y": 257
+      },
+      {
+        "control": "Password",
+        "x": 510,
+        "y": 257
+      },
+      {
+        "control": "Sign in",
+        "x": 771,
+        "y": 243
+      }
+    ],
+    "failureStatus": 401,
+    "failureText": "Sign-in failed",
+    "failureRole": "alert",
+    "adaEntry": "Catalogue",
+    "benEntry": "Catalogue",
+    "livEntry": "Pending requests",
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "librarianNavigation": [
+      "Sign out"
+    ]
+  },
+  "R-005.preserve3": {
+    "errorText": "Failed to fetch",
+    "errorRole": "alert",
+    "emptyMessage": "No requests yet",
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out"
+  },
+  "R-005.preserve10": {
+    "startingView": "My requests",
+    "logoutStatus": 200,
+    "signedOutView": "Member and librarian sign in",
+    "meStatus": 401,
+    "reloadedView": "Member and librarian sign in"
+  },
+  "R-005.preserve5": {
+    "queueErrorText": "Failed to fetch",
+    "queueErrorRole": "alert",
+    "emptyMessage": "Queue empty",
+    "navigation": [
+      "Sign out"
+    ]
+  },
+  "R-005.preserve4": {
+    "headingPosition": {
+      "heading": {
+        "x": 230,
+        "y": 222.8125,
+        "width": 820,
+        "height": 31
+      },
+      "navigation": {
+        "x": 230,
+        "y": 157.40625,
+        "width": 820,
+        "height": 43
+      },
+      "siteHeading": {
+        "x": 230,
+        "y": 91.296875,
+        "width": 820,
+        "height": 42
+      },
+      "belowNavigation": true
+    },
+    "navigation": "Liv\nSign out",
+    "loadingPresentation": {
+      "heading": "Pending requests",
+      "emptyVisible": true,
+      "emptyText": [
+        "Queue empty"
+      ],
+      "alerts": [],
+      "articles": 0
+    },
+    "emptyMessage": "Queue empty",
+    "pendingTitle": "Atlas",
+    "pendingMember": "Ada",
+    "approvalControl": {
+      "text": "Approve",
+      "enabled": true
+    }
+  },
+  "R-005.preserve11": {
+    "startingView": "Pending requests",
+    "logoutStatus": 200,
+    "signedOutView": "Member and librarian sign in",
+    "meStatus": 401,
+    "reloadedView": "Member and librarian sign in"
+  }
+}

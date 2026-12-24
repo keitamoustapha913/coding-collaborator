@@ -107,14 +107,13 @@ export function validateProcedure(p: Procedure, t: Task) {
       !t.writes.length &&
       t.suite?.isolated &&
       p.supplement.trim() &&
-      values.length === 1 &&
-      t.depends.includes(values[0])
+      values.every((id) => t.depends.includes(id))
     )
       continue;
     if (field === "repeatCases" && t.origin === "planned")
       throw Error(
         t.id +
-          " repeatCases requires an isolated read-only check, one direct prerequisite from freshOptions and a distinct executable supplement. Otherwise use [] and describe any required executions directly. Compare reviewed evidence in timing.",
+          " repeatCases requires an isolated read-only check, direct prerequisites from freshOptions and a distinct executable supplement. Otherwise use [] and describe any required executions directly. Compare reviewed evidence in timing.",
       );
     if (field !== "setupCalls" && t.origin !== "integration")
       throw Error(field + " applies only to FINAL.");
@@ -1086,7 +1085,7 @@ export function replaySource(p: Project, x: Task) {
         (t.origin === "integration" ||
           (t.origin === "planned" &&
             !t.writes.length &&
-            !x.suite &&
+            t.suite?.isolated &&
             t.depends.includes(x.id))) &&
         t.acceptance?.procedure?.replayScripts?.includes(x.id),
     )
@@ -1126,8 +1125,9 @@ function componentKey(p: Project, x: Task, c: Check) {
 // primary command sequence (including repetitions) in the final suite.
 function includesPrimary(t: Task, x: Task) {
   if (!x.suite) return true;
-  const runs = nativeCheck(t.suite!.check, t.tools)!;
-  const required = nativeCheck(x.suite.check, x.tools)!;
+  const runs = nativeCheck(t.suite!.check, t.tools);
+  const required = nativeCheck(x.suite.check, x.tools);
+  if (!runs?.length || !required?.length) return false;
   let i = 0;
   for (const run of runs) {
     if (JSON.stringify(run) === JSON.stringify(required[i])) i++;
@@ -1261,8 +1261,8 @@ export function finalComponents(root: string, p: Project, t: Task) {
     (t.origin !== "integration" &&
       !(
         t.origin === "planned" &&
-        procedure?.replayScripts?.length === 1 &&
-        standaloneOptions(p.tasks, t).includes(procedure.replayScripts[0])
+        procedure?.replayScripts?.length &&
+        validAggregateReplays(p.tasks, t, procedure.replayScripts)
       )) ||
     !t.suite?.isolated ||
     !localSuite(t) ||
@@ -1360,7 +1360,7 @@ function compatibleReplay(final: Task, x: Task, requireSupplement: boolean) {
     : !x.permissions.includes("local-server");
 }
 
-// A read-only local suite may ask for one fresh standalone prerequisite.
+// A read-only suite may run independent local scripts in approved order.
 // No nested replays, synthesized permissions or transitive-only dependencies.
 export function standaloneOptions(tasks: Task[], target: Task) {
   if (
@@ -1373,10 +1373,23 @@ export function standaloneOptions(tasks: Task[], target: Task) {
   )
     return [];
   return tasks
-    .filter(
-      (x) => x !== target && !x.suite && compatibleReplay(target, x, false),
-    )
+    .filter((x) => x !== target && compatibleReplay(target, x, false))
     .map((x) => x.id);
+}
+
+// Recheck after examples exist, when command-only and nested sources
+// can be distinguished from separately executable supplements.
+function validAggregateReplays(tasks: Task[], target: Task, ids: string[]) {
+  const allowed = new Set(standaloneOptions(tasks, target));
+  return (
+    ids.length <= replayLimits.maxMatrices &&
+    new Set(ids).size === ids.length &&
+    ids.every(
+      (id) =>
+        allowed.has(id) &&
+        tasks.some((x) => x.id === id && compatibleReplay(target, x, true)),
+    )
+  );
 }
 
 // Before examples exist we can establish compatibility, never evidence or approval.
@@ -1417,13 +1430,9 @@ export function selectReplays(tasks: Task[]) {
     delete procedure.replayScripts;
     const ids = procedure.repeatCases;
     if (!ids?.length) continue;
-    if (
-      ids.length !== 1 ||
-      !procedure.supplement?.trim() ||
-      !standaloneOptions(tasks, t).includes(ids[0])
-    )
+    if (!procedure.supplement?.trim() || !validAggregateReplays(tasks, t, ids))
       throw Error(
-        "Choose one compatible independent prerequisite for " +
+        "Choose compatible independent prerequisites with executable scripts for " +
           t.id +
           " repeatCases, or use [] and describe the required checks directly.",
       );

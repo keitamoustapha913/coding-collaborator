@@ -18490,3 +18490,101 @@ test("inline original assertions retain independent expression checks after a mi
     undefined,
   );
 });
+
+test("read-only aggregate runs reviewed suite and standalone scripts afresh in order", async (t) => {
+  const { s, root, prepare, assignments, ask, opts } = setup(t, 3);
+  assignments[0].tools = ["node"];
+  assignments[1].tools = ["node", "cmd:node"];
+  Object.assign(assignments[2], {
+    writes: [],
+    reads: ["R-001.js", "R-002.js"],
+    tools: ["node", "cmd:node"],
+  });
+  const p = await prepare();
+  p.status = "running";
+  const [one, two, consumer] = p.tasks;
+  consumer.depends = [one.id, two.id];
+  for (const x of [one, two, consumer]) {
+    x.permissions = ["workspace-write"];
+    x.approvedPermissions = ["workspace-write"];
+  }
+  const suite = {
+    isolated: true,
+    check: {
+      runtime: "command" as const,
+      script: JSON.stringify([
+        { argv: ["node", "R-001.js"], stdout: "result 1\n" },
+      ]),
+    },
+  };
+  two.suite = structuredClone(suite);
+  consumer.suite = structuredClone(suite);
+  two.acceptance!.procedure = {
+    ...sampleProcedure,
+    supplement: "check the second result",
+  };
+  const {
+    selectReplays,
+    standaloneOptions,
+    validateProcedure,
+    finalComponents,
+  } = await import("./delivery/procedures.ts");
+  const ids = [two.id, one.id];
+  consumer.acceptance!.procedure = validateProcedure(
+    { ...sampleProcedure, repeatCases: ids },
+    consumer,
+  );
+  assert.deepEqual(standaloneOptions(p.tasks, consumer), [one.id, two.id]);
+  selectReplays(p.tasks);
+  assert.deepEqual(consumer.acceptance!.procedure.replayScripts, ids);
+  two.acceptance!.procedure.supplement = "";
+  assert.throws(() => selectReplays(p.tasks), /compatible independent/);
+  two.acceptance!.procedure.supplement = "check the second result";
+  two.suite.check.script = suite.check.script.replace("result 1", "result 2");
+  assert.throws(() => selectReplays(p.tasks), /compatible independent/);
+  two.suite.check.script = suite.check.script;
+  selectReplays(p.tasks);
+  const executed: string[] = [];
+  let reviewed = false;
+  await run(s, p, {
+    ...opts,
+    verify: async (_, c) => {
+      if (c.runtime === "command") return pass();
+      const id = c.script.match(/probe-(R-\d+)/)?.[1];
+      if (!id) return pass();
+      executed.push(id);
+      return {
+        ok: true,
+        exit: 0,
+        output: id + "-run-" + executed.filter((i) => i === id).length,
+      };
+    },
+    ask: async (role, c: any, signal) => {
+      const response = await ask(role, c, signal);
+      if (
+        role === "verifier" &&
+        [one.id, two.id, consumer.id].includes(c.task.id)
+      ) {
+        response.script = "console.log('probe-" + c.task.id + "')";
+        if (c.task.id === consumer.id)
+          assert.deepEqual(c.prerequisiteReview.freshScript, ids);
+      }
+      if (role === "reviewer" && c.task.id === consumer.id) {
+        assert.deepEqual(
+          c.freshComponents.map((x: any) => x.id),
+          ids,
+        );
+        assert.match(c.observation.output, /R-002-run-2/);
+        assert.match(c.observation.output, /R-001-run-2/);
+        reviewed = true;
+      }
+      return response;
+    },
+  });
+  assert.equal(p.status, "complete", JSON.stringify(p.events.slice(-8)));
+  assert.ok(reviewed);
+  assert.deepEqual(executed.slice(-3), [...ids, consumer.id]);
+  assert.equal(finalComponents(root, p, consumer).length, 2);
+  two.supplement!.script += " ";
+  assert.equal(finalComponents(root, p, consumer).length, 0);
+});

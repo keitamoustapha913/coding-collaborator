@@ -21,7 +21,7 @@ import {
 } from "./review-sharing.ts";
 import { operations, walkGuide, compactWalk } from "./walkthrough.ts";
 import { compactReadings, compactDesign, shareReadSets } from "./compact.ts";
-import { exampleKeys, linkedPacket } from "./acceptance.ts";
+import { exampleKeys, linkedPacket, replayLimits } from "./acceptance.ts";
 import { canonicalLog } from "./corrections.ts";
 import { splitScenarios } from "./scenarios.ts";
 import { sections } from "./plan-repair.ts";
@@ -571,7 +571,13 @@ export function exampleShape(
               ...fields,
               procedure: record({
                 ...procedure.properties,
-                repeatCases: { ...list(options(...candidates)), maxItems: 1 },
+                repeatCases: {
+                  ...list(options(...candidates)),
+                  maxItems: Math.min(
+                    candidates.length,
+                    replayLimits.maxMatrices,
+                  ),
+                },
               }),
             }),
           ];
@@ -2144,7 +2150,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
         !confirmingReplay &&
         !data.helpersOnly &&
         data.verificationPlan?.some((x: any) => x.reviewedPrerequisites?.length)
-          ? "Before creating examples for a read-only aggregate, separate its own executable scenarios from comparisonOnlyCandidates. Keep owner-specific edge matrices at their source. A requirement to run multiple checks across the project does not itself require another execution at the aggregate. Use the aggregate’s actual commands and distinct integrated outcomes for its examples. For each comparison cite the specific reviewedPrerequisites ID and observation in timing. Preserve every user-required rerun and fresh FINAL. If it requires a fresh complete independent prerequisite rerun and has its own separate supplement, set its repeatCases to ONE matching freshOptions ID. The controller executes that entire reviewed script afresh after primary commands, before the separate supplement. Describe only distinct supplemental work. Otherwise choose []. Never use an aggregate containing a replay as a FINAL replay source.  Assign each independent check to its actual owner once. A review of linked results is a reviewer responsibility, never a script that reads controller state. If every executable example of a read-only aggregate is covered by its registered commands and the remaining work is purely cross-checking current prerequisite evidence, leave supplement empty. Never mark an uncovered executable example as covered. If any distinct execution is needed describe it precisely in supplement and require its evidence. Require current reviewed evidence for each link and new execution for missing proof. Test the task's own behavior, integrations, changed state, ordering and any expressly required repeats directly. Avoid copying all prerequisite scenarios into an aggregate supplement. For FINAL require fresh execution and prefer direct compatible owner IDs in repeatCases over a second aggregate implementation. Keep every agreed case, comparison and regression. "
+          ? "Before creating examples for a read-only aggregate, separate its own executable scenarios from comparisonOnlyCandidates. Keep owner-specific edge matrices at their source. A requirement to run multiple checks across the project does not itself require another execution at the aggregate. Use the aggregate’s actual commands and distinct integrated outcomes for its examples. For each comparison cite the specific reviewedPrerequisites ID and observation in timing. Preserve every user-required rerun and fresh FINAL. If it requires fresh independent prerequisite reruns and has its own distinct executable supplement, use repeatCases for up to five matching freshOptions IDs in execution order. Prefer replay to regenerating those checks. Select only standalone scripts or isolated suites with their own executable supplement, no nested replay or command-only sources. The controller executes each entire reviewed script afresh after the primary commands, before the separate supplement. Describe only distinct supplemental work. Otherwise choose []. Never use an aggregate containing a replay as a FINAL replay source.  Assign each independent check to its actual owner once. A review of linked results is a reviewer responsibility, never a script that reads controller state. If every executable example of a read-only aggregate is covered by its registered commands and the remaining work is purely cross-checking current prerequisite evidence, leave supplement empty. Never mark an uncovered executable example as covered. If any distinct execution is needed describe it precisely in supplement and require its evidence. Require current reviewed evidence for each link and new execution for missing proof. Test the task's own behavior, integrations, changed state, ordering and any expressly required repeats directly. Avoid copying all prerequisite scenarios into an aggregate supplement. For FINAL require fresh execution and prefer direct compatible owner IDs in repeatCases over a second aggregate implementation. Keep every agreed case, comparison and regression. "
           : "") +
         (role === "planReview" &&
         data.replayOptions?.length &&
@@ -2286,7 +2292,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
           : "") +
         (role === "verifier" &&
         (data.jobs ?? [data]).some((j: any) => j.prerequisiteReview)
-          ? "For jobs with prerequisiteReview, the controller runs the primary commands and any non-null freshScript. A null freshScript means no additional prerequisite rerun is scheduled. Never import another task’s application or package roots solely to cross-check its evidence. Only this task’s own declared tools and paths are available. The independent reviewer cross-checks cited candidateOwners against live approved records. Author only distinct executable observations in acceptance.procedure.supplement and uncovered acceptance criteria. Do not reconstruct journeys assigned solely for evidence review. Never claim an owner passed. Keep explicit fresh repeats, cleanup checks and any missing proof. Bind each key to its actual contributing observation. "
+          ? "For jobs with prerequisiteReview, the controller runs the primary commands and every non-null freshScript ID in order (a single ID or list). A null freshScript means no additional prerequisite rerun is scheduled. Never import another task’s application or package roots solely to cross-check its evidence. Only this task’s own declared tools and paths are available. The independent reviewer cross-checks cited candidateOwners against live approved records. Author only distinct executable observations in acceptance.procedure.supplement and uncovered acceptance criteria. Do not reconstruct journeys assigned solely for evidence review. Never claim an owner passed. Keep explicit fresh repeats, cleanup checks and any missing proof. Bind each key to its actual contributing observation. "
           : "") +
         (role === "verifier" &&
         (data.jobs ?? [data]).some((j: any) => j.freshComponents?.length)

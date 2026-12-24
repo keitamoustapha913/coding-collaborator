@@ -18131,3 +18131,70 @@ test("one final original locator timeout repair preserves the expected measureme
   assert.equal(calls, 4);
   assert.equal(b.originals?.[id], '{"count":2}');
 });
+
+test("missing standard library imports get one focused repair before running the original case", async (t) => {
+  const { root, p, x, opts, collectOriginals, packCases, b, id, readiness } =
+    await singleOriginalFixture(t);
+  x.tools = ["python", "cmd:node"];
+  const { scriptProblem } = await import("./delivery/check-preflight.ts");
+  const inspect = (script: string) =>
+    scriptProblem(root, { runtime: "python", script }, x, opts.signal);
+  assert.match(
+    (await inspect("shutil.which('abc')\njson.dumps([])"))!,
+    /Line 1: missing standard library import for json, shutil/,
+  );
+  for (const script of [
+    "import shutil\nshutil.which('python')",
+    "def f(shutil): return shutil.which('abc')",
+    "print('shutil.which()')",
+    "from other import *\nshutil.which('abc')",
+    "shutil = custom()\nshutil.which('abc')",
+  ])
+    assert.equal(await inspect(script), undefined);
+  let calls = 0,
+    runs = 0;
+  await collectOriginals(
+    root,
+    p,
+    new Map([[x, readiness]]),
+    async (_, job: any) => {
+      if (++calls === 4) {
+        assert.match(
+          job.preflight,
+          /missing standard library import for shutil/,
+        );
+        assert.doesNotMatch(job.preflight, /active view/);
+        return {
+          edits: [
+            {
+              before: "shutil.which('python')",
+              after: "import shutil\nshutil.which('python')",
+            },
+          ],
+        };
+      }
+      return packCases(
+        {
+          runtime: "python",
+          script: "#" + "x".repeat(calls === 3 ? 2600 : 20),
+        },
+        [{ id, body: "shutil.which('python')" }],
+        [id],
+      );
+    },
+    opts.signal,
+    noop,
+    noop,
+    async (_, check) => {
+      runs++;
+      assert.match(check.script, /import shutil/);
+      return {
+        ok: true,
+        exit: 0,
+        output: JSON.stringify({ [id]: { count: 2 } }),
+      };
+    },
+  );
+  assert.deepEqual([calls, runs], [4, 1], b.originalIssue);
+  assert.equal(b.originals?.[id], '{"count":2}');
+});

@@ -201,7 +201,9 @@ else:
         peer_scope(module)
     sibling_names=set(${JSON.stringify(caseImports)})
     sibling_literals=set(${JSON.stringify(caseLiterals)})
-    if sibling_names or sibling_literals:
+    import sys
+    modules = set(getattr(sys,"stdlib_module_names",()))
+    if sibling_names or sibling_literals or modules:
         import builtins
         bound=set(dir(builtins))
         for n in ast.walk(tree):
@@ -210,6 +212,15 @@ else:
             elif isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)): bound.add(n.name)
             elif isinstance(n,ast.alias): bound.add(n.asname or n.name.split('.')[0])
         if '*' not in bound and not any(token in source for token in ('exec(', 'globals(', 'locals(')):
+            # Detect module.attribute access without importing candidate
+            # modules. A local binding in any scope makes this ambiguous.
+            unbound=modules-bound
+            missing={}
+            for n in ast.walk(tree):
+                if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id in unbound:
+                    missing.setdefault(n.value.id,n.lineno)
+            if missing:
+                print("Line %d: missing standard library import for %s. Verify the intended module and add its import before use in this isolated script. Keep setup and measurements unchanged."%(min(missing.values()),", ".join(sorted(missing)[:8])))
             for n in ast.walk(tree):
                 if isinstance(n,ast.Name) and isinstance(n.ctx,ast.Load) and n.id in sibling_literals-bound:
                     print("Line %d: %s is assigned a script literal in another isolated case. Move only the shared literal definition into common setup before the first case separator. Keep each invocation and assertions in its own case."%(n.lineno,n.id))

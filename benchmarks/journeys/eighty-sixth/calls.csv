@@ -1,0 +1,29 @@
+project,offset_ms,duration_ms,role,task,model,effort,total,cached,output,estimated_USD,compactions,peak,ok
+web,868,4500,readback,,gpt-6-luna,medium,5438,0,113,0.000589,0,5438,True
+web,5535,14340,Discussing,,gpt-6.3-astra,low,14137,0,461,0.127848,0,14137,True
+web,20001,3321,readback,,gpt-6-luna,medium,5568,0,78,0.000588,0,5568,True
+web,23475,8642,Discussing,,gpt-6.3-astra,low,14427,0,165,0.120696,0,14427,True
+web,32593,3621,readback,,gpt-6-luna,medium,5363,0,71,0.0005647,0,5363,True
+web,36513,3490,readback,,gpt-6-luna,medium,5416,0,77,0.0005723999999999999,0,5416,True
+web,43755,56608,Writing SPEC,,gpt-6.3-astra,medium,11338,0,2658,0.17576,0,11338,True
+web,100394,39182,Writing BLUEPRINT,,gpt-6.3-astra,medium,12511,0,1532,0.149112,0,12511,True
+web,144666,10644,analyst,,gpt-6-luna,medium,11501,0,465,0.0013361000000000002,0,11501,True
+web,156186,74380,planner,,gpt-6.3-astra,medium,24359,0,3045,0.292312,0,24359,True
+web,231118,14114,planReview,,gpt-6.3-astra,medium,27405,0,389,0.231688,0,27405,True
+web,245242,48109,planner,,gpt-6-luna,high,25544,0,2544,0.003572,0,25544,True
+web,293363,31130,planner,,gpt-6-luna,high,25000,0,1617,0.0031468000000000004,0,25000,True
+web,324505,9422,planReview,,gpt-6.3-astra,medium,28290,0,283,0.235376,0,28290,True
+web,333930,46574,planner,,gpt-6-luna,high,26572,0,2463,0.0036424,0,26572,True
+web,380515,7914,planReview,,gpt-6.3-astra,medium,28341,0,178,0.232424,0,28341,True
+web,388431,17150,planner,,gpt-6-luna,high,24007,0,833,0.0027339,0,24007,True
+web,405592,121565,planReview,,gpt-6.3-astra,medium,33476,0,5298,0.437344,0,33476,True
+web,527163,21199,planner,,gpt-6-luna,high,24909,0,1051,0.0029113000000000003,0,24909,True
+web,548374,115157,planReview,,gpt-6.3-astra,medium,39352,0,5534,0.491904,0,39352,True
+web,687803,62306,verifier,baseline R-001,gpt-6-luna,high,16313,0,3331,0.0029636999999999997,0,16313,True
+web,687807,64296,verifier,baseline R-005,gpt-6-luna,high,16531,0,3441,0.0030295,0,16531,True
+web,687812,73494,verifier,baseline R-005,gpt-6-luna,high,17096,0,3966,0.003296,0,17096,True
+web,688943,40349,verifier,baseline R-003,gpt-6-luna,high,15102,0,2133,0.0023634,0,15102,True
+web,751755,11551,verifier,baseline R-001,gpt-6-luna,high,13553,3840,519,0.0012173000000000002,0,13553,True
+web,789383,28554,verifier,baseline R-005,gpt-6-luna,high,13154,0,1438,0.0018906,0,13154,True
+web,821203,8819,repairAdvice,baseline R-005,gpt-6.3-astra,medium,5794,0,240,0.054032,0,5794,True
+web,830023,48852,verifier,baseline R-005,gpt-6-luna,high,15656,0,2600,0.0026056000000000005,0,15656,True

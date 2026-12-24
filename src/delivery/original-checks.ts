@@ -453,10 +453,10 @@ export async function collectOriginals(
           }
         }
         let rejected: Check | undefined;
-        let responseRepair: Check | undefined;
+        let focusedRetry: Check | undefined;
         let repairHint = "";
         for (let attempt = 0; attempt < 4 && missing().length; attempt++) {
-          if (attempt === 3 && !responseRepair) break;
+          if (attempt === 3 && !focusedRetry) break;
           current();
           const outstanding = missing();
           const groups = groupOriginals(outstanding);
@@ -483,7 +483,7 @@ export async function collectOriginals(
           // from the editable program and from the subsequent execution.
           const template =
             attempt === 3
-              ? responseRepair
+              ? focusedRetry
               : attempt === 1 && rejected
                 ? originalTemplate(
                     rejected,
@@ -518,10 +518,7 @@ export async function collectOriginals(
                     ...(attempt === 2 ? { originalRecovery: true } : {}),
                     ...(attempt === 3
                       ? {
-                          preflight:
-                            issue +
-                            repairHint +
-                            " Inspect the actual navigation and request trigger in sources. Register the matching wait before the action. Re-selecting an active view may not send a request. Use a genuine refresh after cross-session changes only when allowed. Preserve actor identity, timing, all measurements and bounded failure. Do not just increase timeouts.",
+                          preflight: issue + repairHint,
                         }
                       : {}),
                     originalCommand: t.suite!.before,
@@ -695,11 +692,22 @@ export async function collectOriginals(
               cases.length === 1 &&
               /waitForResponse: Timeout \d+ms exceeded/.test(problems[0]) &&
               check.script.includes(".waitForResponse(");
-            if (cookie || locator || response) {
-              repairHint = locator
-                ? " Check for stale views and previously consumed fixtures. Verify the starting actor and fixture state before the action."
-                : "";
-              responseRepair = originalTemplate(
+            const imports =
+              check.runtime === "python" &&
+              problems.every((msg) =>
+                msg.includes("missing standard library import"),
+              );
+            if (imports || cookie || locator || response) {
+              repairHint =
+                imports || cookie
+                  ? " Correct only the indicated Python setup issue."
+                  : locator
+                    ? " Check for stale views and previously consumed fixtures. Verify the starting actor and fixture state before the action."
+                    : "";
+              if (locator || response)
+                repairHint +=
+                  " Inspect the actual navigation and request trigger in sources. Register the matching wait before the action. Re-selecting an active view may not send a request. Use a genuine refresh after cross-session changes only when allowed. Preserve actor identity, timing, all measurements and bounded failure. Do not just increase timeouts.";
+              focusedRetry = originalTemplate(
                 check,
                 groupOriginals(missing()).map(([first]) => first.id),
               );

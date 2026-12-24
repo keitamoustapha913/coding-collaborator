@@ -326,7 +326,33 @@ export function groupOriginals(cases: OriginalCase[]) {
   return [...groups.values()];
 }
 
-function originalTemplate(rejected: Check, ids: string[]) {
+// Parser locations refer to setup + one body. The repair agent sees
+// setup + markers + only outstanding bodies. Remap in that exact layout.
+export function originalLocations(issue: string, template: Check) {
+  const markers = template.script
+    .split("\n")
+    .flatMap((line, i) =>
+      /^(?:#|\/\/) __DELIBERATOR_CASE__ /.test(line) ? [i] : [],
+    );
+  if (!markers.length) return issue;
+  return issue
+    .split(" · ")
+    .map((message) => {
+      const index =
+        template.caseIds?.findIndex((id) =>
+          message.startsWith(id + " Error: Line "),
+        ) ?? -1;
+      if (index < 0) return message;
+      return message.replace(/\bLine (\d+)/, (raw, n) =>
+        Number(n) <= markers[0]
+          ? raw
+          : "Line " + (Number(n) + markers[index] - markers[0] + 1),
+      );
+    })
+    .join(" · ");
+}
+
+function originalTemplate(rejected: Check, ids: string[], allowSmall = false) {
   const parts = splitCases(rejected);
   if (!parts || !ids.length || rejected.bindings) return;
   const prefix = rejected.script.split(
@@ -341,7 +367,7 @@ function originalTemplate(rejected: Check, ids: string[]) {
     }));
   if (rows.length !== ids.length) return;
   const base = packCases({ ...rejected, script: prefix }, rows, ids);
-  if (base.script.length >= 2400) return base;
+  if (allowSmall || base.script.length >= 2400) return base;
 }
 
 // Keep at least two cases per draft. A single busy group can use idle
@@ -557,6 +583,9 @@ export async function collectOriginals(
                       cases.map((c) => c.id),
                     )
                   : undefined;
+          const feedback = template
+            ? originalLocations(issue, template)
+            : issue;
           let check: Check;
           try {
             const proposal = await usage.run(
@@ -597,13 +626,13 @@ export async function collectOriginals(
                       : {}),
                     ...(attempt === 3
                       ? {
-                          preflight: issue + repairHint,
+                          preflight: feedback + repairHint,
                         }
                       : {}),
                     originalCommand: t.suite!.before,
                     sources,
                     ...(attempt || priorIssue
-                      ? { previousFailure: issue }
+                      ? { previousFailure: feedback }
                       : {}),
                   },
                   signal,
@@ -664,6 +693,7 @@ export async function collectOriginals(
           )
             rejected = structuredClone(check);
           const problems: string[] = [];
+          let syntaxErrors = 0;
           for (const part of parts ?? [{ id: "", check }]) {
             current();
             try {
@@ -673,6 +703,13 @@ export async function collectOriginals(
               let fixed = part.check;
               if (parts) {
                 const problem = await scriptProblem(root, fixed, task, signal);
+                if (
+                  problem &&
+                  /^Line \d+: (?:SyntaxError:|invalid syntax|unmatched |unterminated |expected ':'|unexpected indent|.* was never closed)/i.test(
+                    problem,
+                  )
+                )
+                  syntaxErrors++;
                 if (problem) throw Error(problem);
               } else fixed = await preflight(root, task, fixed, signal, ask, p);
               current();
@@ -779,6 +816,7 @@ export async function collectOriginals(
             problems.length &&
             unchangedScript(p, check.script)
           ) {
+            const syntax = syntaxErrors === problems.length;
             const cookie =
               problems.every((msg) => msg.includes("CookieJar is storage")) &&
               check.runtime === "python";
@@ -803,9 +841,17 @@ export async function collectOriginals(
               problems.every((msg) =>
                 msg.includes("missing standard library import"),
               );
-            if (imports || cookie || locator || response || childWait) {
-              repairHint =
-                imports || cookie
+            if (
+              syntax ||
+              imports ||
+              cookie ||
+              locator ||
+              response ||
+              childWait
+            ) {
+              repairHint = syntax
+                ? " Correct only the indicated parser error in this reduced program. Keep all measurements, checks and setup unchanged."
+                : imports || cookie
                   ? " Correct only the indicated Python setup issue."
                   : locator
                     ? " Match the actual markup and runner locators. A title in a strong or span element has no implicit heading role. Check for stale views and previously consumed fixtures. Verify the starting actor and fixture state before the action."
@@ -816,6 +862,7 @@ export async function collectOriginals(
               focusedRetry = originalTemplate(
                 check,
                 groupOriginals(missing()).map(([first]) => first.id),
+                syntax,
               );
             }
           }

@@ -18648,3 +18648,47 @@ test("early final coverage additions cannot replace setup, rebind or edit anothe
   assert.equal(extendDraft(check, keys, [edit, edit]), check);
   assert.equal(profile("draftCoverage", "{}").model, "gpt-6-luna");
 });
+test("original parser repair uses reduced line numbers and never executes broken code", async (t) => {
+  const { root, p, x, opts, collectOriginals, packCases, b, id, readiness } =
+    await singleOriginalFixture(t);
+  const { originalLocations } = await import("./delivery/original-checks.ts");
+  const template = packCases({ runtime: "node", script: "// setup" }, [
+    { id: "A", body: "a();\na();" },
+    { id: "B", body: "b();" },
+  ]);
+  assert.equal(
+    originalLocations("A Error: Line 1: x · B Error: Line 2: y", template),
+    "A Error: Line 1: x · B Error: Line 6: y",
+  );
+  let calls = 0,
+    runs = 0;
+  await collectOriginals(
+    root,
+    p,
+    new Map([[x, readiness]]),
+    async (_, job: any) => {
+      if (++calls === 4) {
+        assert.match(job.preflight, /Line 3: SyntaxError:.*parser error/);
+        return { edits: [{ before: "measure());", after: "measure();" }] };
+      }
+      return packCases({ runtime: "node", script: "// setup" }, [
+        { id, body: "measure());" },
+      ]);
+    },
+    opts.signal,
+    noop,
+    noop,
+    async (_, check) => {
+      runs++;
+      assert.equal(check.script, "// setup\nmeasure();");
+      return {
+        ok: true,
+        exit: 0,
+        output: JSON.stringify({ [id]: { count: 2 } }),
+      };
+    },
+  );
+  assert.equal(calls, 4);
+  assert.equal(runs, 1);
+  assert.equal(b.originals?.[id], '{"count":2}');
+});

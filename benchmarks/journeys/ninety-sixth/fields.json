@@ -1,0 +1,67 @@
+{
+  "R-001.preserve1": [
+    "memberNavigation",
+    "historyHeading",
+    "emptyText",
+    "headingAboveEmpty",
+    "catalogueHeading",
+    "bookTitles"
+  ],
+  "R-004.preserve1": [
+    "queueHeading",
+    "headingAboveEntry",
+    "bookTitle",
+    "memberName",
+    "approveControl",
+    "emptyQueueText"
+  ],
+  "R-005.preserve2": [
+    "formHeading",
+    "fieldLabels",
+    "fieldsAboveSubmit",
+    "submitLabel",
+    "failureStatus",
+    "failureFeedback",
+    "pendingForm",
+    "pendingControls",
+    "pendingNavigation",
+    "memberDestination"
+  ],
+  "R-005.preserve3": [
+    "pendingForm",
+    "pendingControls",
+    "pendingNavigation",
+    "librarianDestination",
+    "librarianNavigation"
+  ],
+  "R-005.preserve4": [
+    "memberNavigation",
+    "historyHeading",
+    "emptyText",
+    "headingAboveEmpty",
+    "catalogueHeading",
+    "bookTitles"
+  ],
+  "R-005.preserve5": [
+    "navigationLabels",
+    "navigationAboveRows",
+    "bookTitle",
+    "requestControl",
+    "reservedAfterRequest",
+    "pendingId",
+    "pendingStatus",
+    "queueId",
+    "queueMember",
+    "approveControl",
+    "approvedId",
+    "approvedStatus",
+    "approvedActions",
+    "emptyQueueText",
+    "reservedAfterApproval",
+    "duplicateStatus",
+    "duplicateBody",
+    "benHistoryBefore",
+    "benHistoryAfter",
+    "signedOutForm"
+  ]
+}

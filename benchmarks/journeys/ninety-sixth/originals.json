@@ -1,0 +1,110 @@
+{
+  "R-001.preserve1": {
+    "memberNavigation": {
+      "name": "Ada\nCatalogue\nMy requests\nSign out",
+      "catalogue": true,
+      "mine": true,
+      "signOut": true
+    },
+    "historyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "headingAboveEmpty": true,
+    "catalogueHeading": "Catalogue",
+    "bookTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ]
+  },
+  "R-004.preserve1": {
+    "queueHeading": "Pending requests",
+    "headingAboveEntry": true,
+    "bookTitle": "Atlas",
+    "memberName": "Ada",
+    "approveControl": {
+      "text": "Approve",
+      "visible": true,
+      "enabled": true
+    },
+    "emptyQueueText": "Queue empty"
+  },
+  "R-005.preserve4": {
+    "memberNavigation": {
+      "name": "Ada\nCatalogue\nMy requests\nSign out",
+      "catalogue": true,
+      "mine": true,
+      "signOut": true
+    },
+    "historyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "headingAboveEmpty": true,
+    "catalogueHeading": "Catalogue",
+    "bookTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ]
+  },
+  "R-005.preserve3": {
+    "pendingForm": {
+      "heading": "Member and librarian sign in",
+      "fields": [
+        "Name",
+        "Password"
+      ],
+      "submit": "Sign in"
+    },
+    "pendingControls": [
+      {
+        "label": "Name",
+        "type": "text",
+        "disabled": false,
+        "filled": true
+      },
+      {
+        "label": "Password",
+        "type": "password",
+        "disabled": false,
+        "filled": true
+      },
+      {
+        "label": "Sign in",
+        "type": "submit",
+        "disabled": false,
+        "filled": null
+      }
+    ],
+    "pendingNavigation": {
+      "visible": false,
+      "signOut": 0
+    },
+    "librarianDestination": "Pending requests",
+    "librarianNavigation": "Liv\nSign out"
+  },
+  "R-005.preserve5": {
+    "navigationLabels": "Ada\nCatalogue\nMy requests\nSign out",
+    "navigationAboveRows": true,
+    "bookTitle": "Atlas",
+    "requestControl": "Request",
+    "reservedAfterRequest": "Reserved",
+    "pendingId": 1,
+    "pendingStatus": "pending",
+    "queueId": 1,
+    "queueMember": "Ada",
+    "approveControl": "Approve",
+    "approvedId": 1,
+    "approvedStatus": "approved",
+    "approvedActions": [],
+    "emptyQueueText": "Queue empty",
+    "reservedAfterApproval": "Reserved",
+    "duplicateStatus": 409,
+    "duplicateBody": {
+      "detail": "Book already reserved"
+    },
+    "benHistoryBefore": [],
+    "benHistoryAfter": [],
+    "signedOutForm": "Member and librarian sign in"
+  }
+}

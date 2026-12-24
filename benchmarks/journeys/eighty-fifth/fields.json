@@ -1,0 +1,101 @@
+{
+  "R-001.preserve1": [
+    "historyHeading",
+    "emptyText",
+    "navigationLabels",
+    "signOutVisible",
+    "catalogueHeading",
+    "navigationAboveBooks"
+  ],
+  "R-001.preserve2": [
+    "requestIds",
+    "historyTitles",
+    "historyStatuses",
+    "listWidth",
+    "articlePadding",
+    "articleSpacing",
+    "titleFont",
+    "statusFont"
+  ],
+  "R-001.preserve3": [
+    "requestId",
+    "approvedHistoryStatus",
+    "cancelCount"
+  ],
+  "R-004.preserve1": [
+    "catalogueHeading",
+    "catalogueNavigation",
+    "catalogueNavAboveRows",
+    "requestLabel",
+    "queueHeading",
+    "queueNavigation",
+    "queueNavAboveRows",
+    "queueHeadingAboveRows",
+    "queueTitle",
+    "queueOwner",
+    "approveLabel"
+  ],
+  "R-004.preserve2": [
+    "queueEmptyText",
+    "remainingQueueRows"
+  ],
+  "R-005.preserve1": [
+    "failedStatus",
+    "failedDetail",
+    "alertText",
+    "protectedContentVisible",
+    "retryStatus",
+    "retryRole",
+    "retryHeading"
+  ],
+  "R-005.preserve2": [
+    "adaHeading",
+    "adaControls",
+    "benHeading",
+    "benControls",
+    "livHeading",
+    "livControls"
+  ],
+  "R-005.preserve4": [
+    "pendingAtlasText",
+    "pendingRequestCount",
+    "pendingBirchAvailable"
+  ],
+  "R-005.preserve6": [
+    "requestId",
+    "approvedHistoryStatus",
+    "cancelCount"
+  ],
+  "R-005.preserve7": [
+    "approvedAtlasText",
+    "approvedRequestCount",
+    "approvedBirchAvailable"
+  ],
+  "R-005.preserve8": [
+    "logoutStatus",
+    "logoutBody",
+    "meStatus",
+    "meDetail",
+    "signInVisible",
+    "protectedContentVisible"
+  ],
+  "R-007.preserve3": [
+    "failedStatus",
+    "failedDetail",
+    "alertText",
+    "protectedContentVisible",
+    "retryStatus",
+    "retryRole",
+    "retryHeading"
+  ],
+  "R-007.preserve4": [
+    "pendingAtlasText",
+    "pendingRequestCount",
+    "pendingBirchAvailable"
+  ],
+  "R-007.preserve5": [
+    "approvedAtlasText",
+    "approvedRequestCount",
+    "approvedBirchAvailable"
+  ]
+}

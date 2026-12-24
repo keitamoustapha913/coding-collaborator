@@ -417,7 +417,7 @@ async function captureRows(
         expected: preserve.map((e) => e.expected).join("\n"),
         acceptance: {
           preserve,
-          ...(temporary && t.acceptance?.procedure?.setupCalls?.length
+          ...(temporary && t.acceptance?.procedure?.setup
             ? {
                 procedure: {
                   setup: t.acceptance.procedure.setup,
@@ -428,7 +428,7 @@ async function captureRows(
         },
         permissions: temporary ? t.permissions : [],
         instructions: temporary
-          ? "Before edits, check only the original preservation examples. Do not exercise proposed operations, simulate an implementation, or infer success from a missing route. Use a declared Python or Node script in a disposable copy of the listed sources. Only temporary files under TMPDIR are writable for the check. Follow the actual project fixture setup, initialize disposable data before loading the app, and use real public entry points. No installation, product edits, server or network. Print observed results for each example. Derive exact JSON types from the original serialization path. SQL flags may be numbers. Never coerce them into booleans."
+          ? "Before edits, check only the original preservation examples. Existing operations named in those examples are required. Follow the approved local procedure.setup directly, without invoking a browser CLI. In-process ASGI dispatch uses no server or network. Do not exercise proposed operations, simulate an implementation, or infer success from a missing route. Use a declared Python or Node script in a disposable copy of the listed sources. Only temporary files under TMPDIR are writable for the check. Follow the actual project fixture setup, initialize disposable data before loading the app, and use real public entry points. No installation, product edits, server or network. Print observed results for each example. Derive exact JSON types from the original serialization path. SQL flags may be numbers. Never coerce them into booleans."
           : "Before edits. For source audits inspect the unchanged source and inventory, using related recorded observations for runtime context. Never claim a runtime result based on source alone. Observe only these existing examples with local read-only checks. Report actual results for each. Use only declared runtimes. For multiple commands use a declared harness, literal argument arrays and captured stdout. Check exit status against zero. Avoid matching source formatting. No setup, edits or external services.",
       };
       const observed = await usage.run(
@@ -636,6 +636,16 @@ async function captureRows(
             retry < (requiredLocalOriginal(t) ? 2 : 1);
             retry++
           ) {
+            const skippedLocal =
+              !retry &&
+              temporary &&
+              requiredLocalOriginal(t) &&
+              check?.runtime === "python" &&
+              /\bASGI\b/i.test(t.acceptance?.procedure?.setup ?? "") &&
+              /^\s*raise RuntimeError\(["'][^\n]+\)\s*$/.test(check.script) &&
+              /RuntimeError: (?:cannot|unable|could not).*\b(?:server|network|browser)\b/i.test(
+                result.output,
+              );
             const asyncDeadline =
               requiredLocalOriginal(t) &&
               check?.runtime === "python" &&
@@ -648,6 +658,7 @@ async function captureRows(
               (!temporary && !requiredLocalOriginal(t)) ||
               /AssertionError|assertion failed/i.test(result.output) ||
               !(
+                skippedLocal ||
                 result.exit === 124 ||
                 asyncDeadline ||
                 /SyntaxError|IndentationError|ModuleNotFoundError|ImportError|Cannot find module|ERR_MODULE_NOT_FOUND|NameError/.test(
@@ -662,11 +673,13 @@ async function captureRows(
             notify(t.id + " · Repairing original verification setup");
             result = await attempt(
               [
-                asyncDeadline
-                  ? "The original asyncio wait timed out. For ASGI only, use the provided deliberator_asgi Session or invoke for in-process ASGI dispatch with bounded worker polling. Preserve all callbacks, assertions and time limits. Do not mask a product timeout."
-                  : retry
-                    ? "Rebuild the fixture setup using a different approach from the failed script."
-                    : "Repair only the verification setup.",
+                skippedLocal
+                  ? "The script only raised an error. For this approved original ASGI check load the app in process, with the declared disposable fixture and separate deliberator_asgi Session(app) actors. Use existing endpoints only. No browser CLI, network or server. If genuinely blocked, keep the failure."
+                  : asyncDeadline
+                    ? "The original asyncio wait timed out. For ASGI only, use the provided deliberator_asgi Session or invoke for in-process ASGI dispatch with bounded worker polling. Preserve all callbacks, assertions and time limits. Do not mask a product timeout."
+                    : retry
+                      ? "Rebuild the fixture setup using a different approach from the failed script."
+                      : "Repair only the verification setup.",
                 "Retain every original assertion. Use only supplied sources. Include all required local imports in any disposable copy before loading the application. Do not edit the project or install anything.",
                 redact(result.output, t.services ?? []).slice(-900),
               ].join(" "),

@@ -18043,3 +18043,91 @@ test("multi-component final review keeps full sources for marginal reductions", 
   const compact = { ...candidate, supplement: check(1000) };
   assert.equal(finalReviewScope(compact, full, true), compact);
 });
+
+test("a skipped ASGI original retries only the declared in-process setup", async (t) => {
+  const { root, prepare, assignments, opts } = setup(t, 1);
+  writeFileSync(join(root, "record.py"), "def read(): return 42\n");
+  Object.assign(assignments[0], {
+    reads: ["record.py"],
+    tools: ["python"],
+    permissions: ["workspace-write"],
+  });
+  const p = await prepare();
+  p.status = "running";
+  p.mode = "autonomous";
+  const x = p.tasks[0];
+  x.approvedPermissions = ["workspace-write"];
+  x.acceptance!.preserve[0].before = { action: "read record", expected: "42" };
+  x.acceptance!.procedure = {
+    ...sampleProcedure,
+    setup: "In-process ASGI original",
+  };
+  const { captureBaselines, baselinePlan } =
+    await import("./delivery/baseline.ts");
+  for (const skip of [true, false]) {
+    p.baseline = baselinePlan(root, [x], ["record.py"]);
+    let attempts = 0;
+    await captureBaselines(
+      root,
+      p,
+      async (_role, job: any) => {
+        attempts++;
+        assert.match(job.task.acceptance.procedure.setup, /ASGI/);
+        if (job.correction) assert.match(job.correction, /Session\(app\)/);
+        return {
+          runtime: "python",
+          script: job.correction
+            ? "from record import read\nassert read()==42\nprint(read())"
+            : (skip ? "" : "print('measured')\n") +
+              "raise RuntimeError('Cannot verify without a server')",
+        };
+      },
+      opts.signal,
+      noop,
+      noop,
+    );
+    assert.equal(attempts, skip ? 2 : 1, p.baseline[x.id].evidence);
+    assert.equal(p.baseline[x.id].status, skip ? "observed" : "failed check");
+  }
+});
+test("original cookie handler errors identify the wrapper and exclude failed assertions", async () => {
+  const { setupProblem } = await import("./delivery/runner-environment.ts");
+  const check = {
+    runtime: "python" as const,
+    script: "client=urllib.request.build_opener(jar)",
+  };
+  const error =
+    "TypeError: expected BaseHandler instance, got <class 'http.cookiejar.CookieJar'>";
+  assert.match(setupProblem(check, error)!, /HTTPCookieProcessor/);
+  assert.equal(setupProblem(check, "AssertionError " + error), undefined);
+});
+test("one final original locator timeout repair preserves the expected measurement", async (t) => {
+  const { root, p, x, opts, collectOriginals, packCases, b, id, readiness } =
+    await singleOriginalFixture(t);
+  let calls = 0;
+  await collectOriginals(
+    root,
+    p,
+    new Map([[x, readiness]]),
+    async (_, job: any) => {
+      if (++calls === 4) {
+        assert.match(job.preflight, /previously consumed fixtures/);
+        return { edits: [{ before: "page.click()", after: "page.reload()" }] };
+      }
+      return packCases(
+        { runtime: "node", script: "//" + "x".repeat(calls === 3 ? 2600 : 20) },
+        [{ id, body: "page.getByRole('button'); page.click()" }],
+        [id],
+      );
+    },
+    opts.signal,
+    noop,
+    noop,
+    async (_, check) =>
+      check.script.includes("page.reload()")
+        ? { ok: true, exit: 0, output: JSON.stringify({ [id]: { count: 2 } }) }
+        : { ok: false, exit: 1, output: "getByRole('button') TimeoutError" },
+  );
+  assert.equal(calls, 4);
+  assert.equal(b.originals?.[id], '{"count":2}');
+});

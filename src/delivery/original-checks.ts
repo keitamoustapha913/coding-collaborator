@@ -454,6 +454,7 @@ export async function collectOriginals(
         }
         let rejected: Check | undefined;
         let responseRepair: Check | undefined;
+        let repairHint = "";
         for (let attempt = 0; attempt < 4 && missing().length; attempt++) {
           if (attempt === 3 && !responseRepair) break;
           current();
@@ -519,6 +520,7 @@ export async function collectOriginals(
                       ? {
                           preflight:
                             issue +
+                            repairHint +
                             " Inspect the actual navigation and request trigger in sources. Register the matching wait before the action. Re-selecting an active view may not send a request. Use a genuine refresh after cross-session changes only when allowed. Preserve actor identity, timing, all measurements and bounded failure. Do not just increase timeouts.",
                         }
                       : {}),
@@ -671,18 +673,38 @@ export async function collectOriginals(
             current();
             save();
           }
-          // A replacement may introduce a new browser race. Only patch a
-          // single failed response wait in that exact replacement once.
+          // One bounded, focused retry for a concrete harness problem.
+          // Keep completed observations outside the repair and its execution.
           if (
             attempt === 2 &&
             parts &&
-            problems.length === 1 &&
-            cases.length === 1 &&
-            /waitForResponse: Timeout \d+ms exceeded/.test(problems[0]) &&
-            check.script.includes(".waitForResponse(") &&
+            problems.length &&
             unchangedScript(p, check.script)
-          )
-            responseRepair = originalTemplate(check, [cases[0].id]);
+          ) {
+            const cookie =
+              problems.every((msg) => msg.includes("CookieJar is storage")) &&
+              check.runtime === "python";
+            const locator =
+              problems.length === 1 &&
+              cases.length === 1 &&
+              /TimeoutError/.test(problems[0]) &&
+              /getByRole|locator\(/.test(problems[0]) &&
+              /\.(?:getByRole|locator)\(/.test(check.script);
+            const response =
+              problems.length === 1 &&
+              cases.length === 1 &&
+              /waitForResponse: Timeout \d+ms exceeded/.test(problems[0]) &&
+              check.script.includes(".waitForResponse(");
+            if (cookie || locator || response) {
+              repairHint = locator
+                ? " Check for stale views and previously consumed fixtures. Verify the starting actor and fixture state before the action."
+                : "";
+              responseRepair = originalTemplate(
+                check,
+                groupOriginals(missing()).map(([first]) => first.id),
+              );
+            }
+          }
           if (parts && !problems.length && !missing().length)
             for (const task of tasks)
               rememberOriginalSetup(

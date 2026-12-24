@@ -1,0 +1,27 @@
+Improve the existing Chapter House lending app. Let members cancel their own pending book request from My requests using a Cancel button. Keep it in their history as cancelled after reload with no further action. Free the book for another member, and remove the cancelled request from the librarian queue on refresh. Preserve normal requests, approvals, sign-in and sign-out. No Cancel on approved requests. Use POST /api/requests/{item}/cancel with the existing member identity, update only an owned pending row, return 409 for a request that cannot be cancelled. Keep changes in api/requests.py, ui/api.ts and ui/pages/Mine.tsx. No schema or dependency changes. Verify via the existing desktop Chrome CLI in tests/run.py per README using Atlas and another book. It handles private test logins and a disposable SQLite server automatically. The shared loopback preview is for public discovery only.
+yes
+Yes, only the selected book's Cancel button should be busy. Other pending books stay cancellable during the request and after failure.
+yes
+next
+Existing: Ada requests Atlas, Liv approves it, Ada signs out. Proposed change: Ada cancels her pending request from My requests first. Show cancelled even after reload. Liv refreshes and Atlas leaves the pending queue. Ben can request Atlas and Liv can approve his new request. For verification use python3 -B tests/run.py Atlas Cancel and repeat with Birch. The real tool name for every browser suite is cmd:python3. Use only actual installed names in every assignment and analysis. The runner supplies all temporary settings, accounts and SQLite internally. No external credentials or settings.
+yes
+Keep normal borrowing and approval unchanged. Run python3 -B tests/run.py Atlas without the Cancel argument for this baseline. An approved book stays reserved with no Cancel action. Preserve sign-in and sign-out, and leave the test runner unchanged. For verification use only cmd:python3 on browser tasks, workspace-write and local-server. The separate backend check should use python and the parent packages directory for FastAPI, with disposable SQLite independent of the UI. All temporary settings are runner supplied.
+yes
+yes
+yes
+retry planning
+yes
+revise implementation plan: Keep the same requirements and all original checks. Fix the invalid baselineInputs relationship. Only link a writer to an isolated local read-only original check that has a before command, reads a file the writer changes, and names that writer in verifyAfter or depends. Otherwise leave baselineInputs empty and use the normal original observation gates on watched files. Keep true reviewed dependencies in depends.
+yes
+retry planning
+yes
+revise implementation plan: Keep all original measurements and requirements. For R-007 explicitly supply an executable procedure.supplement for any uncovered example. Keep the three README browser commands. I authorize additional disposable Chrome checks via cmd:python3 using tests/run.py helpers and the installed Node Playwright and Chrome under the same local permissions. Keep the runner unchanged, independent disposable backend checks, and fresh FINAL.
+yes
+revise implementation plan: The project requires desktop Chrome command suites only. Use browserPlan.manualTasks=[], mobileTasks=[], keyboardTasks=[] and developerToolsTasks=[] for automated suites, including R-001 and FINAL. There are no manual or device checks. Keep all required automated tests, original observations, supplemental Chrome checks and independent backend checks. Keep baselineInputs empty, with the original gates on watched files intact.
+yes
+retry planning
+yes
+yes
+yes
+approve plan
+yes

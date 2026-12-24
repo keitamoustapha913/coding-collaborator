@@ -136,6 +136,14 @@ export function setupProblem(check: Check, output: string) {
     return;
   if (
     check.runtime === "python" &&
+    /TypeError: expected BaseHandler instance.*http\.cookiejar\.CookieJar/.test(
+      output,
+    ) &&
+    /\bbuild_opener\s*\(/.test(check.script)
+  )
+    return "CookieJar is storage, not a handler. Pass urllib.request.HTTPCookieProcessor(jar) to build_opener. Keep a separate jar per actor, preserve login and never print cookies.";
+  if (
+    check.runtime === "python" &&
     /(?:os\.py"|<frozen os>"), line \d+, in __getitem__/.test(output) &&
     /KeyError: ['"][A-Za-z_][A-Za-z_0-9]*['"]/.test(output) &&
     /os\.environ\s*\[/.test(check.script) &&

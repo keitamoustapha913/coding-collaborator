@@ -1,0 +1,118 @@
+{
+  "R-001.preserve1": {
+    "historyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "navigationLabels": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "signOutVisible": true,
+    "catalogueHeading": "Catalogue",
+    "navigationAboveBooks": true
+  },
+  "R-001.preserve2": {
+    "requestIds": [
+      2,
+      1
+    ],
+    "historyTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "historyStatuses": [
+      "pending",
+      "pending"
+    ],
+    "listWidth": [
+      820,
+      820
+    ],
+    "articlePadding": [
+      "18px",
+      "18px"
+    ],
+    "articleSpacing": [
+      "12px",
+      "12px"
+    ],
+    "titleFont": [
+      "700 18px system-ui",
+      "700 18px system-ui"
+    ],
+    "statusFont": [
+      "18px system-ui",
+      "18px system-ui"
+    ]
+  },
+  "R-001.preserve3": {
+    "requestId": 1,
+    "approvedHistoryStatus": "approved",
+    "cancelCount": 0
+  },
+  "R-004.preserve2": {
+    "queueEmptyText": "Queue empty",
+    "remainingQueueRows": 0
+  },
+  "R-005.preserve4": {
+    "pendingAtlasText": "Atlas\nM. Turner\nReserved",
+    "pendingRequestCount": 0,
+    "pendingBirchAvailable": true
+  },
+  "R-005.preserve7": {
+    "approvedAtlasText": "Atlas\nM. Turner\nReserved",
+    "approvedRequestCount": 0,
+    "approvedBirchAvailable": true
+  },
+  "R-005.preserve6": {
+    "requestId": 1,
+    "approvedHistoryStatus": "approved",
+    "cancelCount": 0
+  },
+  "R-005.preserve8": {
+    "logoutStatus": 200,
+    "logoutBody": {
+      "ok": true
+    },
+    "meStatus": 401,
+    "meDetail": "Please sign in",
+    "signInVisible": true,
+    "protectedContentVisible": false
+  },
+  "R-005.preserve1": {
+    "failedStatus": 401,
+    "failedDetail": "Sign-in failed",
+    "alertText": "Sign-in failed",
+    "protectedContentVisible": false,
+    "retryStatus": 200,
+    "retryRole": "member",
+    "retryHeading": "Catalogue"
+  },
+  "R-005.preserve2": {
+    "adaHeading": "Catalogue",
+    "adaControls": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "benHeading": "Catalogue",
+    "benControls": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "livHeading": "Pending requests",
+    "livControls": [
+      "Sign out"
+    ]
+  },
+  "R-007.preserve3": {
+    "failedStatus": 401,
+    "failedDetail": "Sign-in failed",
+    "alertText": "Sign-in failed",
+    "protectedContentVisible": false,
+    "retryStatus": 200,
+    "retryRole": "member",
+    "retryHeading": "Catalogue"
+  }
+}

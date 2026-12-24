@@ -1,5 +1,5 @@
 import { inventoryReading } from "./inventory.ts";
-import { setupProblem } from "./runner-environment.ts";
+import { runnerBindings, setupProblem } from "./runner-environment.ts";
 import { guardRepair } from "./verification-contract.ts";
 import {
   patchProcedure,
@@ -10,7 +10,12 @@ import { packCases, splitCases } from "./isolated.ts";
 import { ready, type Task, type Project } from "./graph.ts";
 import type { Agent } from "./agents.ts";
 import { localSuite, localSuitePlan } from "./suite-runner.ts";
-import { execute, prepareExecution, type Readiness } from "./environment.ts";
+import {
+  nativeCheck,
+  execute,
+  prepareExecution,
+  type Readiness,
+} from "./environment.ts";
 import {
   signature,
   packet,
@@ -31,6 +36,56 @@ export function originalCases(t: Task) {
       comparison: example.expected,
     };
   });
+}
+
+// A combined job still has separate approved launch recipes. Only forward
+// recipes for the remaining original examples. Never include post-edit actions.
+export function originalSetups(
+  tasks: Task[],
+  cases: ReturnType<typeof originalCases>,
+  sources: ReturnType<typeof packet>,
+) {
+  const groups = new Map<
+    string,
+    {
+      owners: string[];
+      setup: string;
+      setupCalls: string[];
+      runnerBindings?: string;
+    }
+  >();
+  for (const t of tasks) {
+    const proc = t.acceptance?.procedure;
+    if (!proc?.setup || !cases.some((c) => c.id.startsWith(t.id + ".preserve")))
+      continue;
+    const setupCalls = proc.setupCalls ?? [];
+    const key = JSON.stringify([proc.setup, setupCalls]);
+    const group = groups.get(key);
+    if (group) {
+      group.owners.push(t.id);
+      continue;
+    }
+    let recipe;
+    if (t.suite?.before && setupCalls.length) {
+      try {
+        recipe = runnerBindings(
+          nativeCheck(t.suite.before, t.tools),
+          proc.setup,
+          setupCalls,
+          sources,
+        );
+      } catch {
+        /* Optional import hints cannot authorize commands. */
+      }
+    }
+    groups.set(key, {
+      owners: [t.id],
+      setup: proc.setup,
+      setupCalls,
+      runnerBindings: recipe,
+    });
+  }
+  return [...groups.values()];
 }
 
 export function declaredScript(t: Task, check: Check) {
@@ -509,6 +564,7 @@ export async function collectOriginals(
                       verification: r,
                     },
                     originalCases: cases,
+                    originalSetups: originalSetups(tasks, cases, sources),
                     ...(template
                       ? {
                           focusedRepair: true,

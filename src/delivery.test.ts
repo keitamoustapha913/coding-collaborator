@@ -7195,7 +7195,7 @@ test("ASGI dispatch catches raw deadlines and bounds reusable custom callbacks",
   const { scriptProblem } = await import("./delivery/check-preflight.ts");
   const { customAsgi } = await import("./delivery/asgi.ts");
   const raw =
-    'async def demo():\n event="http.request"\n await asyncio.wait_for(app(scope, receive, send),timeout=10)';
+    'import asyncio\nasync def demo():\n event="http.request"\n await asyncio.wait_for(app(scope, receive, send),timeout=10)';
   const direct = raw.replace(
     "asyncio.wait_for(app(scope, receive, send),timeout=10)",
     "handler(scope, receive, send)",
@@ -18197,4 +18197,51 @@ test("missing standard library imports get one focused repair before running the
   );
   assert.deepEqual([calls, runs], [4, 1], b.originalIssue);
   assert.equal(b.originals?.[id], '{"count":2}');
+});
+
+test("original checks send only assigned setup recipes and preserve missing module names", async (t) => {
+  const { x } = await singleOriginalFixture(t);
+  const { originalSetups, originalCases } =
+    await import("./delivery/original-checks.ts");
+  const { setupProblem } = await import("./delivery/runner-environment.ts");
+  x.tools = ["cmd:python3"];
+  x.suite!.before = {
+    runtime: "command",
+    script: JSON.stringify([
+      { argv: ["python3", "tools/run.py"], stdout: "ok" },
+    ]),
+  };
+  Object.assign(x.acceptance!.procedure!, {
+    setup: "Load tools/run.py via runpy.run_path",
+    setupCalls: ["config"],
+    timing: "after edits only",
+  });
+  const y = { ...x, id: "R-002" },
+    z = { ...x, id: "R-003" };
+  const recipes = originalSetups(
+    [x, y, z],
+    [...originalCases(x), ...originalCases(y)],
+    [{ path: "tools/run.py", content: "def config(): pass" }],
+  );
+  assert.equal(recipes.length, 1);
+  assert.deepEqual(recipes[0].owners, [x.id, y.id]);
+  assert.match(recipes[0].runnerBindings!, /runpy.run_path/);
+  assert.doesNotMatch(JSON.stringify(recipes), /after edits/);
+  const problem = (name: string) =>
+    setupProblem(
+      {
+        runtime: "python",
+        script: "from deliberator_runner import configure\nconfigure(env)",
+      },
+      "ModuleNotFoundError: No module named '" + name + "'",
+    );
+  assert.match(
+    problem("playwright.sync_api")!,
+    /playwright.sync_api.*Node driver/,
+  );
+  assert.match(
+    problem("project.core")!,
+    /project.core.*already calls configure/,
+  );
+  assert.doesNotMatch(problem("secret_module")!, /secret_module/);
 });

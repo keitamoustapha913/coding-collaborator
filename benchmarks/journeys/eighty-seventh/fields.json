@@ -1,0 +1,112 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "headingAboveHistory",
+    "requestIds",
+    "articleTitles",
+    "articleStatuses",
+    "titleStatusGrouping"
+  ],
+  "R-001.preserve2": [
+    "initialHistory",
+    "catalogueHeading",
+    "returnHeading",
+    "returnedHistory"
+  ],
+  "R-002.preserve1": [
+    "heading",
+    "headingAboveHistory",
+    "requestIds",
+    "articleTitles",
+    "articleStatuses",
+    "titleStatusGrouping"
+  ],
+  "R-002.preserve2": [
+    "historyResponseStatus",
+    "historyRows",
+    "emptyMessage"
+  ],
+  "R-002.preserve3": [
+    "historyResponseStatus",
+    "historyError",
+    "alertText",
+    "alertVisible"
+  ],
+  "R-004.preserve1": [
+    "initialIds",
+    "initialOwners",
+    "initialTitles",
+    "initialStatuses",
+    "initialArticles",
+    "reloadIds",
+    "reloadOwners",
+    "reloadTitles",
+    "reloadStatuses",
+    "reloadArticles"
+  ],
+  "R-005.preserve1": [
+    "queueHeading",
+    "requestId",
+    "queueTitle",
+    "queueMember",
+    "approveControl",
+    "approveRightOfTitle",
+    "approvalStatus",
+    "emptyQueueText"
+  ],
+  "R-005.preserve2": [
+    "catalogueHeading",
+    "title",
+    "author",
+    "requestControl",
+    "articleGrouping",
+    "requestStatus",
+    "refreshedTitle",
+    "reservedText"
+  ],
+  "R-006.preserve1": [
+    "signedOutHeading",
+    "signInControl",
+    "adaAccount",
+    "benAccount",
+    "livAccount",
+    "adaNavigation",
+    "benNavigation",
+    "livNavigation",
+    "livHeading",
+    "accountControlOrder"
+  ],
+  "R-006.preserve3": [
+    "catalogueHeading",
+    "catalogueTitle",
+    "catalogueAuthor",
+    "requestControl",
+    "reservedText",
+    "historyHeading",
+    "historyTitle",
+    "historyStatus",
+    "headingAboveHistory",
+    "queueHeading",
+    "queueTitle",
+    "queueMember",
+    "approveControl",
+    "approveRightOfTitle"
+  ],
+  "R-006.preserve5": [
+    "adaTitle",
+    "adaStatus",
+    "adaCancelCount",
+    "benTitle",
+    "benReservedText",
+    "benRequestCount"
+  ],
+  "R-006.preserve6": [
+    "signOutControl",
+    "signedOutHeading",
+    "signInVisible",
+    "navigationAbsent",
+    "reloadHeading",
+    "reloadSignInVisible",
+    "reloadNavigationAbsent"
+  ]
+}

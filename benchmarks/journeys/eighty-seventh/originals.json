@@ -1,0 +1,60 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "headingAboveHistory": true,
+    "requestIds": [
+      2,
+      1
+    ],
+    "articleTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "articleStatuses": [
+      "approved",
+      "pending"
+    ],
+    "titleStatusGrouping": true
+  },
+  "R-001.preserve2": {
+    "initialHistory": [
+      {
+        "title": "Birch",
+        "status": "approved"
+      },
+      {
+        "title": "Atlas",
+        "status": "pending"
+      }
+    ],
+    "catalogueHeading": "Catalogue",
+    "returnHeading": "My requests",
+    "returnedHistory": [
+      {
+        "title": "Birch",
+        "status": "approved"
+      },
+      {
+        "title": "Atlas",
+        "status": "pending"
+      }
+    ]
+  },
+  "R-002.preserve1": {
+    "heading": "My requests",
+    "headingAboveHistory": true,
+    "requestIds": [
+      2,
+      1
+    ],
+    "articleTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "articleStatuses": [
+      "pending",
+      "pending"
+    ],
+    "titleStatusGrouping": true
+  }
+}

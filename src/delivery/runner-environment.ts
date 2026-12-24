@@ -160,10 +160,27 @@ export function setupProblem(check: Check, output: string) {
     /ModuleNotFoundError: No module named/.test(output) &&
     (/os\.environ\.update\s*\(/.test(check.script) ||
       check.script.includes("deliberator_runner"))
-  )
-    return /\bconfigure\s*\(/.test(check.script)
-      ? "The script already calls configure. It activates only workspace and approved package roots. Check PYTHONPATH points to the actual module directory and configure updates sys.path before imports. If the module belongs to another task, use the approved runner or inspect its live reviewed evidence for cross-checks. Keep every independently required execution and assertion. Do not retry the same import or bypass path restrictions. No installs, new access or product edits."
-      : "Updating os.environ alone does not set sys.path. Use from deliberator_runner import configure and env=configure(env) with existing project runner settings before importing the application. Use only declared package roots and workspace modules. If a dependency is available only through the approved runner, use that runner. No installs, new access or product edits.";
+  ) {
+    const name =
+      /ModuleNotFoundError: No module named ['"]([A-Za-z_][\w.]{0,62})['"]/.exec(
+        output,
+      )?.[1];
+    const hint =
+      name && !/password|secret|credential|token|[a-z0-9_]{30}/i.test(name)
+        ? "Missing Python module " + name + ". "
+        : "";
+    if (name === "playwright" || name?.startsWith("playwright."))
+      return (
+        hint +
+        "Check the declared browser driver runtime. For approved Node Playwright, launch the existing Node driver from the Python runner. No installation or new access."
+      );
+    return (
+      hint +
+      (/\bconfigure\s*\(/.test(check.script)
+        ? "The script already calls configure. It activates only workspace and approved package roots. Check PYTHONPATH points to the actual module directory and configure updates sys.path before imports. If the module belongs to another task, use the approved runner or inspect its live reviewed evidence for cross-checks. Keep every independently required execution and assertion. Do not retry the same import or bypass path restrictions. No installs, new access or product edits."
+        : "Updating os.environ alone does not set sys.path. Use from deliberator_runner import configure and env=configure(env) with existing project runner settings before importing the application. Use only declared package roots and workspace modules. If a dependency is available only through the approved runner, use that runner. No installs, new access or product edits.")
+    );
+  }
   if (
     /ERR_AMBIGUOUS_MODULE_SYNTAX|require is not defined in ES module scope/.test(
       output,

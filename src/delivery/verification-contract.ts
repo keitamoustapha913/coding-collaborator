@@ -568,6 +568,13 @@ export function guardRepair(
       }
     }
   }
+  if (
+    !guidance &&
+    before.runtime === "python" &&
+    /with\s+local_server\(/.test(before.script)
+  )
+    guidance =
+      " For independent reruns in the affected case loop over scenario values OUTSIDE the existing with local_server block. Indent its complete body once, preserving protected lines verbatim. Each iteration gets a fresh server. Pass the scenario through a separate child environment copy without changing runner settings. Check the exit and observations each time.";
   if (!guidance && anchor && j >= i)
     guidance =
       " Add observations after the complete setup statement starting at original line " +

@@ -483,8 +483,14 @@ function localReader(t: Task) {
     t.permissions?.length === 1 &&
     t.readiness?.access?.requested?.length === 1 &&
     t.readiness.access.requested[0] === "workspace-write";
+  // An editor becomes a reader once its edit is recorded and the isolated
+  // check fails. Any return to edit must acquire the writer lock again.
   const isolatedRepair =
-    !t.writes.length &&
+    (!t.writes.length ||
+      (t.stage === "verify" &&
+        !!t.snapshot &&
+        !!t.changes?.length &&
+        t.changes.every((path) => t.writes.includes(path)))) &&
     t.suite?.isolated &&
     t.verificationIssue === "verification" &&
     t.observation?.exit === 1 &&

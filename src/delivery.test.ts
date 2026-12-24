@@ -15478,7 +15478,23 @@ test("isolated local checks can read completed edits together but never race a w
   const overlaps = () =>
     ready([ui, disposable], new Set([ui.id])).includes(disposable);
   assert.ok(overlaps());
+  const recorded = {
+    ...disposable,
+    writes: api.writes,
+    changes: api.writes,
+    snapshot: "source",
+  };
+  const recordedReady = () =>
+    ready([ui, recorded], new Set([ui.id])).includes(recorded);
+  assert.ok(recordedReady());
+  recorded.stage = "edit";
+  assert.ok(!recordedReady());
+  recorded.stage = "verify";
+  recorded.snapshot = "";
+  assert.ok(!recordedReady());
+  recorded.snapshot = "source";
   ui.stage = "edit";
+  assert.ok(!recordedReady());
   assert.ok(!overlaps());
   ui.stage = "review";
   assert.ok(overlaps());
@@ -18929,4 +18945,27 @@ test("supplement repairs follow explicit observation cases instead of the umbrel
     (s) => s,
   );
   assert.deepEqual(correctionCases(check, invalid, "preserve S1"), ["S7"]);
+});
+
+test("guard directs fresh local server repeats without permitting duplicate configuration", async () => {
+  const { guardRepair } = await import("./delivery/verification-contract.ts");
+  const before = {
+    runtime: "python" as const,
+    script:
+      "with local_server(config,start,build) as (env,url):\n    check(url)",
+  };
+  assert.throws(
+    () =>
+      guardRepair(before, {
+        ...before,
+        script: before.script + "\n" + before.script,
+      }),
+    /OUTSIDE the existing with local_server/,
+  );
+  guardRepair(before, {
+    ...before,
+    script:
+      "for scenario in scenarios:\n    " +
+      before.script.replace("\n", "\n    "),
+  });
 });

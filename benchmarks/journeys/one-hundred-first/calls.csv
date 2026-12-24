@@ -1,0 +1,65 @@
+project,offset_ms,duration_ms,role,task,model,effort,total,cached,output,estimated_USD,compactions,peak,ok
+web,656,4669,readback,,gpt-6-luna,medium,5457,5248,132,0.00012618000000000002,0,5457,True
+web,5521,12306,Discussing,,gpt-6.3-astra,low,14118,0,438,0.12696,0,14118,True
+web,17984,3557,readback,,gpt-6-luna,medium,5560,0,49,0.0005756,0,5560,True
+web,21651,6969,Discussing,,gpt-6.3-astra,low,14342,0,164,0.119984,0,14342,True
+web,28967,4235,readback,,gpt-6-luna,medium,5401,0,109,0.0005837,0,5401,True
+web,33485,4488,readback,,gpt-6-luna,medium,5463,0,89,0.0005819,0,5463,True
+web,42338,63848,Writing SPEC,,gpt-6.3-astra,medium,11748,0,3007,0.190208,0,11748,True
+web,106205,43538,Writing BLUEPRINT,,gpt-6.3-astra,medium,13054,0,1665,0.157712,0,13054,True
+web,154831,7539,analyst,,gpt-6-luna,medium,11489,3968,250,0.00089178,0,11489,True
+web,163307,78273,planner,,gpt-6.3-astra,medium,24849,0,3204,0.30132,0,24849,True
+web,242161,12648,planReview,,gpt-6.3-astra,medium,28135,0,311,0.235032,0,28135,True
+web,254821,25446,planner,,gpt-6-luna,high,24506,0,1276,0.002961,0,24506,True
+web,280277,18408,planner,,gpt-6-luna,high,25132,0,879,0.0028648000000000002,0,25132,True
+web,298706,11284,planner,,gpt-6-luna,high,24761,0,481,0.0026685,0,24761,True
+web,310019,11183,planReview,,gpt-6.3-astra,medium,29560,0,298,0.246016,0,29560,True
+web,321204,23629,planner,,gpt-6-luna,high,25538,0,1172,0.0030226,0,25538,True
+web,344847,102682,planReview,,gpt-6.3-astra,medium,34406,0,4961,0.434,0,34406,True
+web,469850,37102,verifier,baseline R-001,gpt-6-luna,high,14935,0,1787,0.0022083000000000003,0,14935,True
+web,469856,47255,verifier,"baseline R-001, R-002, R-005",gpt-6-luna,high,16049,0,2419,0.0025725,0,16049,True
+web,471048,23528,verifier,baseline R-003,gpt-6-luna,high,14765,0,1179,0.0019481000000000001,0,14765,True
+web,528433,5844,analyst,R-001,gpt-6-luna,medium,16683,0,175,0.0017383000000000001,0,16683,True
+web,534295,19419,implementer,R-001,gpt-6-luna,high,15285,0,947,0.0019073000000000002,0,15285,True
+web,554678,6391,analyst,R-003,gpt-6-luna,medium,15794,0,202,0.0016602000000000001,0,15794,True
+web,561089,9713,implementer,R-003,gpt-6-luna,high,13850,0,403,0.0015462,0,13850,True
+web,570857,43983,verifier,FINAL,gpt-6-luna,high,23949,0,2250,0.0032949,0,23949,True
+web,570877,46727,verifier,R-003,gpt-6-luna,high,21451,0,2456,0.0031275,0,21451,True
+web,570896,78266,verifier,R-007,gpt-6-luna,medium,24314,0,4190,0.0041074,0,24314,True
+web,570939,66481,verifier,R-002,gpt-6-luna,medium,24695,0,3548,0.0038887,0,24695,True
+web,570948,51267,verifier,R-005,gpt-6-luna,medium,23345,0,2682,0.0034073000000000003,0,23345,True
+web,582422,86819,verifier,R-001,gpt-6-luna,medium,26280,0,4676,0.0044984,0,26280,True
+web,614842,4800,verificationMap,FINAL,gpt-6-luna,medium,9495,0,121,0.0009979000000000001,0,9495,True
+web,619643,4936,verificationMap,FINAL,gpt-6-luna,medium,9846,0,136,0.001039,0,9846,True
+web,621667,17857,reviewer,R-003,gpt-6.3-astra,medium,26766,0,723,0.237264,0,26766,True
+web,624580,4451,draftCoverage,FINAL,gpt-6-luna,medium,7374,0,113,0.0007826,0,7374,True
+web,637421,11071,draftCoverage,R-002,gpt-6-luna,medium,9709,0,452,0.0011517,0,9709,True
+web,648514,11451,reviewer,R-005,gpt-6.3-astra,medium,22813,0,366,0.194216,0,22813,True
+web,649162,13160,draftCoverage,R-007,gpt-6-luna,medium,10457,0,585,0.0012797000000000002,0,10457,True
+web,669242,10235,draftCoverage,R-001,gpt-6-luna,medium,11167,0,440,0.0012927000000000001,0,11167,True
+web,691167,29614,reviewer,R-007,gpt-6.3-astra,medium,26901,0,990,0.246888,0,26901,True
+web,719439,14937,reviewer,R-001,gpt-6-luna,high,24072,0,669,0.0026748,0,24072,True
+web,720785,25292,reviewer,R-007,gpt-6.3-astra,medium,26821,0,831,0.24116,0,26821,True
+web,734416,73683,verifier,R-002,gpt-6-luna,high,24431,0,3947,0.0040219,0,24431,True
+web,746111,3400,verificationMap,R-007,gpt-6-luna,medium,5557,0,46,0.0005741,0,5557,True
+web,749516,3670,verifier,R-007,gpt-6-luna,medium,8239,3840,75,0.0005083,0,8239,True
+web,786456,20239,reviewer,R-007,gpt-6.3-astra,medium,27226,0,813,0.243824,0,27226,True
+web,806729,14582,verifier,R-007,gpt-6-luna,medium,12110,3840,629,0.001117,0,12110,True
+web,821320,12621,verifier,R-007,gpt-6-luna,high,25099,3840,556,0.0023867000000000003,0,25099,True
+web,833962,11119,manager,R-007,gpt-6.3-astra,medium,14219,0,306,0.123544,0,14219,True
+web,843992,19536,reviewer,R-002,gpt-6.3-astra,medium,23857,0,675,0.212456,0,23857,True
+web,845118,3872,verifier,R-007,gpt-6-luna,high,23974,0,77,0.0024282,0,23974,True
+web,848996,13176,verifier,R-007,gpt-6-luna,high,25454,0,589,0.002781,0,25454,True
+web,862197,9470,manager,R-007,gpt-6.3-astra,medium,14672,0,308,0.127232,0,14672,True
+web,863560,3882,verifier,R-002,gpt-6-luna,medium,10179,0,87,0.0010527,0,10179,True
+web,871704,15868,verifier,R-007,gpt-6-luna,high,24728,0,734,0.0027664,0,24728,True
+web,890374,16901,reviewer,R-002,gpt-6.3-astra,medium,24472,0,678,0.217472,0,24472,True
+web,907312,8312,verifier,R-002,gpt-6-luna,medium,10246,3840,323,0.0008082,0,10246,True
+web,924555,13077,reviewer,R-007,gpt-6.3-astra,medium,27024,0,449,0.23056,0,27024,True
+web,950651,7883,verifier,R-001,gpt-6-luna,medium,10951,3840,209,0.0008331,0,10951,True
+web,982222,25325,reviewer,R-001,gpt-6.3-astra,medium,28087,0,737,0.24828,0,28087,True
+web,1007577,12303,reviewer,R-002,gpt-6.3-astra,medium,26471,0,419,0.225176,0,26471,True
+web,1019943,15377,reviewer,R-006,gpt-6.3-astra,medium,30251,0,399,0.254776,0,30251,True
+web,1035380,8552,reviewer,R-004,gpt-6-luna,medium,19780,0,327,0.0021088,0,19780,True
+web,1089317,36081,reviewer,FINAL,gpt-6.3-astra,medium,53458,0,1573,0.478,0,53458,True
+web,1125412,30949,reviewer,FINAL,gpt-6.3-astra,medium,58559,0,1365,0.512152,0,58559,True

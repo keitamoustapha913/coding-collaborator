@@ -1,0 +1,204 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "articleCount": 0,
+    "headingAboveEmpty": true,
+    "navigationOrder": [
+      "My requests",
+      "Catalogue",
+      "My requests"
+    ],
+    "catalogueHeading": "Catalogue",
+    "returnHeading": "My requests"
+  },
+  "R-001.preserve2": {
+    "heading": "My requests",
+    "requestIds": [
+      2,
+      1
+    ],
+    "articleTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "articleStatuses": [
+      "pending",
+      "pending"
+    ],
+    "headingAboveArticles": true,
+    "navigationAboveHistory": true,
+    "articleBounds": [
+      {
+        "x": 230,
+        "y": 276.21875,
+        "width": 820,
+        "height": 59
+      },
+      {
+        "x": 230,
+        "y": 347.21875,
+        "width": 820,
+        "height": 59
+      }
+    ],
+    "titleBounds": [
+      {
+        "x": 249,
+        "y": 295.21875,
+        "width": 52.265625,
+        "height": 21
+      },
+      {
+        "x": 249,
+        "y": 366.21875,
+        "width": 51.578125,
+        "height": 21
+      }
+    ],
+    "statusBounds": [
+      {
+        "x": 957.828125,
+        "y": 295.21875,
+        "width": 73.171875,
+        "height": 21
+      },
+      {
+        "x": 957.828125,
+        "y": 366.21875,
+        "width": 73.171875,
+        "height": 21
+      }
+    ]
+  },
+  "R-001.preserve3": {
+    "errorStatus": 503,
+    "errorDetail": "History temporarily unavailable",
+    "alertText": "History temporarily unavailable",
+    "failureRows": 0,
+    "reopenedRows": 1,
+    "reopenedAlertCount": 0
+  },
+  "R-002.preserve1": {
+    "navigationOrder": [
+      "Ada",
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationAboveRows": true,
+    "catalogueHeading": "Catalogue",
+    "catalogueTitle": "Atlas",
+    "requestBesideTitle": true,
+    "queueHeading": "Pending requests",
+    "queueHeadingAboveRows": true,
+    "queueTitle": "Atlas",
+    "requester": "Ada",
+    "approveRightOfRequester": true,
+    "requestBounds": {
+      "x": 935.875,
+      "y": 295.21875,
+      "width": 95.125,
+      "height": 43
+    },
+    "approveBounds": {
+      "x": 934.078125,
+      "y": 295.21875,
+      "width": 96.921875,
+      "height": 43
+    }
+  },
+  "R-005.preserve4": {
+    "navigationOrder": [
+      "Ada",
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationAboveRows": true,
+    "catalogueHeading": "Catalogue",
+    "catalogueTitle": "Atlas",
+    "requestBesideTitle": true,
+    "queueHeading": "Pending requests",
+    "queueHeadingAboveRows": true,
+    "queueTitle": "Atlas",
+    "requester": "Ada",
+    "approveRightOfRequester": true,
+    "requestBounds": {
+      "x": 935.875,
+      "y": 295.21875,
+      "width": 95.125,
+      "height": 43
+    },
+    "approveBounds": {
+      "x": 934.078125,
+      "y": 295.21875,
+      "width": 96.921875,
+      "height": 43
+    }
+  },
+  "R-005.preserve3": {
+    "entryHeading": "Member and librarian sign in",
+    "entryControlOrder": [
+      "name",
+      "password",
+      "Sign in"
+    ],
+    "entryRelativePositions": {
+      "name": {
+        "x": 249,
+        "y": 256.8125,
+        "width": 247,
+        "height": 43
+      },
+      "password": {
+        "x": 510,
+        "y": 256.8125,
+        "width": 247,
+        "height": 43
+      },
+      "signIn": {
+        "x": 771,
+        "y": 243.3125,
+        "width": 83.40625,
+        "height": 43
+      }
+    },
+    "accountName": "Ada",
+    "navigationOrder": [
+      "Ada",
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "accountRelativePositions": {
+      "catalogue": {
+        "x": 278.453125,
+        "y": 157.40625,
+        "width": 113.609375,
+        "height": 43
+      },
+      "myRequests": {
+        "x": 406.0625,
+        "y": 157.40625,
+        "width": 131.71875,
+        "height": 43
+      },
+      "signOut": {
+        "x": 551.78125,
+        "y": 157.40625,
+        "width": 96.46875,
+        "height": 43
+      }
+    },
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "cancelCount": 0,
+    "signedOutHeading": "Member and librarian sign in",
+    "signedOutControls": [
+      "name",
+      "password",
+      "Sign in"
+    ]
+  }
+}

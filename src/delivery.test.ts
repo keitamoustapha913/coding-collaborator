@@ -12276,7 +12276,24 @@ test("baseline gates edits separately from post-edit verification and avoids fal
     ]),
   );
   delete x.suite!.before;
-  assert.throws(() => checkBaselineInputs(p.tasks), /baselineInputs/);
+  const { structuralScope } = await import("./delivery/plan-repair.ts");
+  const scope = (fields: string[]) =>
+    assert.throws(
+      () => checkBaselineInputs(p.tasks),
+      (error: Error) => {
+        assert.match(error.message, /baselineInputs/);
+        assert.deepEqual(
+          structuralScope(error.message, [writer.id, x.id, other.id]),
+          { ids: [writer.id, x.id], fields },
+        );
+        return true;
+      },
+    );
+  scope(["browserPlan"]);
+  x.suite!.before = x.suite!.check;
+  x.reads = [];
+  scope([]);
+  assert.throws(() => checkBaselineInputs(p.tasks), /must read a file/);
 });
 test("planning maps common feature journeys and groups partial overlaps without merging expected results", async (t) => {
   const { root, opts, x } = await localReviewFixture(t);

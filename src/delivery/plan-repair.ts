@@ -389,6 +389,14 @@ export function structuralScope(
   message: string,
   ids: string[],
 ): PlanRepair | undefined {
+  const baseline = /^([\w-]+) baselineInputs cannot use ([\w-]+):/.exec(
+    message,
+  );
+  if (baseline && ids.includes(baseline[1]))
+    return {
+      ids: ids.filter((id) => baseline.slice(1).includes(id)),
+      fields: message.includes("browserPlan requires") ? ["browserPlan"] : [],
+    };
   if (message.startsWith("Shared decisions need"))
     return { ids: [], fields: ["sharedDecisions"] };
   if (

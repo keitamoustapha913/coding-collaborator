@@ -475,23 +475,42 @@ export function checkBaselineInputs(tasks: Task[]) {
   for (const writer of tasks) {
     for (const id of writer.baselineInputs ?? []) {
       const source = tasks.find((t) => t.id === id);
-      if (
-        !writer.writes.length ||
-        !source ||
-        source.origin !== "planned" ||
-        source.writes.length ||
-        !source.suite?.isolated ||
-        !source.suite.before ||
-        !localSuitePlan(source) ||
-        (!source.verifyAfter?.includes(writer.id) &&
-          !source.depends.includes(writer.id)) ||
-        !source.reads.some((path) => writer.writes.includes(path))
-      )
+      const gaps: string[] = [];
+      if (!writer.writes.length)
+        gaps.push("only a writer may declare baselineInputs");
+      if (!source || source.origin !== "planned")
+        gaps.push("the named source must be a planned task");
+      else {
+        if (source.writes.length)
+          gaps.push("the original check must be read-only");
+        if (
+          !source.suite?.isolated ||
+          !source.suite.before ||
+          !localSuitePlan(source)
+        )
+          gaps.push(
+            "browserPlan requires an isolated local suite with a before command for the original check",
+          );
+        if (
+          !source.verifyAfter?.includes(writer.id) &&
+          !source.depends.includes(writer.id)
+        )
+          gaps.push(
+            "the original check must name the writer in verifyAfter or depends",
+          );
+        if (!source.reads.some((path) => writer.writes.includes(path)))
+          gaps.push(
+            "the original check must read a file changed by the writer",
+          );
+      }
+      if (gaps.length)
         throw Error(
           writer.id +
-            " baselineInputs needs an independent read-only original check watching its edits: " +
+            " baselineInputs cannot use " +
             id +
-            ". Keep real dependencies in depends.",
+            ": " +
+            gaps.join(". ") +
+            ". Correct this link or remove only the invalid reference. Preserve every original observation, all writes and real dependencies in depends.",
         );
     }
   }

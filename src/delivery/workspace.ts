@@ -129,6 +129,9 @@ export function signature(
     ),
   );
 }
+// Only emitted while validating the complete batch in memory, before
+// creating backups or writing any files. No fuzzy matches are applied.
+export class EditMatchError extends Error {}
 export function applyEdits(
   root: string,
   allowed: string[],
@@ -136,7 +139,7 @@ export function applyEdits(
   backup: string,
 ) {
   const changes = new Map<string, { original: string | null; next: string }>();
-  for (const { path, before, after } of edits) {
+  for (const [index, { path, before, after }] of edits.entries()) {
     if (
       !allowed.includes(path) ||
       typeof before !== "string" ||
@@ -154,7 +157,13 @@ export function applyEdits(
       !current.includes(before) ||
       current.indexOf(before) !== current.lastIndexOf(before)
     )
-      throw Error("Expected exactly one matching edit in " + path);
+      throw new EditMatchError(
+        "Expected exactly one matching edit in " +
+          path +
+          " at replacement " +
+          (index + 1) +
+          (current.includes(before) ? " (ambiguous)" : " (no match)"),
+      );
     changes.set(path, {
       original,
       next: before ? current.replace(before, () => after) : after,

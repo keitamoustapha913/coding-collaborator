@@ -18969,3 +18969,179 @@ test("guard directs fresh local server repeats without permitting duplicate conf
       before.script.replace("\n", "\n    "),
   });
 });
+
+test("failed replacement retries the entire unchanged edit once before escalation", async (t) => {
+  const { s, root, prepare, opts, ask } = setup(t, 1);
+  const name = "R-001.js",
+    path = join(root, name);
+  writeFileSync(path, "abc abc");
+  const p = await prepare();
+  p.status = "running";
+  let edits = 0;
+  await run(s, p, {
+    ...opts,
+    verify: pass,
+    ask: async (role, c: any, signal) => {
+      if (role === "implementer") {
+        edits++;
+        if (edits === 1)
+          return {
+            status: "edited",
+            edits: [
+              { path: name, before: "abc abc", after: "xyz xyz" },
+              { path: name, before: "xyz", after: "changed" },
+            ],
+          };
+        assert.match(c.previousBlocker, /replacement 2.*ambiguous/);
+        assert.equal(readFileSync(path, "utf8"), "abc abc");
+        assert.equal(c.sources[0].content, "abc abc");
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(edits, 2);
+  assert.equal(p.status, "complete");
+});
+
+test("preflight catches cross-process calls to sibling-only Python helpers", async (t) => {
+  const { root, p, x, opts } = await localReviewFixture(t);
+  x.tools = ["python"];
+  const { packCases } = await import("./delivery/isolated.ts");
+  const { preflight } = await import("./delivery/check-preflight.ts");
+  const fn = "def measure(mode): return mode";
+  const check = (shared: boolean) =>
+    preflight(
+      root,
+      x,
+      packCases({ runtime: "python", script: shared ? fn : "# setup" }, [
+        { id: "S1", body: (shared ? "" : fn + "\n") + "print(measure(False))" },
+        { id: "S2", body: "print(measure(True))" },
+      ]),
+      opts.signal,
+      async (_, c: any) => {
+        assert.match(
+          c.preflight,
+          /Case S2: Line \d+: measure is defined only in another isolated case/,
+        );
+        throw Error("scope gap");
+      },
+      p,
+    );
+  await assert.rejects(check(false), /scope gap/);
+  await check(true);
+});
+
+test("reviewed FINAL order runs each intact case in sequence with its original links", async () => {
+  const { packCases, orderedFinal, isolatedRunner } =
+    await import("./delivery/isolated.ts");
+  const c = packCases(
+    { runtime: "python", script: "pass", bindings: { change: "case:S1" } },
+    [
+      { id: "S1", body: "print(1)" },
+      { id: "S2", body: "# @after-others\nprint(2)" },
+    ],
+  );
+  for (const bad of [[], ["S1"], ["S2", "S2"], ["S1", "S3"]])
+    assert.equal(orderedFinal(c, bad), undefined);
+  const order = ["S2", "S1"];
+  const sorted = orderedFinal(c, order)!;
+  assert.deepEqual(sorted.bindings, c.bindings);
+  assert.deepEqual(orderedFinal(sorted, order), sorted);
+  const log: string[] = [];
+  const run = isolatedRunner();
+  for (let i = 0; i < 2; i++) {
+    const o = await run(
+      sorted,
+      async (part) => {
+        log.push(part.script);
+        return pass();
+      },
+      new AbortController().signal,
+      undefined,
+      3,
+    );
+    assert.ok(o.ok);
+  }
+  const expected = [2, 1].map((n) => "pass\n# @after-others\nprint(" + n + ")");
+  assert.deepEqual(log, [...expected, ...expected]);
+});
+
+test("an order-only FINAL rejection runs the reviewed permutation without asking for code edits", async (t) => {
+  const { s, p, x, f, opts, ask } = await replayFixture(t);
+  const { packCases } = await import("./delivery/isolated.ts");
+  const seen: string[] = [];
+  let drafts = 0,
+    reviews = 0;
+  await run(s, p, {
+    ...opts,
+    verify: async (_, c) => {
+      if (c.runtime === "command")
+        return { ...(await pass()), output: "normal" };
+      const value = c.script.includes("source")
+        ? "source"
+        : c.script.includes("alpha")
+          ? "alpha"
+          : "beta";
+      seen.push(value);
+      return { ...(await pass()), output: value, comparisonsChecked: 1 };
+    },
+    ask: async (role, c: any, signal) => {
+      if (role === "verifier") {
+        if (c.task.id === x.id)
+          return {
+            runtime: "node",
+            script: "console.log('source')",
+            permissions: [],
+          };
+        drafts++;
+        return packCases(
+          {
+            runtime: "node",
+            script: "const compare=globalThis.deliberatorChecks.compare",
+            permissions: [],
+          },
+          ["alpha", "beta"].map((id, i) => ({
+            id: "S" + (i + 1),
+            body: "compare('" + id + "',1,1)",
+          })),
+        );
+      }
+      if (role === "reviewer" && c.task.id === f.id && !reviews++)
+        return {
+          approved: false,
+          reason: "order mismatch",
+          correction: "run S2 then S1",
+          failure: "evidence",
+          serialCases: ["S2", "S1"],
+          orderOnly: true,
+          expandOnRejection: [],
+          missingChecks: [{ key: "change", observe: "S2 before S1" }],
+          direction: {
+            category: "coverage",
+            target: "case order",
+            why: "wrong order",
+            fix: "S2 before S1",
+            expected: "beta first",
+            observed: "alpha first",
+            preserve: "both checks",
+            confirm: "fresh order",
+          },
+        };
+      const answer = await ask(role, c, signal);
+      if (role === "reviewer" && c.task.id === f.id)
+        answer.coverage.push(...f.acceptance!.linkedCases!.map(() => "real"));
+      return answer;
+    },
+  });
+  assert.equal(p.status, "complete", f.finding);
+  assert.deepEqual([drafts, reviews], [1, 2]);
+  assert.deepEqual(seen, [
+    "source",
+    "source",
+    "alpha",
+    "beta",
+    "source",
+    "beta",
+    "alpha",
+  ]);
+});

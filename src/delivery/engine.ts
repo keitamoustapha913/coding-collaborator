@@ -93,7 +93,7 @@ import {
   supportingRows,
   type Support,
 } from "./evidence.ts";
-import { isolatedRunner } from "./isolated.ts";
+import { isolatedRunner, orderedFinal } from "./isolated.ts";
 import {
   fingerprint,
   localSuite,
@@ -166,6 +166,7 @@ import { handoff, type Agent, type Role } from "./agents.ts";
 import {
   imports,
   applyEdits,
+  EditMatchError,
   files,
   packet,
   signature,
@@ -1690,12 +1691,29 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           stamp,
           before: originalTree && stamp(originalTree),
         }));
-        const changed = applyEdits(
-          root,
-          t.writes,
-          result.edits,
-          join(p.dir, "backups"),
-        );
+        const applyBatch = () =>
+          applyEdits(root, t.writes, result.edits, join(p.dir, "backups"));
+        let changed: string[];
+        try {
+          changed = applyBatch();
+        } catch (error) {
+          if (fix || !(error instanceof EditMatchError)) throw error;
+          if (!fresh()) return;
+          label("Retrying unmatched replacement against unchanged files");
+          result = await call("implementer", {
+            ...editInput,
+            sources: packet(root, t.writes, 120000),
+            previousBlocker:
+              error.message +
+              ". No edits were applied. Return the entire batch again. Copy unique, non-overlapping before strings verbatim from current sources, in application order.",
+          });
+          if (!fresh()) return;
+          if (result.status !== "edited") {
+            route(t, stage, result.reason || error.message);
+            return;
+          }
+          changed = applyBatch();
+        }
         if (!changed.length) throw Error("Empty edit");
         if (fix && savedTicket) savedTicket.status = "applied";
         edits.set(t.id, (edits.get(t.id) || 0) + 1);
@@ -2184,6 +2202,10 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               t,
               components.map((x) => x.id),
             );
+          const serial =
+            template && t.origin === "integration" && previous?.serialCases
+              ? orderedFinal(template, previous.serialCases)
+              : undefined;
           let mapOnly = false;
           let extension: string | undefined;
           if (template && previous) {
@@ -2313,7 +2335,9 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           const draft = productDrafts.get(t.id);
           productDrafts.delete(t.id);
           let extra: Check;
-          if (mapOnly && template) {
+          if (serial && previous?.orderOnly && !mapOnly) {
+            extra = serial;
+          } else if (mapOnly && template) {
             // The identical script already ran successfully. Do not send
             // it through an editing preflight during a links-only repair.
             extra = template;
@@ -2646,6 +2670,16 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             extra = proposed ?? (await fullRequest());
           } else extra = await fullRequest();
           if (!fresh()) return;
+          if (serial && extra && previous?.serialCases) {
+            const sorted = orderedFinal(extra, previous.serialCases);
+            if (sorted) {
+              extra = sorted;
+              label(
+                "Running reviewed case order · " +
+                  previous.serialCases.join(", "),
+              );
+            }
+          }
           const borrowedSetup = extra?.script?.includes("__DELIBERATOR_SETUP_");
           if (!saved) {
             try {
@@ -4182,6 +4216,21 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 t.supplement?.bindings?.[m.key]?.startsWith("case:"),
             );
           if (result.failure === "evidence" || isolatedGap) {
+            if (
+              t.origin === "integration" &&
+              result.approved === false &&
+              !uncertain(result) &&
+              t.supplement &&
+              result.direction?.category === "coverage" &&
+              result.serialCases?.length
+            ) {
+              const sorted = orderedFinal(t.supplement, result.serialCases);
+              if (sorted && sorted.script !== t.supplement.script) {
+                evidence.serialCases = [...result.serialCases];
+                evidence.orderOnly =
+                  result.orderOnly === true && !result.bindingKeys?.length;
+              }
+            }
             if (isolatedGap) evidence.isolatedReviewGap = true;
             else evidence.coverageGap = true;
             if (

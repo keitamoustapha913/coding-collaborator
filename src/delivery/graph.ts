@@ -171,6 +171,8 @@ export type Project = import("./corrections.ts").Corrections & {
     directFix?: string;
     coverageGap?: boolean;
     isolatedReviewGap?: boolean;
+    serialCases?: string[];
+    orderOnly?: boolean;
     supporting?: { index: number; stamp: string }[];
     sourceReviewKey?: string;
     primaryCoverage?: Record<string, string>;

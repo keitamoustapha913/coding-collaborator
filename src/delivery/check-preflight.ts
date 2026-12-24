@@ -30,6 +30,7 @@ export async function scriptProblem(
   caseImports: string[] = [],
   caseLiterals: string[] = [],
   requestHints = true,
+  caseFunctions: string[] = [],
 ) {
   if (check.runtime !== "python" && check.runtime !== "node")
     return calls.length
@@ -221,10 +222,11 @@ else:
                 if peer_scope(child): return True
         peer_scope(module)
     sibling_names=set(${JSON.stringify(caseImports)})
+    sibling_functions=set(${JSON.stringify(caseFunctions)})
     sibling_literals=set(${JSON.stringify(caseLiterals)})
     import sys
     modules = set(getattr(sys,"stdlib_module_names",()))
-    if sibling_names or sibling_literals or modules:
+    if sibling_names or sibling_literals or sibling_functions or modules:
         import builtins
         bound=set(dir(builtins))
         for n in ast.walk(tree):
@@ -245,6 +247,9 @@ else:
             for n in ast.walk(tree):
                 if isinstance(n,ast.Name) and isinstance(n.ctx,ast.Load) and n.id in sibling_literals-bound:
                     print("Line %d: %s is assigned a script literal in another isolated case. Move only the shared literal definition into common setup before the first case separator. Keep each invocation and assertions in its own case."%(n.lineno,n.id))
+                    break
+                if isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id in sibling_functions-bound:
+                    print("Line %d: %s is defined only in another isolated case. Move the complete function definition to shared setup before the first case separator. Keep each invocation, assertions and cleanup in its own case."%(n.lineno,n.func.id))
                     break
                 if isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id in sibling_names-bound:
                     print("Line %d: %s is imported in another isolated case. Each case runs separately. Import it in this case or in shared setup and retain all assertions."%(n.lineno,n.func.id))
@@ -430,6 +435,15 @@ export async function preflight(
             ),
           ]
         : [];
+    const caseFunctions =
+      input.runtime === "python"
+        ? Array.from(
+            input.script.matchAll(
+              /^(?:async[ \t]+)?def[ \t]+([a-zA-Z_]\w*)[ \t]*\(/gm,
+            ),
+            (m) => m[1],
+          )
+        : [];
     const caseLiterals =
       input.runtime === "python"
         ? Array.from(
@@ -452,6 +466,7 @@ export async function preflight(
         caseImports,
         caseLiterals,
         useHints,
+        caseFunctions,
       );
       if (issue?.startsWith("Unused comparison wrapper:")) {
         if (input === check) unusedCases.push(part.id);

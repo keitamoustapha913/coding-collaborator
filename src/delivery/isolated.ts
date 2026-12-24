@@ -287,3 +287,32 @@ export function isolatedRunner() {
     };
   };
 }
+
+// A reviewer may request a serial permutation of FINAL's independent
+// bodies. Keep each ID, binding, setup and executable body intact.
+export function orderedFinal(check: Check, order: unknown): Check | undefined {
+  const ids = check.caseIds;
+  if (
+    !ids ||
+    ids.length < 2 ||
+    !Array.isArray(order) ||
+    order.length !== ids.length ||
+    new Set(order).size !== ids.length ||
+    !order.every((id) => ids.includes(id))
+  )
+    return;
+  const parts = splitCases(check)!;
+  const prefix = check.script.split(/\n(?:#|\/\/) __DELIBERATOR_CASE__ /, 1)[0];
+  const marker = (check.runtime === "python" ? "#" : "//") + " @after-others\n";
+  const rows = order.map((id) => {
+    const part = parts.find((x) => x.id === id)!;
+    const body = part.check.script.slice(prefix.length + 1);
+    return { id, body: part.last ? body : marker + body };
+  });
+  if (
+    check.script.length + parts.filter((x) => !x.last).length * marker.length >
+    verificationScriptLimit
+  )
+    return;
+  return packCases({ ...check, script: prefix }, rows);
+}

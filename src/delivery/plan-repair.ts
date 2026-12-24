@@ -397,6 +397,14 @@ export function structuralScope(
       ids: ids.filter((id) => baseline.slice(1).includes(id)),
       fields: message.includes("browserPlan requires") ? ["browserPlan"] : [],
     };
+  if (message.startsWith("Remove device prerequisites that are absent"))
+    return { ids: [], fields: ["manual"] };
+  if (
+    message.startsWith(
+      "Keep manual and device checks separate from the desktop command suite for ",
+    )
+  )
+    return { ids: [], fields: ["browserPlan"] };
   if (message.startsWith("Shared decisions need"))
     return { ids: [], fields: ["sharedDecisions"] };
   if (

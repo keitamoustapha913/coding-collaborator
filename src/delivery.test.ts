@@ -13160,6 +13160,22 @@ test("mechanical planning combines compatible checks and targets only ambiguous 
   assert.throws(() =>
     sharedRules([rule, { ...rule, reason: "other", tasks: ["B"] }], ["A", "B"]),
   );
+  for (const id of ["B", "FINAL"])
+    assert.deepEqual(
+      structuralScope(
+        "Keep manual and device checks separate from the desktop command suite for " +
+          id,
+        ["A", "B"],
+      ),
+      { ids: [], fields: ["browserPlan"] },
+    );
+  assert.deepEqual(
+    structuralScope(
+      "Remove device prerequisites that are absent from the approved requirements.",
+      ["A"],
+    ),
+    { ids: [], fields: ["manual"] },
+  );
   assert.deepEqual(structuralScope("Shared decisions need a reason", ["A"]), {
     ids: [],
     fields: ["sharedDecisions"],

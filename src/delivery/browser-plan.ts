@@ -315,7 +315,8 @@ export function arrangeBrowsers(
       if (byHand.has(t.id) || mobile.has(t.id) || responsive.has(t.id))
         throw Error(
           "Keep manual and device checks separate from the desktop command suite for " +
-            t.id,
+            t.id +
+            ". Reconcile browserPlan.manualTasks, mobileTasks and suites. For automated desktop-only checks remove conflicting manual assignments. Retain all required device checks, commands and original observations.",
         );
       continue;
     }

@@ -3648,7 +3648,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                     !fix &&
                     !direct &&
                     !incremental &&
-                    isolatedScriptFailure(t, primaryFailed);
+                    isolatedScriptFailure(t, primaryFailed, p.evidence);
                   if (failedScript) {
                     label("Checking the failed local test script with Luna");
                     const answer = await ask(

@@ -659,11 +659,36 @@ export function evidenceOnly(t: Task, task: ReviewTask) {
 
 // This packet can only diagnose a rejected verifier. It never authorizes
 // product changes, accepts an outcome, or replaces independent review.
-export function isolatedScriptFailure(t: Task, primaryFailed: boolean) {
+export function isolatedScriptFailure(
+  t: Task,
+  primaryFailed: boolean,
+  evidence?: Project["evidence"],
+) {
   const obs = t.observation;
   const failed = obs?.failedCases;
   const a = t.readiness?.access;
   const check = t.supplement;
+  // A scoped repair can introduce a new child interpreter error. Offer
+  // one diagnosis to Luna, never approval or a repeated syntax failure.
+  const childError =
+    /^Child failure at launcher line \d+ child exit 1 (?:SyntaxError|ReferenceError)\b/m;
+  const prior = evidence?.filter(
+    (e) =>
+      e.id === t.id && e.revision === t.revision && e.snapshot === t.snapshot,
+  );
+  const newChildError =
+    t.origin === "planned" &&
+    t.verificationIssue === "verification" &&
+    t.verificationRepair?.count === 1 &&
+    !t.repairStrategy &&
+    !obs?.combinedFailure &&
+    failed?.length === 1 &&
+    !!obs &&
+    childError.test(obs.output) &&
+    prior &&
+    prior.length > 1 &&
+    prior.at(-1)?.observation === obs &&
+    !prior.slice(0, -1).some((e) => childError.test(e.observation.output));
   // The first execution of a new coverage case can expose a script error.
   // This is its first diagnosis, even though a review requested the case.
   const addedCase =
@@ -683,6 +708,7 @@ export function isolatedScriptFailure(t: Task, primaryFailed: boolean) {
     !failed.every((id) => check.caseIds!.includes(id)) ||
     t.escalations ||
     (!addedCase &&
+      !newChildError &&
       (t.failures ||
         t.verificationRepair ||
         t.verificationIssue ||

@@ -56,7 +56,90 @@ export function scopeProblem(source: string, line: (n: number) => number) {
     let missingBox: { call: number; param: string; name: string } | undefined;
     let impossibleOverlap: { pos: number; edge: string } | undefined;
     let invalidMatcher: number | undefined;
+    let missingField:
+      | { pos: number; key: string; helper: string; fields: string[] }
+      | undefined;
     function collect(node: Node) {
+      // Only a direct awaited local function with one fixed object result.
+      // No project types, inferred API schemas or external dependencies.
+      if (
+        !missingField &&
+        ts.isPropertyAccessExpression(node) &&
+        !node.questionDotToken &&
+        ts.isIdentifier(node.expression) &&
+        ts.isCallExpression(node.parent) &&
+        ((/^(?:check|compare)$/.test(node.parent.expression.getText(file)) &&
+          node.parent.arguments[1] === node &&
+          node.parent.arguments[2] &&
+          ts.isLiteralExpression(node.parent.arguments[2])) ||
+          (/^assert\.(?:strictEqual|equal)$/.test(
+            node.parent.expression.getText(file),
+          ) &&
+            node.parent.arguments[0] === node &&
+            node.parent.arguments[1] &&
+            ts.isLiteralExpression(node.parent.arguments[1])))
+      ) {
+        const checker = program.getTypeChecker();
+        const decl = checker.getSymbolAtLocation(
+          node.expression,
+        )?.valueDeclaration;
+        if (
+          decl &&
+          ts.isVariableDeclaration(decl) &&
+          decl.parent.flags & ts.NodeFlags.Const &&
+          decl.initializer &&
+          ts.isAwaitExpression(decl.initializer) &&
+          ts.isCallExpression(decl.initializer.expression)
+        ) {
+          const call = decl.initializer.expression;
+          const fn =
+            ts.isIdentifier(call.expression) &&
+            checker.getSymbolAtLocation(call.expression)?.valueDeclaration;
+          if (
+            fn &&
+            ts.isFunctionDeclaration(fn) &&
+            fn.body &&
+            !fn.asteriskToken &&
+            !fn.modifiers?.some(
+              (m) => m.kind === ts.SyntaxKind.ExportKeyword,
+            ) &&
+            (fn.body.getText(file).match(/\breturn\b/g) ?? []).length === 1
+          ) {
+            const last = fn.body.statements.at(-1);
+            const value =
+              last && ts.isReturnStatement(last) ? last.expression : undefined;
+            if (
+              value &&
+              ts.isObjectLiteralExpression(value) &&
+              value.properties.length &&
+              value.properties.every(
+                (p) =>
+                  (ts.isPropertyAssignment(p) ||
+                    ts.isShorthandPropertyAssignment(p)) &&
+                  ts.isIdentifier(p.name),
+              )
+            ) {
+              const fields = value.properties.map((p) => p.name!.getText(file));
+              const key = node.name.text;
+              if (
+                !fields.includes(key) &&
+                !(key in Object.prototype) &&
+                !fields.includes("__proto__") &&
+                !source
+                  .slice(decl.end, node.getStart())
+                  .split(/[^\w$]+/)
+                  .includes(node.expression.text)
+              )
+                missingField = {
+                  pos: node.getStart(),
+                  key,
+                  helper: call.expression.getText(file),
+                  fields,
+                };
+            }
+          }
+        }
+      }
       // A strict intersection cannot have a common lower and upper
       // bound. Only inspect direct positive assertions on box edges.
       if (
@@ -222,6 +305,18 @@ export function scopeProblem(source: string, line: (n: number) => number) {
     collect(file);
     const at = (pos: number) =>
       line(file.getLineAndCharacterOfPosition(pos).line + 1);
+    if (missingField)
+      return (
+        "Line " +
+        at(missingField.pos) +
+        ": " +
+        missingField.helper +
+        " returns fields " +
+        missingField.fields.join(", ") +
+        ", not " +
+        missingField.key +
+        ". Inspect the returned object and compare its actual reading. Preserve expectations and assertions."
+      );
     if (impossibleOverlap)
       return (
         "Line " +

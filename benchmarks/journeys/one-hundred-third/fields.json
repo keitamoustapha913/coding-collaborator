@@ -1,0 +1,76 @@
+{
+  "R-001.preserve1": [
+    "navigationPosition",
+    "emptyText",
+    "catalogueReturned",
+    "headingPosition",
+    "articleOrder",
+    "titles",
+    "statuses",
+    "titleStatusGrouping"
+  ],
+  "R-003.preserve1": [
+    "navigationPosition",
+    "emptyText",
+    "catalogueReturned",
+    "headingPosition",
+    "articleOrder",
+    "titles",
+    "statuses",
+    "titleStatusGrouping"
+  ],
+  "R-003.preserve2": [
+    "historyReadStatus",
+    "historyReadDetail",
+    "alertText",
+    "reopenedTitles",
+    "reopenedStatuses"
+  ],
+  "R-004.preserve1": [
+    "navigationPosition",
+    "emptyText",
+    "catalogueReturned",
+    "headingPosition",
+    "articleOrder",
+    "titles",
+    "statuses",
+    "titleStatusGrouping"
+  ],
+  "R-005.preserve1": [
+    "initialEmptyText",
+    "headingPosition",
+    "queueTitle",
+    "queueMember",
+    "articleGrouping",
+    "approvePlacement",
+    "approvalStatus",
+    "approvalBody",
+    "finalEmptyText"
+  ],
+  "R-006.preserve3": [
+    "signInPlacement",
+    "loginFailureStatus",
+    "loginFailureBody",
+    "loginAlert",
+    "loginStatus",
+    "accountRole",
+    "accountDisplay",
+    "navigationPosition",
+    "requestStatus",
+    "requestBody",
+    "pendingHistory",
+    "queueRows",
+    "approvalStatus",
+    "approvalBody",
+    "approvedHistory",
+    "approvedCancelCount",
+    "catalogueAvailability",
+    "logoutStatus",
+    "logoutBody",
+    "sessionStatus",
+    "sessionBody",
+    "signedOutControls",
+    "rowsBeforeLogout",
+    "rowsAfterLogout"
+  ]
+}

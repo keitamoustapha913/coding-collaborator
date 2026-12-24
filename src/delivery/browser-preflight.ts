@@ -72,6 +72,17 @@ export const embeddedScripts = String.raw`
             if not vals and n.id=="playwright_routes" and any(isinstance(v,ast.ImportFrom) and v.module=="deliberator_runner" and any(a.name==n.id and not a.asname for a in v.names) for v in tree.body):
                 yield [n.lineno,"async function armRequest(){};"]
                 return
+            # A generated runner may extend its original literal prelude
+            # once, before the top-level invocation of a forwarding helper.
+            if len(vals)==2 and isinstance(vals[0],ast.Constant) and isinstance(vals[0].value,str):
+                first,last=vals
+                refs=[v for v in ast.walk(last) if isinstance(v,ast.Name) and v.id==n.id]
+                if (len(refs)==1 and first.lineno < last.lineno < args.get(None,call.lineno)
+                    and all(any(isinstance(s,ast.Assign) and s.value is val for s in tree.body) for val in vals)
+                    and all(isinstance(v,(ast.Name,ast.Constant,ast.Load,ast.BinOp,ast.Add)) for v in ast.walk(last))
+                    and not any(isinstance(v,ast.AugAssign) and getattr(v.target,"id",None)==n.id for v in nodes)):
+                    yield from resolve(last,{**args,n.id:(first,{})},depth+1)
+                    return
             if len(vals)!=1: raise ValueError()
             yield from resolve(vals[0],args,depth+1)
         else: raise ValueError()
@@ -88,7 +99,9 @@ export const embeddedScripts = String.raw`
             if parent is owner: continue
             for outer in caller_contexts(parent,depth+1):
                 found=True
-                yield {a.arg:(v,outer) for a,v in zip(owner.args.args,use.args)}
+                values={a.arg:(v,outer) for a,v in zip(owner.args.args,use.args)}
+                values[None]=outer.get(None,use.lineno)
+                yield values
         if not found: yield {}
     import itertools
     budget=48000

@@ -17151,6 +17151,34 @@ for (const escalate of [false, true])
                   ),
                 );
                 assert.ok(!isolatedScriptFailure(additional, true));
+                const obs = {
+                  ...x.observation!,
+                  output:
+                    "Child failure at launcher line 43 child exit 1 ReferenceError",
+                };
+                const repaired = {
+                  ...additional,
+                  verificationIssue: "verification" as const,
+                  observation: obs,
+                };
+                const earlier = p.evidence.at(-1)!;
+                const current = { ...earlier, observation: obs };
+                assert.ok(
+                  isolatedScriptFailure(repaired, false, [earlier, current]),
+                );
+                assert.ok(
+                  !isolatedScriptFailure(repaired, true, [earlier, current]),
+                );
+                assert.ok(
+                  !isolatedScriptFailure(repaired, false, [current, current]),
+                );
+                assert.ok(
+                  !isolatedScriptFailure(
+                    { ...repaired, escalations: 1 },
+                    false,
+                    [earlier, current],
+                  ),
+                );
                 if (escalate) return { ...correction, approved: true };
               } else {
                 assert.ok(c.specialistReview);
@@ -19144,4 +19172,77 @@ test("an order-only FINAL rejection runs the reviewed permutation without asking
     "beta",
     "alpha",
   ]);
+});
+
+test("setup placeholders and partial tokens cannot become permanent evidence locations", async () => {
+  const { locationLines, missingBindings, resolveLocations } =
+    await import("./delivery/verification-contract.ts");
+  const token = "__DELIBERATOR_SETUP_abc123__";
+  const { packCases } = await import("./delivery/isolated.ts");
+  const check = packCases({ runtime: "node", script: token }, [
+    { id: "S1", body: "assert.ok(measured)" },
+  ]);
+  assert.deepEqual(
+    locationLines(check).map((row) => row.fragment),
+    ["assert.ok(measured)"],
+  );
+  for (const value of [token, "abc123", "line:1"]) {
+    const c = { ...check, bindings: { supplement: value } };
+    assert.deepEqual(
+      missingBindings(["supplement"], {
+        ...c,
+        bindings: resolveLocations(c, ["supplement"]),
+      }),
+      ["supplement"],
+    );
+  }
+  assert.deepEqual(
+    missingBindings(["supplement"], {
+      ...check,
+      bindings: { supplement: "case:S1" },
+    }),
+    [],
+  );
+});
+
+test("script preflight catches a verification assertion reading the wrong returned field", async () => {
+  const { scopeProblem } = await import("./delivery/script-scope.ts");
+  const source =
+    "async function load(){const body=await read();return {status:200,body}}\nconst item=await load();check('value',item.id,1)";
+  const inspect = (s: string) => scopeProblem(s, (n) => n);
+  assert.match(
+    inspect(source) ?? "",
+    /Line 2: load returns fields status, body, not id/,
+  );
+  assert.equal(inspect(source.replace("item.id", "item.body.id")), undefined);
+  assert.equal(inspect(source.replace("status:200", "...extra")), undefined);
+  assert.equal(
+    inspect(source.replace("const body", "if(flag)return {id:2};const body")),
+    undefined,
+  );
+});
+
+test("preflight resolves one literal helper extension before an isolated browser invocation", async (t) => {
+  const { root, opts, prepare } = setup(t, 1);
+  const task = (await prepare()).tasks[0];
+  task.tools = ["python"];
+  const { scriptProblem } = await import("./delivery/check-preflight.ts");
+  const inspect = (script: string) =>
+    scriptProblem(root, { runtime: "python", script }, task, opts.signal);
+  const source = `import subprocess
+from deliberator_runner import playwright_routes
+helpers="const setup=1;"
+def child(code):
+    program=helpers+code
+    subprocess.run(["node","-e",program])
+def emit(code):
+    child(code)
+helpers=playwright_routes+helpers+"const fresh=2;"
+emit("if (true) {")`;
+  assert.match((await inspect(source))!, /Unexpected end|syntax/i);
+  assert.equal(await inspect(source.replace("true) {", "true) {}")), undefined);
+  assert.equal(
+    await inspect(source.replace("+helpers+", "+dynamic(helpers)+")),
+    undefined,
+  );
 });

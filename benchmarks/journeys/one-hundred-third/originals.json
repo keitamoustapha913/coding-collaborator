@@ -1,0 +1,162 @@
+{
+  "R-001.preserve1": {
+    "navigationPosition": true,
+    "emptyText": "No requests yet",
+    "catalogueReturned": true,
+    "headingPosition": true,
+    "articleOrder": [
+      "Birch",
+      "Atlas"
+    ],
+    "titles": [
+      "Birch",
+      "Atlas"
+    ],
+    "statuses": [
+      "pending",
+      "pending"
+    ],
+    "titleStatusGrouping": [
+      true,
+      true
+    ]
+  },
+  "R-003.preserve1": {
+    "navigationPosition": true,
+    "emptyText": "No requests yet",
+    "catalogueReturned": true,
+    "headingPosition": true,
+    "articleOrder": [
+      "Birch",
+      "Atlas"
+    ],
+    "titles": [
+      "Birch",
+      "Atlas"
+    ],
+    "statuses": [
+      "pending",
+      "pending"
+    ],
+    "titleStatusGrouping": [
+      true,
+      true
+    ]
+  },
+  "R-003.preserve2": {
+    "historyReadStatus": 503,
+    "historyReadDetail": "History unavailable",
+    "alertText": "History unavailable",
+    "reopenedTitles": [
+      "Atlas"
+    ],
+    "reopenedStatuses": [
+      "pending"
+    ]
+  },
+  "R-004.preserve1": {
+    "navigationPosition": true,
+    "emptyText": "No requests yet",
+    "catalogueReturned": true,
+    "headingPosition": true,
+    "articleOrder": [
+      "Birch",
+      "Atlas"
+    ],
+    "titles": [
+      "Birch",
+      "Atlas"
+    ],
+    "statuses": [
+      "pending",
+      "pending"
+    ],
+    "titleStatusGrouping": [
+      true,
+      true
+    ]
+  },
+  "R-005.preserve1": {
+    "initialEmptyText": "Queue empty",
+    "headingPosition": true,
+    "queueTitle": "Atlas",
+    "queueMember": "Ada",
+    "articleGrouping": true,
+    "approvePlacement": true,
+    "approvalStatus": 200,
+    "approvalBody": {
+      "id": 1,
+      "status": "approved"
+    },
+    "finalEmptyText": "Queue empty"
+  },
+  "R-006.preserve3": {
+    "signInPlacement": {
+      "nameAbovePassword": true,
+      "passwordAboveSignIn": true
+    },
+    "loginFailureStatus": 401,
+    "loginFailureBody": {
+      "detail": "Sign-in failed"
+    },
+    "loginAlert": "Sign-in failed",
+    "loginStatus": 200,
+    "accountRole": "member",
+    "accountDisplay": "Ada\nCatalogue\nMy requests\nSign out",
+    "navigationPosition": true,
+    "requestStatus": 200,
+    "requestBody": {
+      "id": 1,
+      "status": "pending"
+    },
+    "pendingHistory": "Atlas\npending",
+    "queueRows": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "pending",
+        "title": "Atlas"
+      }
+    ],
+    "approvalStatus": 200,
+    "approvalBody": {
+      "id": 1,
+      "status": "approved"
+    },
+    "approvedHistory": "Atlas\napproved",
+    "approvedCancelCount": 0,
+    "catalogueAvailability": "Atlas\nM. Turner\nReserved",
+    "logoutStatus": 200,
+    "logoutBody": {
+      "ok": true
+    },
+    "sessionStatus": 401,
+    "sessionBody": {
+      "detail": "Please sign in"
+    },
+    "signedOutControls": {
+      "signIn": true,
+      "signOut": 0,
+      "catalogue": 0
+    },
+    "rowsBeforeLogout": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "approved",
+        "title": "Atlas"
+      }
+    ],
+    "rowsAfterLogout": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "approved",
+        "title": "Atlas"
+      }
+    ]
+  }
+}

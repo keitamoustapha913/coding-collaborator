@@ -73,6 +73,7 @@ export function locationLines(check: Check) {
     if (
       fragment.length < 4 ||
       duplicates.has(fragment) ||
+      line.includes("__DELIBERATOR_SETUP_") ||
       /^(#|\/\/|\/\*|\*|import\s|from\s)/.test(line) ||
       !/[\w$]/.test(fragment)
     )
@@ -234,7 +235,10 @@ export function missingBindings(
   const lines = check.script
     .split("\n")
     .map((x) => x.trim())
-    .filter((x) => x && !/^(#|\/\/|\/\*)/.test(x));
+    .filter(
+      (x) =>
+        x && !x.includes("__DELIBERATOR_SETUP_") && !/^(#|\/\/|\/\*)/.test(x),
+    );
   const missing = keys.filter((key) => {
     const value = map?.[key];
     if (typeof value !== "string" || !value.trim() || value.length > 200)

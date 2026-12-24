@@ -1,0 +1,33 @@
+{
+  "R-005.preserve3": {
+    "adaSignedIn": true,
+    "benSignedIn": true,
+    "livSignedIn": true,
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "memberNavAboveList": true,
+    "librarianNavigation": [
+      "Sign out"
+    ],
+    "librarianNavAboveQueue": true,
+    "emptyHistory": "No requests yet",
+    "emptyQueue": "Queue empty",
+    "adaPendingId": 1,
+    "adaPendingStatus": "pending",
+    "queueRequestId": 1,
+    "queueBorrower": "Ada",
+    "queueAfterApproval": "Queue empty",
+    "approvedId": 1,
+    "approvedStatus": "approved",
+    "approvedCancelCount": 0,
+    "adaCatalogueStatus": "Reserved",
+    "benCatalogueStatus": "Reserved",
+    "benRequestCount": 0,
+    "signInVisible": true,
+    "signedOutAfterReload": true,
+    "meStatus": 401
+  }
+}

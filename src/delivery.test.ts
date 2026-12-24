@@ -18692,3 +18692,40 @@ test("original parser repair uses reduced line numbers and never executes broken
   assert.equal(runs, 1);
   assert.equal(b.originals?.[id], '{"count":2}');
 });
+test("early coverage targets independently replayed owner scripts and skips repairs", async () => {
+  const { draftCoverageKeys } = await import("./delivery/agents.ts");
+  const job = {
+    task: { origin: "planned", standaloneReplay: true, acceptance: {} },
+    requiredChecks: ["change", "edge1", "edge2", "supplement"],
+    supplementFor: {},
+  };
+  const check = {
+    runtime: "python" as const,
+    caseIds: ["S1", "S2"],
+    bindings: { change: "case:S1" },
+    script: "pass",
+  };
+  assert.deepEqual(draftCoverageKeys(job, check), job.requiredChecks);
+  assert.equal(
+    draftCoverageKeys({ ...job, repairTemplate: check }, check),
+    undefined,
+  );
+  assert.equal(
+    draftCoverageKeys(
+      { ...job, task: { ...job.task, standaloneReplay: false } },
+      check,
+    ),
+    undefined,
+  );
+  assert.equal(
+    draftCoverageKeys(
+      { ...job, task: { ...job.task, verificationIssue: "coverage" } },
+      check,
+    ),
+    undefined,
+  );
+  assert.equal(
+    draftCoverageKeys(job, { ...check, caseIds: ["S1"] }),
+    undefined,
+  );
+});

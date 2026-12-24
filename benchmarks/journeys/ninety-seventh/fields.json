@@ -1,0 +1,27 @@
+{
+  "R-005.preserve3": [
+    "adaSignedIn",
+    "benSignedIn",
+    "livSignedIn",
+    "memberNavigation",
+    "memberNavAboveList",
+    "librarianNavigation",
+    "librarianNavAboveQueue",
+    "emptyHistory",
+    "emptyQueue",
+    "adaPendingId",
+    "adaPendingStatus",
+    "queueRequestId",
+    "queueBorrower",
+    "queueAfterApproval",
+    "approvedId",
+    "approvedStatus",
+    "approvedCancelCount",
+    "adaCatalogueStatus",
+    "benCatalogueStatus",
+    "benRequestCount",
+    "signInVisible",
+    "signedOutAfterReload",
+    "meStatus"
+  ]
+}

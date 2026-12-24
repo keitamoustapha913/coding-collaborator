@@ -224,7 +224,7 @@ export async function captureBaselines(
             t.approvedPermissions?.includes("workspace-write") &&
             !t.depends.length &&
             !t.runnerSettings?.length &&
-            !t.services?.length &&
+            // requiredLocalOriginal excludes remote services, settings and credentials.
             p.baseline?.[t.id]?.status === "pending",
         )
       : [],

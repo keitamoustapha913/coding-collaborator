@@ -15977,7 +15977,19 @@ test("original browser drafting overlaps a disposable backend check but waits to
   delete backend.acceptance!.procedure;
   p.tasks = [backend, x];
   p.mode = "autonomous";
-  for (const slots of [4, 1]) {
+  for (const slots of [4, 3, 1]) {
+    backend.services =
+      slots === 3
+        ? [
+            {
+              name: "Store",
+              remote: false,
+              credentials: [],
+              settings: [],
+              optional: false,
+            },
+          ]
+        : [];
     p.baseline = baselinePlan(root, p.tasks, ["fixture.js"]);
     const log: string[] = [];
     let release!: () => void;
@@ -18767,4 +18779,89 @@ test("request gate repairs retain timing semantics and flag invalid release mode
     await check(script.replace('release("response")', "release()")),
     undefined,
   );
+});
+
+test("approved standalone setup stays on its script path without a second tool selection", async (t) => {
+  const { s, p, x, opts, ask } = await localReviewFixture(t);
+  delete x.suite;
+  x.stage = "analyze";
+  x.acceptance!.procedure = {
+    ...sampleProcedure,
+    supplement: "",
+    setupCalls: ["openView"],
+  };
+  const roles: string[] = [];
+  const stop = new AbortController();
+  await run(s, p, {
+    ...opts,
+    signal: stop.signal,
+    ask: async (role, c: any, signal) => {
+      if (c.task?.id === x.id) {
+        roles.push(role);
+        stop.abort();
+        throw new Error("stop at handoff");
+      }
+      return ask(role, c, signal);
+    },
+  }).catch((e) => {
+    if (!stop.signal.aborted) throw e;
+  });
+  assert.deepEqual(roles, ["verifier"]);
+  assert.deepEqual(x.tools, ["cmd:node"]);
+});
+
+test("only isolated or completed local services on other tasks allow parallel final drafting", async (t) => {
+  const { p, x } = await localReviewFixture(t);
+  const { draftCandidate } = await import("./delivery/final-draft.ts");
+  const f = p.tasks.at(-1)!;
+  Object.assign(f, {
+    tools: x.tools,
+    permissions: x.permissions,
+    approvedPermissions: x.approvedPermissions,
+    suite: structuredClone(x.suite),
+  });
+  f.acceptance!.procedure = { ...sampleProcedure };
+  x.changes = ["fixture.js"];
+  p.mode = "autonomous";
+  const local = {
+    name: "store",
+    remote: false,
+    optional: false,
+    credentials: [],
+    settings: [],
+  };
+  x.services = [local];
+  assert.equal(draftCandidate(p), f);
+  for (const update of [
+    { remote: true },
+    { credentials: ["SECRET"] },
+    { settings: ["HOST"] },
+  ]) {
+    x.services = [{ ...local, ...update }];
+    assert.equal(draftCandidate(p), undefined);
+  }
+  x.services = [local];
+  x.suite!.isolated = false;
+  assert.equal(draftCandidate(p), undefined);
+  x.suite!.isolated = true;
+  const y = {
+    ...x,
+    id: "other",
+    stage: "done" as const,
+    tools: ["python"],
+    suite: undefined,
+    readiness: {
+      ...x.readiness!,
+      missing: [],
+      access: { ...x.readiness?.access!, authorized: true },
+    },
+  };
+  p.tasks.push(y);
+  f.depends.push(y.id);
+  assert.equal(draftCandidate(p), f);
+  y.services = [{ ...local, credentials: ["SECRET"] }];
+  assert.equal(draftCandidate(p), undefined);
+  y.services = [local];
+  f.services = [local];
+  assert.equal(draftCandidate(p), undefined);
 });

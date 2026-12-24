@@ -76,6 +76,7 @@ import {
   verifiedCorrections,
   peerLessons,
   expandSetup,
+  allowsSetupCalls,
   runnerRetry,
   bindPlanningHashes,
   needsRepairContext,
@@ -1342,7 +1343,13 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         if (
           !t.writes.length &&
           !t.finding &&
-          (t.suite || t.tools?.includes("inventory"))
+          (t.suite ||
+            t.tools?.includes("inventory") ||
+            // Required setup calls bind a standalone check to the approved
+            // script runtime. A browser tool cannot execute that contract.
+            (t.origin === "planned" &&
+              t.acceptance?.procedure?.setupCalls?.length &&
+              allowsSetupCalls(t.acceptance.procedure, t)))
         ) {
           t.stage = "verify";
           label("Using the approved verification procedure");

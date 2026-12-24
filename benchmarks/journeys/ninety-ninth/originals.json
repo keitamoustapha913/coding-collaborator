@@ -1,0 +1,480 @@
+{
+  "R-001.preserve2": {
+    "emptyText": "No requests yet",
+    "heading": "My requests",
+    "navigationOrder": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationPosition": {
+      "x": 230,
+      "y": 157.40625,
+      "width": 820,
+      "height": 43
+    },
+    "signOutPosition": {
+      "x": 551.78125,
+      "y": 157.40625,
+      "width": 96.46875,
+      "height": 43
+    },
+    "requestIds": [
+      2,
+      1
+    ],
+    "rowOrder": [
+      "Birch",
+      "Atlas"
+    ],
+    "rowStatuses": [
+      "pending",
+      "pending"
+    ],
+    "rowWidths": [
+      820,
+      820
+    ],
+    "rowHeights": [
+      59,
+      59
+    ],
+    "titleStatusPositions": [
+      {
+        "title": {
+          "x": 249,
+          "y": 295.21875,
+          "width": 52.265625,
+          "height": 21
+        },
+        "status": {
+          "x": 957.828125,
+          "y": 295.21875,
+          "width": 73.171875,
+          "height": 21
+        }
+      },
+      {
+        "title": {
+          "x": 249,
+          "y": 366.21875,
+          "width": 51.578125,
+          "height": 21
+        },
+        "status": {
+          "x": 957.828125,
+          "y": 366.21875,
+          "width": 73.171875,
+          "height": 21
+        }
+      }
+    ]
+  },
+  "R-001.preserve3": {
+    "responseStatus": 503,
+    "responseDetail": "History unavailable",
+    "alertText": "History unavailable",
+    "emptyText": "No requests yet",
+    "rowCount": 0
+  },
+  "R-004.preserve2": {
+    "emptyText": "No requests yet",
+    "heading": "My requests",
+    "navigationOrder": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationPosition": {
+      "x": 230,
+      "y": 157.40625,
+      "width": 820,
+      "height": 43
+    },
+    "signOutPosition": {
+      "x": 551.78125,
+      "y": 157.40625,
+      "width": 96.46875,
+      "height": 43
+    },
+    "requestIds": [
+      2,
+      1
+    ],
+    "rowOrder": [
+      "Birch",
+      "Atlas"
+    ],
+    "rowStatuses": [
+      "pending",
+      "pending"
+    ],
+    "rowWidths": [
+      820,
+      820
+    ],
+    "rowHeights": [
+      59,
+      59
+    ],
+    "titleStatusPositions": [
+      {
+        "title": {
+          "x": 249,
+          "y": 295.21875,
+          "width": 52.265625,
+          "height": 21
+        },
+        "status": {
+          "x": 957.828125,
+          "y": 295.21875,
+          "width": 73.171875,
+          "height": 21
+        }
+      },
+      {
+        "title": {
+          "x": 249,
+          "y": 366.21875,
+          "width": 51.578125,
+          "height": 21
+        },
+        "status": {
+          "x": 957.828125,
+          "y": 366.21875,
+          "width": 73.171875,
+          "height": 21
+        }
+      }
+    ]
+  },
+  "R-004.preserve3": {
+    "catalogueNavigationPosition": {
+      "navigation": {
+        "x": 230,
+        "y": 157.40625,
+        "width": 820,
+        "height": 43
+      },
+      "firstBook": {
+        "x": 230,
+        "y": 276.21875,
+        "width": 820,
+        "height": 81
+      }
+    },
+    "bookOrder": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "availableRow": {
+      "text": "Atlas\nM. Turner\nRequest",
+      "requestVisible": true
+    },
+    "requestPosition": {
+      "x": 935.875,
+      "y": 295.21875,
+      "width": 95.125,
+      "height": 43
+    },
+    "queueHeading": "Pending requests",
+    "emptyQueueText": "Queue empty",
+    "queueNavigationPosition": {
+      "navigation": {
+        "x": 230,
+        "y": 157.40625,
+        "width": 820,
+        "height": 43
+      },
+      "heading": {
+        "x": 230,
+        "y": 222.8125,
+        "width": 820,
+        "height": 31
+      }
+    },
+    "requestId": 1,
+    "pendingOwner": "Ada",
+    "pendingStatus": "pending",
+    "queueRowGeometry": {
+      "x": 230,
+      "y": 276.21875,
+      "width": 820,
+      "height": 81
+    },
+    "approvePosition": {
+      "x": 934.078125,
+      "y": 295.21875,
+      "width": 96.921875,
+      "height": 43
+    },
+    "approvalId": 1,
+    "approvalStatus": "approved",
+    "approvedHistory": {
+      "text": "Atlas\napproved",
+      "record": {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "approved",
+        "title": "Atlas"
+      }
+    },
+    "reservedRow": {
+      "text": "Atlas\nM. Turner\nReserved",
+      "requestCount": 0
+    },
+    "finalQueue": "Queue empty"
+  },
+  "R-005.preserve4": {
+    "emptyText": "No requests yet",
+    "heading": "My requests",
+    "navigationOrder": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationPosition": {
+      "x": 230,
+      "y": 157.40625,
+      "width": 820,
+      "height": 43
+    },
+    "signOutPosition": {
+      "x": 551.78125,
+      "y": 157.40625,
+      "width": 96.46875,
+      "height": 43
+    },
+    "requestIds": [
+      2,
+      1
+    ],
+    "rowOrder": [
+      "Birch",
+      "Atlas"
+    ],
+    "rowStatuses": [
+      "pending",
+      "pending"
+    ],
+    "rowWidths": [
+      820,
+      820
+    ],
+    "rowHeights": [
+      59,
+      59
+    ],
+    "titleStatusPositions": [
+      {
+        "title": {
+          "x": 249,
+          "y": 295.21875,
+          "width": 52.265625,
+          "height": 21
+        },
+        "status": {
+          "x": 957.828125,
+          "y": 295.21875,
+          "width": 73.171875,
+          "height": 21
+        }
+      },
+      {
+        "title": {
+          "x": 249,
+          "y": 366.21875,
+          "width": 51.578125,
+          "height": 21
+        },
+        "status": {
+          "x": 957.828125,
+          "y": 366.21875,
+          "width": 73.171875,
+          "height": 21
+        }
+      }
+    ]
+  },
+  "R-005.preserve3": {
+    "catalogueNavigationPosition": {
+      "navigation": {
+        "x": 230,
+        "y": 157.40625,
+        "width": 820,
+        "height": 43
+      },
+      "firstBook": {
+        "x": 230,
+        "y": 276.21875,
+        "width": 820,
+        "height": 81
+      }
+    },
+    "bookOrder": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "availableRow": {
+      "text": "Atlas\nM. Turner\nRequest",
+      "requestVisible": true
+    },
+    "requestPosition": {
+      "x": 935.875,
+      "y": 295.21875,
+      "width": 95.125,
+      "height": 43
+    },
+    "queueHeading": "Pending requests",
+    "emptyQueueText": "Queue empty",
+    "queueNavigationPosition": {
+      "navigation": {
+        "x": 230,
+        "y": 157.40625,
+        "width": 820,
+        "height": 43
+      },
+      "heading": {
+        "x": 230,
+        "y": 222.8125,
+        "width": 820,
+        "height": 31
+      }
+    },
+    "requestId": 1,
+    "pendingOwner": "Ada",
+    "pendingStatus": "pending",
+    "queueRowGeometry": {
+      "x": 230,
+      "y": 276.21875,
+      "width": 820,
+      "height": 81
+    },
+    "approvePosition": {
+      "x": 934.078125,
+      "y": 295.21875,
+      "width": 96.921875,
+      "height": 43
+    },
+    "approvalId": 1,
+    "approvalStatus": "approved",
+    "approvedHistory": {
+      "text": "Atlas\napproved",
+      "record": {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "approved",
+        "title": "Atlas"
+      }
+    },
+    "reservedRow": {
+      "text": "Atlas\nM. Turner\nReserved",
+      "requestCount": 0
+    },
+    "finalQueue": "Queue empty"
+  },
+  "R-005.preserve2": {
+    "signedOutHeading": "Member and librarian sign in",
+    "formLabels": {
+      "name": 1,
+      "password": 1,
+      "labels": [
+        "Name",
+        "Password"
+      ]
+    },
+    "initialMeStatus": 401,
+    "failedLoginStatus": 401,
+    "failedLoginDetail": "Sign-in failed",
+    "failureAlert": "Sign-in failed",
+    "memberDestinations": {
+      "Ada": "Catalogue",
+      "Ben": "Catalogue"
+    },
+    "librarianDestination": "Pending requests",
+    "memberNavigation": {
+      "Ada": [
+        "Catalogue",
+        "My requests",
+        "Sign out"
+      ],
+      "Ben": [
+        "Catalogue",
+        "My requests",
+        "Sign out"
+      ]
+    },
+    "librarianNavigation": [
+      "Sign out"
+    ],
+    "signOutPositions": {
+      "Ada": {
+        "x": 551.78125,
+        "y": 157.40625,
+        "width": 96.46875,
+        "height": 43
+      },
+      "Ben": {
+        "x": 552.171875,
+        "y": 157.40625,
+        "width": 96.46875,
+        "height": 43
+      },
+      "Liv": {
+        "x": 269.6875,
+        "y": 157.40625,
+        "width": 96.46875,
+        "height": 43
+      }
+    },
+    "logoutStatuses": {
+      "Ada": 200,
+      "Ben": 200,
+      "Liv": 200
+    },
+    "signedOutHeadings": {
+      "Ada": "Member and librarian sign in",
+      "Ben": "Member and librarian sign in",
+      "Liv": "Member and librarian sign in"
+    },
+    "reloadedMeStatuses": {
+      "Ada": 401,
+      "Ben": 401,
+      "Liv": 401
+    }
+  },
+  "R-005.preserve5": {
+    "approvedRequestId": 1,
+    "approvedOwner": "Ada",
+    "approvedStatus": "approved",
+    "cancelCount": 0,
+    "benCatalogueStatus": "Reserved",
+    "benRequestCount": 0,
+    "competingStatus": 409,
+    "competingDetail": "Book already reserved",
+    "benHistory": [],
+    "storedRowsBefore": [
+      {
+        "id": 1,
+        "book": 1,
+        "member": "Ada",
+        "status": "approved"
+      }
+    ],
+    "storedRowsAfter": [
+      {
+        "id": 1,
+        "book": 1,
+        "member": "Ada",
+        "status": "approved"
+      }
+    ],
+    "finalAvailability": 0
+  }
+}

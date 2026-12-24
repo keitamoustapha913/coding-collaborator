@@ -33,7 +33,21 @@ export function draftCandidate(p: Project) {
     !others.some((t) => t.stage !== "done") ||
     p.tasks.some(
       (t) =>
-        t.services?.length ||
+        // A completed or isolated local dependency does not run
+        // while drafting. Keep secret-bearing and remote plans excluded.
+        (t.services?.length &&
+          (t === final ||
+            !(
+              (t.suite?.isolated && localSuite(t)) ||
+              (t.stage === "done" &&
+                t.readiness?.access?.authorized &&
+                !t.readiness.missing.length &&
+                t.services.every(
+                  (s) =>
+                    !s.remote && !s.credentials.length && !s.settings.length,
+                ) &&
+                t.tools?.every((k) => /^(?:node$|python$|py:|pyroot:)/.test(k)))
+            ))) ||
         t.runnerSettings?.length ||
         t.manualBrowser ||
         t.permissions?.includes("external-network"),
@@ -61,6 +75,7 @@ export function dependentCandidates(p: Project) {
       t.origin === "planned" &&
       ["analyze", "verify"].includes(t.stage) &&
       !t.writes.length &&
+      !t.services?.length &&
       !t.finding &&
       !t.check &&
       !t.verificationIssue &&

@@ -1,0 +1,109 @@
+{
+  "R-001.preserve1": [
+    "atlasRequestId",
+    "birchRequestId",
+    "historyStatus",
+    "historyBody",
+    "heading",
+    "headingRelativePosition",
+    "rowOrder",
+    "rowTitles",
+    "rowStatuses",
+    "titleStatusAssociation"
+  ],
+  "R-002.preserve1": [
+    "historyStatus",
+    "historyBody",
+    "heading",
+    "emptyMessage",
+    "headingRelativePosition",
+    "requestActionCount"
+  ],
+  "R-002.preserve2": [
+    "fetchFailure",
+    "heading",
+    "alertText",
+    "alertVisible",
+    "emptyMessage",
+    "navigationControls",
+    "requestActionCount",
+    "alertRelativePosition"
+  ],
+  "R-002.preserve3": [
+    "requestId",
+    "pendingStatus",
+    "approvalStatus",
+    "approvedHistoryStatus",
+    "approvedCancelCount",
+    "catalogueAvailability",
+    "requestControlCount"
+  ],
+  "R-004.preserve1": [
+    "atlasRequestId",
+    "birchRequestId",
+    "historyStatus",
+    "historyBody",
+    "heading",
+    "headingRelativePosition",
+    "rowOrder",
+    "rowTitles",
+    "rowStatuses",
+    "titleStatusAssociation"
+  ],
+  "R-005.preserve1": [
+    "atlasRequestId",
+    "birchRequestId",
+    "initialQueueStatus",
+    "initialQueueBody",
+    "initialQueueOrder",
+    "queueControlPlacement",
+    "approvalStatus",
+    "approvalBody",
+    "remainingQueueStatus",
+    "remainingQueueBody",
+    "birchApproveCount",
+    "atlasHistoryStatus",
+    "atlasAvailability",
+    "atlasRequestCount"
+  ],
+  "R-006.preserve3": [
+    "signedOutControls",
+    "memberNavigation",
+    "librarianNavigation",
+    "catalogueControls",
+    "queueControls",
+    "accountPlacement",
+    "cataloguePlacement",
+    "queuePlacement",
+    "historyHeadingPosition",
+    "titleStatusPosition",
+    "articleLayout",
+    "pendingStatus",
+    "queueMember",
+    "approvedStatus",
+    "approvedCancelCount",
+    "benAvailability",
+    "benRequestCount",
+    "signOutState",
+    "meStatus",
+    "meBody"
+  ],
+  "R-006.preserve4": [
+    "historyStatus",
+    "historyBody",
+    "heading",
+    "emptyMessage",
+    "headingRelativePosition",
+    "requestActionCount"
+  ],
+  "R-006.preserve5": [
+    "fetchFailure",
+    "heading",
+    "alertText",
+    "alertVisible",
+    "emptyMessage",
+    "navigationControls",
+    "requestActionCount",
+    "alertRelativePosition"
+  ]
+}

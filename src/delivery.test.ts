@@ -18610,3 +18610,41 @@ test("browser scope catches a measurement escaping the try block", async () => {
     undefined,
   );
 });
+test("early final coverage additions cannot replace setup, rebind or edit another case", async () => {
+  const { extendDraft } = await import("./delivery/draft-coverage.ts");
+  const { packCases } = await import("./delivery/isolated.ts");
+  const { profile } = await import("./routing.ts");
+  const check = packCases(
+    {
+      runtime: "node",
+      script: "const start = 1;",
+      bindings: { checkpoint1: "case:S1", checkpoint2: "case:S2" },
+    },
+    [
+      { id: "S1", body: "const a = read();\nassert(a);\nclose();" },
+      { id: "S2", body: "other();\nclose();" },
+    ],
+  );
+  const keys = ["checkpoint1", "checkpoint2"];
+  const edit = {
+    key: keys[0],
+    after: "assert(a);",
+    lines: "assert(a.enabled);",
+  };
+  const improved = extendDraft(check, keys, [edit]);
+  assert.equal(
+    improved.script,
+    check.script.replace("assert(a);", "assert(a);\nassert(a.enabled);"),
+  );
+  assert.deepEqual(improved.bindings, check.bindings);
+  for (const bad of [
+    { after: "other();" },
+    { after: "const start = 1;" },
+    { key: "extra" },
+    { lines: "// __DELIBERATOR_CASE__ S3" },
+    { lines: "x".repeat(6100) },
+  ])
+    assert.equal(extendDraft(check, keys, [{ ...edit, ...bad }]), check);
+  assert.equal(extendDraft(check, keys, [edit, edit]), check);
+  assert.equal(profile("draftCoverage", "{}").model, "gpt-6-luna");
+});

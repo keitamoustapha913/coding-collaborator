@@ -302,6 +302,12 @@ export function profile(role: string, input: string): Profile {
       effort: "medium",
       reason: "Linked browser diagnosis",
     };
+  if (role === "draftCoverage")
+    return {
+      model: luna,
+      effort: "medium",
+      reason: "Check unexecuted final scenarios for missing observations",
+    };
   if (role === "verificationMap")
     return {
       model: luna,

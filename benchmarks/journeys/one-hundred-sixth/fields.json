@@ -1,0 +1,91 @@
+{
+  "R-001.preserve1": [
+    "signedInAccount",
+    "navigationOrder",
+    "historyHeading",
+    "emptyHistoryText",
+    "historyHeadingPlacement",
+    "returnedCatalogue",
+    "atlasRequestVisible",
+    "atlasTitle",
+    "atlasStatus"
+  ],
+  "R-001.preserve2": [
+    "approvedTitle",
+    "approvedStatus",
+    "cancelCount"
+  ],
+  "R-001.preserve3": [
+    "responseStatus",
+    "responseDetail",
+    "alertText",
+    "emptyHistoryText",
+    "historyRowCount"
+  ],
+  "R-002.preserve1": [
+    "initialQueueHeading",
+    "initialEmptyText",
+    "queueHeadingPlacement",
+    "queueTitle",
+    "queueMember",
+    "approveRelativePlacement",
+    "approveEnabled",
+    "finalEmptyText"
+  ],
+  "R-002.preserve2": [
+    "benCatalogueTitle",
+    "benAvailabilityText",
+    "benRequestCount"
+  ],
+  "R-003.preserve1": [
+    "atlasRequestId",
+    "birchRequestId",
+    "initialTitles",
+    "initialStatuses",
+    "initialRequestOrder",
+    "reloadedTitles",
+    "reloadedStatuses",
+    "reloadedRequestOrder"
+  ],
+  "R-005.preserve1": [
+    "signInHeading",
+    "formControlOrder",
+    "formRelativePlacement",
+    "accountName",
+    "navigationOrder",
+    "navigationPlacement",
+    "catalogueHeading",
+    "atlasRequestVisible",
+    "requestRelativePlacement",
+    "historyHeading",
+    "emptyHistoryText",
+    "historyHeadingPlacement",
+    "returnedCatalogue"
+  ],
+  "R-005.preserve3": [
+    "initialQueueHeading",
+    "initialEmptyText",
+    "queueHeadingPlacement",
+    "queueTitle",
+    "queueMember",
+    "approveRelativePlacement",
+    "approveEnabled",
+    "finalEmptyText"
+  ],
+  "R-005.preserve4": [
+    "adaHistoryTitle",
+    "adaStatus",
+    "adaCancelCount",
+    "benCatalogueTitle",
+    "benAvailabilityText",
+    "benRequestCount"
+  ],
+  "R-005.preserve6": [
+    "accountName",
+    "signOutRelativePlacement",
+    "signedOutHeading",
+    "signInVisible",
+    "reloadedSignInVisible",
+    "authenticatedNavigationCount"
+  ]
+}

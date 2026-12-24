@@ -252,3 +252,27 @@ export class FinalDraft {
     await this.operation;
   }
 }
+
+// A missing coverage location is a draft construction error, not a
+// permission, tool or product failure. Never retry arbitrary exceptions.
+export async function prepareFinal<T>(
+  prepare: (missing?: string[]) => Promise<T>,
+  eligible: () => boolean,
+  report: (message: string) => void,
+) {
+  try {
+    return await prepare();
+  } catch (error) {
+    const match =
+      error instanceof Error &&
+      /^Missing or invalid verification locations: ([a-zA-Z]+\d*(?:, [a-zA-Z]+\d*)*)$/.exec(
+        error.message,
+      );
+    if (!match || !eligible()) throw error;
+    const keys = match[1].split(", ");
+    report(
+      "Redrafting missing verification links · " + keys.slice(0, 12).join(", "),
+    );
+    return prepare(keys);
+  }
+}

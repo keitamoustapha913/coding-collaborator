@@ -14300,6 +14300,30 @@ test("Run 36 link corrections require existing cases and cannot edit scripts or 
     false,
   );
   assert.throws(() => bindingRequest(base, ["preserve1"], true, []));
+  const replay = {
+    ...base,
+    bindings: { ...base.bindings, preserve1: "replay:R-003" },
+  };
+  const move = bindingRequest(replay, ["preserve1"], true, [])!;
+  assert.equal(
+    applyBindings(
+      replay,
+      move,
+      { locations: { preserve1: "second" } },
+      x.suite!.check,
+      x,
+    ).bindings?.preserve1,
+    "case:second",
+  );
+  assert.throws(() =>
+    applyBindings(
+      replay,
+      move,
+      { locations: { preserve1: "replay:R-002" } },
+      x.suite!.check,
+      x,
+    ),
+  );
   for (const invalid of [
     { locations: {} },
     { locations: { change: "first" } },
@@ -18968,6 +18992,24 @@ test("supplement repairs follow explicit observation cases instead of the umbrel
     (s) => s,
   );
   assert.equal(rows.length, 3);
+  assert.deepEqual(correctionCases(check, rows), ["S5", "S3", "S4", "S6"]);
+  const change = reviewedGaps(
+    ["change"],
+    [
+      {
+        key: "change",
+        observe: "isolate both environments",
+        editCases: ["S3"],
+      },
+      { key: "change", observe: "restore timing", editCases: ["S2"] },
+    ],
+    check.caseIds,
+    (s) => s,
+  );
+  assert.deepEqual(
+    correctionCases({ ...check, bindings: { change: "case:S1" } }, change),
+    ["S3", "S2"],
+  );
   assert.deepEqual(
     correctionCases(check, rows, "controls S3, original S4 and S6"),
     ["S5", "S3", "S4", "S6"],
@@ -19377,4 +19419,81 @@ test("coverage proposals fail together only within their bound scenario", async 
     extendIndependentCases(check, keys, [{ ...proposals[0], afterLine: 1 }]),
     check,
   );
+});
+test("early final retry requires eligible work and only retries missing links once", async () => {
+  const { prepareFinal } = await import("./delivery/final-draft.ts");
+  const missing = new Error(
+    "Missing or invalid verification locations: change, checkpoint2",
+  );
+  for (const [error, eligible, calls] of [
+    [missing, true, 2],
+    [missing, false, 1],
+    [new Error("permission denied"), true, 1],
+  ] as const) {
+    let count = 0;
+    await assert.rejects(
+      prepareFinal(
+        async (keys) => {
+          count++;
+          if (count === 2) assert.deepEqual(keys, ["change", "checkpoint2"]);
+          throw error;
+        },
+        () => eligible,
+        () => {},
+      ),
+      error,
+    );
+    assert.equal(count, calls);
+  }
+});
+test("only FINAL preservation can reference a scheduled linked preservation owner", async () => {
+  const { missingBindings, replayReferences } =
+    await import("./delivery/verification-contract.ts");
+  const example = { action: "Open", expected: "Ready", needsSupplement: true };
+  const acceptance = {
+    id: "FINAL",
+    change: example,
+    preserve: [example],
+    procedure: { ...sampleProcedure, replayScripts: ["R-003", "R-002"] },
+    linkedCases: [
+      { ...example, source: "R-003.preserve1" },
+      { ...example, source: "R-001.preserve1" },
+      { ...example, source: "R-002.change" },
+    ],
+  };
+  const check = {
+    runtime: "python" as const,
+    script: "run()",
+    bindings: { preserve1: "replay:R-003" },
+  };
+  assert.deepEqual(replayReferences(check), ["R-003"]);
+  assert.deepEqual(
+    missingBindings(["preserve1"], check, undefined, acceptance),
+    [],
+  );
+  assert.deepEqual(
+    missingBindings(["preserve1"], check, undefined, {
+      ...acceptance,
+      id: "R-004",
+    }),
+    ["preserve1"],
+  );
+  for (const [key, value] of [
+    ["change", "replay:R-003"],
+    ["checkpoint1", "replay:R-003"],
+    ["preserve2", "replay:R-003"],
+    ["preserve1", "replay:R-001"],
+    ["preserve1", "replay:R-002"],
+    ["preserve1", "replay:"],
+  ]) {
+    assert.deepEqual(
+      missingBindings(
+        [key],
+        { ...check, bindings: { [key]: value } },
+        undefined,
+        acceptance,
+      ),
+      [key],
+    );
+  }
 });

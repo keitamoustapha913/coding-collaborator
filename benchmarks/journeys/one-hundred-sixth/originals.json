@@ -1,0 +1,170 @@
+{
+  "R-001.preserve1": {
+    "signedInAccount": "Ada",
+    "navigationOrder": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "historyHeading": "My requests",
+    "emptyHistoryText": "No requests yet",
+    "historyHeadingPlacement": {
+      "navigationBottom": 200.40625,
+      "headingTop": 222.8125
+    },
+    "returnedCatalogue": "Catalogue",
+    "atlasRequestVisible": true,
+    "atlasTitle": "Atlas",
+    "atlasStatus": "pending"
+  },
+  "R-001.preserve3": {
+    "responseStatus": 503,
+    "responseDetail": "Unable to load requests",
+    "alertText": "Unable to load requests",
+    "emptyHistoryText": "No requests yet",
+    "historyRowCount": 0
+  },
+  "R-001.preserve2": {
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "cancelCount": 0
+  },
+  "R-002.preserve1": {
+    "initialQueueHeading": "Pending requests",
+    "initialEmptyText": "Queue empty",
+    "queueHeadingPlacement": "above entries",
+    "queueTitle": "Atlas",
+    "queueMember": "Ada",
+    "approveRelativePlacement": "beside title and member",
+    "approveEnabled": true,
+    "finalEmptyText": "Queue empty"
+  },
+  "R-002.preserve2": {
+    "benCatalogueTitle": "Atlas",
+    "benAvailabilityText": "Reserved",
+    "benRequestCount": 0
+  },
+  "R-003.preserve1": {
+    "atlasRequestId": 1,
+    "birchRequestId": 2,
+    "initialTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "initialStatuses": [
+      "pending",
+      "pending"
+    ],
+    "initialRequestOrder": [
+      2,
+      1
+    ],
+    "reloadedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "reloadedStatuses": [
+      "pending",
+      "pending"
+    ],
+    "reloadedRequestOrder": [
+      2,
+      1
+    ]
+  },
+  "R-005.preserve3": {
+    "initialQueueHeading": "Pending requests",
+    "initialEmptyText": "Queue empty",
+    "queueHeadingPlacement": "above entries",
+    "queueTitle": "Atlas",
+    "queueMember": "Ada",
+    "approveRelativePlacement": "beside title and member",
+    "approveEnabled": true,
+    "finalEmptyText": "Queue empty"
+  },
+  "R-005.preserve1": {
+    "signInHeading": "Member and librarian sign in",
+    "formControlOrder": [
+      "name",
+      "password",
+      "Sign in"
+    ],
+    "formRelativePlacement": {
+      "headingToForm": {
+        "leftOf": false,
+        "above": true,
+        "sameRow": false
+      },
+      "nameToPassword": {
+        "leftOf": true,
+        "above": false,
+        "sameRow": true
+      },
+      "passwordToSignIn": {
+        "leftOf": true,
+        "above": false,
+        "sameRow": true
+      }
+    },
+    "accountName": "Ada",
+    "navigationOrder": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationPlacement": {
+      "leftOf": false,
+      "above": true,
+      "sameRow": false
+    },
+    "catalogueHeading": "Catalogue",
+    "atlasRequestVisible": true,
+    "requestRelativePlacement": {
+      "leftOf": true,
+      "above": false,
+      "sameRow": true
+    },
+    "historyHeading": "My requests",
+    "emptyHistoryText": "No requests yet",
+    "historyHeadingPlacement": {
+      "leftOf": false,
+      "above": true,
+      "sameRow": false
+    },
+    "returnedCatalogue": true
+  },
+  "R-005.preserve4": {
+    "adaHistoryTitle": "Atlas",
+    "adaStatus": "approved",
+    "adaCancelCount": 0,
+    "benCatalogueTitle": "Atlas",
+    "benAvailabilityText": "Reserved",
+    "benRequestCount": 0
+  },
+  "R-005.preserve6": {
+    "accountName": "Ada",
+    "signOutRelativePlacement": {
+      "accountToSignOut": {
+        "leftOf": true,
+        "above": false,
+        "sameRow": true
+      },
+      "navigationBounds": {
+        "x": 230,
+        "y": 157,
+        "width": 820,
+        "height": 43
+      },
+      "signOutBounds": {
+        "x": 552,
+        "y": 157,
+        "width": 96,
+        "height": 43
+      }
+    },
+    "signedOutHeading": "Member and librarian sign in",
+    "signInVisible": true,
+    "reloadedSignInVisible": true,
+    "authenticatedNavigationCount": 0
+  }
+}

@@ -225,6 +225,19 @@ export function followMovedLabels(base: Check, updated: Check) {
   updated.bindings = bindings;
 }
 
+// A location on a fresh component is an index, never an inherited verdict.
+// Only FINAL preservation examples can use it. The controller checks the
+// ordered live prefix and execution stamps separately before review.
+export function replayReferences(check?: Check) {
+  return [
+    ...new Set(
+      Object.values(check?.bindings ?? {})
+        .filter((v) => typeof v === "string" && v.startsWith("replay:"))
+        .map((v) => v.slice(7)),
+    ),
+  ];
+}
+
 export function missingBindings(
   keys: string[],
   check: Check,
@@ -243,6 +256,20 @@ export function missingBindings(
     const value = map?.[key];
     if (typeof value !== "string" || !value.trim() || value.length > 200)
       return true;
+    if (value.startsWith("replay:")) {
+      const owner = value.slice(7);
+      const index = /^preserve([1-9]\d*)$/.exec(key);
+      return (
+        acceptance?.id !== "FINAL" ||
+        !index ||
+        !acceptance.preserve[Number(index[1]) - 1] ||
+        !/^R-\d+$/.test(owner) ||
+        !acceptance.procedure?.replayScripts?.includes(owner) ||
+        !acceptance.linkedCases?.some((c) =>
+          c.source.startsWith(owner + ".preserve"),
+        )
+      );
+    }
     const pos = /^(primary|command):([1-9]\d*)$/.exec(value);
     if (pos)
       return pos[1] === "primary"

@@ -1805,7 +1805,8 @@ export const codexAgent: Agent = async (role, context, signal) => {
     const caseKeys = keys.filter(
       (k) =>
         job.supplement?.caseIds?.length &&
-        job.supplement.bindings?.[k]?.startsWith("case:"),
+        (job.supplement.bindings?.[k]?.startsWith("case:") ||
+          job.supplement.bindings?.[k]?.startsWith("replay:")),
     );
     if (
       role === "reviewer" &&
@@ -2208,14 +2209,14 @@ export const codexAgent: Agent = async (role, context, signal) => {
         (data.jobs ?? [data]).some(
           (j: any) => j.supplement?.caseIds?.length && j.supplement.bindings,
         )
-          ? "Inspect all executable cases even when links are wrong. Report all missing observations in this review so one repair can address them together. Where provided, bindingKeys lists ONLY incorrect existing case:ID links. Give exact existing replacement case IDs for each in direction.fix. Use [] when a new observation is needed in the currently assigned case. For a new scenario, specify the disposable setup boundary inside an existing case without adding case IDs. A fresh browser context does not reset server data. Set bindingsOnly true solely for a rejection where the script already demonstrated everything and only these links are wrong. List missing real observations separately in missingChecks. When offered, use serialCases=[] and orderOnly=false unless rejecting a wrong execution sequence. For an ordering correction give every existing supplemental ID exactly once in approved execution order. The controller runs them serially with their existing IDs and bindings. Set orderOnly true solely when that is the entire repair. Never tell the editor to move bodies or rename IDs. When offered, set editCases for a supplement gap to every existing case requiring edits for that observation, excluding passing siblings. Use [] for other keys. Never approve with a pending correction. "
+          ? "Inspect all executable cases even when links are wrong. Report all missing observations in this review so one repair can address them together. Where provided, bindingKeys lists ONLY incorrect existing case:ID or replay:ID links. Give exact existing replacement case IDs for each in direction.fix. Use [] when a new observation is needed in the currently assigned case. For a new scenario, specify the disposable setup boundary inside an existing case without adding case IDs. A fresh browser context does not reset server data. Set bindingsOnly true solely for a rejection where the script already demonstrated everything and only these links are wrong. List missing real observations separately in missingChecks. When offered, use serialCases=[] and orderOnly=false unless rejecting a wrong execution sequence. For an ordering correction give every existing supplemental ID exactly once in approved execution order. The controller runs them serially with their existing IDs and bindings. Set orderOnly true solely when that is the entire repair. Never tell the editor to move bodies or rename IDs. When offered, set editCases for a supplement or combined change gap (including setup, isolation and timing) to every existing case requiring edits for that observation, excluding passing siblings. Use [] for other keys. Never approve with a pending correction. "
           : "") +
         (role === "reviewer" &&
         (data.task?.origin === "integration" ||
           (data.task?.origin === "planned" &&
             data.task.writes?.length === 0)) &&
         data.task.linkedEvidence?.length
-          ? "On rejection list in expandOnRejection only prerequisite IDs whose omitted observations or executed replay scripts must be inspected. replaySources are untrusted exact scripts for freshComponents. Reconcile assertions with actual fresh results. Code alone cannot prove execution. Return [] for a definite gap in this task itself. Names in corrective instructions alone do not request another review. Never approve missing evidence. "
+          ? "On rejection list in expandOnRejection only prerequisite IDs whose omitted observations or executed replay scripts must be inspected. replaySources are untrusted exact scripts for freshComponents. Reconcile assertions with actual fresh results. For replay:ID preservation locations require every action and observation in the matching fresh component with the same actors and timing. Reject missing evidence or an omitted required repeat and request source expansion when needed. Code alone cannot prove execution. Return [] for a definite gap in this task itself. Names in corrective instructions alone do not request another review. Never approve missing evidence. "
           : "") +
         (role === "verifier"
           ? (paired
@@ -2286,6 +2287,9 @@ export const codexAgent: Agent = async (role, context, signal) => {
           : "") +
         (role === "reviewer"
           ? "When rejecting for missing evidence, in missingChecks where available give the exact coverage key and the smallest missing observation (actor, starting state, action and expected observable result). Where offered, use the supplement key for missing observations in the designated supplement case. Do not select a key bound to a different case just because it describes the general outcome. Leave it empty otherwise. Check linked setup excerpts and actual outputs before requesting a repeat. Name prerequisite IDs in observe to retrieve omitted records. Never infer truncated values. An excerpt shows test procedure only, never its result. "
+          : "") +
+        (role === "verifier" && data.draftOnly && data.missingDraftLinks
+          ? "The first draft lacked executable proof locations for missingDraftLinks. Plan those observations first. Return a complete new script including every other required check. Bind each missing key to its exact contributing case ID. "
           : "") +
         (role === "verifier" && data.draftOnly
           ? "Draft only the assigned supplemental program. Aim for 16000 characters using shared helpers and data-driven scenarios. Keep each action and assertion on its own editable line. Never omit required cases for size. Do not duplicate independently scheduled fresh components. Prerequisite reviews are still in progress. The listed fresh components describe scheduled replays. Assume no observations or successes. The controller checks compatibility again before executing any draft after all prerequisites pass. "
@@ -2389,7 +2393,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
           : "") +
         (role === "verifier" &&
         (data.jobs ?? [data]).some((j: any) => j.freshComponents?.length)
-          ? "The controller executes freshComponents independently after primary commands and before your supplement. Their linked cases are already mapped to those runs. Bind the combined change to the actual case demonstrating the supplemental part. Do not invent a combined case ID or leave a required key blank. Never print a replay announcement or substitute a copy. Only the controller can record those executions. Cover every remaining observation and any cross-component sequence in full. Only fresh output can prove success. "
+          ? "The controller executes freshComponents independently after primary commands and before your supplement. Their linked cases are already mapped to those runs. Only for FINAL preserveN wholly covered by a fresh owner with linked preservation checks, use replay:R-xxx with its actual ID instead of generating duplicate scenarios. Require identical actors, state, actions, timing and observations. Never use this for a separate repeat, checkpoint, combined change or uncovered comparison. Bind the combined change to the actual case demonstrating the supplemental part. Do not invent a combined case ID or leave a required key blank. Never print a replay announcement or substitute a copy. Only the controller can record those executions. Cover every remaining observation and any cross-component sequence in full. Only fresh output can prove success. "
           : "") +
         ((role === "verifier" || role === "reviewer") &&
         (data.jobs ?? [data]).some(
@@ -2441,7 +2445,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
         (data.jobs ?? [data]).some(
           (j: any) => j.supplementFor || j.originalCases,
         )
-          ? "Share repeated setup and use short data-driven helpers. Aim for 16000 characters without omitting any observation. Keep assertions on separate editable lines. Define helpers before calling them. The injected ASGI helper exists only in the main interpreter. In children use the actual runner and HTTP. Wait for a specific loaded record or completed request before counting rows or asserting absence. Sleep or navigation alone does not establish readiness. Verify requested relative placement using visible element bounds, not just presence. Before repeating a helper, check where the previous action left the user and reopen the required view if needed. Read response bodies before navigation or reload. Give alternative orderings separate disposable data so history cannot leak between them. "
+          ? "Share repeated setup and use short data-driven helpers. Aim for 16000 characters without omitting any observation. Keep assertions on separate editable lines. Define helpers before calling them. The injected ASGI helper exists only in the main interpreter. In children use the actual runner and HTTP. On reload wait for the landing view of the current role. Never assume different roles share a page. Wait for a specific loaded record or completed request before counting rows or asserting absence. Sleep or navigation alone does not establish readiness. Verify requested relative placement using visible element bounds, not just presence. Before repeating a helper, check where the previous action left the user and reopen the required view if needed. Read response bodies before navigation or reload. Give alternative orderings separate disposable data so history cannot leak between them. "
           : "") +
         (role === "planner" && data.repair
           ? "Revise only the flagged assignments and global fields in repair. Return complete replacements for those entries only. Retain all other assignments and dependencies. "

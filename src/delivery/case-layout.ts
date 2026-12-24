@@ -174,9 +174,11 @@ export function reviewedGaps(
       (r) =>
         r?.key === key && typeof r.observe === "string" && r.observe.trim(),
     );
-    return (key === "supplement" ? matches : matches.slice(0, 1)).map((row) => {
+    return (
+      key === "supplement" || key === "change" ? matches : matches.slice(0, 1)
+    ).map((row) => {
       const ids =
-        key === "supplement" &&
+        (key === "supplement" || key === "change") &&
         Array.isArray(row.editCases) &&
         row.editCases.length &&
         row.editCases.every((id) => cases.includes(id))
@@ -207,7 +209,7 @@ export function correctionCases(
     // A single supplemental binding is only an anchor. Prefer explicit
     // scenario lists in the reviewer's missing observations. Do not unlock
     // cases merely mentioned as context or named in a different gap.
-    if (gap.key === "supplement" && coverageTarget && gap.observe) {
+    if ((gap.key === "supplement" || gap.key === "change") && gap.observe) {
       const explicit = gap.editCases;
       if (
         explicit?.length &&

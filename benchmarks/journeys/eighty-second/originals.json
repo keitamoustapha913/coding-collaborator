@@ -1,0 +1,156 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "articleCount": 0,
+    "headingAboveEmpty": true
+  },
+  "R-001.preserve4": {
+    "requestId": 1,
+    "approvedId": 1,
+    "title": "Atlas",
+    "status": "approved",
+    "articleCount": 1,
+    "cancelCount": 0
+  },
+  "R-001.preserve3": {
+    "responseStatus": 503,
+    "responseDetail": "History temporarily unavailable",
+    "heading": "My requests",
+    "alertText": "History temporarily unavailable",
+    "alertBelowHeading": true,
+    "emptyText": "No requests yet"
+  },
+  "R-001.preserve2": {
+    "heading": "My requests",
+    "headingAboveList": true,
+    "articleCount": 1,
+    "title": "Atlas",
+    "status": "pending",
+    "sameArticle": true,
+    "catalogueHeading": "Catalogue",
+    "returnHeading": "My requests",
+    "returnTitle": "Atlas",
+    "returnStatus": "pending"
+  },
+  "R-004.preserve1": {
+    "queueHeading": "Pending requests",
+    "headingAboveArticle": true,
+    "bookTitle": "Atlas",
+    "memberName": "Ada",
+    "sameArticle": true,
+    "approveLabel": "Approve",
+    "approveRightOfBook": true,
+    "approveRightOfMember": true,
+    "approveInArticle": true
+  },
+  "R-004.preserve2": {
+    "queueHeading": "Pending requests",
+    "emptyText": "Queue empty",
+    "headingAboveEmpty": true,
+    "articleCount": 0,
+    "approveCount": 0
+  },
+  "R-004.preserve3": {
+    "memberNavLabels": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "memberNavAboveContent": true,
+    "catalogueHeading": "Catalogue",
+    "bookTitle": "Atlas",
+    "requestLabel": "Request",
+    "requestRightOfBook": true,
+    "mineHeading": "My requests",
+    "returnHeading": "Catalogue",
+    "librarianNavLabels": [
+      "Sign out"
+    ],
+    "librarianNavAboveContent": true,
+    "queueHeading": "Pending requests",
+    "memberSignOutPlacement": "navigation",
+    "librarianSignOutPlacement": "navigation"
+  },
+  "R-005.preserve4": {
+    "requestId": 1,
+    "approvedId": 1,
+    "title": "Atlas",
+    "status": "approved",
+    "articleCount": 1,
+    "cancelCount": 0
+  },
+  "R-005.preserve1": {
+    "signInHeading": "Member and librarian sign in",
+    "formLabels": [
+      "Name",
+      "Password"
+    ],
+    "signInLabel": "Sign in",
+    "formBelowHeading": true,
+    "adaHeading": "Catalogue",
+    "benHeading": "Catalogue",
+    "livHeading": "Pending requests",
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "librarianNavigation": [
+      "Sign out"
+    ],
+    "memberNavAboveContent": true,
+    "librarianNavAboveContent": true
+  },
+  "R-005.preserve5": {
+    "bookId": 1,
+    "availabilityText": "Reserved",
+    "requestCount": 0,
+    "responseStatus": 409,
+    "responseDetail": "Book already reserved",
+    "benHistoryBefore": [],
+    "benHistoryAfter": [],
+    "adaHistoryBefore": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "approved",
+        "title": "Atlas"
+      }
+    ],
+    "adaHistoryAfter": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "approved",
+        "title": "Atlas"
+      }
+    ]
+  },
+  "R-005.preserve6": {
+    "historyBefore": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "approved",
+        "title": "Atlas"
+      }
+    ],
+    "logoutStatus": 200,
+    "signInHeading": "Member and librarian sign in",
+    "signInVisible": true,
+    "meStatusAfterLogout": 401,
+    "historyAfter": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "approved",
+        "title": "Atlas"
+      }
+    ]
+  }
+}

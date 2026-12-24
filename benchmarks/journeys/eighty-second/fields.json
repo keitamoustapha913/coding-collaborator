@@ -1,0 +1,109 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "emptyText",
+    "articleCount",
+    "headingAboveEmpty"
+  ],
+  "R-001.preserve2": [
+    "heading",
+    "headingAboveList",
+    "articleCount",
+    "title",
+    "status",
+    "sameArticle",
+    "catalogueHeading",
+    "returnHeading",
+    "returnTitle",
+    "returnStatus"
+  ],
+  "R-001.preserve3": [
+    "responseStatus",
+    "responseDetail",
+    "heading",
+    "alertText",
+    "alertBelowHeading",
+    "emptyText"
+  ],
+  "R-001.preserve4": [
+    "requestId",
+    "approvedId",
+    "title",
+    "status",
+    "articleCount",
+    "cancelCount"
+  ],
+  "R-004.preserve1": [
+    "queueHeading",
+    "headingAboveArticle",
+    "bookTitle",
+    "memberName",
+    "sameArticle",
+    "approveLabel",
+    "approveRightOfBook",
+    "approveRightOfMember",
+    "approveInArticle"
+  ],
+  "R-004.preserve2": [
+    "queueHeading",
+    "emptyText",
+    "headingAboveEmpty",
+    "articleCount",
+    "approveCount"
+  ],
+  "R-004.preserve3": [
+    "memberNavLabels",
+    "memberNavAboveContent",
+    "catalogueHeading",
+    "bookTitle",
+    "requestLabel",
+    "requestRightOfBook",
+    "mineHeading",
+    "returnHeading",
+    "librarianNavLabels",
+    "librarianNavAboveContent",
+    "queueHeading",
+    "memberSignOutPlacement",
+    "librarianSignOutPlacement"
+  ],
+  "R-005.preserve1": [
+    "signInHeading",
+    "formLabels",
+    "signInLabel",
+    "formBelowHeading",
+    "adaHeading",
+    "benHeading",
+    "livHeading",
+    "memberNavigation",
+    "librarianNavigation",
+    "memberNavAboveContent",
+    "librarianNavAboveContent"
+  ],
+  "R-005.preserve4": [
+    "requestId",
+    "approvedId",
+    "title",
+    "status",
+    "articleCount",
+    "cancelCount"
+  ],
+  "R-005.preserve5": [
+    "bookId",
+    "availabilityText",
+    "requestCount",
+    "responseStatus",
+    "responseDetail",
+    "benHistoryBefore",
+    "benHistoryAfter",
+    "adaHistoryBefore",
+    "adaHistoryAfter"
+  ],
+  "R-005.preserve6": [
+    "historyBefore",
+    "logoutStatus",
+    "signInHeading",
+    "signInVisible",
+    "meStatusAfterLogout",
+    "historyAfter"
+  ]
+}

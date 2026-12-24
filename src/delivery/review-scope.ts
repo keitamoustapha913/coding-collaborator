@@ -664,6 +664,15 @@ export function isolatedScriptFailure(t: Task, primaryFailed: boolean) {
   const failed = obs?.failedCases;
   const a = t.readiness?.access;
   const check = t.supplement;
+  // The first execution of a new coverage case can expose a script error.
+  // This is its first diagnosis, even though a review requested the case.
+  const addedCase =
+    t.verificationIssue === "evidence" &&
+    t.failures === 1 &&
+    t.verificationRepair?.count === 1 &&
+    t.verificationRepair.direction.category === "coverage" &&
+    !t.repairStrategy &&
+    !obs?.combinedFailure;
   if (
     primaryFailed ||
     !obs ||
@@ -672,11 +681,12 @@ export function isolatedScriptFailure(t: Task, primaryFailed: boolean) {
     !failed?.length ||
     !check?.caseIds?.length ||
     !failed.every((id) => check.caseIds!.includes(id)) ||
-    t.failures ||
     t.escalations ||
-    t.verificationRepair ||
-    t.verificationIssue ||
-    t.finding ||
+    (!addedCase &&
+      (t.failures ||
+        t.verificationRepair ||
+        t.verificationIssue ||
+        t.finding)) ||
     t.runnerSettings?.length ||
     t.services?.length ||
     !a?.authorized ||

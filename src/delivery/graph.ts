@@ -466,15 +466,31 @@ export function invalidate(
 // A writer keeps exclusive access while changing its sources. Once the
 // edit is complete, isolated checks can read the same snapshot in parallel.
 function localReader(t: Task) {
-  // A diagnosed missing observation or assertion changes only the
-  // disposable verifier. Writers and setup repairs still need exclusivity.
+  // Only a disposable test may overlap a peer reading completed edits.
+  // Never admit a project writer's setup repair or a shared environment.
+  const isolatedRepair =
+    !t.writes.length &&
+    t.suite?.isolated &&
+    t.verificationIssue === "verification" &&
+    t.observation?.exit === 1 &&
+    !t.observation.ok &&
+    !t.observation.combinedFailure &&
+    !!t.observation.failedCases?.length &&
+    !!t.acceptance?.procedure?.supplement?.trim() &&
+    !t.extraChecks?.length &&
+    !t.repairStrategy &&
+    !t.waitingForTools &&
+    ["setup", "timing", "syntax", "selector"].includes(
+      t.verificationRepair?.direction.category ?? "",
+    );
   const access = t.readiness?.access;
   const evidenceRepair =
     !!t.verificationIssue &&
     t.verificationRepair?.count === 1 &&
-    ["coverage", "assertion"].includes(
-      t.verificationRepair.direction.category,
-    ) &&
+    (isolatedRepair ||
+      ["coverage", "assertion"].includes(
+        t.verificationRepair.direction.category,
+      )) &&
     (t.stage === "verify" || t.stage === "review") &&
     !t.escalations &&
     !t.readiness?.missing.length &&

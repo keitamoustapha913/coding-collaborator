@@ -15321,6 +15321,33 @@ test("isolated local checks can read completed edits together but never race a w
   api.stage = "verify";
   api.verificationRepair.direction.category = "setup";
   assert.ok(!runnable());
+  const disposable = {
+    ...api,
+    writes: [],
+    reads: ui.writes,
+    suite: ui.suite,
+    observation: { ok: false, exit: 1, output: "error", failedCases: ["S1"] },
+    acceptance: {
+      ...api.acceptance!,
+      procedure: { ...sampleProcedure, supplement: "test the isolated flow" },
+    },
+  };
+  const overlaps = () =>
+    ready([ui, disposable], new Set([ui.id])).includes(disposable);
+  assert.ok(overlaps());
+  ui.stage = "edit";
+  assert.ok(!overlaps());
+  ui.stage = "review";
+  assert.ok(overlaps());
+  disposable.observation.failedCases = [];
+  assert.ok(!overlaps());
+  disposable.observation.failedCases = ["S1"];
+  disposable.escalations = 1;
+  assert.ok(!overlaps());
+  disposable.escalations = 0;
+  disposable.suite = { ...ui.suite, isolated: false };
+  assert.ok(!overlaps());
+  ui.stage = "verify";
   api.verificationRepair.direction.category = "assertion";
   api.verificationRepair.count = 2;
   assert.ok(!runnable());
@@ -16903,6 +16930,26 @@ for (const escalate of [false, true])
                 assert.match(c.supplement.script, /broken/);
                 assert.ok(!isolatedScriptFailure(x, true));
                 assert.ok(!isolatedScriptFailure({ ...x, failures: 1 }, false));
+                const additional = {
+                  ...x,
+                  failures: 1,
+                  verificationIssue: "evidence" as const,
+                  verificationRepair: {
+                    count: 1,
+                    direction: { ...direction, category: "coverage" as const },
+                  },
+                };
+                assert.ok(isolatedScriptFailure(additional, false));
+                assert.ok(
+                  !isolatedScriptFailure({ ...additional, failures: 2 }, false),
+                );
+                assert.ok(
+                  !isolatedScriptFailure(
+                    { ...additional, verificationIssue: "verification" },
+                    false,
+                  ),
+                );
+                assert.ok(!isolatedScriptFailure(additional, true));
                 if (escalate) return { ...correction, approved: true };
               } else {
                 assert.ok(c.specialistReview);

@@ -49,7 +49,7 @@ export function verificationGuide(job: {
   const contract = JSON.stringify(job.task?.acceptance ?? {});
   if (!/browser|playwright|chrome|chromium/i.test(contract)) return "";
   let guide = job.isolateScenarios
-    ? "For inline browser subprocesses, fail on every nonzero exit or timeout with a bounded error excerpt and status. Never dump command arguments or embedded source. Keep real per-case values compact. Match direct text on its container rather than assuming a child element exists. "
+    ? "Return values from page.evaluate to the driver before using Node assertions. For inline browser subprocesses, fail on every nonzero exit or timeout with a bounded error excerpt and status. Never dump command arguments or embedded source. Keep real per-case values compact. Match direct text on its container rather than assuming a child element exists. "
     : "";
   if (
     /refresh|another (?:actor|user|member)|cross[- ](?:session|user)|stale/i.test(
@@ -71,7 +71,7 @@ export function verificationGuide(job: {
     return guide;
   return (
     guide +
-    "For independent scenarios create fresh disposable state inside each iteration. Where storage isolation is required, trace actual application requests to the configured stores in each environment. Correlate distinct test records with each store, compare identities privately and verify removal after cleanup when required. Empty stand-in databases prove nothing. Check private destinations on actual requests. Report only safe comparisons. "
+    "For independent scenarios create fresh disposable state inside each iteration. A new browser context does not reset server data. Repeat the disposable backend setup when earlier actions consume required records. Where storage isolation is required, trace actual application requests to the configured stores in each environment. Correlate distinct test records with each store, compare identities privately and verify removal after cleanup when required. Empty stand-in databases prove nothing. Check private destinations on actual requests. Report only safe comparisons. "
   );
 }
 
@@ -2062,7 +2062,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
         (data.jobs ?? [data]).some(
           (j: any) => j.supplement?.caseIds?.length && j.supplement.bindings,
         )
-          ? "Where provided, bindingKeys lists ONLY incorrect existing case:ID links. Give exact existing replacement case IDs for each in direction.fix. Use [] when a new observation is needed in the currently assigned case. For a new scenario, request fresh setup inside an existing case without adding case IDs. Set bindingsOnly true solely for a rejection where the script already demonstrated everything and only these links are wrong. List missing real observations separately in missingChecks. Never approve with a pending correction. "
+          ? "Where provided, bindingKeys lists ONLY incorrect existing case:ID links. Give exact existing replacement case IDs for each in direction.fix. Use [] when a new observation is needed in the currently assigned case. For a new scenario, specify the disposable setup boundary inside an existing case without adding case IDs. A fresh browser context does not reset server data. Set bindingsOnly true solely for a rejection where the script already demonstrated everything and only these links are wrong. List missing real observations separately in missingChecks. Never approve with a pending correction. "
           : "") +
         (role === "reviewer" &&
         (data.task?.origin === "integration" ||

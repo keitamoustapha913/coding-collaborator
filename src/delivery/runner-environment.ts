@@ -173,13 +173,20 @@ export function setupProblem(check: Check, output: string) {
 
 // Produce an import-only recipe from the approved command, current source
 // and declared entry points. Never execute it or guess a project location.
+export function requiresModuleLoader(setup: string) {
+  return (
+    /\bimportlib(?:\.util\b|(?![.\w]))/.test(setup) &&
+    !/runpy|(?:without|avoid|do not use)\s+importlib/i.test(setup)
+  );
+}
 export function runnerBindings(
   commands: { argv: string[] }[] | undefined,
   setup: string,
   calls: string[],
   sources: { path: string; content: string | null }[],
 ) {
-  const bySpec = /\bimportlib\.util\b/.test(setup);
+  if (/\bimportlib\b/.test(setup) && !requiresModuleLoader(setup)) return;
+  const bySpec = requiresModuleLoader(setup);
   if (
     bySpec === setup.includes("runpy.run_path") ||
     !calls.length ||

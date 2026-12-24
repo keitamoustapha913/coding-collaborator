@@ -13406,6 +13406,45 @@ test("Run 34 setup recognizes literal runner calls without weakening setup prote
       "runner = vars(_delib_loader_module)\nconfig(); build(); start()",
     ),
   );
+  const plain = "Load tools/session.py through importlib";
+  assert.equal(runnerBindings(commands, plain, calls, sources), moduleRecipe);
+  assert.equal(
+    runnerBindings(
+      commands,
+      "avoid importlib for tools/session.py",
+      calls,
+      sources,
+    ),
+    undefined,
+  );
+  const cwdScript = incorrect.replace(
+    '"tools/session.py"',
+    'str(Path.cwd() / "tools/session.py")',
+  );
+  const resolved = await preflight(
+    root,
+    {
+      ...bySpec,
+      acceptance: {
+        ...bySpec.acceptance,
+        procedure: { ...bySpec.acceptance.procedure, setup: plain },
+      },
+    },
+    { runtime: "python", script: "from pathlib import Path\n" + cwdScript },
+    opts.signal,
+    async () => assert.fail("literal cwd path should not require repair"),
+    { ...(await prepare()), evidence: [] },
+    true,
+    undefined,
+    false,
+    undefined,
+    true,
+  );
+  assert.ok(
+    resolved?.script.includes(
+      'spec_from_file_location("_delib_loader_runner", str(Path.cwd() / "tools/session.py"))',
+    ),
+  );
   const twoRoots = [
     "import runpy",
     "def site(project):",

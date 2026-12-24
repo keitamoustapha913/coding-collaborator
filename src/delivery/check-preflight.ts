@@ -1,3 +1,4 @@
+import { requiresModuleLoader } from "./runner-environment.ts";
 import { missingComparison, usesLibrary } from "./check-library.ts";
 import { preparation, routeMethods } from "./behaviour.ts";
 import { caseLayout } from "./case-layout.ts";
@@ -65,9 +66,7 @@ export async function scriptProblem(
   if (check.runtime !== "python") return;
   const setup = t.acceptance?.procedure?.setup ?? "";
   const bySpec =
-    calls.length &&
-    /\bimportlib\.util\b/.test(setup) &&
-    !/runpy|(?:without|avoid|do not use)\s+importlib/i.test(setup)
+    calls.length && requiresModuleLoader(setup)
       ? (setup.match(/[\w./-]+\.py\b/g) ?? [])
       : [];
   const script = `import ast
@@ -119,13 +118,21 @@ else:
     required=${JSON.stringify(calls)}
     spec_paths=${JSON.stringify(bySpec)}
     if imported and spec_paths:
+        def runner_path(arg):
+            if isinstance(arg,ast.Constant): return arg.value
+            if (isinstance(arg,ast.Call) and getattr(arg.func,"id",None)=="str"
+                and len(arg.args)==1 and not arg.keywords):
+                path=arg.args[0]
+                if (isinstance(path,ast.BinOp) and isinstance(path.op,ast.Div)
+                    and isinstance(path.right,ast.Constant) and ast.dump(path.left)==ast.dump(ast.parse("Path.cwd()",mode="eval").body)):
+                    return path.right.value
+            return None
         for stmt in tree.body:
             if not isinstance(stmt,ast.Assign) or stmt.lineno!=stmt.end_lineno: continue
             expr=stmt.value
             if (isinstance(expr,ast.Call) and isinstance(expr.func,ast.Attribute)
                 and expr.func.attr=="run_path" and getattr(expr.func.value,"id",None)=="runpy"
-                and len(expr.args)==1 and not expr.keywords and isinstance(expr.args[0],ast.Constant)
-                and expr.args[0].value in spec_paths):
+                and len(expr.args)==1 and not expr.keywords and runner_path(expr.args[0]) in spec_paths):
                 print("Line %d: approved loader requires importlib.util instead of runpy.run_path. Load the same file with spec_from_file_location, module_from_spec and exec_module. Keep the approved calls and all observations."%stmt.lineno)
     if imported and required:
         # A direct call on one branch cannot validate aliased setup on another.
@@ -463,14 +470,14 @@ export async function preflight(
     const lines = check.script.split("\n");
     const index = Number(wrongLoader[1]) - 1;
     const match =
-      /^(\w+)\s*=\s*runpy\.run_path\(\s*(['"])([\w./-]+\.py)\2\s*\)\s*$/.exec(
+      /^(\w+)\s*=\s*runpy\.run_path\(\s*((?:str\(Path\.cwd\(\)\s*\/\s*)?['"][\w./-]+\.py['"]\)?)\s*\)\s*$/.exec(
         lines[index],
       );
     if (
       match &&
       !Object.values(check.bindings ?? {}).some((v) => lines[index].includes(v))
     ) {
-      const path = JSON.stringify(match[3]);
+      const path = match[2];
       lines[index] = [
         "import importlib.util as _delib_loader, sys as _delib_loader_sys",
         '_delib_loader_spec = _delib_loader.spec_from_file_location("_delib_loader_runner", ' +

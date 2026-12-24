@@ -1,4 +1,8 @@
-import { baselineMismatch } from "./baseline-recovery.ts";
+import {
+  baselineMismatch,
+  originalAssertion,
+  assertionGuard,
+} from "./baseline-recovery.ts";
 import { customAsgi } from "./asgi.ts";
 import { preflight } from "./check-preflight.ts";
 import {
@@ -569,6 +573,7 @@ async function captureRows(
           const attempt = async (
             correction?: string,
             permitted?: (candidate: Check) => boolean,
+            assertionSource?: string,
           ) => {
             const prepare = async (
               cwd: string,
@@ -605,8 +610,19 @@ async function captureRows(
               }
               if (permitted && !permitted(check))
                 throw Error(
-                  "The numeric flag proposal changed more than the expected literal.",
+                  "The replacement exceeds the allowed original check correction.",
                 );
+              if (assertionSource) {
+                const guard = await run(
+                  assertionGuard(assertionSource, check.script),
+                );
+                if (
+                  !guard.ok ||
+                  guard.exit !== 0 ||
+                  guard.output.trim() !== "intact"
+                )
+                  throw Error("Original assertion expressions changed.");
+              }
               return verify ? verify(cwd, check, signal) : run(check);
             };
             if (!temporary)
@@ -692,13 +708,16 @@ async function captureRows(
             failedCheck &&
             unchangedScript(p, failedCheck.script) &&
             unchangedScript(p, result.output)
-              ? baselineMismatch(failedCheck, result)
+              ? (baselineMismatch(failedCheck, result) ??
+                (!verify ? originalAssertion(failedCheck, result) : undefined))
               : undefined;
-          const requirement = mismatch?.numericFlag
-            ? p.items.find((item) => item.id === t.requirement)
-            : undefined;
+          const requirement =
+            mismatch?.numericFlag || mismatch?.assertion
+              ? p.items.find((item) => item.id === t.requirement)
+              : undefined;
           if (
             mismatch &&
+            (!mismatch.assertion || requirement) &&
             (!mismatch.numericFlag ||
               (requirement &&
                 !/\b(?:bool(?:ean)?s?|true|false)\b/i.test(
@@ -709,14 +728,26 @@ async function captureRows(
           ) {
             notify(
               t.id +
-                (mismatch.numericFlag
-                  ? " · Checking the original flag representation"
-                  : " · Checking whether the original test mixed independent scenarios"),
+                (mismatch.assertion
+                  ? " · Checking the failed original assertion against its fixture"
+                  : mismatch.numericFlag
+                    ? " · Checking the original flag representation"
+                    : " · Checking whether the original test mixed independent scenarios"),
             );
             const fresh = await attempt(
               mismatch.correction,
               mismatch.exactRepair,
-            );
+              mismatch.assertion ? failedCheck.script : undefined,
+            ).catch((error) => {
+              signal.throwIfAborted();
+              if (!mismatch.assertion) throw error;
+              // A failed diagnostic must not replace the original traceback.
+              notify(
+                t.id +
+                  " · No verified fixture correction. Retained the original failure.",
+              );
+              return result;
+            });
             signal.throwIfAborted();
             if (
               check &&
@@ -731,6 +762,7 @@ async function captureRows(
                   specialistReview: true,
                   baselineReview: true,
                   numericFlag: mismatch.numericFlag,
+                  assertionFixture: mismatch.assertion,
                   requirement,
                   task,
                   sources,
@@ -745,7 +777,7 @@ async function captureRows(
               if (
                 judgment?.verdict ===
                   (mismatch.numericFlag ? "numeric-flag" : "fixture-only") &&
-                (!mismatch.numericFlag ||
+                (!(mismatch.numericFlag || mismatch.assertion) ||
                   (typeof judgment.anchor === "string" &&
                     judgment.anchor.trim().length >= 8 &&
                     !judgment.anchor.includes("\n") &&

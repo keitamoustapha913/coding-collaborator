@@ -57,6 +57,7 @@ export function baselineMismatch(check: Check, failed: Observation) {
     return remaining.size === 0;
   };
   return {
+    assertion: false,
     numericFlag: !!flags,
     exactRepair,
     correction:
@@ -82,5 +83,72 @@ export function baselineMismatch(check: Check, failed: Observation) {
         JSON.stringify(liveComparisons(fresh)) === JSON.stringify(labels)
       );
     },
+  };
+}
+
+// Only a traceback originating in the generated Python assertion is eligible.
+// Product exceptions and assertion failures inside dependencies stay blocked.
+export function originalAssertion(check: Check, failed: Observation) {
+  if (
+    check.runtime !== "python" ||
+    failed.ok ||
+    failed.exit !== 1 ||
+    check.script.length > 16000 ||
+    failed.output.length > 16000 ||
+    /permission denied|capture limit|truncated|AssertionError:/i.test(
+      failed.output,
+    )
+  )
+    return;
+  const frame =
+    /File "<(?:string|verification)>", line (\d+), in [^\n]+\nAssertionError\s*$/.exec(
+      failed.output,
+    );
+  if (
+    !frame ||
+    !/^\s*assert\b/.test(check.script.split("\n")[Number(frame[1]) - 1] ?? "")
+  )
+    return;
+  const exactRepair = (candidate: Check) =>
+    candidate.runtime === "python" &&
+    candidate.script !== check.script &&
+    candidate.script.length <= 16000 &&
+    JSON.stringify(candidate.permissions ?? []) ===
+      JSON.stringify(check.permissions ?? []);
+  return {
+    assertion: true,
+    numericFlag: false,
+    exactRepair,
+    correction:
+      "Line " +
+      frame[1] +
+      " in the generated original check raised AssertionError. Inspect original sources and setup for a provable fixture or actor mistake. Only fix that setup. Retain every assert and compare expression verbatim and in order, keep all connected actions and print actual readings. Never catch failures, change expected data or weaken a check. If an assertion reflects a product defect or the cause is uncertain, keep the failing test.",
+    intact(candidate: Check, fresh: Observation) {
+      return (
+        exactRepair(candidate) &&
+        fresh.ok &&
+        fresh.exit === 0 &&
+        !!fresh.output.trim() &&
+        fresh.output.length <= 16000
+      );
+    },
+  };
+}
+
+// Executed as a separate parse-only check in the same disposable workspace.
+// Neither candidate nor original code is run by this comparison.
+export function assertionGuard(before: string, after: string): Check {
+  return {
+    runtime: "python",
+    script: `import ast
+def checks(source):
+    tree=ast.parse(source)
+    assertions=sorted((n for n in ast.walk(tree) if isinstance(n,ast.Assert) or
+        isinstance(n,ast.Call) and getattr(n.func,"id",getattr(n.func,"attr",""))=="compare"),
+        key=lambda n:(n.lineno,n.col_offset))
+    return [ast.dump(n) for n in assertions]
+original=checks(${JSON.stringify(before)})
+if not original or original!=checks(${JSON.stringify(after)}): raise SystemExit(1)
+print("intact")`,
   };
 }

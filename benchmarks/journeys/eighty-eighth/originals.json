@@ -1,0 +1,198 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "articleCount": 0,
+    "headingAboveEmpty": true
+  },
+  "R-001.preserve2": {
+    "heading": "My requests",
+    "headingAboveRows": true,
+    "historyIds": [
+      2,
+      1
+    ],
+    "historyTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "historyStatuses": [
+      "pending",
+      "pending"
+    ],
+    "displayedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "displayedStatuses": [
+      "pending",
+      "pending"
+    ]
+  },
+  "R-001.preserve3": {
+    "initialHeading": "My requests",
+    "catalogueHeading": "Catalogue",
+    "catalogueTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "returnHeading": "My requests",
+    "returnTitles": [
+      "Atlas"
+    ],
+    "returnStatuses": [
+      "pending"
+    ]
+  },
+  "R-001.preserve4": {
+    "responseStatus": 503,
+    "responseDetail": "Controlled history failure",
+    "heading": "My requests",
+    "alertText": "Controlled history failure",
+    "emptyText": "No requests yet",
+    "articleCount": 0
+  },
+  "R-004.preserve2": {
+    "heading": "My requests",
+    "headingAboveRows": true,
+    "historyIds": [
+      2,
+      1
+    ],
+    "historyTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "historyStatuses": [
+      "pending",
+      "pending"
+    ],
+    "displayedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "displayedStatuses": [
+      "pending",
+      "pending"
+    ]
+  },
+  "R-004.preserve3": {
+    "failureStatus": 401,
+    "failureDetail": "Sign-in failed",
+    "alertText": "Sign-in failed",
+    "formAvailable": true,
+    "retryStatus": 200,
+    "signedInName": "Ada\nCatalogue\nMy requests\nSign out",
+    "entryHeading": "Catalogue"
+  },
+  "R-005.preserve1": {
+    "heading": "Catalogue",
+    "navigationLabels": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "headingAboveRows": true,
+    "navigationAboveRows": true,
+    "atlasTitle": "Atlas",
+    "atlasAuthor": "M. Turner",
+    "initialAction": "Request",
+    "afterRequestState": "Reserved"
+  },
+  "R-005.preserve2": {
+    "heading": "Pending requests",
+    "initialEmptyText": "Queue empty",
+    "headingAboveRows": true,
+    "rowTitle": "Atlas",
+    "rowMember": "Ada",
+    "approvalAction": "Approve",
+    "finalEmptyText": "Queue empty"
+  },
+  "R-006.preserve6": {
+    "adaTitle": "Atlas",
+    "adaStatus": "approved",
+    "cancelCount": 0,
+    "benTitle": "Atlas",
+    "benAvailability": 1,
+    "requestCount": 0
+  },
+  "R-006.preserve8": {
+    "initialHeading": "My requests",
+    "catalogueHeading": "Catalogue",
+    "catalogueTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "returnHeading": "My requests",
+    "returnTitles": [
+      "Atlas"
+    ],
+    "returnStatuses": [
+      "pending"
+    ]
+  },
+  "R-006.preserve7": {
+    "beforeRequestId": 1,
+    "beforeStatus": "pending",
+    "logoutStatus": 200,
+    "signedOutHeading": "Member and librarian sign in",
+    "reloadHeading": "Member and librarian sign in",
+    "sessionStatus": 401,
+    "afterRequestId": 1,
+    "afterStatus": "pending"
+  },
+  "R-006.preserve3": {
+    "adaName": "Ada",
+    "adaHeading": "Catalogue",
+    "adaControls": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "benName": "Ben",
+    "benHeading": "Catalogue",
+    "benControls": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "livName": "Liv",
+    "livHeading": "Pending requests",
+    "livControls": [
+      "Sign out"
+    ]
+  },
+  "R-006.preserve1": {
+    "heading": "Member and librarian sign in",
+    "fieldLabels": [
+      "Name",
+      "Password"
+    ],
+    "requiredFields": [
+      {
+        "name": "name",
+        "type": "text",
+        "required": true
+      },
+      {
+        "name": "password",
+        "type": "password",
+        "required": true
+      }
+    ],
+    "signInLabel": "Sign in"
+  },
+  "R-006.preserve2": {
+    "failureStatus": 401,
+    "failureDetail": "Sign-in failed",
+    "alertText": "Sign-in failed",
+    "formAvailable": true,
+    "retryStatus": 200,
+    "signedInName": "Ada\nCatalogue\nMy requests\nSign out",
+    "entryHeading": "Catalogue"
+  }
+}

@@ -18245,3 +18245,85 @@ test("original checks send only assigned setup recipes and preserve missing modu
   );
   assert.doesNotMatch(problem("secret_module")!, /secret_module/);
 });
+
+test("failed original assertions retain their expressions and need independent fixture proof", async (t) => {
+  const { root, prepare, assignments, opts } = setup(t, 1);
+  writeFileSync(
+    join(root, "record.py"),
+    "def read(actor): return actor == 'owner'\n",
+  );
+  Object.assign(assignments[0], {
+    reads: ["record.py"],
+    tools: ["python"],
+    permissions: ["workspace-write"],
+  });
+  const p = await prepare();
+  p.status = "running";
+  p.mode = "autonomous";
+  const x = p.tasks[0];
+  x.approvedPermissions = ["workspace-write"];
+  x.acceptance!.preserve[0].before = {
+    action: "read as owner",
+    expected: "access allowed",
+  };
+  const { captureBaselines, baselinePlan } =
+    await import("./delivery/baseline.ts");
+  const { originalAssertion } = await import("./delivery/baseline-recovery.ts");
+  const bad = {
+    runtime: "python" as const,
+    script:
+      "from record import read\nactor='other'\nassert read(actor)\nprint(read(actor))",
+  };
+  const fixed = bad.script.replace("other", "owner");
+  assert.equal(
+    originalAssertion(bad, {
+      ok: false,
+      exit: 1,
+      output: 'File "record.py", line 3, in read\nAssertionError',
+    }),
+    undefined,
+  );
+  for (const mode of ["weaken", "product", "missing", "valid"]) {
+    p.baseline = baselinePlan(root, [x], ["record.py"]);
+    let reviews = 0;
+    await captureBaselines(
+      root,
+      p,
+      async (role, job: any) => {
+        if (role === "reviewer") {
+          reviews++;
+          assert.equal(job.assertionFixture, true);
+          assert.match(job.failure, /AssertionError/);
+          return {
+            verdict: mode === "product" ? "product" : "fixture-only",
+            preserved: true,
+            observed: true,
+            path: "record.py",
+            anchor: mode === "missing" ? "invented" : "def read(actor)",
+            reason: "original used the wrong actor",
+          };
+        }
+        if (!job.correction) return bad;
+        assert.match(job.correction, /Line 3/);
+        return {
+          ...bad,
+          script:
+            mode === "weaken"
+              ? fixed.replace("assert read(actor)", "assert True")
+              : fixed,
+        };
+      },
+      opts.signal,
+      noop,
+      noop,
+    );
+    const b = p.baseline[x.id];
+    assert.equal(reviews, mode === "weaken" ? 0 : 1, b.evidence);
+    assert.equal(
+      b.status,
+      mode === "valid" ? "observed" : "failed check",
+      b.evidence,
+    );
+    if (mode !== "valid") assert.match(b.evidence!, /AssertionError/);
+  }
+});

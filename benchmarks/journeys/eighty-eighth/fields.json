@@ -1,0 +1,122 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "emptyText",
+    "articleCount",
+    "headingAboveEmpty"
+  ],
+  "R-001.preserve2": [
+    "heading",
+    "headingAboveRows",
+    "historyIds",
+    "historyTitles",
+    "historyStatuses",
+    "displayedTitles",
+    "displayedStatuses"
+  ],
+  "R-001.preserve3": [
+    "initialHeading",
+    "catalogueHeading",
+    "catalogueTitles",
+    "returnHeading",
+    "returnTitles",
+    "returnStatuses"
+  ],
+  "R-001.preserve4": [
+    "responseStatus",
+    "responseDetail",
+    "heading",
+    "alertText",
+    "emptyText",
+    "articleCount"
+  ],
+  "R-004.preserve2": [
+    "heading",
+    "headingAboveRows",
+    "historyIds",
+    "historyTitles",
+    "historyStatuses",
+    "displayedTitles",
+    "displayedStatuses"
+  ],
+  "R-004.preserve3": [
+    "failureStatus",
+    "failureDetail",
+    "alertText",
+    "formAvailable",
+    "retryStatus",
+    "signedInName",
+    "entryHeading"
+  ],
+  "R-005.preserve1": [
+    "heading",
+    "navigationLabels",
+    "headingAboveRows",
+    "navigationAboveRows",
+    "atlasTitle",
+    "atlasAuthor",
+    "initialAction",
+    "afterRequestState"
+  ],
+  "R-005.preserve2": [
+    "heading",
+    "initialEmptyText",
+    "headingAboveRows",
+    "rowTitle",
+    "rowMember",
+    "approvalAction",
+    "finalEmptyText"
+  ],
+  "R-006.preserve1": [
+    "heading",
+    "fieldLabels",
+    "requiredFields",
+    "signInLabel"
+  ],
+  "R-006.preserve2": [
+    "failureStatus",
+    "failureDetail",
+    "alertText",
+    "formAvailable",
+    "retryStatus",
+    "signedInName",
+    "entryHeading"
+  ],
+  "R-006.preserve3": [
+    "adaName",
+    "adaHeading",
+    "adaControls",
+    "benName",
+    "benHeading",
+    "benControls",
+    "livName",
+    "livHeading",
+    "livControls"
+  ],
+  "R-006.preserve6": [
+    "adaTitle",
+    "adaStatus",
+    "cancelCount",
+    "benTitle",
+    "benAvailability",
+    "requestCount"
+  ],
+  "R-006.preserve7": [
+    "beforeRequestId",
+    "beforeStatus",
+    "logoutStatus",
+    "signedOutHeading",
+    "reloadHeading",
+    "sessionStatus",
+    "afterRequestId",
+    "afterStatus"
+  ],
+  "R-006.preserve8": [
+    "initialHeading",
+    "catalogueHeading",
+    "catalogueTitles",
+    "returnHeading",
+    "returnTitles",
+    "returnStatuses"
+  ]
+}

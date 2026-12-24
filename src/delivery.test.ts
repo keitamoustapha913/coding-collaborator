@@ -16276,6 +16276,12 @@ test("spare slots draft a blocked dependent but never execute it before approval
   p.tasks.splice(2, 0, queued);
   f.depends.push(queued.id);
   assert.deepEqual(dependentCandidates(p), [y, queued]);
+  queued.stage = "analyze";
+  assert.deepEqual(dependentCandidates(p), [y, queued]);
+  queued.writes = ["not-disposable.ts"];
+  assert.ok(!dependentCandidates(p).includes(queued));
+  queued.writes = [];
+  queued.stage = "verify";
   queued.verifyAfter = [];
   assert.deepEqual(dependentCandidates(p), [y]);
   p.tasks.splice(2, 1);

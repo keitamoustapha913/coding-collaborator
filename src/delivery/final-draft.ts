@@ -67,12 +67,13 @@ export function dependentCandidates(p: Project) {
       (t.depends.some((id) =>
         p.tasks.some((x) => x.id === id && x.stage !== "done"),
       ) ||
-        (t.stage === "verify" &&
-          t.verifyAfter?.some((id) =>
-            p.tasks.some(
-              (x) => x.id === id && ["verify", "review"].includes(x.stage),
-            ),
-          ))) &&
+        // An unassigned no-edit task can still be queued at procedure
+        // selection while every foreground worker is busy. Draft only.
+        t.verifyAfter?.some((id) =>
+          p.tasks.some(
+            (x) => x.id === id && ["verify", "review"].includes(x.stage),
+          ),
+        )) &&
       t.suite?.isolated &&
       t.suite.check.runtime === "command" &&
       localSuite(t) &&

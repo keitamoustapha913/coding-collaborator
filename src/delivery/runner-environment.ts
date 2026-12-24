@@ -265,16 +265,24 @@ function childDiagnostics(program: string) {
   return `import subprocess as _child,sys as _sys,re as _re
 try:
  exec(compile(${JSON.stringify(program)},'<verification>','exec'),{'__name__':'__main__'})
-except _child.CalledProcessError as _err:
- _raw=_err.stderr or b""
- _text=(_raw.decode("utf8","replace") if isinstance(_raw,bytes) else str(_raw))[-8192:]
- _kind=next((k for k in ("AssertionError","TimeoutError","strict mode violation","SyntaxError","ReferenceError","TypeError","ERR_MODULE_NOT_FOUND","ECONNREFUSED","TargetClosedError") if k in _text),"unclassified" if _text else "no captured stderr")
- _pos=_re.search(r"(?:\\.m?js|\\[eval\\]|<anonymous>):([0-9]{1,6}:[0-9]{1,6})",_text)
+except (_child.CalledProcessError,RuntimeError) as _err:
+ _failed=_err if isinstance(_err,_child.CalledProcessError) else None
  _tb=_err.__traceback__
  _line=0
  while _tb:
-  if _tb.tb_frame.f_code.co_filename=='<verification>': _line=_tb.tb_lineno
+  if _tb.tb_frame.f_code.co_filename=='<verification>':
+   _line=_tb.tb_lineno
+   if isinstance(_err,RuntimeError):
+    _results=[x for x in _tb.tb_frame.f_locals.values() if type(x) is _child.CompletedProcess and x.returncode]
+    _failed=_results[0] if len(_results)==1 else None
   _tb=_tb.tb_next
- print("CalledProcessError at launcher line",_line,"child exit",int(_err.returncode),_kind,"child line "+_pos[1] if _pos else "",file=_sys.stderr)
+ if _failed is None: raise
+ _raw=_failed.stderr or b""
+ _text=(_raw.decode("utf8","replace") if isinstance(_raw,bytes) else str(_raw))[-8192:]
+ _kind=next((k for k in ("AssertionError","TimeoutError","strict mode violation","SyntaxError","ReferenceError","TypeError","ERR_MODULE_NOT_FOUND","ECONNREFUSED","TargetClosedError") if k in _text),"unclassified" if _text else "no captured stderr")
+ _pos=_re.search(r"(?:\\.m?js|\\[eval\\]|<anonymous>):([0-9]{1,6}:[0-9]{1,6})",_text)
+ if isinstance(_err,RuntimeError) and (_kind in ("unclassified","no captured stderr") or "AssertionError" in str(_err)): raise
+ _wait=next((k for k in ("getByRole","getByText","locator","waitForResponse","waitForSelector","waitForURL") if k in _text),"") if _kind=="TimeoutError" else ""
+ print("Child failure at launcher line",_line,"child exit",int(_failed.returncode),_kind,_wait,"child line "+_pos[1] if _pos else "",file=_sys.stderr)
  raise SystemExit(1)`;
 }

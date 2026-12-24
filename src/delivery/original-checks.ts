@@ -518,6 +518,7 @@ export async function collectOriginals(
         }
         let rejected: Check | undefined;
         let focusedRetry: Check | undefined;
+        let partialRepair: Check | undefined;
         let repairHint = "";
         for (let attempt = 0; attempt < 4 && missing().length; attempt++) {
           if (attempt === 3 && !focusedRetry) break;
@@ -548,12 +549,14 @@ export async function collectOriginals(
           const template =
             attempt === 3
               ? focusedRetry
-              : attempt === 1 && rejected
-                ? originalTemplate(
-                    rejected,
-                    cases.map((c) => c.id),
-                  )
-                : undefined;
+              : attempt === 2
+                ? partialRepair
+                : attempt === 1 && rejected
+                  ? originalTemplate(
+                      rejected,
+                      cases.map((c) => c.id),
+                    )
+                  : undefined;
           let check: Check;
           try {
             const proposal = await usage.run(
@@ -583,12 +586,13 @@ export async function collectOriginals(
                     ...(attempt === 2
                       ? {
                           originalRecovery: true,
-                          diagnosticScript: rejected
-                            ? originalTemplate(
-                                rejected,
-                                cases.map((c) => c.id),
-                              )?.script
-                            : undefined,
+                          diagnosticScript:
+                            rejected && !template
+                              ? originalTemplate(
+                                  rejected,
+                                  cases.map((c) => c.id),
+                                )?.script
+                              : undefined,
                         }
                       : {}),
                     ...(attempt === 3
@@ -750,6 +754,23 @@ export async function collectOriginals(
             current();
             save();
           }
+          // If the first repair proved the shared setup, retain it and
+          // only patch the remaining browser wait with independent advice.
+          if (
+            attempt === 1 &&
+            parts &&
+            problems.length === 1 &&
+            cases.length > 1 &&
+            /TimeoutError/.test(problems[0]) &&
+            !/AssertionError/.test(problems[0]) &&
+            unchangedScript(p, check.script)
+          ) {
+            const remaining = groupOriginals(missing()).map(
+              ([first]) => first.id,
+            );
+            if (remaining.length === 1)
+              partialRepair = originalTemplate(check, remaining);
+          }
           // One bounded, focused retry for a concrete harness problem.
           // Keep completed observations outside the repair and its execution.
           if (
@@ -761,6 +782,13 @@ export async function collectOriginals(
             const cookie =
               problems.every((msg) => msg.includes("CookieJar is storage")) &&
               check.runtime === "python";
+            const childWait =
+              check.runtime === "python" &&
+              problems.length === 1 &&
+              /Child failure at launcher line [0-9]+ child exit -?[0-9]+ TimeoutError (getByRole|getByText|locator|waitForResponse|waitForSelector|waitForURL)\b/.test(
+                problems[0],
+              ) &&
+              !/AssertionError/.test(problems[0]);
             const locator =
               problems.length === cases.length &&
               sameLocatorTimeout(problems) &&
@@ -775,14 +803,14 @@ export async function collectOriginals(
               problems.every((msg) =>
                 msg.includes("missing standard library import"),
               );
-            if (imports || cookie || locator || response) {
+            if (imports || cookie || locator || response || childWait) {
               repairHint =
                 imports || cookie
                   ? " Correct only the indicated Python setup issue."
                   : locator
                     ? " Match the actual markup and runner locators. A title in a strong or span element has no implicit heading role. Check for stale views and previously consumed fixtures. Verify the starting actor and fixture state before the action."
                     : "";
-              if (locator || response)
+              if (locator || response || childWait)
                 repairHint +=
                   " Inspect the actual navigation and request trigger in sources. Register the matching wait before the action. Re-selecting an active view may not send a request. Use a genuine refresh after cross-session changes only when allowed. Preserve actor identity, timing, all measurements and bounded failure. Do not just increase timeouts.";
               focusedRetry = originalTemplate(

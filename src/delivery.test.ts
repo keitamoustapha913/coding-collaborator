@@ -16654,14 +16654,16 @@ test("fresh isolated runners drain started siblings after a worker throws", asyn
   );
   assert.deepEqual([launched, finished], [2, 1]);
 });
-for (const valid of [true, false, "partial"])
+for (const valid of [true, false, "partial", "timeout"])
   test(
     "original setup repair " +
       (valid === "partial"
         ? "edits only missing cases"
-        : valid
-          ? "edits once"
-          : "restores full drafting on invalid edits") +
+        : valid === "timeout"
+          ? "keeps proven setup for the remaining wait"
+          : valid
+            ? "edits once"
+            : "restores full drafting on invalid edits") +
       " and remeasures every missing field",
     async (t) => {
       const { root, p, x, opts } = await localReviewFixture(t);
@@ -16712,6 +16714,16 @@ for (const valid of [true, false, "partial"])
           }
           if (calls === 3) {
             assert.equal(job.originalRecovery, true);
+            if (valid === "timeout") {
+              assert.deepEqual(job.repairTemplate.caseIds, [
+                x.id + ".preserve2",
+              ]);
+              assert.equal(job.diagnosticScript, undefined);
+              assert.ok(!job.repairTemplate.script.includes("preserve1"));
+              return {
+                edits: [{ before: fixed, after: "const read = waitForReady;" }],
+              };
+            }
             assert.match(job.diagnosticScript, /wrongHelper/);
             assert.match(job.previousFailure, /Repair rejected/);
             assert.ok(!job.repairTemplate);
@@ -16738,6 +16750,16 @@ for (const valid of [true, false, "partial"])
             !(valid === "partial" && check.script.includes("preserve1"))
           )
             return { ok: false, exit: 1, output: "wrongHelper is undefined" };
+          if (
+            valid === "timeout" &&
+            check.script.includes(fixed) &&
+            check.script.includes("preserve2")
+          )
+            return {
+              ok: false,
+              exit: 1,
+              output: "TimeoutError waiting for view",
+            };
           const id = check.script.match(/read\('([^']+)'\)/)![1];
           return {
             ok: true,
@@ -16746,8 +16768,8 @@ for (const valid of [true, false, "partial"])
           };
         },
       );
-      assert.equal(calls, valid ? 2 : 3);
-      assert.equal(runs, valid === "partial" ? 3 : 4);
+      assert.equal(calls, valid && valid !== "timeout" ? 2 : 3);
+      assert.equal(runs, valid === "partial" ? 3 : valid === "timeout" ? 5 : 4);
       assert.deepEqual(Object.values(b.originals ?? {}), [
         '{"count":0}',
         '{"count":0}',
@@ -18380,7 +18402,7 @@ subprocess.run([sys.executable,"-c","import sys;sys.exit('secret TimeoutError at
   assert.equal(fail.status, 1);
   assert.match(
     fail.stderr,
-    /launcher line 2 child exit 1 TimeoutError child line 4:16/,
+    /launcher line 2 child exit 1 TimeoutError +child line 4:16/,
   );
   assert.doesNotMatch(fail.stderr, /secret/);
   const pass = run(
@@ -18391,4 +18413,30 @@ subprocess.run([sys.executable,"-c","import sys;sys.exit('secret TimeoutError at
   );
   assert.equal(pass.status, 0);
   assert.equal(pass.stderr, "");
+});
+test("a manual child exit check exposes the failed browser wait but leaves unrelated runtime failures alone", async () => {
+  const { runnerEnvironment } =
+    await import("./delivery/runner-environment.ts");
+  const { spawnSync } = await import("node:child_process");
+  const script = `import sys,subprocess
+def launch():
+ result=subprocess.run([sys.executable,"-c","import sys;sys.exit('secret TimeoutError waiting for getByRole at journey.mjs:4:16')"],capture_output=True)
+ if result.returncode: raise RuntimeError("Browser child failed")
+launch()`;
+  const run = (s: string) =>
+    spawnSync(
+      "python3",
+      ["-B", "-c", runnerEnvironment({ runtime: "python", script: s }, s, [])],
+      { encoding: "utf8" },
+    );
+  const fail = run(script);
+  assert.equal(fail.status, 1);
+  assert.match(
+    fail.stderr,
+    /launcher line 4 child exit 1 TimeoutError getByRole child line 4:16/,
+  );
+  assert.doesNotMatch(fail.stderr, /secret/);
+  const other = run(script.replace("TimeoutError", "unknown"));
+  assert.match(other.stderr, /RuntimeError: Browser child failed/);
+  assert.doesNotMatch(other.stderr, /Child failure at/);
 });

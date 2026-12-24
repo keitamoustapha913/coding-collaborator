@@ -1,0 +1,162 @@
+{
+  "R-001.preserve1": {
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "heading": "My requests",
+    "articleTitle": "Atlas",
+    "articleStatus": "pending",
+    "navigationAboveHistory": true,
+    "headingAboveHistory": true,
+    "titleStatusAlignment": {
+      "sameArticle": true,
+      "titleY": 295.21875,
+      "statusY": 295.21875,
+      "titleRight": 300.578125,
+      "statusLeft": 957.828125
+    }
+  },
+  "R-001.preserve2": {
+    "articleTitle": "Atlas",
+    "articleStatus": "approved",
+    "cancelCount": 0
+  },
+  "R-002.preserve3": {
+    "heading": "My requests",
+    "emptyMessage": "No requests yet",
+    "articleCount": 0
+  },
+  "R-002.preserve1": {
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "heading": "My requests",
+    "articleTitle": "Atlas",
+    "articleStatus": "pending",
+    "navigationAboveHistory": true,
+    "headingAboveHistory": true,
+    "titleStatusAlignment": {
+      "sameArticle": true,
+      "titleY": 295.21875,
+      "statusY": 295.21875,
+      "titleRight": 300.578125,
+      "statusLeft": 957.828125
+    }
+  },
+  "R-002.preserve2": {
+    "articleTitle": "Atlas",
+    "articleStatus": "approved",
+    "cancelCount": 0
+  },
+  "R-005.preserve1": {
+    "requestId": 1,
+    "queueId": 1,
+    "queueTitle": "Atlas",
+    "queueMember": "Ada",
+    "approveCount": 1,
+    "benAvailability": true,
+    "benRequestCount": 0
+  },
+  "R-006.preserve2": {
+    "catalogueHeading": "Catalogue",
+    "catalogueLayout": [
+      {
+        "title": "Atlas",
+        "x": 230,
+        "y": 276.21875,
+        "width": 820,
+        "height": 81
+      },
+      {
+        "title": "Birch",
+        "x": 230,
+        "y": 369.21875,
+        "width": 820,
+        "height": 81
+      },
+      {
+        "title": "Coral",
+        "x": 230,
+        "y": 462.21875,
+        "width": 820,
+        "height": 81
+      },
+      {
+        "title": "Delta",
+        "x": 230,
+        "y": 555.21875,
+        "width": 820,
+        "height": 81
+      }
+    ],
+    "requestControl": true,
+    "reservedText": "Reserved",
+    "memberNavigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "historyHeading": "My requests",
+    "historyTitle": "Atlas",
+    "historyStatus": "pending",
+    "queueHeading": "Pending requests",
+    "queueLayout": [
+      {
+        "title": "Atlas",
+        "x": 230,
+        "y": 276.21875,
+        "width": 820,
+        "height": 81
+      }
+    ],
+    "queueMember": "Ada",
+    "approveControl": true
+  },
+  "R-006.preserve4": {
+    "availabilityText": "Reserved",
+    "requestCount": 3,
+    "duplicateStatus": 409,
+    "duplicateBody": "{\"detail\":\"Book already reserved\"}",
+    "beforeRows": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "approved",
+        "title": "Atlas"
+      }
+    ],
+    "afterRows": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "approved",
+        "title": "Atlas"
+      }
+    ]
+  },
+  "R-006.preserve5": {
+    "signedOutHeading": "Member and librarian sign in",
+    "signInCount": 1,
+    "signedInNavigationCount": 0,
+    "sessionStatus": 401,
+    "reloadedHeading": "Member and librarian sign in"
+  },
+  "R-006.preserve3": {
+    "articleTitle": "Atlas",
+    "articleStatus": "approved",
+    "cancelCount": 0
+  },
+  "R-006.preserve1": {
+    "formHeading": "Member and librarian sign in",
+    "fieldLabels": [
+      "Name",
+      "Password"
+    ],
+    "submitLabel": "Sign in",
+    "formLayout": {
+      "display": "flex",
+      "visible": true,
+      "width": 820,
+      "height": 108,
+      "labelCount": 2,
+      "buttonCount": 1
+    },
+    "adaNavigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "benNavigation": "Ben\nCatalogue\nMy requests\nSign out",
+    "livNavigation": "Liv\nSign out"
+  }
+}

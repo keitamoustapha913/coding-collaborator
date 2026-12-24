@@ -117,6 +117,8 @@ export function verificationGuide(
   );
 }
 
+const gateSemantics =
+  "armRequest defaults to before forwarding. At wait(), response is null and the server has not received the action. Call release() to forward, release('abort') to interrupt or release({status,json}) for an approved simulation. For withheld real responses use armRequest(page,method,path,'response') at creation. At wait(), inspect the real status and JSON. Successful writes may already be committed while UI remains busy. Check storage and UI separately. Deliver unchanged with release(), never release('response'). Use a fresh gate per request and fresh disposable state for independent sequences. ";
 // Supply interception advice only when the approved scenario needs it.
 export function interceptionGuide(job: {
   task?: { acceptance?: unknown; action?: string; permissions?: string[] };
@@ -132,6 +134,11 @@ export function interceptionGuide(job: {
     !job.repairTemplate
   )
     return "";
+  if (
+    job.repairTemplate?.script?.includes("playwright_routes") &&
+    job.repairTemplate.script.includes("armRequest(")
+  )
+    return gateSemantics;
   const scope = JSON.stringify([
     job.task?.acceptance,
     job.task?.action,
@@ -166,7 +173,11 @@ export function interceptionGuide(job: {
     job.task.permissions.includes("local-server") &&
     /python|local_server|\.py\b/i.test(scope)
   )
-    return "For approved Python local_server + Node Playwright use this supplied helper for compatible one-shot holds and failures. Python: from deliberator_runner import playwright_routes. Pass playwright_routes + script as the inline Node source, outside all functions. No custom dispatcher needed for these operations. After navigation const g=await armRequest(page,'POST',exactPathWithQuery); trigger action; await g.wait() returns {request,response:null} before forwarding. Inspect state, then await g.release() to forward, g.release('abort') to interrupt, or g.release({status:409,json:body}) to simulate only an approved fault. Pass fourth argument 'response' to fetch first and hold the actual response until release() unmodified. Gates are independent, same-origin and one-shot. Count submissions separately via page.on('request',...). Register waits before actions. Verify every required ordering in its own scenario, including actual settled control state. ";
+    return (
+      "For approved Python local_server + Node Playwright use this supplied helper for compatible one-shot holds and failures. Python: from deliberator_runner import playwright_routes. Pass playwright_routes + script as the inline Node source, outside all functions. No custom dispatcher needed for these operations. After navigation const g=await armRequest(page,'POST',exactPathWithQuery); trigger action; const {request,response}=await g.wait(). " +
+      gateSemantics +
+      "Gates are independent, same-origin and one-shot. Count submissions separately via page.on('request',...). Register waits before actions. Verify every required ordering in its own scenario, including actual settled control state. "
+    );
   return "Only for jobs already approved for Playwright, for overlapping requests use one persistent route dispatcher keyed by method and exact path. Use route.fallback() for unmatched traffic. Never let one handler bypass another with continue() or expire a held handler via times:1. Consume each one-shot fault or hold once. Disarm it before retry or persistence reads. Count each arrival, keep separate release controls, distinguish holding before forwarding from withholding a real fetched response. Capture transient states atomically while held. Register response waits before triggering actions. For recovery wait for the actual settled control state, not visibility followed by an immediate isEnabled() snapshot. Await every release and settlement before cleanup. Preserve the approved order and assertions. ";
 }
 
@@ -1746,6 +1757,11 @@ export const codexAgent: Agent = async (role, context, signal) => {
             JSON.stringify(data.missingChecks),
           ].join(" "),
           !!data.focusedRepair || (!!data.preflight && !data.specialistRepair),
+          !data.specialistRepair &&
+            !data.repairFeedback &&
+            !data.caseRepair?.exactMove
+            ? data.caseRepair?.keepVerbatim
+            : undefined,
         )
       : undefined;
   const remainingCharacters =

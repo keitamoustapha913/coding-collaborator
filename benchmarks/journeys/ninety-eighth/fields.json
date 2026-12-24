@@ -1,0 +1,61 @@
+{
+  "R-001.preserve1": [
+    "emptyHeading",
+    "emptyText",
+    "catalogueHeading",
+    "historyHeading",
+    "headingAboveRows",
+    "orderedIds",
+    "orderedTitles",
+    "orderedStatuses"
+  ],
+  "R-001.preserve2": [
+    "approvedTitle",
+    "approvedStatus",
+    "cancelCount",
+    "catalogueState",
+    "signedOutHeading"
+  ],
+  "R-004.preserve1": [
+    "emptyHeading",
+    "emptyText",
+    "catalogueHeading",
+    "historyHeading",
+    "headingAboveRows",
+    "orderedIds",
+    "orderedTitles",
+    "orderedStatuses"
+  ],
+  "R-005.preserve3": [
+    "queueHeading",
+    "headingAboveRows",
+    "initialEmptyText",
+    "pendingTitle",
+    "pendingOwner",
+    "approveInMatchingRow",
+    "finalEmptyText"
+  ],
+  "R-006.preserve3": [
+    "approvedTitle",
+    "approvedStatus",
+    "cancelCount",
+    "catalogueState",
+    "signedOutHeading"
+  ],
+  "R-006.preserve4": [
+    "signInHeading",
+    "formLabels",
+    "signInButton",
+    "adaAccount",
+    "benAccount",
+    "livAccount",
+    "accountControlPlacement",
+    "memberNavigation",
+    "catalogueHeading",
+    "mineHeading",
+    "returnHeading",
+    "librarianHeading",
+    "signedOutHeading",
+    "reloadedHeading"
+  ]
+}

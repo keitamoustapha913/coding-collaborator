@@ -18729,3 +18729,42 @@ test("early coverage targets independently replayed owner scripts and skips repa
     undefined,
   );
 });
+test("protected case boundaries outrank a misleading repair hint", async () => {
+  const { repairLines } = await import("./delivery/repair-lines.ts");
+  const script =
+    "start()\n# __DELIBERATOR_CASE__ S1\nready()\n# __DELIBERATOR_CASE__ S2\ncheck()\n# __DELIBERATOR_CASE__ S3\nverify()";
+  const lines = repairLines(script, "Compare against S1 Line 3", false, ["S1"]);
+  assert.equal(lines.packet.partial, true);
+  assert.match(lines.packet.numberedScript, /1\|start\(\)/);
+  assert.match(lines.packet.numberedScript, /5\|check\(\)/);
+  assert.match(lines.packet.numberedScript, /7\|verify\(\)/);
+  assert.doesNotMatch(lines.packet.numberedScript, /ready/);
+  assert.deepEqual(lines.packet.suggestedLines, []);
+  assert.equal(
+    lines.proposal([{ first: 3, last: 3, replacement: "bad()" }]).edits.length,
+    0,
+  );
+  assert.equal(
+    lines.proposal([{ first: 7, last: 7, replacement: "inspect()" }]).edits[0]
+      .after,
+    script.replace("verify()", "inspect()"),
+  );
+});
+test("request gate repairs retain timing semantics and flag invalid release modes before execution", async (t) => {
+  const { root, x, opts } = await localReviewFixture(t);
+  const { scriptProblem } = await import("./delivery/check-preflight.ts");
+  const { interceptionGuide } = await import("./delivery/agents.ts");
+  const script =
+    "from deliberator_runner import playwright_routes\njs='''const g=await armRequest(page,'POST','/update');await g.release(\"response\");'''";
+  assert.match(
+    interceptionGuide({ repairTemplate: { script } }),
+    /committed while UI remains busy/,
+  );
+  const check = (s: string) =>
+    scriptProblem(root, { runtime: "python", script: s }, x, opts.signal);
+  assert.match((await check(script))!, /Line 2: armRequest selects/);
+  assert.equal(
+    await check(script.replace('release("response")', "release()")),
+    undefined,
+  );
+});

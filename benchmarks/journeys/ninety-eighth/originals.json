@@ -1,0 +1,95 @@
+{
+  "R-001.preserve1": {
+    "emptyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "catalogueHeading": "Catalogue",
+    "historyHeading": "My requests",
+    "headingAboveRows": true,
+    "orderedIds": [
+      2,
+      1
+    ],
+    "orderedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "orderedStatuses": [
+      "pending",
+      "pending"
+    ]
+  },
+  "R-001.preserve2": {
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "cancelCount": 0,
+    "catalogueState": "Atlas\nM. Turner\nReserved",
+    "signedOutHeading": "Member and librarian sign in"
+  },
+  "R-004.preserve1": {
+    "emptyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "catalogueHeading": "Catalogue",
+    "historyHeading": "My requests",
+    "headingAboveRows": true,
+    "orderedIds": [
+      2,
+      1
+    ],
+    "orderedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "orderedStatuses": [
+      "pending",
+      "pending"
+    ]
+  },
+  "R-005.preserve3": {
+    "queueHeading": "Pending requests",
+    "headingAboveRows": true,
+    "initialEmptyText": "Queue empty",
+    "pendingTitle": "Atlas",
+    "pendingOwner": "Ada",
+    "approveInMatchingRow": true,
+    "finalEmptyText": "Queue empty"
+  },
+  "R-006.preserve3": {
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "cancelCount": 0,
+    "catalogueState": "Atlas\nM. Turner\nReserved",
+    "signedOutHeading": "Member and librarian sign in"
+  },
+  "R-006.preserve4": {
+    "signInHeading": "Member and librarian sign in",
+    "formLabels": [
+      "Name",
+      "Password"
+    ],
+    "signInButton": "Sign in",
+    "adaAccount": "Ada",
+    "benAccount": "Ben",
+    "livAccount": "Liv",
+    "accountControlPlacement": {
+      "Ada": {
+        "account": "Ada",
+        "accountBeforeSignOut": true
+      },
+      "Ben": {
+        "account": "Ben",
+        "accountBeforeSignOut": true
+      },
+      "Liv": {
+        "account": "Liv",
+        "accountBeforeSignOut": true
+      }
+    },
+    "memberNavigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "catalogueHeading": "Catalogue",
+    "mineHeading": "My requests",
+    "returnHeading": "Catalogue",
+    "librarianHeading": "Pending requests",
+    "signedOutHeading": "Member and librarian sign in",
+    "reloadedHeading": "Member and librarian sign in"
+  }
+}

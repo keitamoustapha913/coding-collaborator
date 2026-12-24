@@ -1,6 +1,11 @@
 // Line numbers address a single immutable draft, never repository files.
 // A focused packet may omit unrelated cases. Unseen lines cannot be edited.
-export function repairLines(script: string, finding: string, focused: boolean) {
+export function repairLines(
+  script: string,
+  finding: string,
+  focused: boolean,
+  keepVerbatim: string[] = [],
+) {
   const lines = script.split("\n");
   const hits = new Set<number>();
   const names = new Set(finding.match(/[a-zA-Z_$][\w$]{3,}/g) ?? []);
@@ -45,19 +50,30 @@ export function repairLines(script: string, finding: string, focused: boolean) {
     !crop &&
     script.length > 2400 &&
     markers.some((id) => id && mentioned.has(id));
+  // Controller-protected case boundaries outrank fuzzy text matches.
+  // Show the entire common setup and every editable body with original
+  // numbers, even when the diagnosis mentions a passing sibling.
+  const excluded = new Set(keepVerbatim);
+  const scoped =
+    excluded.size > 0 &&
+    markers.some((id) => id && excluded.has(id)) &&
+    markers.some((id) => id && !excluded.has(id));
   let show = true;
   const body: string[] = [];
   lines.forEach((line, i) => {
     const id = markers[i];
-    if (id) show = mentioned.has(id);
-    if (selected && !show) return;
-    if (crop && ![...hits].some((h) => Math.abs(h - i) <= 8)) return;
+    if (id) show = scoped ? !excluded.has(id) : mentioned.has(id);
+    if ((scoped || selected) && !show) return;
+    if (!scoped && crop && ![...hits].some((h) => Math.abs(h - i) <= 8)) return;
     visible.add(i + 1);
     body.push(i + 1 + "|" + line);
   });
   const packet = {
     numberedScript: body.join("\n"),
-    suggestedLines: [...hits].map((i) => i + 1).slice(0, 12),
+    suggestedLines: [...hits]
+      .map((i) => i + 1)
+      .filter((i) => visible.has(i))
+      .slice(0, 12),
     partial: visible.size !== lines.length,
   };
   function resolve(

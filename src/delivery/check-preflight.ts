@@ -35,6 +35,27 @@ export async function scriptProblem(
     return calls.length
       ? "Use the approved script runtime for mandatory setup calls."
       : undefined;
+  if (
+    check.runtime === "python" &&
+    /\bplaywright_routes\b/.test(check.script)
+  ) {
+    for (const m of check.script.matchAll(
+      /\bawait\s+([\w$]+)\.release\(\s*["'](?:response|before|request)["']\s*\)/g,
+    )) {
+      const name = m[1].replaceAll("$", "\\$");
+      if (
+        !new RegExp("\\b" + name + "\\s*=\\s*await\\s+armRequest\\s*\\(").test(
+          check.script.slice(0, m.index),
+        )
+      )
+        continue;
+      return (
+        "Line " +
+        check.script.slice(0, m.index).split("\n").length +
+        ": armRequest selects the hold mode at creation. Never pass a mode to release(). For a held real response, arm with fourth argument 'response', inspect the result at wait(), then release() unchanged. For pre-forwarding holds, wait() sees no response and release() forwards. Keep the approved timing and assertions."
+      );
+    }
+  }
   // Generated browser helpers may be embedded in a Python runner. A
   // count() snapshot does not wait for the locator to appear.
   const earlyCount =

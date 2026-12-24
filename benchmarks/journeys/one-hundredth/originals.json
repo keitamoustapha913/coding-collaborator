@@ -1,0 +1,126 @@
+{
+  "R-001.preserve2": {
+    "emptyMessage": "No requests yet",
+    "heading": "My requests",
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "navigationAboveList": true,
+    "catalogueHeading": "Catalogue",
+    "requestIds": [
+      2,
+      1
+    ],
+    "titles": [
+      "Birch",
+      "Atlas"
+    ],
+    "statuses": [
+      "pending",
+      "pending"
+    ],
+    "displayOrder": [
+      [
+        "Birch",
+        "pending"
+      ],
+      [
+        "Atlas",
+        "pending"
+      ]
+    ]
+  },
+  "R-002.preserve2": {
+    "emptyMessage": "No requests yet",
+    "heading": "My requests",
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "navigationAboveList": true,
+    "catalogueHeading": "Catalogue",
+    "requestIds": [
+      2,
+      1
+    ],
+    "titles": [
+      "Birch",
+      "Atlas"
+    ],
+    "statuses": [
+      "pending",
+      "pending"
+    ],
+    "displayOrder": [
+      [
+        "Birch",
+        "pending"
+      ],
+      [
+        "Atlas",
+        "pending"
+      ]
+    ]
+  },
+  "R-003.preserve2": {
+    "catalogueHeading": "Catalogue",
+    "catalogueControls": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "catalogueControlsAboveList": true,
+    "title": "Atlas",
+    "requestPlacement": true,
+    "reservedPlacement": true,
+    "queueHeading": "Pending requests",
+    "queueControlsAboveList": true,
+    "queueTitle": "Atlas",
+    "requester": "Ada",
+    "approvePlacement": true,
+    "pendingId": 1,
+    "approvedId": 1,
+    "queueAfterApproval": []
+  },
+  "R-005.preserve2": {
+    "signInControls": [
+      "name",
+      "password",
+      "Sign in"
+    ],
+    "signInArrangement": [
+      {
+        "x": 249,
+        "y": 256.8125,
+        "width": 247,
+        "height": 43
+      },
+      {
+        "x": 510,
+        "y": 256.8125,
+        "width": 247,
+        "height": 43
+      },
+      {
+        "x": 771,
+        "y": 243.3125,
+        "width": 83.40625,
+        "height": 43
+      }
+    ],
+    "adaNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "benNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "livHeading": "Pending requests",
+    "pendingId": 1,
+    "approvedId": 1,
+    "approvedStatus": "approved",
+    "cancelCount": 0,
+    "availability": "Reserved",
+    "signOutScreen": "Member and librarian sign in",
+    "reloadScreen": "Member and librarian sign in",
+    "currentUserStatus": 401
+  }
+}

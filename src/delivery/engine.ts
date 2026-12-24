@@ -19,6 +19,7 @@ import { routeCompilerFailure } from "./compiler.ts";
 import {
   caseRepairScope,
   correctionCases,
+  reviewedGaps,
   requestedOrdering,
 } from "./case-layout.ts";
 import { VerificationEnvironment } from "./verification-environment.ts";
@@ -4194,25 +4195,12 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             )
               evidence.sourceReviewKey = binding;
             if (Array.isArray(result.missingChecks)) {
-              evidence.missingChecks = gapKeys.flatMap((key) => {
-                const row = result.missingChecks.find(
-                  (r: any) =>
-                    r?.key === key &&
-                    typeof r.observe === "string" &&
-                    r.observe.trim(),
-                );
-                return row
-                  ? [
-                      {
-                        key,
-                        observe: redact(
-                          row.observe.trim(),
-                          t.services ?? [],
-                        ).slice(0, 480),
-                      },
-                    ]
-                  : [];
-              });
+              evidence.missingChecks = reviewedGaps(
+                gapKeys,
+                result.missingChecks,
+                t.supplement?.caseIds ?? [],
+                (value) => redact(value, t.services ?? []),
+              );
               if (evidence.missingChecks.some((g) => g.key === "supplement"))
                 delete evidence.sourceReviewKey;
               if (evidence.sourceReviewKey === binding && binding) {

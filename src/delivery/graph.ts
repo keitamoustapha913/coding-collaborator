@@ -175,7 +175,7 @@ export type Project = import("./corrections.ts").Corrections & {
     sourceReviewKey?: string;
     primaryCoverage?: Record<string, string>;
     isolatedCoverage?: Record<string, string>;
-    missingChecks?: { key: string; observe: string }[];
+    missingChecks?: { key: string; observe: string; editCases?: string[] }[];
     tools?: string[];
   }[];
 };
@@ -466,8 +466,23 @@ export function invalidate(
 // A writer keeps exclusive access while changing its sources. Once the
 // edit is complete, isolated checks can read the same snapshot in parallel.
 function localReader(t: Task) {
-  // Only a disposable test may overlap a peer reading completed edits.
-  // Never admit a project writer's setup repair or a shared environment.
+  // A reviewer can reject a successful local script for fixture fidelity.
+  // Its first correction has the same access as the initial check. The
+  // other reader must still be an isolated suite. Never admit a failed
+  // setup, new access, additional commands or an edit on this path.
+  const fixtureReview =
+    !t.suite &&
+    t.verificationRepair?.direction.category === "setup" &&
+    t.observation?.ok &&
+    t.observation.exit === 0 &&
+    !t.observation.failedCases?.length &&
+    !!t.observation.output.trim() &&
+    !t.extraChecks?.length &&
+    !t.repairStrategy &&
+    !t.waitingForTools &&
+    t.permissions?.length === 1 &&
+    t.readiness?.access?.requested?.length === 1 &&
+    t.readiness.access.requested[0] === "workspace-write";
   const isolatedRepair =
     !t.writes.length &&
     t.suite?.isolated &&
@@ -487,7 +502,8 @@ function localReader(t: Task) {
   const evidenceRepair =
     !!t.verificationIssue &&
     t.verificationRepair?.count === 1 &&
-    (isolatedRepair ||
+    (fixtureReview ||
+      isolatedRepair ||
       ["coverage", "assertion"].includes(
         t.verificationRepair.direction.category,
       )) &&

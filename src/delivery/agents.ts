@@ -1977,6 +1977,10 @@ export const codexAgent: Agent = async (role, context, signal) => {
               : []),
           ),
           observe: text,
+          ...(job.supplement?.caseIds?.length &&
+          job.supplement.bindings?.supplement?.startsWith("case:")
+            ? { editCases: list(options(...job.supplement.caseIds)) }
+            : {}),
         }),
       ),
       coverage: record(
@@ -2197,7 +2201,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
         (data.jobs ?? [data]).some(
           (j: any) => j.supplement?.caseIds?.length && j.supplement.bindings,
         )
-          ? "Inspect all executable cases even when links are wrong. Report all missing observations in this review so one repair can address them together. Where provided, bindingKeys lists ONLY incorrect existing case:ID links. Give exact existing replacement case IDs for each in direction.fix. Use [] when a new observation is needed in the currently assigned case. For a new scenario, specify the disposable setup boundary inside an existing case without adding case IDs. A fresh browser context does not reset server data. Set bindingsOnly true solely for a rejection where the script already demonstrated everything and only these links are wrong. List missing real observations separately in missingChecks. Never approve with a pending correction. "
+          ? "Inspect all executable cases even when links are wrong. Report all missing observations in this review so one repair can address them together. Where provided, bindingKeys lists ONLY incorrect existing case:ID links. Give exact existing replacement case IDs for each in direction.fix. Use [] when a new observation is needed in the currently assigned case. For a new scenario, specify the disposable setup boundary inside an existing case without adding case IDs. A fresh browser context does not reset server data. Set bindingsOnly true solely for a rejection where the script already demonstrated everything and only these links are wrong. List missing real observations separately in missingChecks. When offered, set editCases for a supplement gap to every existing case requiring edits for that observation, excluding passing siblings. Use [] for other keys. Never approve with a pending correction. "
           : "") +
         (role === "reviewer" &&
         (data.task?.origin === "integration" ||

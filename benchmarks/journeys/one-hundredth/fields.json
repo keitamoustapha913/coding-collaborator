@@ -1,0 +1,55 @@
+{
+  "R-001.preserve2": [
+    "emptyMessage",
+    "heading",
+    "navigation",
+    "navigationAboveList",
+    "catalogueHeading",
+    "requestIds",
+    "titles",
+    "statuses",
+    "displayOrder"
+  ],
+  "R-002.preserve2": [
+    "emptyMessage",
+    "heading",
+    "navigation",
+    "navigationAboveList",
+    "catalogueHeading",
+    "requestIds",
+    "titles",
+    "statuses",
+    "displayOrder"
+  ],
+  "R-003.preserve2": [
+    "catalogueHeading",
+    "catalogueControls",
+    "catalogueControlsAboveList",
+    "title",
+    "requestPlacement",
+    "reservedPlacement",
+    "queueHeading",
+    "queueControlsAboveList",
+    "queueTitle",
+    "requester",
+    "approvePlacement",
+    "pendingId",
+    "approvedId",
+    "queueAfterApproval"
+  ],
+  "R-005.preserve2": [
+    "signInControls",
+    "signInArrangement",
+    "adaNavigation",
+    "benNavigation",
+    "livHeading",
+    "pendingId",
+    "approvedId",
+    "approvedStatus",
+    "cancelCount",
+    "availability",
+    "signOutScreen",
+    "reloadScreen",
+    "currentUserStatus"
+  ]
+}

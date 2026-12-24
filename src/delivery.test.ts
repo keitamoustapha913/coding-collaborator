@@ -15452,6 +15452,18 @@ test("isolated local checks can read completed edits together but never race a w
   api.stage = "verify";
   api.verificationRepair.direction.category = "setup";
   assert.ok(!runnable());
+  api.readiness!.access!.requested = ["workspace-write"];
+  api.observation = { ok: true, exit: 0, output: "recorded" };
+  assert.ok(runnable());
+  ui.stage = "edit";
+  assert.ok(!runnable());
+  ui.stage = "verify";
+  api.readiness!.access!.requested.push("local-server");
+  assert.ok(!runnable());
+  api.readiness!.access!.requested.pop();
+  api.observation = { ok: false, exit: 1, output: "failed" };
+  assert.ok(!runnable());
+  delete api.observation;
   const disposable = {
     ...api,
     writes: [],
@@ -18553,6 +18565,25 @@ test("read-only aggregate runs reviewed suite and standalone scripts afresh in o
     consumer,
   );
   assert.deepEqual(standaloneOptions(p.tasks, consumer), [one.id, two.id]);
+  const procedure = consumer.acceptance!.procedure!;
+  const prior = procedure.supplement;
+  procedure.supplement =
+    "Execute the full " +
+    two.id +
+    " browser matrix afresh. Check the combined flow.";
+  procedure.repeatCases = [one.id];
+  assert.throws(() => selectReplays(p.tasks), /explicitly repeats.*R-002/);
+  assert.deepEqual(procedure.repeatCases, [one.id]);
+  procedure.supplement =
+    "Do not repeat the full " +
+    two.id +
+    " suite. Check the " +
+    two.id +
+    " result after a separate interaction.";
+  selectReplays(p.tasks);
+  assert.deepEqual(procedure.replayScripts, [one.id]);
+  procedure.repeatCases = ids;
+  procedure.supplement = prior;
   selectReplays(p.tasks);
   assert.deepEqual(consumer.acceptance!.procedure.replayScripts, ids);
   two.acceptance!.procedure.supplement = "";
@@ -18864,4 +18895,38 @@ test("only isolated or completed local services on other tasks allow parallel fi
   y.services = [local];
   f.services = [local];
   assert.equal(draftCandidate(p), undefined);
+});
+
+test("supplement repairs follow explicit observation cases instead of the umbrella binding", async () => {
+  const { correctionCases } = await import("./delivery/case-layout.ts");
+  const check = {
+    runtime: "python" as const,
+    script: "",
+    caseIds: ["S1", "S2", "S3", "S4", "S5", "S6", "S7"],
+    bindings: { supplement: "case:S7", edge1: "case:S5" },
+  };
+  const { reviewedGaps } = await import("./delivery/case-layout.ts");
+  const rows = reviewedGaps(
+    ["edge1", "supplement"],
+    [
+      { key: "supplement", observe: "capture error", editCases: ["S3", "S4"] },
+      { key: "supplement", observe: "read state", editCases: ["S6"] },
+      { key: "edge1", observe: "check previous result", editCases: ["S1"] },
+      { key: "unknown", observe: "ignore" },
+    ],
+    check.caseIds,
+    (s) => s,
+  );
+  assert.equal(rows.length, 3);
+  assert.deepEqual(
+    correctionCases(check, rows, "controls S3, original S4 and S6"),
+    ["S5", "S3", "S4", "S6"],
+  );
+  const invalid = reviewedGaps(
+    ["supplement"],
+    [{ key: "supplement", observe: "keep S1", editCases: ["S1", "S31"] }],
+    check.caseIds,
+    (s) => s,
+  );
+  assert.deepEqual(correctionCases(check, invalid, "preserve S1"), ["S7"]);
 });

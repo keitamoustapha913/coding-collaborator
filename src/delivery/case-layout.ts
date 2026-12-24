@@ -161,11 +161,41 @@ export function caseRepairScope(
   };
 }
 
+// A single supplemental key can have independent missing observations.
+// Keep each instruction and only accept case IDs from the executed script.
+export function reviewedGaps(
+  keys: string[],
+  rows: { key: string; observe: string; editCases?: string[] }[],
+  cases: string[],
+  clean: (s: string) => string,
+) {
+  return keys.flatMap((key) => {
+    const matches = rows.filter(
+      (r) =>
+        r?.key === key && typeof r.observe === "string" && r.observe.trim(),
+    );
+    return (key === "supplement" ? matches : matches.slice(0, 1)).map((row) => {
+      const ids =
+        key === "supplement" &&
+        Array.isArray(row.editCases) &&
+        row.editCases.length &&
+        row.editCases.every((id) => cases.includes(id))
+          ? [...new Set(row.editCases)]
+          : undefined;
+      return {
+        key,
+        observe: clean(row.observe.trim()).slice(0, 480),
+        ...(ids ? { editCases: ids } : {}),
+      };
+    });
+  });
+}
+
 // Scope the editor to the cases identified by the reviewer. This never
 // marks another case as passed or removes it from the fresh execution.
 export function correctionCases(
   check: Check,
-  gaps?: { key: string }[],
+  gaps?: { key: string; observe?: string; editCases?: string[] }[],
   coverageTarget?: string,
 ) {
   if (!check.caseIds?.length || !check.bindings || !gaps?.length) return;
@@ -174,6 +204,19 @@ export function correctionCases(
     const value = check.bindings[gap.key];
     if (!value?.startsWith("case:") || !check.caseIds.includes(value.slice(5)))
       return;
+    // A single supplemental binding is only an anchor. Prefer explicit
+    // scenario lists in the reviewer's missing observations. Do not unlock
+    // cases merely mentioned as context or named in a different gap.
+    if (gap.key === "supplement" && coverageTarget && gap.observe) {
+      const explicit = gap.editCases;
+      if (
+        explicit?.length &&
+        explicit.every((id) => check.caseIds!.includes(id))
+      ) {
+        for (const id of explicit) ids.add(id);
+        continue;
+      }
+    }
     // A supplement can span more cases than its single binding. A
     // reviewer naming a unique case first can narrow that umbrella gap.
     const named =

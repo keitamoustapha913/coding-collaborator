@@ -1429,6 +1429,33 @@ export function selectReplays(tasks: Task[]) {
     if (t.origin !== "planned" || !procedure) continue;
     delete procedure.replayScripts;
     const ids = procedure.repeatCases;
+    // An explicit request for the entire owner script is distinct from
+    // mentioning one of its examples in a different integration scenario.
+    // Ask for a reviewed correction before approval. Never infer execution
+    // order, remove a check or grant additional permissions here.
+    if (procedure.supplement && !t.writes.length && t.suite?.isolated) {
+      const named = Array.from(
+        procedure.supplement.matchAll(
+          /(?:^|[.;]\s+)\s*(?:run|execute|replay|repeat|rerun)\s+(?:the\s+)?(?:full|entire|complete)\s+(R-\d+)\s+(?:browser\s+)?(?:matrix|suite|script)\b/gi,
+        ),
+        (m) => m[1].toUpperCase(),
+      );
+      if (named.length) {
+        const missing = standaloneOptions(tasks, t).filter(
+          (id) =>
+            named.includes(id) &&
+            !ids?.includes(id) &&
+            tasks.some((x) => x.id === id && compatibleReplay(t, x, true)),
+        );
+        if (missing.length)
+          throw Error(
+            t.id +
+              " explicitly repeats the complete checks of " +
+              missing.join(", ") +
+              ". Schedule compatible whole scripts in repeatCases in required order and describe only distinct remaining work in supplement. If different sequencing, state or independent implementation is needed, specify those separate actions instead. Keep every acceptance check and fresh FINAL.",
+          );
+      }
+    }
     if (!ids?.length) continue;
     if (!procedure.supplement?.trim() || !validAggregateReplays(tasks, t, ids))
       throw Error(

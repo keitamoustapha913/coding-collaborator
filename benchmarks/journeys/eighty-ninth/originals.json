@@ -1,0 +1,179 @@
+{
+  "R-001.preserve3": {
+    "loadingHeading": "My requests",
+    "loadingEmptyText": "No requests yet",
+    "loadingArticleCount": 0,
+    "errorAlert": "History service unavailable",
+    "errorEmptyText": "No requests yet",
+    "errorArticleCount": 0
+  },
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "emptyText": "No requests yet",
+    "articleCount": 0
+  },
+  "R-001.preserve2": {
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "navigationAboveHistory": true,
+    "initialTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "initialStatuses": [
+      "pending",
+      "pending"
+    ],
+    "catalogueHeading": "Catalogue",
+    "returnTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "returnStatuses": [
+      "pending",
+      "pending"
+    ],
+    "articleAssociations": [
+      {
+        "title": "Birch",
+        "status": "pending"
+      },
+      {
+        "title": "Atlas",
+        "status": "pending"
+      }
+    ]
+  },
+  "R-004.preserve1": {
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "navigationAboveList": true,
+    "title": "Atlas",
+    "author": "M. Turner",
+    "initialControl": "Request",
+    "articleAssociation": true,
+    "reservedText": "Reserved",
+    "requestControlCount": 0
+  },
+  "R-004.preserve2": {
+    "initialEmptyText": "Queue empty",
+    "queueHeading": "Pending requests",
+    "title": "Atlas",
+    "member": "Ada",
+    "approveControl": "Approve",
+    "articleAssociation": true,
+    "finalEmptyText": "Queue empty",
+    "reservation": "Reserved"
+  },
+  "R-005.preserve7": {
+    "loadingHeading": "My requests",
+    "loadingEmptyText": "No requests yet",
+    "loadingArticleCount": 0,
+    "errorAlert": "History service unavailable",
+    "errorEmptyText": "No requests yet",
+    "errorArticleCount": 0
+  },
+  "R-005.preserve1": {
+    "signedOutHeading": "Member and librarian sign in",
+    "formLabels": [
+      "Name",
+      "Password"
+    ],
+    "formOrder": [
+      {
+        "x": 249,
+        "y": 229.8125
+      },
+      {
+        "x": 510,
+        "y": 229.8125
+      }
+    ],
+    "signInButton": "Sign in",
+    "adaHeading": "Catalogue",
+    "adaNavigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "benHeading": "Catalogue",
+    "benNavigation": "Ben\nCatalogue\nMy requests\nSign out",
+    "livHeading": "Pending requests",
+    "livNavigation": "Liv\nSign out"
+  },
+  "R-005.preserve2": {
+    "failureStatus": 401,
+    "failureDetail": "Sign-in failed",
+    "failureAlert": false,
+    "formEnabled": true,
+    "retryStatus": 200,
+    "authenticatedName": "Ada\nCatalogue\nMy requests\nSign out",
+    "authenticatedHeading": "Catalogue"
+  },
+  "R-005.preserve10": {
+    "initialEmptyText": "Queue empty",
+    "queueHeading": "Pending requests",
+    "title": "Atlas",
+    "member": "Ada",
+    "approveControl": "Approve",
+    "articleAssociation": true,
+    "finalEmptyText": "Queue empty",
+    "reservation": "Reserved"
+  },
+  "R-005.preserve5": {
+    "approvedRequestId": 1,
+    "approvedStatus": "approved",
+    "cancelCount": 0,
+    "benAvailability": true,
+    "benRequestCount": 0,
+    "requestStatus": 409,
+    "requestDetail": "Book already reserved",
+    "persistedRequestId": 1,
+    "persistedStatus": "approved",
+    "benHistory": [],
+    "activeReservation": []
+  },
+  "R-005.preserve12": {
+    "logoutStatus": 200,
+    "logoutBody": {
+      "ok": true
+    },
+    "signInHeading": "Member and librarian sign in",
+    "signInControl": true,
+    "authenticatedNavigationCount": 0,
+    "reloadIdentityStatus": 401,
+    "reloadHeading": true
+  },
+  "R-005.preserve6": {
+    "heading": "My requests",
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "emptyText": "No requests yet",
+    "articleCount": 0
+  },
+  "R-005.preserve8": {
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "navigationAboveHistory": true,
+    "initialTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "initialStatuses": [
+      "pending",
+      "pending"
+    ],
+    "catalogueHeading": "Catalogue",
+    "returnTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "returnStatuses": [
+      "pending",
+      "pending"
+    ],
+    "articleAssociations": [
+      {
+        "title": "Birch",
+        "status": "pending"
+      },
+      {
+        "title": "Atlas",
+        "status": "pending"
+      }
+    ]
+  }
+}

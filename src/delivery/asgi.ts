@@ -20,6 +20,7 @@ export function pythonScript(script: string) {
     return script;
   const helper = String.raw`
 import asyncio,weakref,json
+_recent=[]
 from urllib.parse import urlsplit,unquote
 def decode_body(headers,body):
     media=next((v.split(b";",1)[0].strip().lower() for k,v in headers if k.lower()==b"content-type"),b"")
@@ -57,6 +58,10 @@ async def request(app, method, url, body=b"", headers=()):
         else: raise RuntimeError("Unexpected ASGI event")
     await invoke(app,scope,receive,send)
     if not done.is_set(): raise RuntimeError("Incomplete HTTP response")
+    if type(status) is int and 100<=status<=599:
+        verb=scope["method"]
+        _recent.append((verb if verb in ("GET","POST","PUT","PATCH","DELETE","HEAD","OPTIONS") else "OTHER")+" "+str(status))
+        del _recent[:-12]
     return status,response,b"".join(chunks)
 
 class Session:
@@ -111,8 +116,8 @@ async def invoke(app,scope,receive,send,timeout=10):
   return (
     "import types,sys\nm=types.ModuleType('deliberator_asgi')\nexec(" +
     JSON.stringify(helper) +
-    ",m.__dict__)\nsys.modules[m.__name__]=m\nexec(compile(" +
+    ",m.__dict__)\nsys.modules[m.__name__]=m\ntry:\n exec(compile(" +
     JSON.stringify(script) +
-    ",'<verification>','exec'),{'__name__':'__main__'})"
+    ",'<verification>','exec'),{'__name__':'__main__'})\nexcept AssertionError:\n if m._recent: print('Recent ASGI statuses: '+', '.join(m._recent),file=sys.stderr,flush=True)\n raise"
   );
 }

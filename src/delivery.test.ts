@@ -18327,3 +18327,38 @@ test("failed original assertions retain their expressions and need independent f
     if (mode !== "valid") assert.match(b.evidence!, /AssertionError/);
   }
 });
+
+test("shared locator timeout requires matching targets across all failures", async () => {
+  const { sameLocatorTimeout } = await import("./delivery/original-checks.ts");
+  const a =
+    "waiting for getByRole('heading', { name: 'Example' }) TimeoutError";
+  assert.ok(sameLocatorTimeout(["first " + a, "second " + a]));
+  assert.ok(!sameLocatorTimeout([a, a.replace("Example", "Other")]));
+  assert.ok(!sameLocatorTimeout([a, "AssertionError"]));
+});
+test("ASGI assertion diagnostics relay bounded status history without request or response data", async () => {
+  const { pythonScript } = await import("./delivery/asgi.ts");
+  const { originalAssertion } = await import("./delivery/baseline-recovery.ts");
+  const { spawnSync } = await import("node:child_process");
+  const script = `import asyncio
+from deliberator_asgi import request
+async def app(scope,receive,send):
+ await send(dict(type="http.response.start",status=409))
+ await send(dict(type="http.response.body",body=b"secret"))
+for i in range(13):
+ status,_,_=asyncio.run(request(app,"POST","/secret"))
+assert status==200`;
+  const run = (s: string) =>
+    spawnSync("python3", ["-B", "-c", pythonScript(s)], { encoding: "utf8" });
+  const result = run(script);
+  assert.equal(result.status, 1);
+  assert.doesNotMatch(result.stderr, /secret/);
+  const diagnostic = originalAssertion(
+    { runtime: "python", script },
+    { ok: false, exit: 1, output: result.stderr },
+  );
+  assert.equal(diagnostic?.correction.match(/POST 409/g)?.length, 12);
+  const pass = run(script.replace("==200", "==409"));
+  assert.equal(pass.status, 0);
+  assert.equal(pass.stderr, "");
+});

@@ -26,6 +26,15 @@ import { redact } from "./services.ts";
 import { preflight, scriptProblem } from "./check-preflight.ts";
 import { usage } from "../usage.ts";
 
+export function sameLocatorTimeout(problems: string[]) {
+  const targets = problems.map(
+    (message) =>
+      /TimeoutError/.test(message) &&
+      message.match(/(?:getByRole|locator)\([^\n]*?\)/)?.[0],
+  );
+  return !!targets[0] && targets.every((target) => target === targets[0]);
+}
+
 export function originalCases(t: Task) {
   return (t.acceptance?.procedure?.originalChecks ?? []).map((key) => {
     const example = t.acceptance!.preserve[Number(key.slice(8)) - 1];
@@ -738,10 +747,8 @@ export async function collectOriginals(
               problems.every((msg) => msg.includes("CookieJar is storage")) &&
               check.runtime === "python";
             const locator =
-              problems.length === 1 &&
-              cases.length === 1 &&
-              /TimeoutError/.test(problems[0]) &&
-              /getByRole|locator\(/.test(problems[0]) &&
+              problems.length === cases.length &&
+              sameLocatorTimeout(problems) &&
               /\.(?:getByRole|locator)\(/.test(check.script);
             const response =
               problems.length === 1 &&
@@ -758,7 +765,7 @@ export async function collectOriginals(
                 imports || cookie
                   ? " Correct only the indicated Python setup issue."
                   : locator
-                    ? " Check for stale views and previously consumed fixtures. Verify the starting actor and fixture state before the action."
+                    ? " Match the actual markup and runner locators. A title in a strong or span element has no implicit heading role. Check for stale views and previously consumed fixtures. Verify the starting actor and fixture state before the action."
                     : "";
               if (locator || response)
                 repairHint +=

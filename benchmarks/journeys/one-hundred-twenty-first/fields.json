@@ -1,0 +1,114 @@
+{
+  "R-001.preserve1": [
+    "catalogueHeading",
+    "navigationLabels",
+    "navigationAboveBooks",
+    "historyHeading",
+    "emptyText",
+    "emptyRowCount",
+    "returnedHeading",
+    "returnedTitles"
+  ],
+  "R-001.preserve2": [
+    "historyHeading",
+    "headingAboveRows",
+    "requestIds",
+    "rowTitles",
+    "rowStatuses",
+    "rowOrder",
+    "foreignRowCount"
+  ],
+  "R-002.preserve1": [
+    "catalogueHeading",
+    "navigationLabels",
+    "navigationAboveBooks",
+    "historyHeading",
+    "emptyText",
+    "emptyRowCount",
+    "returnedHeading",
+    "returnedTitles"
+  ],
+  "R-002.preserve2": [
+    "historyHeading",
+    "headingAboveRows",
+    "requestIds",
+    "rowTitles",
+    "rowStatuses",
+    "rowOrder",
+    "foreignRowCount"
+  ],
+  "R-002.preserve3": [
+    "failedReadPath",
+    "alertRole",
+    "alertText",
+    "navigationAvailable",
+    "reopenedTitles",
+    "reopenedStatuses"
+  ],
+  "R-004.preserve1": [
+    "initialIds",
+    "initialTitles",
+    "initialStatuses",
+    "initialOrder",
+    "reloadedIds",
+    "reloadedTitles",
+    "reloadedStatuses",
+    "reloadedOrder"
+  ],
+  "R-005.preserve1": [
+    "queueHeading",
+    "headingAboveRows",
+    "initialQueueIds",
+    "initialMembers",
+    "initialTitles",
+    "approveAssociations",
+    "approvalStatus",
+    "approvalBody",
+    "remainingQueueIds",
+    "remainingTitles",
+    "remainingActions"
+  ],
+  "R-006.preserve3": [
+    "signInStatuses",
+    "signedInRoles",
+    "accountControls",
+    "navigationAboveBooks",
+    "requestAssociation",
+    "requestStatus",
+    "requestBody",
+    "pendingHistory",
+    "pendingQueue",
+    "approvalStatus",
+    "approvalBody",
+    "approvedHistory",
+    "approvedCancelCount",
+    "reservedText",
+    "reservedRequestCount",
+    "logoutStatus",
+    "logoutBody",
+    "signedOutControls",
+    "sessionStatus",
+    "recordsBeforeLogout",
+    "recordsAfterLogout"
+  ],
+  "R-006.preserve4": [
+    "failureStatus",
+    "failureBody",
+    "alertText",
+    "signedOutControls",
+    "recoveryStatus",
+    "recoveredAccount",
+    "recoveredHeading"
+  ],
+  "R-006.preserve5": [
+    "initialAvailability",
+    "adaRequestId",
+    "conflictStatus",
+    "conflictBody",
+    "alertText",
+    "refreshedAvailability",
+    "reservedText",
+    "requestCount",
+    "storedHistory"
+  ]
+}

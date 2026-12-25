@@ -15260,6 +15260,27 @@ test("only five fully eligible groups receive extra space for fresh local replay
       }));
   }
   const ids = tasks.slice(0, 5).map((x) => x.id);
+  const { checkFinalReplay } = await import("./delivery/plan.ts");
+  const trial = structuredClone(tasks);
+  const owner = trial[4];
+  delete owner.suite;
+  owner.tools = ["node"];
+  const target = trial.at(-1)!;
+  target.tools!.push("node");
+  const mixed = target.acceptance!.procedure!;
+  mixed.repeatCases = ids.slice(0, 4);
+  mixed.setupCalls = ["start"];
+  mixed.supplement =
+    "Independently repeat R-005’s full authenticated storage matrix. Check the UI.";
+  linkFinalCases(trial);
+  selectReplays(trial);
+  assert.throws(() => checkFinalReplay(trial), /FINAL begins.*R-005/);
+  assert.deepEqual(mixed.repeatCases, ids.slice(0, 4));
+  owner.permissions!.push("external-network");
+  checkFinalReplay(trial);
+  owner.permissions!.pop();
+  mixed.supplement = "Do not repeat R-005’s full matrix.";
+  checkFinalReplay(trial);
   const proc = f.acceptance!.procedure!;
   proc.repeatCases = ids;
   linkFinalCases(tasks);

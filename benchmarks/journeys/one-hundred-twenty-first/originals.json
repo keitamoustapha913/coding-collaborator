@@ -1,0 +1,300 @@
+{
+  "R-001.preserve1": {
+    "catalogueHeading": "Catalogue",
+    "navigationLabels": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationAboveBooks": true,
+    "historyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "emptyRowCount": 0,
+    "returnedHeading": "Catalogue",
+    "returnedTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ]
+  },
+  "R-001.preserve2": {
+    "historyHeading": "My requests",
+    "headingAboveRows": true,
+    "requestIds": [
+      2,
+      1
+    ],
+    "rowTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "rowStatuses": [
+      "approved",
+      "pending"
+    ],
+    "rowOrder": [
+      [
+        "Birch",
+        "approved"
+      ],
+      [
+        "Atlas",
+        "pending"
+      ]
+    ],
+    "foreignRowCount": 0
+  },
+  "R-002.preserve1": {
+    "catalogueHeading": "Catalogue",
+    "navigationLabels": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationAboveBooks": true,
+    "historyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "emptyRowCount": 0,
+    "returnedHeading": "Catalogue",
+    "returnedTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ]
+  },
+  "R-002.preserve3": {
+    "failedReadPath": "/api/mine",
+    "alertRole": "alert",
+    "alertText": "Failed to fetch",
+    "navigationAvailable": true,
+    "reopenedTitles": [
+      "Atlas"
+    ],
+    "reopenedStatuses": [
+      "pending"
+    ]
+  },
+  "R-002.preserve2": {
+    "historyHeading": "My requests",
+    "headingAboveRows": true,
+    "requestIds": [
+      2,
+      1
+    ],
+    "rowTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "rowStatuses": [
+      "approved",
+      "pending"
+    ],
+    "rowOrder": [
+      [
+        "Birch",
+        "approved"
+      ],
+      [
+        "Atlas",
+        "pending"
+      ]
+    ],
+    "foreignRowCount": 0
+  },
+  "R-004.preserve1": {
+    "initialIds": [
+      2,
+      1
+    ],
+    "initialTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "initialStatuses": [
+      "pending",
+      "pending"
+    ],
+    "initialOrder": [
+      "Birch",
+      "Atlas"
+    ],
+    "reloadedIds": [
+      2,
+      1
+    ],
+    "reloadedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "reloadedStatuses": [
+      "pending",
+      "pending"
+    ],
+    "reloadedOrder": [
+      "Birch",
+      "Atlas"
+    ]
+  },
+  "R-005.preserve1": {
+    "queueHeading": "Pending requests",
+    "headingAboveRows": true,
+    "initialQueueIds": [
+      1,
+      2
+    ],
+    "initialMembers": [
+      "Ada",
+      "Ada"
+    ],
+    "initialTitles": [
+      "Atlas",
+      "Birch"
+    ],
+    "approveAssociations": [
+      {
+        "member": "Ada",
+        "title": "Atlas",
+        "action": "Approve"
+      },
+      {
+        "member": "Ada",
+        "title": "Birch",
+        "action": "Approve"
+      }
+    ],
+    "approvalStatus": 200,
+    "approvalBody": {
+      "id": 1,
+      "status": "approved"
+    },
+    "remainingQueueIds": [
+      2
+    ],
+    "remainingTitles": [
+      "Birch"
+    ],
+    "remainingActions": [
+      "Approve"
+    ]
+  },
+  "R-006.preserve3": {
+    "signInStatuses": [
+      200,
+      200,
+      200
+    ],
+    "signedInRoles": [
+      "member",
+      "member",
+      "librarian"
+    ],
+    "accountControls": [
+      "Ada\nCatalogue\nMy requests\nSign out",
+      "Ben\nCatalogue\nMy requests\nSign out",
+      "Liv\nSign out"
+    ],
+    "navigationAboveBooks": true,
+    "requestAssociation": {
+      "id": 1,
+      "member": "Ada",
+      "book": 1,
+      "status": "pending",
+      "title": "Atlas"
+    },
+    "requestStatus": 200,
+    "requestBody": {
+      "id": 1,
+      "status": "pending"
+    },
+    "pendingHistory": "pending",
+    "pendingQueue": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "pending",
+        "title": "Atlas"
+      }
+    ],
+    "approvalStatus": 200,
+    "approvalBody": {
+      "id": 1,
+      "status": "approved"
+    },
+    "approvedHistory": "approved",
+    "approvedCancelCount": 0,
+    "reservedText": "Reserved",
+    "reservedRequestCount": 0,
+    "logoutStatus": 200,
+    "logoutBody": {
+      "ok": true
+    },
+    "signedOutControls": {
+      "signIn": true,
+      "name": true,
+      "password": true,
+      "signOut": 0
+    },
+    "sessionStatus": 401,
+    "recordsBeforeLogout": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "approved",
+        "title": "Atlas"
+      }
+    ],
+    "recordsAfterLogout": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "approved",
+        "title": "Atlas"
+      }
+    ]
+  },
+  "R-006.preserve4": {
+    "failureStatus": 401,
+    "failureBody": {
+      "detail": "Sign-in failed"
+    },
+    "alertText": "Sign-in failed",
+    "signedOutControls": {
+      "signIn": true,
+      "name": true,
+      "password": true,
+      "signOut": 0
+    },
+    "recoveryStatus": 200,
+    "recoveredAccount": "Ada\nCatalogue\nMy requests\nSign out",
+    "recoveredHeading": "Catalogue"
+  },
+  "R-006.preserve5": {
+    "initialAvailability": [
+      1,
+      1
+    ],
+    "adaRequestId": 1,
+    "conflictStatus": 409,
+    "conflictBody": {
+      "detail": "Book already reserved"
+    },
+    "alertText": "Book already reserved",
+    "refreshedAvailability": 0,
+    "reservedText": "Reserved",
+    "requestCount": 1,
+    "storedHistory": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "pending",
+        "title": "Atlas"
+      }
+    ]
+  }
+}

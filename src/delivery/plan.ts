@@ -1196,6 +1196,7 @@ export async function plan(
           linkFinalCases(tasks);
           selecting = false;
           selectReplays(tasks);
+          checkFinalReplay(tasks);
           for (const task of tasks) delete task.walk;
           if (environmentInfo.preview && review.walks)
             attachWalks(
@@ -1530,4 +1531,51 @@ export async function plan(
     }
   }
   throw Error(correction);
+}
+
+// A full prerequisite rerun at the very start of the remaining journey
+// can use a sealed component immediately after the approved replay prefix.
+// Test the actual expanded limits on a copy. Only a reviewed plan may
+// change the order, move the work or choose a separate implementation.
+export function checkFinalReplay(tasks: Task[]) {
+  const final = tasks.find((t) => t.origin === "integration");
+  const p = final?.acceptance?.procedure;
+  const ids = p?.repeatCases ?? [];
+  if (
+    !p?.setupCalls?.length ||
+    !p.supplement ||
+    ids.length >= replayLimits.maxMatrices ||
+    ids.length !== (p.replayScripts?.length ?? 0)
+  )
+    return;
+  const match =
+    /^\s*(?:(?:independently|separately)\s+)?(?:repeat|rerun|execute|replay)\s+(R-\d+)['’]s\s+(?:full|entire|complete)\s+(?:[a-z][\w-]*\s+){0,3}(?:matrix|suite|script)\b/i.exec(
+      p.supplement,
+    );
+  if (!match) return;
+  const owner = match[1].toUpperCase();
+  if (ids.includes(owner) || !tasks.some((x) => x.id === owner && !x.suite))
+    return;
+  const trial = structuredClone(tasks);
+  const next = trial.find((t) => t.origin === "integration")!.acceptance!
+    .procedure!;
+  next.repeatCases = [...ids, owner];
+  delete next.replayScripts;
+  try {
+    linkFinalCases(trial);
+    selectReplays(trial);
+  } catch {
+    return;
+  }
+  if (
+    !trial
+      .find((t) => t.origin === "integration")
+      ?.acceptance?.procedure?.replayScripts?.includes(owner)
+  )
+    return;
+  throw Error(
+    "FINAL begins its supplement with a complete rerun of " +
+      owner +
+      " under unrelated mandatory setup calls. The complete script fits as the next repeatCases entry. Schedule that fresh replay in order and retain all additional observations in the supplement. If independent implementation or a different setup is essential, specify the distinct required steps and compatible setup explicitly. Preserve all original comparisons and checkpoints.",
+  );
 }

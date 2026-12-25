@@ -46,7 +46,7 @@ function overlappingLabels(sources: BrowserSource[], shared: BrowserSource[]) {
         : undefined);
     if (typeof source !== "string") continue;
     for (const [, tag, value] of source.matchAll(
-      /<(button|a|h[1-6])\b[^<>]{0,400}>\s*([\p{L}][\p{L} .’'-]{0,47})<\/\1>/giu,
+      /<(button|a|h[1-6])\b(?:=>|[^<>]){0,400}>\s*([\p{L}][\p{L} .’'-]{0,47})<\/\1>/giu,
     )) {
       const label = value.trim();
       if (!/password|secret|token|credential/i.test(label))
@@ -82,12 +82,15 @@ export function verificationGuide(
   let guide = job.isolateScenarios
     ? "Return values from page.evaluate to the driver before using Node assertions. For inline browser subprocesses, fail on every nonzero exit or timeout with a bounded error excerpt and status. Never dump command arguments or embedded source. Keep real per-case values compact. Match direct text on its container rather than assuming a child element exists. "
     : "";
+  if (/sign[ -]?in|log[ -]?in|authenticat/i.test(contract))
+    guide +=
+      "A successful login helper must await an authenticated, role-specific view before returning the page, reloading or reading session data. Keep failed login checks separate. ";
   const overlaps = overlappingLabels(job.sources ?? [], shared);
   if (overlaps.length)
     guide +=
       "Possible heading and navigation label collisions in source: " +
       JSON.stringify(overlaps) +
-      ". Confirm actual roles. Scope every affected click and readiness wait by role and exact name, including helper calls. Never use first() to hide ambiguity. ";
+      ". Confirm actual roles. Use getByRole with exact name for each affected click and readiness wait, including helper calls. A page-wide getByText can match both even with exact:true. Never use first() to hide ambiguity. ";
   if (
     /refresh|another (?:actor|user|member)|cross[- ](?:session|user)|stale/i.test(
       contract,
@@ -105,7 +108,7 @@ export function verificationGuide(
       "Derive list order from the actual query and renderer, never insertion order by default. Preserve ordered assertions wherever required. ";
   if (/identifier|\bIDs?\b|[a-z]Id\b/.test(contract))
     guide +=
-      "When proving which identifier was sent, arrange distinct candidate values in that same bound scenario and assert they differ before comparing the actual outgoing request. ";
+      "When proving which identifier was sent, trace the generated keys and reserve unrelated fixture records when needed to arrange distinct candidate values in that same bound scenario. Assert they differ before comparing the actual outgoing request. ";
   if (
     !/database|storage|sqlite/i.test(contract) ||
     !/teardown|cleanup|clean.up|isolat|separate temporary/i.test(contract)

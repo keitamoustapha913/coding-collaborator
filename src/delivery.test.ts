@@ -17328,6 +17328,14 @@ test("browser handoffs flag repeated navigation labels only inside assigned sour
   ];
   const hint = verificationGuide(job, shared);
   assert.match(hint, /Orders/);
+  const inline = verificationGuide(job, [
+    {
+      content:
+        "<button onClick={()=>setTab(false)}>Orders</button><button onClick={()=>go()}><span>Reports</span></button>",
+    },
+  ]);
+  assert.match(inline, /Orders/);
+  assert.doesNotMatch(inline, /Reports/);
   assert.doesNotMatch(hint, /Reports|Secret/);
   assert.doesNotMatch(verificationGuide(job), /collisions/);
   assert.equal(
@@ -17359,6 +17367,14 @@ test("verification drafting distinguishes actual storage isolation from fixture-
   assert.match(cross, /pre-refresh/);
   assert.match(cross, /actual query/);
   assert.match(cross, /distinct candidate/);
+  assert.match(
+    verificationGuide({
+      task: { acceptance: "browser sign-in followed by a reload" },
+      isolateScenarios: true,
+    }),
+    /authenticated, role-specific view/,
+  );
+  assert.doesNotMatch(guide, /login helper/);
   assert.doesNotMatch(guide, /pre-refresh|actual query|distinct candidate/);
   assert.match(guide, /actual application requests/);
   assert.match(guide, /after cleanup/);

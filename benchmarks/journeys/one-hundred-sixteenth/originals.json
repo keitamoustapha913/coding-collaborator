@@ -1,0 +1,103 @@
+{
+  "R-001.preserve1": {
+    "historyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "navigationLabels": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationAboveHistory": true,
+    "myRequestsBeforeSignOut": true,
+    "catalogueHeading": "Catalogue",
+    "reopenedEmptyText": "No requests yet"
+  },
+  "R-002.preserve3": {
+    "catalogueFeedback": "Reserved",
+    "historyTitle": "Atlas",
+    "historyStatus": "pending",
+    "queueTitle": "Atlas",
+    "queueMember": "Ada",
+    "approveAvailable": true
+  },
+  "R-004.preserve3": {
+    "errorRole": "alert",
+    "errorText": "Failed to fetch",
+    "catalogueHeading": "Catalogue",
+    "reopenedTitles": [
+      "Atlas"
+    ],
+    "reopenedStatuses": [
+      "pending"
+    ]
+  },
+  "R-004.preserve4": {
+    "failureAlert": "Sign-in failed",
+    "signInAvailable": true,
+    "recoveredMember": "Ada",
+    "recoveredHeading": "Catalogue",
+    "navigationLabels": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ]
+  },
+  "R-004.preserve1": {
+    "historyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "navigationLabels": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationAboveHistory": true,
+    "myRequestsBeforeSignOut": true,
+    "catalogueHeading": "Catalogue",
+    "reopenedEmptyText": "No requests yet"
+  },
+  "R-004.preserve2": {
+    "atlasRequestId": 1,
+    "birchRequestId": 2,
+    "coralRequestId": 3,
+    "visibleTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "visibleStatuses": [
+      "approved",
+      "pending"
+    ],
+    "articleOrder": [
+      [
+        "Birch",
+        "approved"
+      ],
+      [
+        "Atlas",
+        "pending"
+      ]
+    ],
+    "coralAbsent": true
+  },
+  "R-005.preserve3": {
+    "failureAlert": "Sign-in failed",
+    "signInAvailable": true,
+    "recoveredMember": "Ada",
+    "recoveredHeading": "Catalogue",
+    "navigationLabels": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ]
+  },
+  "R-005.preserve4": {
+    "initialRequestAvailable": true,
+    "requestFeedback": "Reserved",
+    "pendingTitle": "Atlas",
+    "pendingStatus": "pending",
+    "queueMember": "Ada",
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "approvedCancelCount": 0
+  }
+}

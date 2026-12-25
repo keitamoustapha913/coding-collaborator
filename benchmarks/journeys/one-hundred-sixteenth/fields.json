@@ -1,0 +1,68 @@
+{
+  "R-001.preserve1": [
+    "historyHeading",
+    "emptyText",
+    "navigationLabels",
+    "navigationAboveHistory",
+    "myRequestsBeforeSignOut",
+    "catalogueHeading",
+    "reopenedEmptyText"
+  ],
+  "R-002.preserve3": [
+    "catalogueFeedback",
+    "historyTitle",
+    "historyStatus",
+    "queueTitle",
+    "queueMember",
+    "approveAvailable"
+  ],
+  "R-004.preserve1": [
+    "historyHeading",
+    "emptyText",
+    "navigationLabels",
+    "navigationAboveHistory",
+    "myRequestsBeforeSignOut",
+    "catalogueHeading",
+    "reopenedEmptyText"
+  ],
+  "R-004.preserve2": [
+    "atlasRequestId",
+    "birchRequestId",
+    "coralRequestId",
+    "visibleTitles",
+    "visibleStatuses",
+    "articleOrder",
+    "coralAbsent"
+  ],
+  "R-004.preserve3": [
+    "errorRole",
+    "errorText",
+    "catalogueHeading",
+    "reopenedTitles",
+    "reopenedStatuses"
+  ],
+  "R-004.preserve4": [
+    "failureAlert",
+    "signInAvailable",
+    "recoveredMember",
+    "recoveredHeading",
+    "navigationLabels"
+  ],
+  "R-005.preserve3": [
+    "failureAlert",
+    "signInAvailable",
+    "recoveredMember",
+    "recoveredHeading",
+    "navigationLabels"
+  ],
+  "R-005.preserve4": [
+    "initialRequestAvailable",
+    "requestFeedback",
+    "pendingTitle",
+    "pendingStatus",
+    "queueMember",
+    "approvedTitle",
+    "approvedStatus",
+    "approvedCancelCount"
+  ]
+}

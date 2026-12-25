@@ -1,0 +1,86 @@
+{
+  "R-001.preserve1": [
+    "navigation",
+    "heading",
+    "headingAboveList",
+    "emptyHistory",
+    "articleTitle",
+    "articleStatus",
+    "titleStatusGrouping"
+  ],
+  "R-001.preserve2": [
+    "approvedTitle",
+    "approvedStatus",
+    "cancelCount",
+    "catalogueStatus"
+  ],
+  "R-002.preserve1": [
+    "memberNavigation",
+    "navigationAboveEntries",
+    "catalogueHeading",
+    "catalogueTitle",
+    "requestLabel",
+    "titleLeftOfRequest",
+    "initialEmptyQueue",
+    "queueHeading",
+    "headingAboveRows",
+    "queueTitle",
+    "queueMember",
+    "approveLabel",
+    "approveBesideEntry",
+    "finalEmptyQueue"
+  ],
+  "R-005.preserve2": [
+    "loginHeading",
+    "loginControls",
+    "failureAlert",
+    "signedInAccount",
+    "memberNavigation",
+    "signOutLabel",
+    "controlsAboveContent",
+    "signedOutHeading",
+    "signedOutAfterReload"
+  ],
+  "R-005.preserve3": [
+    "navigation",
+    "heading",
+    "headingAboveList",
+    "emptyHistory",
+    "articleTitle",
+    "articleStatus",
+    "titleStatusGrouping"
+  ],
+  "R-005.preserve4": [
+    "memberNavigation",
+    "navigationAboveEntries",
+    "catalogueHeading",
+    "catalogueTitle",
+    "requestLabel",
+    "titleLeftOfRequest",
+    "initialEmptyQueue",
+    "queueHeading",
+    "headingAboveRows",
+    "queueTitle",
+    "queueMember",
+    "approveLabel",
+    "approveBesideEntry",
+    "finalEmptyQueue"
+  ],
+  "R-005.preserve5": [
+    "approvedTitle",
+    "approvedStatus",
+    "cancelCount",
+    "catalogueStatus"
+  ],
+  "R-007.preserve1": [
+    "heading",
+    "headingAboveList",
+    "articleOrder",
+    "birchTitle",
+    "birchStatus",
+    "birchGrouping",
+    "atlasTitle",
+    "atlasStatus",
+    "atlasGrouping"
+  ]
+}

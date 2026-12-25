@@ -1941,6 +1941,11 @@ export const codexAgent: Agent = async (role, context, signal) => {
     if (!keys.length) return transferSchema;
     return record({
       ...roles.reviewer[0].properties,
+      ...(job.task?.origin === "planned" &&
+      job.observation?.reuse &&
+      job.supplement?.caseIds?.length
+        ? { supplementOnly: { type: "boolean" } }
+        : {}),
       ...(job.task?.origin === "integration" &&
       job.supplement?.caseIds?.length > 1
         ? {
@@ -2498,7 +2503,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
           : "") +
         (role === "reviewer" &&
         (data.jobs ?? [data]).some((j: any) => j.observation?.reuse)
-          ? " The controller verified the exact isolated commands, expectations, permissions and source snapshot for observation.reuse. Zero-based command indices identify matching actual executions. Treat them as valid current observations for the receiving job. A different owner alone is never a reason to require another execution. Independently assess coverage and reject concrete gaps or product failures. FINAL always runs separately. "
+          ? " The controller verified the exact isolated commands, expectations, permissions and source snapshot for observation.reuse. Zero-based command indices identify matching actual executions. Treat them as valid current observations for the receiving job. A different owner alone is never a reason to require another execution. When offered, set supplementOnly=true only on rejection after independently confirming the entire shared command and its evidence are valid, with every defect confined to identified supplemental cases. List all their missingChecks. Use false on any dispute, uncertainty or product issue. Independently assess coverage and reject concrete gaps or product failures. FINAL always runs separately. "
           : "") +
         (data.repairFeedback
           ? "The previous proposal was rejected before execution. Correct the specific repairFeedback using the unchanged original numberedScript. "

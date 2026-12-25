@@ -138,7 +138,7 @@ export function browserProblem(
   landing: string[] = [],
   methods?: ReadonlyMap<string, string>,
   requestHints = true,
-  requestGate = false,
+  requestGate?: boolean,
 ) {
   const source = parts.map(([, text]) => text).join("");
   const line = (n: number) => {

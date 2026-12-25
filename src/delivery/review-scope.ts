@@ -32,6 +32,40 @@ export function namesBoundCases(
   });
 }
 
+// This only routes an explicit rejection to verification repair. Never
+// accept a result or authorize product edits based on this classification.
+export function isolatedRejection(
+  check: Task["supplement"],
+  result: any,
+  gapKeys: string[],
+) {
+  if (
+    !check?.caseIds?.length ||
+    result?.supplementOnly !== true ||
+    result.approved !== false ||
+    result.uncertain !== false ||
+    !["evidence", "verification"].includes(result.failure) ||
+    !["timing", "coverage", "assertion", "selector", "setup"].includes(
+      result.direction?.category,
+    ) ||
+    !result.direction?.fix?.trim() ||
+    result.expandOnRejection?.length ||
+    !Array.isArray(result.missingChecks) ||
+    !result.missingChecks.length
+  )
+    return false;
+  return result.missingChecks.every((g: { key: string; observe: string }) => {
+    const location = check.bindings?.[g?.key];
+    return (
+      gapKeys.includes(g?.key) &&
+      typeof g?.observe === "string" &&
+      !!g.observe.trim() &&
+      location?.startsWith("case:") &&
+      check.caseIds!.includes(location.slice(5))
+    );
+  });
+}
+
 type ReviewTask = {
   notes?: unknown;
   knowledge?: unknown;

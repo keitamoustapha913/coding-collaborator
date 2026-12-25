@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url);
 export function scopeProblem(
   source: string,
   line: (n: number) => number,
-  requestGate = false,
+  requestGate?: boolean,
 ) {
   const routes =
     source.includes("playwright") &&
@@ -16,7 +16,7 @@ export function scopeProblem(
   if (
     source.length > 48000 ||
     (!routes &&
-      !(requestGate && source.includes("armRequest")) &&
+      !source.includes("armRequest") &&
       !source.includes("deliberatorChecks") &&
       !source.includes(".boundingBox(") &&
       !/\b(?:const|let)\s+\w+\s*=\s*await\b/.test(source) &&
@@ -64,8 +64,20 @@ export function scopeProblem(
     let missingField:
       | { pos: number; key: string; helper: string; fields: string[] }
       | undefined;
+    let unboundGate: number | undefined;
     let invalidRelease: number | undefined;
     function collect(node: Node) {
+      if (
+        requestGate === false &&
+        unboundGate === undefined &&
+        ts.isCallExpression(node) &&
+        ts.isIdentifier(node.expression) &&
+        node.expression.text === "armRequest" &&
+        ts.isAwaitExpression(node.parent) &&
+        !program.getTypeChecker().getSymbolAtLocation(node.expression) &&
+        !/\b(?:globalThis|global|eval|require)\b/.test(source)
+      )
+        unboundGate = node.getStart(file);
       if (
         requestGate &&
         invalidRelease === undefined &&
@@ -356,6 +368,12 @@ export function scopeProblem(
     collect(file);
     const at = (pos: number) =>
       line(file.getLineAndCharacterOfPosition(pos).line + 1);
+    if (unboundGate !== undefined)
+      return (
+        "Line " +
+        at(unboundGate) +
+        ": armRequest is not defined in this browser program. Include its definition before use. For authorized Python local_server checks import playwright_routes from deliberator_runner and prepend it to every affected Node program. Keep the existing browser setup and assertions."
+      );
     if (invalidRelease !== undefined)
       return (
         "Line " +

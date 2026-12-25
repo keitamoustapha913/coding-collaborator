@@ -19658,3 +19658,56 @@ test("temporary fixture repairs identify existing blocks without leaking configu
         .join("\n"),
   });
 });
+test("embedded browser gate must be loaded in the actual Node child", async (t) => {
+  const { root, x, opts } = await localReviewFixture(t);
+  const { scriptProblem } = await import("./delivery/check-preflight.ts");
+  const script =
+    "import subprocess\njs=\"\"\"import {chromium} from 'playwright';\nconst gate=await armRequest(page,'GET','/items');\"\"\"\nsubprocess.run(['node','--input-type=module','-e',js])";
+  const check = (script: string) =>
+    scriptProblem(root, { runtime: "python", script }, x, opts.signal);
+  assert.match((await check(script))!, /armRequest is not defined/);
+  assert.equal(
+    await check(
+      "from deliberator_runner import playwright_routes\n" +
+        script.replace(",js]", ",playwright_routes+js]"),
+    ),
+    undefined,
+  );
+  assert.equal(
+    await check(
+      script.replace("const gate", "async function armRequest(){};const gate"),
+    ),
+    undefined,
+  );
+});
+test("only explicit isolated rejections can bypass a duplicate shared-command review", async () => {
+  const { isolatedRejection } = await import("./delivery/review-scope.ts");
+  const check = {
+    runtime: "python" as const,
+    script: "pass",
+    caseIds: ["S1"],
+    bindings: { edge1: "case:S1", change: "primary:1" },
+  };
+  const result = {
+    approved: false,
+    uncertain: false,
+    supplementOnly: true,
+    failure: "verification",
+    direction: { category: "timing", fix: "wait for completion" },
+    missingChecks: [{ key: "edge1", observe: "check settled result" }],
+  };
+  const match = (update: object) =>
+    isolatedRejection(check, { ...result, ...update }, ["edge1", "change"]);
+  assert.ok(match({}));
+  for (const update of [
+    { approved: true },
+    { uncertain: true },
+    { supplementOnly: false },
+    { failure: "product" },
+    { direction: { category: "product", fix: "change code" } },
+    { expandOnRejection: ["A"] },
+    { missingChecks: [] },
+    { missingChecks: [{ key: "change", observe: "wrong command" }] },
+  ])
+    assert.equal(match(update), false);
+});

@@ -34,6 +34,7 @@ import {
   focusedSources,
   finalReviewScope,
   namesBoundCases,
+  isolatedRejection,
   primaryCoverage,
   isolatedCoverage,
   isolatedScriptFailure,
@@ -4155,6 +4156,13 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             expanded ||
             (!!t.observation.reuse &&
               !extraOnly &&
+              !(
+                fullReview &&
+                !uncertain(result) &&
+                t.origin === "planned" &&
+                t.suite?.isolated &&
+                isolatedRejection(t.supplement, result, gapKeys)
+              ) &&
               !result.approved &&
               ["evidence", "verification"].includes(result.failure)) ||
             disputed ||

@@ -1,0 +1,89 @@
+{
+  "R-001.preserve1": {
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "heading": "My requests",
+    "headingAboveList": true,
+    "emptyHistory": "No requests yet",
+    "articleTitle": "Atlas",
+    "articleStatus": "pending",
+    "titleStatusGrouping": true
+  },
+  "R-001.preserve2": {
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "cancelCount": 0,
+    "catalogueStatus": "Reserved"
+  },
+  "R-002.preserve1": {
+    "memberNavigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "navigationAboveEntries": true,
+    "catalogueHeading": "Catalogue",
+    "catalogueTitle": "Atlas",
+    "requestLabel": "Request",
+    "titleLeftOfRequest": true,
+    "initialEmptyQueue": "Queue empty",
+    "queueHeading": "Pending requests",
+    "headingAboveRows": true,
+    "queueTitle": "Atlas",
+    "queueMember": "Ada",
+    "approveLabel": "Approve",
+    "approveBesideEntry": true,
+    "finalEmptyQueue": "Queue empty"
+  },
+  "R-005.preserve3": {
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "heading": "My requests",
+    "headingAboveList": true,
+    "emptyHistory": "No requests yet",
+    "articleTitle": "Atlas",
+    "articleStatus": "pending",
+    "titleStatusGrouping": true
+  },
+  "R-005.preserve4": {
+    "memberNavigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "navigationAboveEntries": true,
+    "catalogueHeading": "Catalogue",
+    "catalogueTitle": "Atlas",
+    "requestLabel": "Request",
+    "titleLeftOfRequest": true,
+    "initialEmptyQueue": "Queue empty",
+    "queueHeading": "Pending requests",
+    "headingAboveRows": true,
+    "queueTitle": "Atlas",
+    "queueMember": "Ada",
+    "approveLabel": "Approve",
+    "approveBesideEntry": true,
+    "finalEmptyQueue": "Queue empty"
+  },
+  "R-005.preserve5": {
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "cancelCount": 0,
+    "catalogueStatus": "Reserved"
+  },
+  "R-005.preserve2": {
+    "loginHeading": "Member and librarian sign in",
+    "loginControls": "Name\nPassword\nSign in",
+    "failureAlert": "Sign-in failed",
+    "signedInAccount": "Ada\nCatalogue\nMy requests\nSign out",
+    "memberNavigation": "Catalogue",
+    "signOutLabel": "Sign out",
+    "controlsAboveContent": true,
+    "signedOutHeading": "Member and librarian sign in",
+    "signedOutAfterReload": "Member and librarian sign in"
+  },
+  "R-007.preserve1": {
+    "heading": "My requests",
+    "headingAboveList": true,
+    "articleOrder": [
+      "Birch",
+      "Atlas"
+    ],
+    "birchTitle": "Birch",
+    "birchStatus": "pending",
+    "birchGrouping": "Birch\npending",
+    "atlasTitle": "Atlas",
+    "atlasStatus": "pending",
+    "atlasGrouping": "Atlas\npending"
+  }
+}

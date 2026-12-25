@@ -1,0 +1,51 @@
+{
+  "R-001.preserve2": [
+    "emptyHeading",
+    "emptyText",
+    "headingAboveRows",
+    "orderedTitles",
+    "orderedStatuses",
+    "approvedTitle",
+    "approvedStatus",
+    "approvedCancelCount"
+  ],
+  "R-006.preserve2": [
+    "signInControls",
+    "signInOrder",
+    "memberNavOrder",
+    "memberNavPosition",
+    "librarianNavOrder",
+    "catalogueHeading",
+    "catalogueRows",
+    "mineHeading",
+    "mineEmptyText",
+    "queueHeading",
+    "queueEmptyText"
+  ],
+  "R-006.preserve3": [
+    "approvedTitle",
+    "approvedStatus",
+    "approvedCancelCount",
+    "benBookTitle",
+    "benAvailabilityText",
+    "benRequestCount",
+    "signedOutControl",
+    "protectedStatus",
+    "protectedDetail"
+  ],
+  "R-006.preserve4": [
+    "catalogueLoading",
+    "mineLoading",
+    "queueLoading",
+    "catalogueEmpty",
+    "mineEmpty",
+    "queueEmpty",
+    "signInError",
+    "catalogueError",
+    "mineError",
+    "queueError",
+    "catalogueRecovery",
+    "mineRecovery",
+    "queueRecovery"
+  ]
+}

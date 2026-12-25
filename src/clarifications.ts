@@ -202,7 +202,8 @@ export function clarificationAnswer(
     const no = /^(?:no|nope)$/i.test(text);
     const binary =
       q.kind === "question" &&
-      /^(?:can|will|do|does|should|is|are|must|would)\b/i.test(q.subject) &&
+      /^(?:(?:if|when)\s+[^,?!;:]+,\s*)?(?:can|will|do|does|should|is|are|must|would)\b/i.test(q.subject) &&
+      !/\?.+\S/.test(q.subject) &&
       !/\bor\b/i.test(q.subject);
     if ((yes || no) && !binary && !(yes && q.kind === "assumption")) return;
     decision =

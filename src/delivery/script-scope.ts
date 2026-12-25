@@ -66,7 +66,76 @@ export function scopeProblem(
       | undefined;
     let unboundGate: number | undefined;
     let invalidRelease: number | undefined;
+    const firstRead = new Map<Node, Node>();
+    let reread: { first: number; second: number } | undefined;
+    function inspectBody(node: Node) {
+      if (
+        reread ||
+        !ts.isAwaitExpression(node) ||
+        !ts.isCallExpression(node.expression) ||
+        !ts.isPropertyAccessExpression(node.expression.expression)
+      )
+        return;
+      const access = node.expression.expression;
+      if (access.name.text !== "json" || !ts.isIdentifier(access.expression))
+        return;
+      const checker = program.getTypeChecker();
+      const decl = checker.getSymbolAtLocation(
+        access.expression,
+      )?.valueDeclaration;
+      if (
+        !decl ||
+        !ts.isVariableDeclaration(decl) ||
+        !(decl.parent.flags & ts.NodeFlags.Const) ||
+        !decl.initializer ||
+        !ts.isAwaitExpression(decl.initializer)
+      )
+        return;
+      let init: Node = decl.initializer.expression;
+      if (ts.isIdentifier(init)) {
+        const promise = checker.getSymbolAtLocation(init)?.valueDeclaration;
+        if (
+          !promise ||
+          !ts.isVariableDeclaration(promise) ||
+          !(promise.parent.flags & ts.NodeFlags.Const) ||
+          !promise.initializer
+        )
+          return;
+        init = promise.initializer;
+      }
+      if (
+        !ts.isCallExpression(init) ||
+        !ts.isPropertyAccessExpression(init.expression) ||
+        init.expression.name.text !== "waitForResponse"
+      )
+        return;
+      let statement = node as Node;
+      while (statement.parent && !ts.isStatement(statement)) {
+        if (
+          ts.isFunctionLike(statement) ||
+          ts.isConditionalExpression(statement) ||
+          ts.isBinaryExpression(statement)
+        )
+          return;
+        statement = statement.parent;
+      }
+      if (
+        !ts.isExpressionStatement(statement) &&
+        !ts.isVariableStatement(statement)
+      )
+        return;
+      const prior = firstRead.get(decl);
+      if (!prior) firstRead.set(decl, statement);
+      else if (
+        prior.parent === statement.parent &&
+        prior !== statement &&
+        (ts.isBlock(statement.parent) || ts.isSourceFile(statement.parent))
+      )
+        reread = { first: prior.getStart(file), second: node.getStart(file) };
+    }
+    const hasResponses = source.includes("waitForResponse");
     function collect(node: Node) {
+      if (hasResponses) inspectBody(node);
       if (
         requestGate === false &&
         unboundGate === undefined &&
@@ -368,6 +437,14 @@ export function scopeProblem(
     collect(file);
     const at = (pos: number) =>
       line(file.getLineAndCharacterOfPosition(pos).line + 1);
+    if (reread)
+      return (
+        "Line " +
+        at(reread.second) +
+        ": This Playwright response was already read at line " +
+        at(reread.first) +
+        ". Cache the parsed JSON on the first read before navigation can discard the body. Keep every comparison and report field, using that same value for this response only."
+      );
     if (unboundGate !== undefined)
       return (
         "Line " +

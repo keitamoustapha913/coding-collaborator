@@ -1,0 +1,119 @@
+{
+  "R-001.preserve2": {
+    "emptyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "headingAboveRows": true,
+    "orderedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "orderedStatuses": [
+      "pending",
+      "pending"
+    ],
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "approvedCancelCount": 0
+  },
+  "R-006.preserve2": {
+    "signInControls": [
+      "name",
+      "password",
+      "Sign in"
+    ],
+    "signInOrder": [
+      "Name",
+      "Password",
+      "Sign in"
+    ],
+    "memberNavOrder": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "memberNavPosition": "above Catalogue",
+    "librarianNavOrder": [
+      "Sign out"
+    ],
+    "catalogueHeading": "Catalogue",
+    "catalogueRows": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "mineHeading": "My requests",
+    "mineEmptyText": "No requests yet",
+    "queueHeading": "Pending requests",
+    "queueEmptyText": "Queue empty"
+  },
+  "R-006.preserve3": {
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "approvedCancelCount": 0,
+    "benBookTitle": "Atlas",
+    "benAvailabilityText": "Reserved",
+    "benRequestCount": 0,
+    "signedOutControl": "Sign in",
+    "protectedStatus": 401,
+    "protectedDetail": "Please sign in"
+  },
+  "R-006.preserve4": {
+    "catalogueLoading": {
+      "heading": "Catalogue",
+      "rows": 0,
+      "paragraphs": [],
+      "alerts": []
+    },
+    "mineLoading": {
+      "heading": "My requests",
+      "rows": 0,
+      "paragraphs": [
+        "No requests yet"
+      ],
+      "alerts": []
+    },
+    "queueLoading": {
+      "heading": "Pending requests",
+      "rows": 0,
+      "paragraphs": [
+        "Queue empty"
+      ],
+      "alerts": []
+    },
+    "catalogueEmpty": {
+      "heading": "Catalogue",
+      "rows": 0,
+      "paragraphs": [],
+      "alerts": []
+    },
+    "mineEmpty": "No requests yet",
+    "queueEmpty": "Queue empty",
+    "signInError": "Sign-in failed",
+    "catalogueError": "Failed to fetch",
+    "mineError": "Failed to fetch",
+    "queueError": "Failed to fetch",
+    "catalogueRecovery": {
+      "heading": "Catalogue",
+      "rows": 4,
+      "paragraphs": [],
+      "alerts": []
+    },
+    "mineRecovery": {
+      "heading": "My requests",
+      "rows": 0,
+      "paragraphs": [
+        "No requests yet"
+      ],
+      "alerts": []
+    },
+    "queueRecovery": {
+      "heading": "Pending requests",
+      "rows": 0,
+      "paragraphs": [
+        "Queue empty"
+      ],
+      "alerts": []
+    }
+  }
+}

@@ -19711,3 +19711,53 @@ test("only explicit isolated rejections can bypass a duplicate shared-command re
   ])
     assert.equal(match(update), false);
 });
+test("reload branch checks only explicit calls to a discovered secondary view", async () => {
+  const { reloadConflict } = await import("./delivery/browser-preflight.ts");
+  const script = `async function visit(p,kind,reload=false){
+ const pending=p.waitForResponse(match);
+ if(reload)await p.reload();
+ else await button(p,kind==='history'?'Receipts':'Home').click();
+ await pending;
+}
+await visit(user,'history',true)`;
+  assert.match(
+    reloadConflict(script, ["Receipts"])!,
+    /Line 7.*skips "Receipts"/,
+  );
+  assert.equal(reloadConflict(script, ["Other"]), undefined);
+  assert.equal(
+    reloadConflict(script.replace(",true)", ",false)"), ["Receipts"]),
+    undefined,
+  );
+  assert.equal(
+    reloadConflict(script.replace("else await", "await"), ["Receipts"]),
+    undefined,
+  );
+  assert.equal(
+    reloadConflict(script.replace("user,'history'", "user,'home'"), [
+      "Receipts",
+    ]),
+    undefined,
+  );
+});
+test("browser report reuses one response reading without combining distinct responses", async () => {
+  const { scopeProblem } = await import("./delivery/script-scope.ts");
+  const script =
+    "const pending=p.waitForResponse(match);\nconst reply=await pending;\nassert.deepEqual(await reply.json(),expected);\nawait reopen(p);\nlog({body:await reply.json()});";
+  const check = (s: string) => scopeProblem(s, (n) => n);
+  assert.match(check(script)!, /Line 5.*already read at line 3/);
+  assert.equal(
+    check(script.replace("await reply.json()});", "saved});")),
+    undefined,
+  );
+  assert.equal(
+    check(
+      script
+        .replace("log(", "const other=await p.waitForResponse(match);log(")
+        .replace("body:await reply", "body:await other"),
+    ),
+    undefined,
+  );
+  assert.equal(check(script.replace("log(", "if(ok){log(") + "}"), undefined);
+  assert.equal(check(script.replace("p.waitForResponse", "fetch")), undefined);
+});

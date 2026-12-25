@@ -1005,3 +1005,27 @@ test("keyed blueprint inherits verified sources and keeps additional checks in s
     /valid user message/,
   );
 });
+test("conditional yes or no answers retain the whole condition without selecting an alternative", async () => {
+  const { clarificationAnswer } = await import("./clarifications.ts");
+  const answer = (subject: string, text: string) =>
+    clarificationAnswer(
+      { kind: "question", subject, prompt: subject, ids: [4] },
+      text,
+    );
+  for (const subject of [
+    "If a save fails, should we allow retry?",
+    "When a job finishes, can we close the dialog?",
+  ]) {
+    for (const text of ["yes", "no"]) {
+      const decision = answer(subject, text);
+      assert.equal(decision?.notes[0].text, subject + " — " + text);
+      assert.deepEqual(decision?.retire, [4]);
+    }
+  }
+  for (const subject of [
+    "If it fails, should we retry or close?",
+    "When it ends, what should happen?",
+    "If it fails, should we retry? Should we log it?",
+  ])
+    assert.equal(answer(subject, "yes"), undefined);
+});

@@ -308,6 +308,45 @@ export function reloadConflict(
     const code = source
       .slice(match.index + match[0].length, match.index + 1000)
       .split(/\n\s*(?:async\s+)?function\s|\}\s*(?:\n|$)/, 1)[0];
+    // A boolean branch may hide the fact that reload skips the very
+    // click needed to trigger the awaited request. Require a literal
+    // view, a known post-reload control and an explicit true caller.
+    if (
+      args.length === 3 &&
+      args.every((a) => /^\w+(?:\s*=\s*false)?$/.test(a)) &&
+      code.includes(args[0] + ".waitForResponse(") &&
+      code.split(".click(").length === 2
+    ) {
+      const branch =
+        /\bif\s*\(\s*(\w+)\s*\)\s*await\s+(\w+)\.reload\(\s*\)\s*;?\s*else\s+await\s+\w+\(\s*(\w+)\s*,\s*(\w+)\s*===?\s*['"]([\w-]+)['"]\s*\?\s*['"]([^'"\n]+)['"][^;\n]*?\.click\(/.exec(
+          code,
+        );
+      if (
+        branch &&
+        branch[1] === args[2].split("=")[0].trim() &&
+        branch[2] === args[0] &&
+        branch[3] === args[0] &&
+        branch[4] === args[1] &&
+        controls.includes(branch[6]) &&
+        code.indexOf(".waitForResponse(") < branch.index
+      ) {
+        const invocation = new RegExp(
+          "\\bawait\\s+" +
+            match[1] +
+            "\\(\\s*\\w+\\s*,\\s*['\"]" +
+            branch[5] +
+            "['\"]\\s*,\\s*true\\s*\\)",
+        ).exec(source);
+        if (invocation)
+          return (
+            "Line " +
+            line(source.slice(0, invocation.index).split("\n").length) +
+            ": The reload branch skips " +
+            JSON.stringify(branch[6]) +
+            " while waiting for the selected view response. Confirm the landing page and reselect that view after reload before awaiting its response. Preserve the checks for other views."
+          );
+      }
+    }
     if (
       args.length === 2 &&
       code.includes(args[0] + ".reload(") &&

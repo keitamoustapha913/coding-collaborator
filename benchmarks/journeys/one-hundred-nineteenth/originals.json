@@ -1,0 +1,109 @@
+{
+  "R-001.preserve1": {
+    "emptyText": "No requests yet",
+    "heading": "My requests",
+    "headingAboveList": true,
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "signOutInNavigation": true,
+    "title": "Atlas",
+    "status": "pending",
+    "titleStatusAlignment": true,
+    "articleCount": 1
+  },
+  "R-001.preserve3": {
+    "responseStatus": 503,
+    "responseDetail": "History temporarily unavailable",
+    "alertText": "History temporarily unavailable",
+    "heading": "My requests"
+  },
+  "R-002.preserve2": {
+    "catalogueHeading": "Catalogue",
+    "navigationAboveList": true,
+    "catalogueHeadingAboveRows": true,
+    "requestBesideTitle": true,
+    "initialQueueText": "Queue empty",
+    "queueHeading": "Pending requests",
+    "queueHeadingAboveRows": true,
+    "pendingTitle": "Atlas",
+    "pendingMember": "Ada",
+    "approveBesideRecord": true,
+    "finalQueueText": "Queue empty",
+    "catalogueStatus": "Reserved"
+  },
+  "R-006.preserve1": {
+    "atlasId": 1,
+    "birchId": 2,
+    "rowOrder": [
+      "Birch",
+      "Atlas"
+    ],
+    "articleCount": 2,
+    "atlasTitle": "Atlas",
+    "atlasStatus": "pending",
+    "birchTitle": "Birch",
+    "birchStatus": "pending",
+    "atlasStatusAlignment": true,
+    "birchStatusAlignment": true
+  },
+  "R-007.preserve3": {
+    "heading": "Chapter House",
+    "formHeading": "Member and librarian sign in",
+    "fieldLabels": [
+      "Name",
+      "Password"
+    ],
+    "formControlPositions": {
+      "name": {
+        "x": 249,
+        "y": 257,
+        "width": 247,
+        "height": 43
+      },
+      "password": {
+        "x": 510,
+        "y": 257,
+        "width": 247,
+        "height": 43
+      }
+    },
+    "signInPosition": {
+      "x": 771,
+      "y": 243,
+      "width": 83,
+      "height": 43
+    },
+    "failureStatus": 401,
+    "failureDetail": "Sign-in failed",
+    "failureAlert": "Sign-in failed",
+    "retainedControls": {
+      "name": true,
+      "password": true,
+      "signIn": true
+    },
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "memberHeading": "Catalogue",
+    "librarianNavigation": [
+      "Sign out"
+    ],
+    "librarianHeading": "Pending requests"
+  },
+  "R-007.preserve4": {
+    "requestId": 1,
+    "pendingStatus": "pending",
+    "queueRequestId": 1,
+    "approvalId": 1,
+    "approvedStatus": "approved",
+    "approvedActions": [],
+    "catalogueStatus": "Reserved",
+    "signedOutForm": "Sign in",
+    "sessionStatus": 401,
+    "sessionDetail": "Please sign in",
+    "restoredRequestId": 1,
+    "restoredStatus": "approved",
+    "restoredActions": []
+  }
+}

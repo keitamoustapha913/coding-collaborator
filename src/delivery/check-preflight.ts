@@ -301,9 +301,10 @@ else:
             continue
         target=n.args[0]
         if ([getattr(x,"id",None) for x in target.args]==["scope","receive","send"]
-                and not target.keywords and ("http.request" in source or "http.response" in source)
-                and not any(isinstance(x,ast.Call) and getattr(x.func,"attr",None)=="sleep" and x.args and isinstance(x.args[0],ast.Constant) and x.args[0].value!=0 for x in ast.walk(tree))):
-            print("Line %d: raw ASGI wait can stall worker completion. Import invoke from deliberator_asgi and await invoke(app,scope,receive,send,timeout=10) in the main interpreter. Keep the actual app, callbacks and bounded deadline."%n.lineno)
+                and not target.keywords and ("http.request" in source or "http.response" in source)):
+            # An unrelated sleep (often a simulated disconnect) does not
+            # establish periodic worker polling for this dispatch.
+            print("Line %d: raw ASGI wait can stall worker completion. Import invoke from deliberator_asgi and await invoke(%s,scope,receive,send,timeout=existing_deadline) in the main interpreter. Substitute the original timeout expression unchanged. Preserve callbacks, disconnect timing and assertions."%(n.lineno,ast.get_source_segment(source,target.func)))
     def definitions(n):
         if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)):
             yield n.name,n.lineno
@@ -571,7 +572,7 @@ export async function preflight(
   // view can legitimately disagree. Never waive a mandatory check.
   const advisory =
     !runtimeProblem &&
-    /Line \d+: (?:Reload alone waits for|Potential active view|Potential stale view|Potential response mismatch\.|Potential relative request\.) /.test(
+    /Line \d+: (?:Reload alone waits for|Potential active view|Potential missing navigation\.|Potential stale view|Potential response mismatch\.|Potential relative request\.) /.test(
       problem,
     ) &&
     !(await inspect(check, false));

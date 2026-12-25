@@ -1,0 +1,75 @@
+{
+  "R-001.preserve1": [
+    "emptyText",
+    "heading",
+    "headingAboveList",
+    "navigation",
+    "signOutInNavigation",
+    "title",
+    "status",
+    "titleStatusAlignment",
+    "articleCount"
+  ],
+  "R-001.preserve3": [
+    "responseStatus",
+    "responseDetail",
+    "alertText",
+    "heading"
+  ],
+  "R-002.preserve2": [
+    "catalogueHeading",
+    "navigationAboveList",
+    "catalogueHeadingAboveRows",
+    "requestBesideTitle",
+    "initialQueueText",
+    "queueHeading",
+    "queueHeadingAboveRows",
+    "pendingTitle",
+    "pendingMember",
+    "approveBesideRecord",
+    "finalQueueText",
+    "catalogueStatus"
+  ],
+  "R-006.preserve1": [
+    "atlasId",
+    "birchId",
+    "rowOrder",
+    "articleCount",
+    "atlasTitle",
+    "atlasStatus",
+    "birchTitle",
+    "birchStatus",
+    "atlasStatusAlignment",
+    "birchStatusAlignment"
+  ],
+  "R-007.preserve3": [
+    "heading",
+    "formHeading",
+    "fieldLabels",
+    "formControlPositions",
+    "signInPosition",
+    "failureStatus",
+    "failureDetail",
+    "failureAlert",
+    "retainedControls",
+    "memberNavigation",
+    "memberHeading",
+    "librarianNavigation",
+    "librarianHeading"
+  ],
+  "R-007.preserve4": [
+    "requestId",
+    "pendingStatus",
+    "queueRequestId",
+    "approvalId",
+    "approvedStatus",
+    "approvedActions",
+    "catalogueStatus",
+    "signedOutForm",
+    "sessionStatus",
+    "sessionDetail",
+    "restoredRequestId",
+    "restoredStatus",
+    "restoredActions"
+  ]
+}

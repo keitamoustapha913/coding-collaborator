@@ -11,6 +11,7 @@ import {
   repairCapability,
   applyBindings,
   sharedDestination,
+  reviewedReplay,
   canRebuild,
   caseRebuild,
   availableRepair,
@@ -2264,31 +2265,47 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               const current = Object.fromEntries(
                 request.keys.map((key) => [key, template!.bindings![key]]),
               );
-              const answer =
-                sharedDestination(template, request, previous.missingChecks) ??
-                (await ask(
-                  "verifier",
-                  {
-                    task: { id: t.id },
-                    bindingRepair: {
-                      current,
-                      cases: template.caseIds,
-                      fix:
-                        previous.direction?.fix ??
-                        previous.diagnosis?.slice(-700),
-                    },
-                  },
-                  stop,
-                ));
-              if (!fresh()) return;
-              template = applyBindings(
+              const replayFix = reviewedReplay(
                 template,
                 request,
-                answer,
+                previous.direction?.fix,
+                components,
                 checkScript,
-                t,
+                t.acceptance,
                 previous.missingChecks,
               );
+              if (replayFix) template = replayFix;
+              else {
+                const answer =
+                  sharedDestination(
+                    template,
+                    request,
+                    previous.missingChecks,
+                  ) ??
+                  (await ask(
+                    "verifier",
+                    {
+                      task: { id: t.id },
+                      bindingRepair: {
+                        current,
+                        cases: template.caseIds,
+                        fix:
+                          previous.direction?.fix ??
+                          previous.diagnosis?.slice(-700),
+                      },
+                    },
+                    stop,
+                  ));
+                if (!fresh()) return;
+                template = applyBindings(
+                  template,
+                  request,
+                  answer,
+                  checkScript,
+                  t,
+                  previous.missingChecks,
+                );
+              }
               mapOnly = request.only;
               const retained = request.keys.filter(
                 (k) => template!.bindings![k] === current[k],

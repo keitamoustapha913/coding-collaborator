@@ -132,6 +132,41 @@ export const embeddedScripts = String.raw`
             except ValueError: pass
 `;
 
+// An explicit heading wait at the end of one helper can conflict with
+// the first action of the next. Only consider adjacent calls on one page,
+// optionally separated by a passive text wait. Different headings may
+// coexist, so this is advisory and never replaces an execution.
+function viewTransition(source: string, line: (n: number) => number) {
+  if (!source.includes("heading(")) return;
+  const start = new Map<string, string>(),
+    end = new Map<string, string>();
+  for (const m of source.matchAll(
+    /\basync function\s+(\w+)\(\s*(\w+)\s*(?:,[^()\n]*)?\)\s*\{([^\n]*(?:\n(?!\})[^\n]*)*)\n\}/g,
+  )) {
+    const body = m[3].trim();
+    const first =
+      /^await\s+heading\((\w+),\s*['"]([^'"\n]+)['"]\)\.waitFor\(\)/.exec(body);
+    const last =
+      /await\s+heading\((\w+),\s*['"]([^'"\n]+)['"]\)\.waitFor\(\);?$/.exec(
+        body,
+      );
+    if (first?.[1] === m[2]) start.set(m[1], first[2]);
+    if (last?.[1] === m[2] && body.includes(".click(")) end.set(m[1], last[2]);
+  }
+  for (const m of source.matchAll(
+    /\bawait\s+(\w+)\((\w+)\)\s*;\s*(?:await\s+text\(\2,\s*['"][^'"\n]*['"]\)\.waitFor\(\);\s*)?(?:(?:const|let)\s+\w+\s*=\s*)?await\s+(\w+)\(\2\s*[,)]/g,
+  )) {
+    const from = end.get(m[1]),
+      to = start.get(m[3]);
+    if (from && to && from !== to)
+      return (
+        "Line " +
+        line(source.slice(0, m.index).split("\n").length) +
+        ": Potential missing navigation. The preceding helper ends at one heading and the next waits for a different heading on the same page. Confirm both can coexist or navigate to the required view before the second call. Preserve waits and assertions."
+      );
+  }
+}
+
 export function browserProblem(
   parts: [number, string][],
   controls: string[] = [],
@@ -277,6 +312,7 @@ export function browserProblem(
   return (
     scopeProblem(source, line, requestGate) ??
     (methods && responseConflict(source, methods, line)) ??
+    (requestHints ? viewTransition(source, line) : undefined) ??
     reloadConflict(source, controls, line) ??
     activeViewConflict(source, landing, line) ??
     (landing.length || controls.length

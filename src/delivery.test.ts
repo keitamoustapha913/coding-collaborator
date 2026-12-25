@@ -7277,6 +7277,25 @@ test("ASGI dispatch catches raw deadlines and bounds reusable custom callbacks",
     undefined,
   );
   assert.ok(customAsgi(raw));
+  const delayed = raw
+    .replace(
+      " await asyncio.wait_for",
+      " async def receive():\n  await asyncio.sleep(10)\n  return {'type':'http.disconnect'}\n await asyncio.wait_for",
+    )
+    .replace("app(scope", "self.app(scope");
+  assert.match(
+    (await inspect(delayed))!,
+    /invoke\(self\.app,scope,receive,send/,
+  );
+  assert.equal(
+    await inspect(
+      delayed.replace(
+        "asyncio.wait_for(self.app(scope, receive, send),timeout=10)",
+        "invoke(self.app,scope,receive,send,timeout=10)",
+      ),
+    ),
+    undefined,
+  );
   assert.match(
     (await scriptProblem(
       root,
@@ -13847,6 +13866,28 @@ async function overview(p){await load(p,'data',()=>button(p,'Overview').click())
 async function load(p){await p.waitForResponse('x')}
 async function go(ctx){const page=await enter(ctx);await overview(page)}`;
   assert.match(activeViewConflict(nav, ["Overview"])!, /Potential active view/);
+  const journey = `async function openOrders(p){
+ await button(p,"Orders").click();
+ await heading(p,"Orders").waitFor();
+}
+async function create(p,item){
+ await heading(p,"Store").waitFor();
+}
+async function run(){
+ await openOrders(page);await text(page,"Empty").waitFor();
+ const id=await create(page,item);
+}`;
+  assert.match(browserProblem([[1, journey]])!, /Potential missing navigation/);
+  for (const script of [
+    journey.replace("create(page", "create(other"),
+    journey.replace("Store", "Orders"),
+    journey.replace("const id", "await goBack(page); const id"),
+  ])
+    assert.equal(browserProblem([[1, script]]), undefined);
+  assert.equal(
+    browserProblem([[1, journey]], [], [], undefined, false),
+    undefined,
+  );
   assert.equal(
     activeViewConflict(nav.replace("overview(page)", "overview(other)"), [
       "Overview",
@@ -19663,6 +19704,34 @@ test("only FINAL preservation can reference a scheduled linked preservation owne
     script: "run()",
     bindings: { preserve1: "replay:R-003" },
   };
+  const { reviewedReplay } = await import("./delivery/repair-capability.ts");
+  const base = {
+    ...check,
+    caseIds: ["S1"],
+    bindings: { preserve1: "case:S1" },
+  };
+  const link = (fix: string, ids = ["R-003"], key = "checkpoint1") =>
+    reviewedReplay(
+      base,
+      { keys: ["preserve1"], only: false },
+      fix,
+      ids.map((id) => ({ id })),
+      undefined,
+      acceptance,
+      [{ key, observe: "add evidence" }],
+    );
+  const fix =
+    "Keep other checks. Rebind preserve1 to replay:R-003. Rerun FINAL.";
+  assert.deepEqual(link(fix)?.bindings, check.bindings);
+  assert.equal(base.bindings.preserve1, "case:S1");
+  assert.equal(link(fix, []), undefined);
+  assert.equal(link(fix, undefined, "preserve1"), undefined);
+  assert.equal(link("Never rebind preserve1 to replay:R-003."), undefined);
+  assert.equal(link(fix + " Or replay:R-002."), undefined);
+  assert.throws(
+    () => link(fix.replace("R-003", "R-002"), ["R-002"]),
+    /invalid verification/,
+  );
   assert.deepEqual(replayReferences(check), ["R-003"]);
   assert.deepEqual(
     missingBindings(["preserve1"], check, undefined, acceptance),

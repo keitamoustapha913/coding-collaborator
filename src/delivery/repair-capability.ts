@@ -77,6 +77,47 @@ export function sharedDestination(
   return { locations: { sharedCheck: gap.editCases[0] } };
 }
 
+// The local case picker cannot select a replay. Honor a single explicit
+// reviewer instruction only when this execution has the approved owner.
+// All other gaps still require repair and all components still rerun.
+export function reviewedReplay(
+  base: Check,
+  request: BindingRepair,
+  fix: string | undefined,
+  components: { id: string }[],
+  primary: Check | undefined,
+  acceptance: Task["acceptance"],
+  gaps: Evidence["missingChecks"],
+) {
+  const [key] = request.keys;
+  if (
+    request.keys.length !== 1 ||
+    !/^preserve[1-9]\d*$/.test(key) ||
+    !base.bindings?.[key]?.startsWith("case:") ||
+    acceptance?.id !== "FINAL" ||
+    gaps?.some((g) => g.key === key) ||
+    !fix
+  )
+    return;
+  const match =
+    /(?:^|[.!?]\s+|\n)Rebind (preserve[1-9]\d*) to replay:(R-\d+)(?=\.(?:\s|$)|$)/i.exec(
+      fix,
+    );
+  if (
+    !match ||
+    match[1] !== key ||
+    fix.match(/\breplay:/gi)?.length !== 1 ||
+    !components.some((c) => c.id === match[2])
+  )
+    return;
+  const result = {
+    ...base,
+    bindings: { ...base.bindings, [key]: "replay:" + match[2] },
+  };
+  validateBindings(Object.keys(base.bindings), result, primary, acceptance);
+  return result;
+}
+
 export function applyBindings(
   base: Check,
   request: BindingRepair,

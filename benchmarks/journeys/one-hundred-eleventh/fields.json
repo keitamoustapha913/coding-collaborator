@@ -1,0 +1,66 @@
+{
+  "R-001.preserve1": [
+    "navigationOrder",
+    "navigationAboveHistory",
+    "emptyText",
+    "catalogueHeading",
+    "requestTitle",
+    "requestStatus",
+    "articleStructure"
+  ],
+  "R-002.preserve1": [
+    "birchRequestId",
+    "birchOwner",
+    "historyTitle",
+    "historyStatus",
+    "catalogueTitle",
+    "catalogueAvailability",
+    "queueTitle",
+    "queueMember",
+    "approveInBirchRow"
+  ],
+  "R-005.preserve3": [
+    "signInControls",
+    "signInControlOrder",
+    "memberNavigation",
+    "memberNavigationAboveCatalogue",
+    "librarianNavigation",
+    "librarianNavigationAboveQueue",
+    "signedOutHeading",
+    "meStatus",
+    "meDetail"
+  ],
+  "R-007.preserve1": [
+    "navigationOrder",
+    "navigationAboveHistory",
+    "historyHeading",
+    "atlasTitle",
+    "atlasStatus",
+    "birchTitle",
+    "birchStatus",
+    "rowOrder"
+  ],
+  "R-008.preserve1": [
+    "atlasOwner",
+    "atlasHistoryTitle",
+    "atlasStatus",
+    "atlasAvailability",
+    "atlasSignedOut",
+    "birchOwner",
+    "birchHistoryTitle",
+    "birchStatus",
+    "birchAvailability",
+    "birchSignedOut"
+  ],
+  "R-009.preserve3": [
+    "adaTitle",
+    "adaStatus",
+    "adaCancelCount",
+    "benTitle",
+    "benAvailability",
+    "benRequestCount"
+  ],
+  "R-009.preserve4": [
+    "runnerSourceHash"
+  ]
+}

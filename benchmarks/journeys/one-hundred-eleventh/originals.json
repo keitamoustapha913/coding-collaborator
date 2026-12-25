@@ -1,0 +1,97 @@
+{
+  "R-001.preserve1": {
+    "navigationOrder": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationAboveHistory": true,
+    "emptyText": "No requests yet",
+    "catalogueHeading": "Catalogue",
+    "requestTitle": "Atlas",
+    "requestStatus": "pending",
+    "articleStructure": {
+      "tag": "article",
+      "children": [
+        "strong",
+        "span"
+      ]
+    }
+  },
+  "R-002.preserve1": {
+    "birchRequestId": 2,
+    "birchOwner": "Ada",
+    "historyTitle": "Birch",
+    "historyStatus": "pending",
+    "catalogueTitle": "Birch",
+    "catalogueAvailability": "Reserved",
+    "queueTitle": "Birch",
+    "queueMember": "Ada",
+    "approveInBirchRow": true
+  },
+  "R-005.preserve3": {
+    "signInControls": [
+      "name",
+      "password",
+      "Sign in"
+    ],
+    "signInControlOrder": [
+      "name",
+      "password",
+      "Sign in"
+    ],
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "memberNavigationAboveCatalogue": true,
+    "librarianNavigation": [
+      "Sign out"
+    ],
+    "librarianNavigationAboveQueue": true,
+    "signedOutHeading": "Member and librarian sign in",
+    "meStatus": 401,
+    "meDetail": "Please sign in"
+  },
+  "R-007.preserve1": {
+    "navigationOrder": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationAboveHistory": true,
+    "historyHeading": "My requests",
+    "atlasTitle": "Atlas",
+    "atlasStatus": "pending",
+    "birchTitle": "Birch",
+    "birchStatus": "pending",
+    "rowOrder": [
+      "Birch",
+      "Atlas"
+    ]
+  },
+  "R-008.preserve1": {
+    "atlasOwner": "Ben",
+    "atlasHistoryTitle": "Atlas",
+    "atlasStatus": "approved",
+    "atlasAvailability": "Reserved",
+    "atlasSignedOut": true,
+    "birchOwner": "Ben",
+    "birchHistoryTitle": "Birch",
+    "birchStatus": "approved",
+    "birchAvailability": "Reserved",
+    "birchSignedOut": true
+  },
+  "R-009.preserve3": {
+    "adaTitle": "Atlas",
+    "adaStatus": "approved",
+    "adaCancelCount": 0,
+    "benTitle": "Atlas",
+    "benAvailability": "Reserved",
+    "benRequestCount": 0
+  },
+  "R-009.preserve4": {
+    "runnerSourceHash": "11c77693b032c22fb6c50988438b6076b787fee1fe7c79dbbd797a292c83ec17"
+  }
+}

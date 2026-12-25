@@ -388,7 +388,28 @@ export class RepairConflict extends Error {
     this.kind = kind;
   }
 }
-export function changeStrategy(t: Task, kind: RepairConflict["kind"]) {
+function temporaryRuns(check?: Check) {
+  if (check?.runtime !== "python") return;
+  const lines = check.script.split("\n");
+  const starts = lines.flatMap((line, i) =>
+    /^\s*with\s+(?:tempfile\.)?TemporaryDirectory\(.*\)\s+as\s+\w+\s*:/.test(
+      line,
+    )
+      ? [i + 1]
+      : [],
+  );
+  if (!starts.length) return;
+  return (
+    "For independent fixtures reuse the relevant TemporaryDirectory block (original start lines " +
+    starts.slice(0, 8).join(", ") +
+    "). Loop over scenario names OUTSIDE that block. Keep one copy of its configuration, launch and cleanup statements, changing indentation only. Each iteration must create fresh state. For Python -c children select the scenario inside the child program via a literal prefix before launch. Preserve multiline literal contents, exit checks and all original assertions."
+  );
+}
+export function changeStrategy(
+  t: Task,
+  kind: RepairConflict["kind"],
+  template?: Check,
+) {
   const key = JSON.stringify([
     t.revision,
     t.verificationAttempts?.at(-1),
@@ -399,7 +420,8 @@ export function changeStrategy(t: Task, kind: RepairConflict["kind"]) {
   const strategies =
     kind === "runner"
       ? [
-          "Extract the existing runner block into a single helper taking the project root. Retain the exact setup statements in order once, changing only indentation. Invoke it for each required comparison, using the original sources and hashes for a disposable baseline when needed.",
+          temporaryRuns(template) ??
+            "Extract the existing runner block into a single helper taking the project root. Retain the exact setup statements in order once, changing only indentation. Invoke it for each required comparison, using the original sources and hashes for a disposable baseline when needed.",
           "Keep the runner block in place. Collect values at the existing request and response boundaries, using the existing fixture lifecycle. Do not duplicate setup or infer missing observations.",
         ]
       : [
@@ -606,6 +628,8 @@ export function guardRepair(
   )
     guidance =
       " For independent reruns in the affected case loop over scenario values OUTSIDE the existing with local_server block. Indent its complete body once, preserving protected lines verbatim. Each iteration gets a fresh server. Pass the scenario through a separate child environment copy without changing runner settings. Check the exit and observations each time.";
+  if (!guidance && temporaryRuns(before))
+    guidance = " " + temporaryRuns(before);
   if (!guidance && anchor && j >= i)
     guidance =
       " Add observations after the complete setup statement starting at original line " +

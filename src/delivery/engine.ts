@@ -2410,7 +2410,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 );
               } catch (error) {
                 if (error instanceof RepairConflict)
-                  changeStrategy(t, error.kind);
+                  changeStrategy(t, error.kind, template);
                 throw error;
               }
               if (updated.bindings)

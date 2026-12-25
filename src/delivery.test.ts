@@ -19628,3 +19628,33 @@ test("combined shared journey repair requires one explicit reviewer destination"
     undefined,
   );
 });
+test("temporary fixture repairs identify existing blocks without leaking configuration", async (t) => {
+  const { guardRepair, changeStrategy } =
+    await import("./delivery/verification-contract.ts");
+  const { x } = await localReviewFixture(t);
+  const script =
+    "with tempfile.TemporaryDirectory() as name:\n    env = config(name)\n    check(env)";
+  const before = { runtime: "python" as const, script };
+  const duplicate = {
+    ...before,
+    script:
+      script +
+      "\nwith tempfile.TemporaryDirectory() as other:\n    env = config('secret')",
+  };
+  assert.throws(
+    () => guardRepair(before, duplicate),
+    (e: Error) =>
+      /original start lines 1/.test(e.message) && !e.message.includes("secret"),
+  );
+  changeStrategy(x, "runner", before);
+  assert.match(changeStrategy(x, "runner", before).approach!, /OUTSIDE/);
+  guardRepair(before, {
+    ...before,
+    script:
+      "for variant in [1,2]:\n" +
+      script
+        .split("\n")
+        .map((l) => "    " + l)
+        .join("\n"),
+  });
+});

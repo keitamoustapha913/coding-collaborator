@@ -18932,6 +18932,31 @@ test("early coverage targets independently replayed owner scripts and skips repa
     script: "pass",
   };
   assert.deepEqual(draftCoverageKeys(job, check), job.requiredChecks);
+  const dense = {
+    ...job,
+    task: { ...job.task, standaloneReplay: false },
+    requiredChecks: [
+      ...job.requiredChecks,
+      "edge3",
+      "edge4",
+      "preserve1",
+      "sharedCheck",
+    ],
+  };
+  const matrix = { ...check, caseIds: ["S1", "S2", "S3", "S4"] };
+  assert.deepEqual(draftCoverageKeys(dense, matrix), dense.requiredChecks);
+  assert.equal(
+    draftCoverageKeys({ ...dense, repairTemplate: matrix }, matrix),
+    undefined,
+  );
+  assert.equal(
+    draftCoverageKeys(
+      { ...dense, requiredChecks: dense.requiredChecks.slice(0, -1) },
+      matrix,
+    ),
+    undefined,
+  );
+  assert.equal(draftCoverageKeys(dense, check), undefined);
   assert.equal(
     draftCoverageKeys({ ...job, repairTemplate: check }, check),
     undefined,

@@ -6202,6 +6202,35 @@ test("aggregate review keeps complete live observations when expanding only requ
     assert.equal(rows.length, 2);
     assert.ok(rows.every((r) => "output" in r && !r.truncated));
   }
+  const block = JSON.stringify({ value: 'escaped " } [' + "x".repeat(500) });
+  const large = Array.from(
+    { length: 68 },
+    (_, i) =>
+      '{"step":' +
+      i +
+      ',"reading":' +
+      block +
+      ',"id":9007199254740993,"raw":1.00}',
+  ).join("\n");
+  report.output = large;
+  for (const request of ["", a.id]) {
+    const row = linkedEvidence(root, p, pair, request)!.find(
+      (x) => x.id === a.id,
+    )!;
+    assert.ok("outputBlocks" in row && row.outputBlocks && !row.truncated);
+    assert.deepEqual(row.outputBlocks, [block]);
+    assert.equal(
+      row.output.replace(/«(\d+)»/g, (_, n) => row.outputBlocks![Number(n)]),
+      large,
+    );
+    assert.equal(report.output, large);
+  }
+  report.output = large + "«0»";
+  assert.ok(
+    linkedEvidence(root, p, pair, a.id)!.some(
+      (row) => "output" in row && row.truncated && !("outputBlocks" in row),
+    ),
+  );
   report.output = "a".repeat(39000);
   const expanded = linkedEvidence(root, p, pair, a.id)!;
   assert.ok(
@@ -10303,6 +10332,18 @@ test("reject unrelated runner changes and passing-case edits while allowing a sc
     ...check,
     script: check.script.replace(before, after),
   });
+  const routes = "from deliberator_runner import playwright_routes\n";
+  const loaded = edit("env =", routes + "env =");
+  guardRepair(check, loaded, "routes");
+  assert.throws(() => guardRepair(check, loaded));
+  for (const extra of [
+    routes,
+    "env = config(other)\n",
+    "from deliberator_runner import other\n",
+  ])
+    assert.throws(() =>
+      guardRepair(check, edit("env =", routes + extra + "env ="), "routes"),
+    );
   assert.doesNotThrow(() =>
     guardRepair(
       check,

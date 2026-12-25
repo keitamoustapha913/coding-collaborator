@@ -441,7 +441,7 @@ export function changeStrategy(
 export function guardRepair(
   before: Check,
   after: Check,
-  setup: boolean | "extend" | "capture" = false,
+  setup: boolean | "extend" | "capture" | "routes" = false,
   failed?: string[],
   ordered: string[] = [],
 ) {
@@ -569,6 +569,21 @@ export function guardRepair(
       .map((row) => ({ ...row, text: protectedText(row.text) }));
   const a = setupLines(before.script),
     b = setupLines(after.script);
+  // An absent browser helper needs one import. Compare every other
+  // protected line exactly, including any existing runner imports.
+  if (
+    setup === "routes" &&
+    before.runtime === "python" &&
+    !/\bplaywright_routes\b/.test(before.script)
+  ) {
+    const lines = after.script.split("\n");
+    const i = b.findIndex(
+      (row) =>
+        lines[row.line - 1] ===
+        "from deliberator_runner import playwright_routes",
+    );
+    if (i >= 0) b.splice(i, 1);
+  }
   // A missing entry point can be added without replacing any known
   // runner statement. Keep the existing sequence, including repeats.
   if (setup === "extend") {

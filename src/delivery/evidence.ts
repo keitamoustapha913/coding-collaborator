@@ -75,6 +75,69 @@ export function setupExcerpt(script: string, limit: number) {
   return script.slice(0, limit - tail.length) + tail + "…";
 }
 
+// Use only complete JSON lines and original substrings. Never normalize a
+// number, key order, whitespace or escape sequence through serialization.
+function repeatedBlocks(output: string) {
+  if (output.length < 2000 || output.length > 200000 || output.includes("«"))
+    return;
+  const spans: { start: number; end: number; text: string }[] = [];
+  const counts = new Map<string, number>();
+  let offset = 0;
+  for (const line of output.split("\n")) {
+    const base = offset;
+    offset += line.length + 1;
+    if (!/^\s*[[{]/.test(line)) continue;
+    try {
+      JSON.parse(line);
+    } catch {
+      continue;
+    }
+    const stack: number[] = [];
+    for (const m of line.matchAll(/"(?:[^"\\]|\\.)*"|[[\]{}]/g)) {
+      const c = m[0][0];
+      if (c === '"') continue;
+      if (c === "{" || c === "[") {
+        stack.push(m.index);
+        if (stack.length > 32) return;
+        continue;
+      }
+      const start = stack.pop()!,
+        end = m.index + 1;
+      if (end - start < 72 || end - start > 4800) continue;
+      const text = line.slice(start, end);
+      counts.set(text, (counts.get(text) ?? 0) + 1);
+      spans.push({ start: base + start, end: base + end, text });
+    }
+  }
+  // Prefer entire repeated snapshots over nested fields. Keep once-used
+  // fragments literal after overlapping ranges have been removed.
+  spans.sort((a, b) => a.start - b.start);
+  const selected: typeof spans = [];
+  let last = 0;
+  for (const s of spans)
+    if (s.start >= last && counts.get(s.text)! > 1) {
+      selected.push(s);
+      last = s.end;
+    }
+  counts.clear();
+  for (const s of selected) counts.set(s.text, (counts.get(s.text) ?? 0) + 1);
+  const ids = new Map<string, number>();
+  let body = "";
+  last = 0;
+  for (const s of selected) {
+    if (counts.get(s.text)! < 2) continue;
+    if (!ids.has(s.text)) ids.set(s.text, ids.size);
+    body += output.slice(last, s.start) + "«" + ids.get(s.text) + "»";
+    last = s.end;
+  }
+  if (!ids.size) return;
+  body += output.slice(last);
+  const outputBlocks = [...ids.keys()];
+  const size = body.length + JSON.stringify(outputBlocks).length + 24;
+  if (size + 400 >= output.length) return;
+  return { body, outputBlocks, size };
+}
+
 // Build a read-only view over the existing audit log. Neither the manager
 // nor a reviewer can promote one task's observation to another's verdict.
 export function linkedEvidence(
@@ -200,10 +263,23 @@ export function linkedEvidence(
     !t.writes.length &&
     t.suite?.isolated &&
     t.depends.filter((id) => requested.has(id)).length >= 2;
+  const reports = new Map(
+    candidates.map((e) => {
+      const output = redact(e.observation.output, services);
+      const packed =
+        t.stage === "review" && !t.writes.length
+          ? repeatedBlocks(output)
+          : undefined;
+      return [
+        e.id,
+        { output, packed, size: packed?.size ?? output.length },
+      ] as const;
+    }),
+  );
+  const sizeOf = (id: string) => reports.get(id)!.size;
   if (
     aggregate &&
-    (!request ||
-      candidates.reduce((n, e) => n + e.observation.output.length, 0) <= 40000)
+    (!request || candidates.reduce((n, e) => n + sizeOf(e.id), 0) <= 40000)
   )
     for (const id of t.depends) named.add(id);
   const targets = candidates.filter((e) => named.has(e.id)).length;
@@ -211,9 +287,7 @@ export function linkedEvidence(
   // Spend small named records first so their unused shares also reach
   // larger records that happen to be earlier in dependency order.
   candidates.sort((a, b) =>
-    named.has(a.id) && named.has(b.id)
-      ? a.observation.output.length - b.observation.output.length
-      : 0,
+    named.has(a.id) && named.has(b.id) ? sizeOf(a.id) - sizeOf(b.id) : 0,
   );
   for (const [index, e] of candidates.entries()) {
     if (targets && index === targets)
@@ -265,7 +339,7 @@ export function linkedEvidence(
       runtime: e.check.runtime,
       exit: e.observation.exit,
     };
-    const output = redact(e.observation.output, services);
+    const { output, packed } = reports.get(id)!;
     const other = seen.get(output);
     if (other) entries.push({ ...source, sameOutputAs: other });
     else {
@@ -286,6 +360,17 @@ export function linkedEvidence(
             : 4000,
       );
       if (limit < 1) break;
+      if (packed && packed.size <= limit) {
+        entries.push({
+          ...source,
+          output: packed.body,
+          outputBlocks: packed.outputBlocks,
+          truncated: false,
+        });
+        seen.set(output, id);
+        remaining -= packed.size;
+        continue;
+      }
       const truncated = output.length > limit;
       const marker = "\n[...truncated...]\n";
       const head = Math.floor(limit / 2);

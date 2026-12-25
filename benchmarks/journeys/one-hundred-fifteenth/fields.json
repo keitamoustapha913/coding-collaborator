@@ -1,0 +1,75 @@
+{
+  "R-001.preserve1": [
+    "historyHeading",
+    "memberNavigation",
+    "signOutPosition",
+    "historyControlsAboveRows",
+    "emptyHistory"
+  ],
+  "R-001.preserve2": [
+    "requestId",
+    "pendingTitle",
+    "pendingStatus",
+    "titleStatusPosition",
+    "approvedId",
+    "approvedTitle",
+    "approvedStatus",
+    "approvedCancelCount"
+  ],
+  "R-004.preserve1": [
+    "queueHeading",
+    "emptyQueue",
+    "requestId",
+    "queueId",
+    "queueTitle",
+    "queueMember",
+    "approvePosition"
+  ],
+  "R-004.preserve2": [
+    "bookTitle",
+    "bookId",
+    "requestPosition",
+    "requestStatus",
+    "requestId",
+    "reservedTitle",
+    "availabilityText"
+  ],
+  "R-005.preserve1": [
+    "loginHeading",
+    "formLabels",
+    "formControlPositions",
+    "adaDestination",
+    "benDestination",
+    "livDestination",
+    "memberNavigation",
+    "navigationAboveCatalogue",
+    "signOutPosition",
+    "historyHeading",
+    "historyControlsAboveRows",
+    "emptyHistory",
+    "queueHeading",
+    "emptyQueue"
+  ],
+  "R-005.preserve2": [
+    "bookTitle",
+    "requestPosition",
+    "requestStatus",
+    "requestId",
+    "pendingHistory",
+    "pendingHistoryId",
+    "queueMember",
+    "queueTitle",
+    "queueId",
+    "approvePosition",
+    "approvalStatus",
+    "approvedHistory",
+    "approvedId",
+    "approvedCancelCount",
+    "benAvailability",
+    "benRequestCount",
+    "competingStatus",
+    "competingBody",
+    "storedOwner",
+    "storedStatus"
+  ]
+}

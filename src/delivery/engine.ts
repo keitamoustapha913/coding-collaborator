@@ -4117,7 +4117,10 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               return (
                 "output" in e &&
                 (!old ||
-                  ("output" in old && e.output.length > old.output.length) ||
+                  ("output" in old &&
+                    ((old.truncated && !e.truncated) ||
+                      (old.truncated &&
+                        e.output.length > old.output.length))) ||
                   (e.setup &&
                     e.setup !== old.setup &&
                     /setup|teardown|runner|procedure|script|environment|storage|isolation|database|cleanup/i.test(

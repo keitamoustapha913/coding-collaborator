@@ -1,0 +1,189 @@
+{
+  "R-001.preserve1": {
+    "historyHeading": "My requests",
+    "memberNavigation": {
+      "name": "Ada\nCatalogue\nMy requests\nSign out",
+      "buttons": [
+        "Catalogue",
+        "My requests",
+        "Sign out"
+      ]
+    },
+    "signOutPosition": {
+      "container": "nav",
+      "buttonIndex": 2,
+      "bounds": {
+        "x": 551.78125,
+        "y": 157.40625,
+        "width": 96.46875,
+        "height": 43
+      }
+    },
+    "historyControlsAboveRows": {
+      "navigationY": 157.40625,
+      "headingY": 222.8125,
+      "emptyY": 276.21875,
+      "articleCount": 0
+    },
+    "emptyHistory": "No requests yet"
+  },
+  "R-001.preserve2": {
+    "requestId": 1,
+    "pendingTitle": "Atlas",
+    "pendingStatus": "pending",
+    "titleStatusPosition": {
+      "title": {
+        "x": 249,
+        "y": 295.21875,
+        "width": 51.578125,
+        "height": 21
+      },
+      "status": {
+        "x": 957.828125,
+        "y": 295.21875,
+        "width": 73.171875,
+        "height": 21
+      },
+      "sameRow": true
+    },
+    "approvedId": 1,
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "approvedCancelCount": 0
+  },
+  "R-004.preserve2": {
+    "bookTitle": "Atlas",
+    "requestPosition": {
+      "dx": 687,
+      "dy": -11,
+      "sameRow": true,
+      "right": true
+    },
+    "requestStatus": "pending",
+    "requestId": 1,
+    "bookId": 1,
+    "reservedTitle": "Atlas",
+    "availabilityText": "Reserved"
+  },
+  "R-004.preserve1": {
+    "queueHeading": "Pending requests",
+    "emptyQueue": "Queue empty",
+    "requestId": 1,
+    "queueId": 1,
+    "queueTitle": "Atlas",
+    "queueMember": "Ada",
+    "approvePosition": {
+      "button": {
+        "x": 934.078125,
+        "y": 295.21875,
+        "width": 96.921875,
+        "height": 43
+      },
+      "title": {
+        "x": 249,
+        "y": 306.21875,
+        "width": 51.578125,
+        "height": 21
+      },
+      "member": {
+        "x": 885.625,
+        "y": 306.21875,
+        "width": 34.453125,
+        "height": 21
+      }
+    }
+  },
+  "R-005.preserve1": {
+    "loginHeading": "Member and librarian sign in",
+    "formLabels": [
+      "Name",
+      "Password"
+    ],
+    "formControlPositions": {
+      "nameToPassword": {
+        "dx": 261,
+        "dy": 0,
+        "sameRow": true,
+        "right": true
+      },
+      "passwordToSubmit": {
+        "dx": 261,
+        "dy": -13,
+        "sameRow": true,
+        "right": true
+      }
+    },
+    "adaDestination": "Catalogue",
+    "benDestination": "Catalogue",
+    "livDestination": "Pending requests",
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationAboveCatalogue": {
+      "dx": 0,
+      "dy": 65,
+      "sameRow": false,
+      "right": false
+    },
+    "signOutPosition": {
+      "dx": 146,
+      "dy": 0,
+      "sameRow": true,
+      "right": true
+    },
+    "historyHeading": "My requests",
+    "emptyHistory": "No requests yet",
+    "historyControlsAboveRows": {
+      "dx": 0,
+      "dy": 119,
+      "sameRow": false,
+      "right": false
+    },
+    "queueHeading": "Pending requests",
+    "emptyQueue": "Queue empty"
+  },
+  "R-005.preserve2": {
+    "bookTitle": "Atlas",
+    "requestPosition": {
+      "dx": 687,
+      "dy": -11,
+      "sameRow": true,
+      "right": true
+    },
+    "requestStatus": "pending",
+    "requestId": 1,
+    "pendingHistory": {
+      "title": "Atlas",
+      "status": "pending",
+      "id": 1
+    },
+    "pendingHistoryId": 1,
+    "queueMember": "Ada",
+    "queueTitle": "Atlas",
+    "queueId": 1,
+    "approvePosition": {
+      "dx": 685,
+      "dy": -11,
+      "sameRow": true,
+      "right": true
+    },
+    "approvalStatus": "approved",
+    "approvedHistory": {
+      "title": "Atlas",
+      "status": "approved",
+      "id": 1
+    },
+    "approvedId": 1,
+    "approvedCancelCount": 0,
+    "benAvailability": "Reserved",
+    "benRequestCount": 0,
+    "competingStatus": 409,
+    "competingBody": {
+      "detail": "Book already reserved"
+    },
+    "storedOwner": "Ada",
+    "storedStatus": "approved"
+  }
+}

@@ -593,6 +593,14 @@ export async function preflight(
         )
         .map((part) => part.id)
     : undefined;
+  const missingRoutes =
+    !runtimeProblem &&
+    check.runtime === "python" &&
+    t.approvedPermissions?.includes("local-server") &&
+    /^(?:Case [-.\w]+: )?Line \d+: armRequest is not defined in this browser program\./.test(
+      problem,
+    ) &&
+    !/\bplaywright_routes\b/.test(check.script);
   let previousFailure: string | undefined;
   for (let attempt = specialist ? 1 : 0; ; attempt++) {
     signal.throwIfAborted();
@@ -603,13 +611,16 @@ export async function preflight(
         {
           task: { id: t.id, tools: t.tools, permissions: t.permissions },
           repairTemplate: check,
-          preflight: advisory
+          preflight: missingRoutes
             ? problem +
-              " This is advisory. Return empty edits if the original wait is intentional or uncertain."
-            : untried
+              " Add exactly one standalone top-level line: from deliberator_runner import playwright_routes. Keep all existing import and runner lines unchanged."
+            : advisory
               ? problem +
-                " This is an unexecuted draft with a setup defect. Add missing setup calls without deleting existing setup lines. To capture a Python child result, keep its existing subprocess.run arguments and check=True unchanged, assign the result and append capture_output=True, text=True. Keep its approved environment, helpers, runtime, case IDs and every required observation. Report measured JSON values from the parent."
-              : problem,
+                " This is advisory. Return empty edits if the original wait is intentional or uncertain."
+              : untried
+                ? problem +
+                  " This is an unexecuted draft with a setup defect. Add missing setup calls without deleting existing setup lines. To capture a Python child result, keep its existing subprocess.run arguments and check=True unchanged, assign the result and append capture_output=True, text=True. Keep its approved environment, helpers, runtime, case IDs and every required observation. Report measured JSON values from the parent."
+                : problem,
           ...(attempt === 2 ? { guidanceNeeded: true } : {}),
           ...(specialist || previousFailure
             ? { specialistRepair: true, previousFailure }
@@ -632,11 +643,13 @@ export async function preflight(
         fixed,
         runtimeProblem
           ? true
-          : untried && affected?.length
-            ? "capture"
-            : untried || (calls.length && missingSetup)
-              ? "extend"
-              : false,
+          : missingRoutes
+            ? "routes"
+            : untried && affected?.length
+              ? "capture"
+              : untried || (calls.length && missingSetup)
+                ? "extend"
+                : false,
         missingSetup?.[1]
           ? missingSetupCases.length
             ? missingSetupCases

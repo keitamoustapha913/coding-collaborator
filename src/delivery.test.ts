@@ -6879,6 +6879,17 @@ test("preflight catches setup and readiness mistakes without running the propose
   const early =
     "assert.equal(await row(p,t).count(),1);\n await row(p,t).getByText(text).waitFor();";
   assert.match((await problem('browser="""' + early + '"""'))!, /readiness/);
+  const repaired = "await row(p,t).first().waitFor();\n" + early;
+  assert.equal(await problem('browser="""\n' + repaired + '"""'), undefined);
+  for (const prefix of [
+    "await other.waitFor();",
+    "await row(p,t).waitFor({state:'hidden'});",
+    repaired,
+  ])
+    assert.match(
+      (await problem('browser="""\n' + prefix + "\n" + early + '"""'))!,
+      /readiness/,
+    );
   assert.equal(
     await problem(
       'browser="""await row(p,t).waitFor();\nassert.equal(await row(p,t).count(),1);"""',
@@ -15520,7 +15531,37 @@ test("isolated local checks can read completed edits together but never race a w
   recorded.snapshot = "";
   assert.ok(!recordedReady());
   recorded.snapshot = "source";
+  const repaired = {
+    ...recorded,
+    escalations: 1,
+    stage: "review" as const,
+    observation: { ok: true, exit: 0, output: "updated" },
+  };
+  const reviewing = () =>
+    ready([ui, repaired], new Set([repaired.id])).includes(ui);
+  assert.ok(reviewing());
+  repaired.observation.ok = false;
+  assert.ok(!reviewing());
+  repaired.observation.ok = true;
+  repaired.snapshot = "";
+  assert.ok(!reviewing());
+  repaired.snapshot = "source";
+  const retrying = structuredClone(repaired) as typeof api;
+  retrying.stage = "verify";
+  retrying.verificationRepair!.direction.category = "coverage";
+  const concurrent = () =>
+    ready([ui, retrying], new Set([retrying.id])).includes(ui);
+  assert.ok(!concurrent());
+  ui.stage = "review";
+  ui.observation = { ok: true, exit: 0, output: "ready" };
+  ui.snapshot = "stable";
+  assert.ok(concurrent());
+  retrying.verificationRepair!.direction.category = "setup";
+  assert.ok(!concurrent());
+  delete ui.snapshot;
+  delete ui.observation;
   ui.stage = "edit";
+  assert.ok(!reviewing());
   assert.ok(!recordedReady());
   assert.ok(!overlaps());
   ui.stage = "review";

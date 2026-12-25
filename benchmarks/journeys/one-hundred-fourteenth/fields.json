@@ -1,0 +1,98 @@
+{
+  "R-001.preserve1": [
+    "accountName",
+    "navigationLabels",
+    "historyHeading",
+    "emptyText",
+    "headingAboveEmpty",
+    "returnHeading"
+  ],
+  "R-001.preserve2": [
+    "historyHeading",
+    "requestIds",
+    "titleOrder",
+    "statusOrder",
+    "headingAboveRows",
+    "titleStatusAlignment"
+  ],
+  "R-002.preserve1": [
+    "requestId",
+    "initialHistoryId",
+    "initialTitle",
+    "initialStatus",
+    "reloadedHistoryId",
+    "reloadedTitle",
+    "reloadedStatus"
+  ],
+  "R-003.preserve1": [
+    "accountName",
+    "navigationLabels",
+    "historyHeading",
+    "emptyText",
+    "headingAboveEmpty",
+    "returnHeading"
+  ],
+  "R-003.preserve2": [
+    "historyHeading",
+    "requestIds",
+    "titleOrder",
+    "statusOrder",
+    "headingAboveRows",
+    "titleStatusAlignment"
+  ],
+  "R-003.preserve3": [
+    "failedGetPath",
+    "alertRole",
+    "alertText",
+    "reentryHeading",
+    "reentryTitles",
+    "reentryStatuses"
+  ],
+  "R-005.preserve1": [
+    "queueHeading",
+    "initialEmptyText",
+    "pendingId",
+    "queueTitle",
+    "queueMember",
+    "approvalLabel",
+    "headingAboveRow",
+    "approvalInMatchingRow",
+    "finalEmptyText"
+  ],
+  "R-005.preserve2": [
+    "catalogueHeading",
+    "initialTitles",
+    "requestRowTitles",
+    "titleActionAlignment",
+    "atlasAfter",
+    "birchActionAfter"
+  ],
+  "R-006.preserve3": [
+    "formLabels",
+    "submitLabel",
+    "loginFailureStatus",
+    "loginFailureAlert",
+    "accountName",
+    "accountNavigation",
+    "requestId",
+    "approvalId",
+    "historyStatus",
+    "approvedCancelCount",
+    "benAvailability",
+    "benRequestCount",
+    "logoutStatus",
+    "signedOutControls",
+    "reloadedMeStatus",
+    "reloadedHistoryStatus"
+  ],
+  "R-006.preserve4": [
+    "requestConflictStatus",
+    "requestAlert",
+    "benCatalogueStatus",
+    "approvalConflictStatus",
+    "approvalAlert",
+    "queueEmptyText",
+    "storedOwner",
+    "storedStatus"
+  ]
+}

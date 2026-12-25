@@ -59,16 +59,24 @@ export async function scriptProblem(
   }
   // Generated browser helpers may be embedded in a Python runner. A
   // count() snapshot does not wait for the locator to appear.
-  const earlyCount =
-    /assert\.(?:strictEqual|equal)\(\s*await\s+([^;\n]+?)\.count\(\)\s*,\s*1\s*\)\s*;?\s*await\s+\1\.[^;\n]*?waitFor\(/.exec(
-      check.script,
-    );
-  if (earlyCount)
+  const earlyCounts =
+    /assert\.(?:strictEqual|equal)\(\s*await\s+([^;\n]+?)\.count\(\)\s*,\s*1\s*\)\s*;?\s*await\s+\1\.[^;\n]*?waitFor\(/g;
+  for (const match of check.script.matchAll(earlyCounts)) {
+    // A child wait can serve a different purpose. A repair that already
+    // waited for the parent before counting must keep the child wait too.
+    const before = check.script.slice(0, match.index).trimEnd();
+    const locator = match[1];
+    const prior =
+      /(?:^|[;\n{}])\s*await\s+([^;\n]+?)\.waitFor\(\s*(?:\{\s*state\s*:\s*["'](?:visible|attached)["']\s*\})?\s*\);?$/.exec(
+        before,
+      );
+    if (prior && [locator, locator + ".first()"].includes(prior[1])) continue;
     return (
       "Line " +
-      check.script.slice(0, earlyCount.index).split("\n").length +
-      ": A positive locator count is asserted before its readiness wait. Wait for the loaded target first, then keep the exact count assertion."
+      check.script.slice(0, match.index).split("\n").length +
+      ": A positive locator count is asserted before its readiness wait. Insert a separate await on the same locator immediately before the count, e.g. await locator.first().waitFor(); Keep the exact count assertion and the later wait."
     );
+  }
   if (check.runtime === "node") {
     // A conservative spelling check only. Review still checks the origin
     // and use of the helper, including for module scripts.

@@ -467,7 +467,7 @@ export function invalidate(
 }
 // A writer keeps exclusive access while changing its sources. Once the
 // edit is complete, isolated checks can read the same snapshot in parallel.
-function localReader(t: Task) {
+function localReader(t: Task, peer?: Task) {
   // A reviewer can reject a successful local script for fixture fidelity.
   // Its first correction has the same access as the initial check. The
   // other reader must still be an isolated suite. Never admit a failed
@@ -507,6 +507,31 @@ function localReader(t: Task) {
       t.verificationRepair?.direction.category ?? "",
     );
   const access = t.readiness?.access;
+  // A review consumes recorded evidence only. A rejected review must
+  // return to the scheduler before it can run a repair or edit a file.
+  const recordedReview =
+    (t.stage === "review" ||
+      (t.stage === "verify" &&
+        t.suite?.isolated &&
+        t.verificationRepair?.direction.category === "coverage" &&
+        peer?.stage === "review" &&
+        !!peer.snapshot &&
+        peer.observation?.ok &&
+        peer.observation.exit === 0)) &&
+    !!t.snapshot &&
+    t.observation?.ok &&
+    t.observation.exit === 0 &&
+    !!t.observation.output.trim() &&
+    !t.observation.failedCases?.length &&
+    !t.observation.combinedFailure &&
+    !t.waitingForTools &&
+    !t.readiness?.missing.length &&
+    access?.authorized &&
+    !access.pending?.length &&
+    !access.missing.length &&
+    (!t.writes.length ||
+      (!!t.changes?.length &&
+        t.changes.every((path) => t.writes.includes(path))));
   const evidenceRepair =
     !!t.verificationIssue &&
     t.verificationRepair?.count === 1 &&
@@ -534,7 +559,9 @@ function localReader(t: Task) {
     t.manualBrowser ||
     t.services?.length ||
     t.runnerSettings?.length ||
-    ((t.verificationIssue || t.verificationRepair) && !evidenceRepair) ||
+    ((t.verificationIssue || t.verificationRepair) &&
+      !evidenceRepair &&
+      !recordedReview) ||
     t.permissions?.some((k) => !t.approvedPermissions?.includes(k))
   )
     return false;
@@ -638,8 +665,8 @@ export function ready(tasks: Task[], active: Set<string>, lookAhead = false) {
             t.writes.some((p) => watched(b).includes(p))) &&
           !inspecting(t, b) &&
           !(
-            localReader(t) &&
-            localReader(b) &&
+            localReader(t, b) &&
+            localReader(b, t) &&
             (t.suite?.isolated || b.suite?.isolated)
           ),
       ),

@@ -97,3 +97,38 @@ test("request gates preserve pending requests, isolate exact matches and release
     "remove",
   ]);
 });
+test("pre-navigation gates pin the first main origin and never match an iframe or redirect to another origin", async () => {
+  const arm = Function(requestGate + ";return armRequest")();
+  const { EventEmitter } = await import("node:events");
+  let current = "about:blank";
+  const main = { url: () => current };
+  let match!: (url: URL) => boolean;
+  const page = Object.assign(new EventEmitter(), {
+    url: main.url,
+    mainFrame: () => main,
+    route: async (fn: typeof match) => {
+      match = fn;
+    },
+  });
+  for (const path of [
+    "https://other.invalid/a",
+    "//other.invalid/a",
+    "/\\other.invalid/a",
+    "/\t/other.invalid/a",
+    "a",
+  ])
+    await assert.rejects(arm(page, "GET", path), /same-origin/);
+  await arm(page, "GET", "/list?q=1");
+  const first = new URL("https://first.invalid/list?q=1");
+  assert.equal(match(first), false);
+  page.emit("framenavigated", { url: () => first.href });
+  assert.equal(match(first), false);
+  current = first.origin;
+  page.emit("framenavigated", main);
+  assert.equal(match(first), true);
+  assert.equal(match(new URL("/list?q=2", first)), false);
+  current = "https://other.invalid";
+  page.emit("framenavigated", main);
+  assert.equal(match(new URL("/list?q=1", current)), false);
+  assert.equal(page.listenerCount("framenavigated"), 0);
+});

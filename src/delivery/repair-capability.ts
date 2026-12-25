@@ -8,7 +8,8 @@ type Evidence = Project["evidence"][number];
 
 // A reviewer may redirect an existing case reference. It cannot change a
 // primary command, invent a checkpoint or waive an outstanding observation.
-function replayLink(key: string, value: string) {
+function redirectableLink(key: string, value: string) {
+  if (key === "sharedCheck") return /^primary:[1-9]\d*$/.test(value);
   return /^preserve[1-9]\d*$/.test(key) && /^replay:R-\d+$/.test(value);
 }
 export function bindingRequest(
@@ -26,7 +27,7 @@ export function bindingRequest(
       (k) =>
         typeof k !== "string" ||
         !Object.hasOwn(check.bindings!, k) ||
-        (!replayLink(k, check.bindings![k]) &&
+        (!redirectableLink(k, check.bindings![k]) &&
           (!check.bindings![k]?.startsWith("case:") ||
             !check.caseIds!.includes(check.bindings![k].slice(5)))),
     )
@@ -97,7 +98,7 @@ export function applyBindings(
       typeof id !== "string" ||
       !base.caseIds?.includes(id) ||
       (!bindings[key]?.startsWith("case:") &&
-        !replayLink(key, bindings[key])) ||
+        !redirectableLink(key, bindings[key])) ||
       bindings[key] === "case:" + id
     )
       throw Error("Select a different existing case for " + key + ".");

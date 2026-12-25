@@ -1,0 +1,232 @@
+{
+  "R-001.preserve1": {
+    "memberNavigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "navigationAboveHeading": true,
+    "historyHeading": "My requests",
+    "loadingText": "No requests yet",
+    "emptyText": "No requests yet",
+    "catalogueHeading": "Catalogue"
+  },
+  "R-001.preserve2": {
+    "alertText": "Failed to fetch",
+    "failureEmptyText": "No requests yet",
+    "reopenedHeading": "My requests",
+    "reopenedRows": [],
+    "reopenedAlertCount": 0
+  },
+  "R-001.preserve3": {
+    "historyHeading": "My requests",
+    "memberNavigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "navigationAboveHeading": true,
+    "requestIds": [
+      2,
+      1
+    ],
+    "rowTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "rowStatuses": [
+      "pending",
+      "approved"
+    ],
+    "approvedCancelCount": 0
+  },
+  "R-004.preserve1": {
+    "memberNavigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "navigationAboveCatalogue": true,
+    "catalogueHeading": "Catalogue",
+    "loadingRows": 0,
+    "bookTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "bookAuthors": [
+      "M. Turner",
+      "L. Day",
+      "E. Cole",
+      "V. Shaw"
+    ],
+    "requestLabels": [
+      "Request",
+      "Request",
+      "Request",
+      "Request"
+    ],
+    "atlasAfterRequest": "Reserved"
+  },
+  "R-004.preserve6": {
+    "requestId": 1,
+    "firstApprovalStatus": 200,
+    "secondApprovalStatus": 409,
+    "secondApprovalDetail": "Request no longer pending",
+    "queueAlert": "Request no longer pending",
+    "refreshedQueue": [],
+    "storedStatus": "approved"
+  },
+  "R-004.preserve2": {
+    "catalogueAlert": "Failed to fetch",
+    "failureRows": 0,
+    "reopenedTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "reopenedAlertCount": 0
+  },
+  "R-004.preserve3": {
+    "initialRequestVisible": true,
+    "requestStatus": 409,
+    "requestDetail": "Book already reserved",
+    "catalogueAlert": "Book already reserved",
+    "atlasAvailability": "Reserved",
+    "benHistory": []
+  },
+  "R-004.preserve4": {
+    "librarianNavigation": "Liv\nSign out",
+    "navigationAboveQueue": true,
+    "queueHeading": "Pending requests",
+    "loadingText": "Chapter House\nLiv\nSign out\nPending requests\n\nQueue empty",
+    "emptyText": "Queue empty",
+    "pendingTitle": "Atlas",
+    "pendingMember": "Ada",
+    "approveLabel": "Approve",
+    "postApprovalText": "Queue empty"
+  },
+  "R-004.preserve5": {
+    "queueAlert": "Failed to fetch",
+    "failureEmptyText": "Queue empty",
+    "reloadedQueueText": "Queue empty",
+    "reloadedAlertCount": 0
+  },
+  "R-005.preserve2": {
+    "memberNavigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "navigationAboveHeading": true,
+    "historyHeading": "My requests",
+    "loadingText": "No requests yet",
+    "emptyText": "No requests yet",
+    "catalogueHeading": "Catalogue"
+  },
+  "R-005.preserve3": {
+    "alertText": "Failed to fetch",
+    "failureEmptyText": "No requests yet",
+    "reopenedHeading": "My requests",
+    "reopenedRows": [],
+    "reopenedAlertCount": 0
+  },
+  "R-005.preserve5": {
+    "memberNavigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "navigationAboveCatalogue": true,
+    "catalogueHeading": "Catalogue",
+    "loadingRows": 0,
+    "bookTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "bookAuthors": [
+      "M. Turner",
+      "L. Day",
+      "E. Cole",
+      "V. Shaw"
+    ],
+    "requestLabels": [
+      "Request",
+      "Request",
+      "Request",
+      "Request"
+    ],
+    "atlasAfterRequest": "Reserved"
+  },
+  "R-005.preserve10": {
+    "requestId": 1,
+    "firstApprovalStatus": 200,
+    "secondApprovalStatus": 409,
+    "secondApprovalDetail": "Request no longer pending",
+    "queueAlert": "Request no longer pending",
+    "refreshedQueue": [],
+    "storedStatus": "approved"
+  },
+  "R-005.preserve6": {
+    "catalogueAlert": "Failed to fetch",
+    "failureRows": 0,
+    "reopenedTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "reopenedAlertCount": 0
+  },
+  "R-005.preserve4": {
+    "historyHeading": "My requests",
+    "memberNavigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "navigationAboveHeading": true,
+    "requestIds": [
+      2,
+      1
+    ],
+    "rowTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "rowStatuses": [
+      "pending",
+      "approved"
+    ],
+    "approvedCancelCount": 0
+  },
+  "R-005.preserve13": {
+    "approvedStatus": "approved",
+    "approvedCancelCount": 0,
+    "benAtlasText": "Atlas\nM. Turner\nReserved",
+    "benRequestCount": 0,
+    "competingStatus": 409,
+    "competingDetail": "Book already reserved",
+    "logoutStatus": 200,
+    "meAfterLogoutStatus": 401,
+    "reloadedSignIn": true
+  },
+  "R-005.preserve1": {
+    "signedOutHeading": "Member and librarian sign in",
+    "formLabels": [
+      "Name",
+      "Password"
+    ],
+    "signInLabel": "Sign in",
+    "failureStatus": 401,
+    "failureAlert": "Sign-in failed",
+    "successfulRole": "member",
+    "memberNavigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "catalogueHeading": "Catalogue"
+  },
+  "R-005.preserve7": {
+    "initialRequestVisible": true,
+    "requestStatus": 409,
+    "requestDetail": "Book already reserved",
+    "catalogueAlert": "Book already reserved",
+    "atlasAvailability": "Reserved",
+    "benHistory": []
+  },
+  "R-005.preserve8": {
+    "librarianNavigation": "Liv\nSign out",
+    "navigationAboveQueue": true,
+    "queueHeading": "Pending requests",
+    "loadingText": "Chapter House\nLiv\nSign out\nPending requests\n\nQueue empty",
+    "emptyText": "Queue empty",
+    "pendingTitle": "Atlas",
+    "pendingMember": "Ada",
+    "approveLabel": "Approve",
+    "postApprovalText": "Queue empty"
+  },
+  "R-005.preserve9": {
+    "queueAlert": "Failed to fetch",
+    "failureEmptyText": "Queue empty",
+    "reloadedQueueText": "Queue empty",
+    "reloadedAlertCount": 0
+  }
+}

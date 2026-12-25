@@ -3,15 +3,28 @@
 export const requestGate = String.raw`
 async function armRequest(page, method, path, mode='before') {
   if(mode==='request') mode='before';
-  const target=new URL(path,page.url());
-  if(target.origin!==new URL(page.url()).origin || !['before','response'].includes(mode))
+  const initial=new URL(page.url());
+  const pending=initial.href==='about:blank';
+  if(pending && (typeof path!=='string' || !/^\/(?![\/\\])/.test(path) || /[\r\n\t]/.test(path)))
+    throw Error('Before navigation use a same-origin root-relative path');
+  let target=pending?null:new URL(path,initial);
+  if((target && target.origin!==initial.origin) || !['before','response'].includes(mode))
     throw Error('Expected same-origin request and before (request) or response mode');
   let hit,fail,send,finish,consumed=false,released=false;
   const seen=new Promise((ok,no)=>{hit=ok;fail=no});
   const action=new Promise(ok=>send=ok);
   const completed=new Promise(ok=>finish=ok);
   seen.catch(()=>{});
-  const match=url=>url.origin===target.origin && url.pathname===target.pathname && url.search===target.search;
+  // Pin pre-navigation gates to the first committed main document only.
+  const bind=frame=>{
+    if(frame!==page.mainFrame() || frame.url()==='about:blank') return;
+    page.off('framenavigated',bind);
+    const base=new URL(frame.url());
+    if(!['http:','https:'].includes(base.protocol)) return;
+    const candidate=new URL(path,base);
+    if(candidate.origin===base.origin) target=candidate;
+  };
+  const match=url=>!!target && url.origin===target.origin && url.pathname===target.pathname && url.search===target.search;
   const handler=async route=>{
     const request=route.request();
     if(consumed || request.method()!==method.toUpperCase()) return route.fallback();
@@ -27,7 +40,9 @@ async function armRequest(page, method, path, mode='before') {
       finish(null);
     }catch(error){fail(error);finish(error);await route.abort().catch(()=>{});}
   };
-  await page.route(match,handler);
+  if(pending) page.on('framenavigated',bind);
+  try{await page.route(match,handler)}
+  catch(e){if(pending) page.off('framenavigated',bind);throw e}
   return {
     async wait(ms=15000){
       let timer;

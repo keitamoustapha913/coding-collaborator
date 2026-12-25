@@ -19554,3 +19554,45 @@ test("response gates reject synthetic releases only for the same fixed binding",
     undefined,
   );
 });
+test("review can redirect a shared primary link to a real supplemental case without editing code", async (t) => {
+  const { x } = await localReviewFixture(t);
+  const { bindingRequest, applyBindings } =
+    await import("./delivery/repair-capability.ts");
+  const base = {
+    runtime: "node" as const,
+    script: "original",
+    caseIds: ["first", "second"],
+    bindings: { sharedCheck: "primary:1", change: "case:first" },
+  };
+  const ticket = bindingRequest(base, ["sharedCheck"], true, [])!;
+  assert.equal(ticket.only, true);
+  const fixed = applyBindings(
+    base,
+    ticket,
+    { locations: { sharedCheck: "second" } },
+    x.suite!.check,
+    x,
+  );
+  assert.deepEqual(fixed, {
+    ...base,
+    bindings: { ...base.bindings, sharedCheck: "case:second" },
+  });
+  for (const id of ["primary:2", "unknown", ""])
+    assert.throws(() =>
+      applyBindings(
+        base,
+        ticket,
+        { locations: { sharedCheck: id } },
+        x.suite!.check,
+        x,
+      ),
+    );
+  assert.throws(() =>
+    bindingRequest(
+      { ...base, bindings: { sharedCheck: "primary:0" } },
+      ["sharedCheck"],
+      true,
+      [],
+    ),
+  );
+});

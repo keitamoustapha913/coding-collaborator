@@ -1,0 +1,171 @@
+{
+  "R-001.preserve1": [
+    "memberNavigation",
+    "navigationAboveHeading",
+    "historyHeading",
+    "loadingText",
+    "emptyText",
+    "catalogueHeading"
+  ],
+  "R-001.preserve2": [
+    "alertText",
+    "failureEmptyText",
+    "reopenedHeading",
+    "reopenedRows",
+    "reopenedAlertCount"
+  ],
+  "R-001.preserve3": [
+    "historyHeading",
+    "memberNavigation",
+    "navigationAboveHeading",
+    "requestIds",
+    "rowTitles",
+    "rowStatuses",
+    "approvedCancelCount"
+  ],
+  "R-004.preserve1": [
+    "memberNavigation",
+    "navigationAboveCatalogue",
+    "catalogueHeading",
+    "loadingRows",
+    "bookTitles",
+    "bookAuthors",
+    "requestLabels",
+    "atlasAfterRequest"
+  ],
+  "R-004.preserve2": [
+    "catalogueAlert",
+    "failureRows",
+    "reopenedTitles",
+    "reopenedAlertCount"
+  ],
+  "R-004.preserve3": [
+    "initialRequestVisible",
+    "requestStatus",
+    "requestDetail",
+    "catalogueAlert",
+    "atlasAvailability",
+    "benHistory"
+  ],
+  "R-004.preserve4": [
+    "librarianNavigation",
+    "navigationAboveQueue",
+    "queueHeading",
+    "loadingText",
+    "emptyText",
+    "pendingTitle",
+    "pendingMember",
+    "approveLabel",
+    "postApprovalText"
+  ],
+  "R-004.preserve5": [
+    "queueAlert",
+    "failureEmptyText",
+    "reloadedQueueText",
+    "reloadedAlertCount"
+  ],
+  "R-004.preserve6": [
+    "requestId",
+    "firstApprovalStatus",
+    "secondApprovalStatus",
+    "secondApprovalDetail",
+    "queueAlert",
+    "refreshedQueue",
+    "storedStatus"
+  ],
+  "R-005.preserve1": [
+    "signedOutHeading",
+    "formLabels",
+    "signInLabel",
+    "failureStatus",
+    "failureAlert",
+    "successfulRole",
+    "memberNavigation",
+    "catalogueHeading"
+  ],
+  "R-005.preserve2": [
+    "memberNavigation",
+    "navigationAboveHeading",
+    "historyHeading",
+    "loadingText",
+    "emptyText",
+    "catalogueHeading"
+  ],
+  "R-005.preserve3": [
+    "alertText",
+    "failureEmptyText",
+    "reopenedHeading",
+    "reopenedRows",
+    "reopenedAlertCount"
+  ],
+  "R-005.preserve4": [
+    "historyHeading",
+    "memberNavigation",
+    "navigationAboveHeading",
+    "requestIds",
+    "rowTitles",
+    "rowStatuses",
+    "approvedCancelCount"
+  ],
+  "R-005.preserve5": [
+    "memberNavigation",
+    "navigationAboveCatalogue",
+    "catalogueHeading",
+    "loadingRows",
+    "bookTitles",
+    "bookAuthors",
+    "requestLabels",
+    "atlasAfterRequest"
+  ],
+  "R-005.preserve6": [
+    "catalogueAlert",
+    "failureRows",
+    "reopenedTitles",
+    "reopenedAlertCount"
+  ],
+  "R-005.preserve7": [
+    "initialRequestVisible",
+    "requestStatus",
+    "requestDetail",
+    "catalogueAlert",
+    "atlasAvailability",
+    "benHistory"
+  ],
+  "R-005.preserve8": [
+    "librarianNavigation",
+    "navigationAboveQueue",
+    "queueHeading",
+    "loadingText",
+    "emptyText",
+    "pendingTitle",
+    "pendingMember",
+    "approveLabel",
+    "postApprovalText"
+  ],
+  "R-005.preserve9": [
+    "queueAlert",
+    "failureEmptyText",
+    "reloadedQueueText",
+    "reloadedAlertCount"
+  ],
+  "R-005.preserve10": [
+    "requestId",
+    "firstApprovalStatus",
+    "secondApprovalStatus",
+    "secondApprovalDetail",
+    "queueAlert",
+    "refreshedQueue",
+    "storedStatus"
+  ],
+  "R-005.preserve13": [
+    "approvedStatus",
+    "approvedCancelCount",
+    "benAtlasText",
+    "benRequestCount",
+    "competingStatus",
+    "competingDetail",
+    "logoutStatus",
+    "meAfterLogoutStatus",
+    "reloadedSignIn"
+  ]
+}

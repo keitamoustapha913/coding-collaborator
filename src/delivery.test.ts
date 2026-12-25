@@ -14575,10 +14575,10 @@ test("Run 37 planning flags stale state and overlapping actions in the affected 
   });
   assert.ok(checked);
   const { interactionRisks } = await import("./delivery/verification-plan.ts");
-  assert.equal(
-    interactionRisks((await setup(t, 1).prepare()).tasks),
-    undefined,
-  );
+  const { tasks } = await setup(t, 1).prepare();
+  assert.equal(interactionRisks(tasks), undefined);
+  tasks[0].instructions = "Check both completion orders";
+  assert.deepEqual(interactionRisks(tasks), { overlap: ["R-001"], stale: [] });
 });
 
 for (const resolution of ["retry", "timeout", "insert"])
@@ -19594,5 +19594,37 @@ test("review can redirect a shared primary link to a real supplemental case with
       true,
       [],
     ),
+  );
+});
+test("combined shared journey repair requires one explicit reviewer destination", async (t) => {
+  const { x } = await localReviewFixture(t);
+  const { reviewedGaps, correctionCases } =
+    await import("./delivery/case-layout.ts");
+  const { bindingRequest, applyBindings, sharedDestination } =
+    await import("./delivery/repair-capability.ts");
+  const base = {
+    runtime: "node" as const,
+    script: "original",
+    caseIds: ["S1", "S2"],
+    bindings: { sharedCheck: "primary:1" },
+  };
+  const gaps = (editCases: string[]) =>
+    reviewedGaps(
+      ["sharedCheck"],
+      [{ key: "sharedCheck", observe: "Add sign out", editCases }],
+      base.caseIds,
+      (s) => s,
+    );
+  const rows = gaps(["S2"]);
+  const ticket = bindingRequest(base, ["sharedCheck"], true, rows)!;
+  assert.equal(ticket.only, false);
+  const answer = sharedDestination(base, ticket, rows);
+  const fixed = applyBindings(base, ticket, answer, x.suite!.check, x, rows);
+  assert.deepEqual(correctionCases(fixed, rows), ["S2"]);
+  for (const ids of [[], ["S1", "S2"], ["other"]])
+    assert.equal(sharedDestination(base, ticket, gaps(ids)), undefined);
+  assert.equal(
+    sharedDestination(base, { ...ticket, only: true }, rows),
+    undefined,
   );
 });

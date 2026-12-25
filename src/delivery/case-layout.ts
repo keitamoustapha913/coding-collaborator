@@ -182,7 +182,7 @@ export function reviewedGaps(
     return (combinedObservation(key) ? matches : matches.slice(0, 1)).map(
       (row) => {
         const ids =
-          combinedObservation(key) &&
+          (combinedObservation(key) || key === "sharedCheck") &&
           Array.isArray(row.editCases) &&
           row.editCases.length &&
           row.editCases.every((id) => cases.includes(id))

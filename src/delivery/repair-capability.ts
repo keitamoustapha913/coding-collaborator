@@ -56,6 +56,27 @@ export function repairCapability(last: Evidence, base: Check) {
     );
 }
 
+// Only an explicit single destination from the rejecting reviewer can
+// combine a primary-link correction and a missing shared journey step.
+export function sharedDestination(
+  base: Check,
+  request: BindingRepair,
+  gaps: Evidence["missingChecks"],
+) {
+  const gap = gaps?.find((g) => g.key === "sharedCheck");
+  if (
+    request.only ||
+    request.keys.length !== 1 ||
+    request.keys[0] !== "sharedCheck" ||
+    !redirectableLink("sharedCheck", base.bindings?.sharedCheck ?? "") ||
+    !gap?.observe.trim() ||
+    gap.editCases?.length !== 1 ||
+    !base.caseIds?.includes(gap.editCases[0])
+  )
+    return;
+  return { locations: { sharedCheck: gap.editCases[0] } };
+}
+
 export function applyBindings(
   base: Check,
   request: BindingRepair,

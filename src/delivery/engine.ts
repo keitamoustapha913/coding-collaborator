@@ -10,6 +10,7 @@ import {
   bindingRequest,
   repairCapability,
   applyBindings,
+  sharedDestination,
   canRebuild,
   caseRebuild,
   availableRepair,
@@ -2262,20 +2263,22 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               const current = Object.fromEntries(
                 request.keys.map((key) => [key, template!.bindings![key]]),
               );
-              const answer = await ask(
-                "verifier",
-                {
-                  task: { id: t.id },
-                  bindingRepair: {
-                    current,
-                    cases: template.caseIds,
-                    fix:
-                      previous.direction?.fix ??
-                      previous.diagnosis?.slice(-700),
+              const answer =
+                sharedDestination(template, request, previous.missingChecks) ??
+                (await ask(
+                  "verifier",
+                  {
+                    task: { id: t.id },
+                    bindingRepair: {
+                      current,
+                      cases: template.caseIds,
+                      fix:
+                        previous.direction?.fix ??
+                        previous.diagnosis?.slice(-700),
+                    },
                   },
-                },
-                stop,
-              );
+                  stop,
+                ));
               if (!fresh()) return;
               template = applyBindings(
                 template,

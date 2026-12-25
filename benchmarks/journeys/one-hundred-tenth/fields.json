@@ -1,0 +1,60 @@
+{
+  "R-005.preserve3": [
+    "signedOutHeading",
+    "formControlOrder",
+    "formRelativePositions",
+    "failureStatus",
+    "failureMessage",
+    "recoveryStatus",
+    "memberView",
+    "navigationOrder",
+    "navigationRelativePositions",
+    "historyHeading",
+    "signOutAccess",
+    "logoutStatus",
+    "signedOutView",
+    "protectedStatus"
+  ],
+  "R-005.preserve4": [
+    "catalogueOrder",
+    "requestRelativePosition",
+    "requestStatus",
+    "requestId",
+    "pendingOwner",
+    "pendingStatus",
+    "queueRequestId",
+    "approvalRelativePosition",
+    "approvalStatus",
+    "approvedRequestId",
+    "approvedHistoryStatus",
+    "cancelCount",
+    "atlasAvailability",
+    "atlasDisplay",
+    "birchBefore",
+    "birchPending",
+    "birchApproved",
+    "queueAfterApproval"
+  ],
+  "R-005.preserve5": [
+    "emptyMessage",
+    "historyHeading",
+    "atlasRequestId",
+    "birchRequestId",
+    "historyIds",
+    "historyTitles",
+    "historyStatuses",
+    "navigationOrder",
+    "signOutAccess"
+  ],
+  "R-007.preserve1": [
+    "emptyMessage",
+    "historyHeading",
+    "atlasRequestId",
+    "birchRequestId",
+    "historyIds",
+    "historyTitles",
+    "historyStatuses",
+    "navigationOrder",
+    "signOutAccess"
+  ]
+}

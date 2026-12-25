@@ -1,0 +1,181 @@
+{
+  "R-005.preserve3": {
+    "signedOutHeading": "Member and librarian sign in",
+    "formControlOrder": [
+      "Name",
+      "Password",
+      "Sign in"
+    ],
+    "formRelativePositions": {
+      "name": {
+        "x": 249,
+        "y": 257,
+        "width": 247,
+        "height": 43
+      },
+      "password": {
+        "x": 510,
+        "y": 257,
+        "width": 247,
+        "height": 43
+      },
+      "signIn": {
+        "x": 771,
+        "y": 243,
+        "width": 83,
+        "height": 43
+      }
+    },
+    "failureStatus": 401,
+    "failureMessage": "Sign-in failed",
+    "recoveryStatus": 200,
+    "memberView": "Ada\nCatalogue\nMy requests\nSign out",
+    "navigationOrder": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationRelativePositions": {
+      "Catalogue": {
+        "x": 278,
+        "y": 157,
+        "width": 114,
+        "height": 43
+      },
+      "My requests": {
+        "x": 406,
+        "y": 157,
+        "width": 132,
+        "height": 43
+      },
+      "Sign out": {
+        "x": 552,
+        "y": 157,
+        "width": 96,
+        "height": 43
+      }
+    },
+    "historyHeading": "My requests",
+    "signOutAccess": true,
+    "logoutStatus": 200,
+    "signedOutView": "Member and librarian sign in",
+    "protectedStatus": 401
+  },
+  "R-005.preserve4": {
+    "catalogueOrder": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "requestRelativePosition": {
+      "title": {
+        "x": 249,
+        "y": 306,
+        "width": 52,
+        "height": 21
+      },
+      "control": {
+        "x": 936,
+        "y": 295,
+        "width": 95,
+        "height": 43
+      }
+    },
+    "requestStatus": 200,
+    "requestId": 1,
+    "pendingOwner": "Ada",
+    "pendingStatus": "pending",
+    "queueRequestId": 1,
+    "approvalRelativePosition": {
+      "title": {
+        "x": 249,
+        "y": 306,
+        "width": 52,
+        "height": 21
+      },
+      "owner": {
+        "x": 886,
+        "y": 306,
+        "width": 34,
+        "height": 21
+      },
+      "control": {
+        "x": 934,
+        "y": 295,
+        "width": 97,
+        "height": 43
+      }
+    },
+    "approvalStatus": 200,
+    "approvedRequestId": 1,
+    "approvedHistoryStatus": "approved",
+    "cancelCount": 0,
+    "atlasAvailability": 0,
+    "atlasDisplay": "Atlas\nM. Turner\nReserved",
+    "birchBefore": {
+      "available": 1,
+      "requestVisible": true,
+      "text": "Birch\nL. Day\nRequest"
+    },
+    "birchPending": {
+      "available": 1,
+      "requestVisible": true,
+      "text": "Birch\nL. Day\nRequest"
+    },
+    "birchApproved": {
+      "available": 1,
+      "requestVisible": true,
+      "text": "Birch\nL. Day\nRequest"
+    },
+    "queueAfterApproval": []
+  },
+  "R-005.preserve5": {
+    "emptyMessage": "No requests yet",
+    "historyHeading": "My requests",
+    "atlasRequestId": 1,
+    "birchRequestId": 2,
+    "historyIds": [
+      2,
+      1
+    ],
+    "historyTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "historyStatuses": [
+      "pending",
+      "pending"
+    ],
+    "navigationOrder": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "signOutAccess": true
+  },
+  "R-007.preserve1": {
+    "emptyMessage": "No requests yet",
+    "historyHeading": "My requests",
+    "atlasRequestId": 1,
+    "birchRequestId": 2,
+    "historyIds": [
+      2,
+      1
+    ],
+    "historyTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "historyStatuses": [
+      "pending",
+      "pending"
+    ],
+    "navigationOrder": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "signOutAccess": true
+  }
+}

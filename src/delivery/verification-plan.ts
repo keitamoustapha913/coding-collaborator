@@ -22,7 +22,7 @@ export function interactionRisks(tasks: Task[]) {
     if (t.origin !== "planned") continue;
     const text = [t.title, t.action, t.expected, t.instructions].join(" ");
     if (
-      /\b(?:concurrent\w*|simultaneous\w*|independent\w*|overlap\w*|in[ -]flight|while|delay(?:ed|s)?|double[ -]click|out[ -]of[ -]order|parallel)\b/i.test(
+      /\b(?:concurrent\w*|simultaneous\w*|independent\w*|overlap\w*|in[ -]flight|while|delay(?:ed|s)?|double[ -]click|out[ -]of[ -]order|reverse[ -](?:completion|order)|both[ -](?:settlement|completion)[ -]orders|parallel)\b/i.test(
         text,
       )
     )

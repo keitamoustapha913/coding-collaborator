@@ -90,6 +90,10 @@ const comparisonLabels = new WeakMap<Observation, string[]>();
 export function liveComparisons(observation: Observation) {
   return comparisonLabels.get(observation);
 }
+const emptyReports = new WeakSet<Observation>();
+export function emptyReport(o: Observation) {
+  return emptyReports.has(o);
+}
 export function compareReadings(
   o: Observation,
   runtime?: Check["runtime"],
@@ -203,6 +207,7 @@ export function compareReadings(
           output: !count ? "No valid comparison records. " + output : output,
         }
       : { ...o, output, comparisonsChecked: count };
+  if (!count && !malformed) emptyReports.add(observation);
   if (count && !malformed) comparisonLabels.set(observation, labels);
   if (!malformed && !otherMismatch && flags.size)
     numericFlags.set(observation, flags);

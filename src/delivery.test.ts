@@ -18327,6 +18327,58 @@ test("a skipped ASGI original retries only the declared in-process setup", async
     assert.equal(p.baseline[x.id].status, skip ? "observed" : "failed check");
   }
 });
+test("missing baseline reports permit only additional measured comparisons", async (t) => {
+  const { root, prepare, assignments, opts } = setup(t, 1);
+  writeFileSync(join(root, "record.py"), "def read(): return 42\n");
+  Object.assign(assignments[0], {
+    reads: ["record.py"],
+    tools: ["python"],
+    permissions: ["workspace-write"],
+  });
+  const p = await prepare();
+  p.status = "running";
+  p.mode = "autonomous";
+  const x = p.tasks[0];
+  x.approvedPermissions = ["workspace-write"];
+  x.acceptance!.preserve[0].before = { action: "read record", expected: "42" };
+  x.acceptance!.procedure = {
+    ...sampleProcedure,
+    setup: "In-process ASGI original",
+  };
+  const { captureBaselines, baselinePlan } =
+    await import("./delivery/baseline.ts");
+  const base =
+    "from deliberator_checks import compare\nfrom record import read\nn=read()\nassert n==42\nprint(n)";
+  const good = base + "\ncompare('read', n, 42)";
+  for (const candidate of [
+    good,
+    good.replace("assert n==42", "pass"),
+    good.replace(", n,", ", 42,"),
+    good.replace(", 42)", ", 43)"),
+  ]) {
+    p.baseline = baselinePlan(root, [x], ["record.py"]);
+    let calls = 0;
+    await captureBaselines(
+      root,
+      p,
+      async (_role, job: any) => {
+        calls++;
+        if (job.correction)
+          assert.match(job.correction, /no comparison records/);
+        return { runtime: "python", script: job.correction ? candidate : base };
+      },
+      opts.signal,
+      noop,
+      noop,
+    );
+    assert.equal(calls, 2, p.baseline[x.id].evidence);
+    assert.equal(
+      p.baseline[x.id].status,
+      candidate === good ? "observed" : "failed check",
+      p.baseline[x.id].evidence,
+    );
+  }
+});
 test("original cookie handler errors identify the wrapper and exclude failed assertions", async () => {
   const { setupProblem } = await import("./delivery/runner-environment.ts");
   const check = {

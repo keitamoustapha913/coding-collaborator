@@ -1,6 +1,7 @@
 import type { Check, Observation } from "./workspace.ts";
 import {
   flagMismatches,
+  emptyReport,
   liveComparisons,
   usesLibrary,
 } from "./check-library.ts";
@@ -157,6 +158,50 @@ def checks(source):
     return [ast.dump(n) for n in assertions]
 original=checks(${JSON.stringify(before)})
 if not original or original!=checks(${JSON.stringify(after)}): raise SystemExit(1)
+print("intact")`,
+  };
+}
+
+// A successful process that opted into compare but emitted zero records
+// is distinct from a malformed record or a measured mismatch.
+export function missingReporter(check: Check, failed: Observation) {
+  return (
+    check.runtime === "python" &&
+    check.script.length <= 16000 &&
+    /^from deliberator_checks import compare\s*$/m.test(check.script) &&
+    !failed.ok &&
+    failed.exit === 1 &&
+    failed.output.startsWith("No valid comparison records. ") &&
+    emptyReport(failed)
+  );
+}
+
+// Strip only standalone reports of an existing name/subscript against a
+// literal expectation. The entire remaining AST must be the same.
+export function reportingGuard(before: string, after: string): Check {
+  return {
+    runtime: "python",
+    script: `import ast
+before=ast.parse(${JSON.stringify(before)})
+after=ast.parse(${JSON.stringify(after)})
+def measured(n):
+    while isinstance(n,ast.Subscript) and isinstance(n.slice,ast.Constant):
+        n=n.value
+    return isinstance(n,ast.Name)
+class Reports(ast.NodeTransformer):
+    count=0
+    def visit_Expr(self,node):
+        c=node.value
+        if not (isinstance(c,ast.Call) and getattr(c.func,"id",None)=="compare" and
+                len(c.args)==3 and not c.keywords and isinstance(c.args[0],ast.Constant) and
+                isinstance(c.args[0].value,str) and measured(c.args[1])):
+            return node
+        ast.literal_eval(c.args[2])
+        self.count+=1
+        return None
+reports=Reports()
+reports.visit(after)
+if not 1<=reports.count<=24 or ast.dump(before)!=ast.dump(after): raise SystemExit(1)
 print("intact")`,
   };
 }

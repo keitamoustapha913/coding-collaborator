@@ -1,0 +1,212 @@
+{
+  "R-001.preserve1": {
+    "historyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "emptyArticleCount": 0,
+    "navigationLabels": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "catalogueHeading": "Catalogue"
+  },
+  "R-001.preserve2": {
+    "historyIds": [
+      2,
+      1
+    ],
+    "historyOwners": [
+      "Ada",
+      "Ada"
+    ],
+    "historyTitles": [
+      "Atlas",
+      "Birch"
+    ],
+    "historyStatuses": [
+      "pending",
+      "approved"
+    ],
+    "articleTitles": [
+      "Atlas",
+      "Birch"
+    ],
+    "articleStatuses": [
+      "pending",
+      "approved"
+    ],
+    "approvedCancelCount": 0,
+    "otherOwnerArticleCount": 0
+  },
+  "R-004.preserve1": {
+    "historyIds": [
+      2,
+      1
+    ],
+    "historyOwners": [
+      "Ada",
+      "Ada"
+    ],
+    "historyTitles": [
+      "Atlas",
+      "Birch"
+    ],
+    "historyStatuses": [
+      "pending",
+      "approved"
+    ],
+    "articleTitles": [
+      "Atlas",
+      "Birch"
+    ],
+    "articleStatuses": [
+      "pending",
+      "approved"
+    ],
+    "approvedCancelCount": 0,
+    "otherOwnerArticleCount": 0
+  },
+  "R-005.preserve2": {
+    "requestIds": [
+      1,
+      2
+    ],
+    "queueIds": [
+      1,
+      2
+    ],
+    "queueTitles": [
+      "Atlas",
+      "Birch"
+    ],
+    "queueOwners": [
+      "Ada",
+      "Ada"
+    ],
+    "queueHeading": "Pending requests",
+    "approveRelativePositions": [
+      "right",
+      "right"
+    ],
+    "catalogueHeading": "Catalogue",
+    "catalogueTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "requestRelativePositions": [
+      "right",
+      "right"
+    ],
+    "atlasAvailability": 0,
+    "atlasDisplay": "Reserved",
+    "remainingQueueIds": [
+      2
+    ],
+    "remainingQueueStatuses": [
+      "pending"
+    ]
+  },
+  "R-006.preserve2": {
+    "signedOutHeading": "Member and librarian sign in",
+    "formLabels": [
+      "Name",
+      "Password"
+    ],
+    "loginStatus": 401,
+    "failureText": "Sign-in failed",
+    "failedSessionStatus": 401,
+    "memberName": "Ada",
+    "memberRole": "member",
+    "navigationLabels": [
+      "Ada",
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "accountRelativePosition": {
+      "first": {
+        "x": 230,
+        "y": 157.40625,
+        "width": 820,
+        "height": 43
+      },
+      "second": {
+        "x": 230,
+        "y": 222.8125,
+        "width": 820,
+        "height": 31
+      },
+      "relation": "below"
+    },
+    "catalogueHeading": "Catalogue",
+    "logoutStatus": 200,
+    "logoutBody": {
+      "ok": true
+    },
+    "reloadedHeading": "Member and librarian sign in",
+    "sessionStatus": 401,
+    "sessionDetail": "Please sign in"
+  },
+  "R-006.preserve3": {
+    "memberNavigation": {
+      "name": "Ada",
+      "buttons": [
+        "Catalogue",
+        "My requests",
+        "Sign out"
+      ]
+    },
+    "librarianNavigation": {
+      "name": "Liv",
+      "buttons": [
+        "Sign out"
+      ]
+    },
+    "catalogueHeading": "Catalogue",
+    "requestRelativePosition": {
+      "first": {
+        "x": 249,
+        "y": 306.21875,
+        "width": 51.578125,
+        "height": 21
+      },
+      "second": {
+        "x": 935.875,
+        "y": 295.21875,
+        "width": 95.125,
+        "height": 43
+      },
+      "relation": "right"
+    },
+    "requestId": 1,
+    "pendingStatus": "pending",
+    "queueHeading": "Pending requests",
+    "queueRequestId": 1,
+    "queueOwner": "Ada",
+    "approveRelativePosition": {
+      "first": {
+        "x": 249,
+        "y": 306.21875,
+        "width": 51.578125,
+        "height": 21
+      },
+      "second": {
+        "x": 934.078125,
+        "y": 295.21875,
+        "width": 96.921875,
+        "height": 43
+      },
+      "relation": "right"
+    },
+    "approvalId": 1,
+    "approvalStatus": "approved",
+    "queueEmptyText": "Queue empty",
+    "approvedHistoryId": 1,
+    "approvedText": "approved",
+    "approvedCancelCount": 0,
+    "benAvailability": 0,
+    "benAtlasDisplay": "Atlas\nM. Turner\nReserved"
+  }
+}

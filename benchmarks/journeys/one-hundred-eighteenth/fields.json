@@ -1,0 +1,81 @@
+{
+  "R-001.preserve1": [
+    "historyHeading",
+    "emptyText",
+    "emptyArticleCount",
+    "navigationLabels",
+    "catalogueHeading"
+  ],
+  "R-001.preserve2": [
+    "historyIds",
+    "historyOwners",
+    "historyTitles",
+    "historyStatuses",
+    "articleTitles",
+    "articleStatuses",
+    "approvedCancelCount",
+    "otherOwnerArticleCount"
+  ],
+  "R-004.preserve1": [
+    "historyIds",
+    "historyOwners",
+    "historyTitles",
+    "historyStatuses",
+    "articleTitles",
+    "articleStatuses",
+    "approvedCancelCount",
+    "otherOwnerArticleCount"
+  ],
+  "R-005.preserve2": [
+    "requestIds",
+    "queueIds",
+    "queueTitles",
+    "queueOwners",
+    "queueHeading",
+    "approveRelativePositions",
+    "catalogueHeading",
+    "catalogueTitles",
+    "requestRelativePositions",
+    "atlasAvailability",
+    "atlasDisplay",
+    "remainingQueueIds",
+    "remainingQueueStatuses"
+  ],
+  "R-006.preserve2": [
+    "signedOutHeading",
+    "formLabels",
+    "loginStatus",
+    "failureText",
+    "failedSessionStatus",
+    "memberName",
+    "memberRole",
+    "navigationLabels",
+    "accountRelativePosition",
+    "catalogueHeading",
+    "logoutStatus",
+    "logoutBody",
+    "reloadedHeading",
+    "sessionStatus",
+    "sessionDetail"
+  ],
+  "R-006.preserve3": [
+    "memberNavigation",
+    "librarianNavigation",
+    "catalogueHeading",
+    "requestRelativePosition",
+    "requestId",
+    "pendingStatus",
+    "queueHeading",
+    "queueRequestId",
+    "queueOwner",
+    "approveRelativePosition",
+    "approvalId",
+    "approvalStatus",
+    "approvedHistoryId",
+    "approvedText",
+    "approvedCancelCount",
+    "queueEmptyText",
+    "benAvailability",
+    "benAtlasDisplay"
+  ]
+}

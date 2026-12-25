@@ -2,6 +2,8 @@ import {
   baselineMismatch,
   originalAssertion,
   assertionGuard,
+  missingReporter,
+  reportingGuard,
 } from "./baseline-recovery.ts";
 import { customAsgi, routeDeclarations } from "./asgi.ts";
 import { preflight } from "./check-preflight.ts";
@@ -585,6 +587,7 @@ async function captureRows(
             correction?: string,
             permitted?: (candidate: Check) => boolean,
             assertionSource?: string,
+            reportOnly = false,
           ) => {
             const prepare = async (
               cwd: string,
@@ -625,7 +628,10 @@ async function captureRows(
                 );
               if (assertionSource) {
                 const guard = await run(
-                  assertionGuard(assertionSource, check.script),
+                  (reportOnly ? reportingGuard : assertionGuard)(
+                    assertionSource,
+                    check.script,
+                  ),
                 );
                 if (
                   !guard.ok ||
@@ -658,9 +664,39 @@ async function captureRows(
             });
           };
           let result = await attempt();
+          const original = check as Check | undefined;
+          const reporting =
+            !!original &&
+            !verify &&
+            temporary &&
+            requiredLocalOriginal(t) &&
+            missingReporter(original, result) &&
+            unchangedScript(p, original.script) &&
+            unchangedScript(p, result.output) &&
+            signature(root, b.files) === b.snapshot;
+          if (reporting) {
+            notify(t.id + " · Adding missing original comparison reports");
+            const fresh = await attempt(
+              "The original exited successfully but emitted no comparison records. Keep the entire script unchanged. Only insert standalone compare('label', measured, expected) lines for actual readings against the approved expectations. Use an existing variable or literal-key subscript for measured and a literal for expected. Preserve every assertion and output.",
+              (c) => c.runtime === "python" && unchangedScript(p, c.script),
+              original.script,
+              true,
+            ).catch(() => {
+              signal.throwIfAborted();
+              return undefined;
+            });
+            if (
+              fresh?.ok &&
+              fresh.exit === 0 &&
+              fresh.comparisonsChecked &&
+              unchangedScript(p, fresh.output)
+            )
+              result = fresh;
+            else check = original;
+          }
           for (
             let retry = 0;
-            retry < (requiredLocalOriginal(t) ? 2 : 1);
+            !reporting && retry < (requiredLocalOriginal(t) ? 2 : 1);
             retry++
           ) {
             const skippedLocal =

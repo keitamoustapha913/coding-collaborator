@@ -1,0 +1,23 @@
+project,offset_ms,duration_ms,role,task,model,effort,total,cached,output,estimated_USD,compactions,peak,ok
+web,527,4746,readback,,gpt-6-luna,medium,5460,3712,135,0.00026592,0,5460,True
+web,5392,10949,Discussing,,gpt-6.3-astra,low,14247,0,411,0.127128,0,14247,True
+web,16454,3552,readback,,gpt-6-luna,medium,5574,3712,69,0.00025092,0,5574,True
+web,20129,6400,Discussing,,gpt-6.3-astra,low,14489,0,181,0.121704,0,14489,True
+web,26836,4781,readback,,gpt-6-luna,medium,5429,3712,137,0.00026362,0,5429,True
+web,31954,4013,readback,,gpt-6-luna,medium,5468,0,86,0.0005812,0,5468,True
+web,38848,61036,Writing SPEC,,gpt-6.3-astra,medium,11644,0,2916,0.186464,0,11644,True
+web,99901,35015,Writing BLUEPRINT,,gpt-6.3-astra,medium,12791,0,1493,0.150104,0,12791,True
+web,138476,6348,analyst,,gpt-6-luna,medium,11274,0,222,0.0012162,0,11274,True
+web,145901,71609,planner,,gpt-6.3-astra,medium,25468,0,3426,0.313376,0,25468,True
+web,218196,12794,planReview,,gpt-6.3-astra,medium,28717,0,378,0.241832,0,28717,True
+web,230993,37364,planner,,gpt-6-luna,high,25678,0,1945,0.0033458000000000003,0,25678,True
+web,268366,26591,planner,,gpt-6-luna,high,24685,0,1349,0.0030081,0,24685,True
+web,294973,11008,planReview,,gpt-6.3-astra,medium,29263,0,319,0.244312,0,29263,True
+web,305984,33346,planner,,gpt-6-luna,high,26530,0,1724,0.0033426000000000003,0,26530,True
+web,339346,128248,planReview,,gpt-6.3-astra,medium,35334,0,6262,0.483056,0,35334,True
+web,487287,36943,verifier,"baseline R-001, R-004",gpt-6-luna,high,15201,0,1873,0.0022693,0,15201,True
+web,487291,65532,verifier,"baseline R-005, R-006",gpt-6-luna,high,17306,0,3519,0.0031382,0,17306,True
+web,488686,23426,verifier,baseline R-003,gpt-6-luna,medium,12197,0,1186,0.0016941,0,12197,True
+web,562547,4678,verifier,"baseline R-005, R-006",gpt-6-luna,high,14768,3712,146,0.00120112,0,14768,True
+web,588643,9256,repairAdvice,"baseline R-005, R-006",gpt-6.3-astra,medium,8664,0,273,0.078048,0,8664,True
+web,597900,48338,verifier,"baseline R-005, R-006",gpt-6-luna,high,16341,0,2572,0.0026629,0,16341,True

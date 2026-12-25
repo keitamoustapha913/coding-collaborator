@@ -1436,9 +1436,9 @@ export function selectReplays(tasks: Task[]) {
     if (procedure.supplement && !t.writes.length && t.suite?.isolated) {
       const named = Array.from(
         procedure.supplement.matchAll(
-          /(?:^|[.;]\s+)\s*(?:run|execute|replay|repeat|rerun)\s+(?:the\s+)?(?:full|entire|complete)\s+(R-\d+)\s+(?:browser\s+)?(?:matrix|suite|script)\b/gi,
+          /(?:^|[.;]\s+)\s*(?:run|execute|replay|repeat|rerun)\s+(?:the\s+)?(?:(?:full|entire|complete)\s+(R-\d+)|(R-\d+)['’]s\s+(?:full|entire|complete))\s+(?:independent\s+)?(?:(?:browser|backend|frontend|API|CLI)\s+)?(?:matrix|suite|script)\b/gi,
         ),
-        (m) => m[1].toUpperCase(),
+        (m) => (m[1] ?? m[2]).toUpperCase(),
       );
       if (named.length) {
         const missing = standaloneOptions(tasks, t).filter(
@@ -1452,7 +1452,7 @@ export function selectReplays(tasks: Task[]) {
             t.id +
               " explicitly repeats the complete checks of " +
               missing.join(", ") +
-              ". Schedule compatible whole scripts in repeatCases in required order and describe only distinct remaining work in supplement. If different sequencing, state or independent implementation is needed, specify those separate actions instead. Keep every acceptance check and fresh FINAL.",
+              ". Schedule compatible whole scripts in repeatCases in required order and describe only distinct remaining work in supplement. If only comparing existing proof, cite the owner and observations in timing, leaving supplement empty only when every executable check is covered. For a required fresh repeat without a distinct supplement, or different sequencing, state or independent implementation, spell out the exact independent actions and comparisons instead. Keep every acceptance check and fresh FINAL.",
           );
       }
     }

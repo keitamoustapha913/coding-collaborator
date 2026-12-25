@@ -4,7 +4,11 @@ const require = createRequire(import.meta.url);
 
 // Inspect only the generated program. Never load a tsconfig, filesystem
 // imports, ambient declarations or plugins from the project under test.
-export function scopeProblem(source: string, line: (n: number) => number) {
+export function scopeProblem(
+  source: string,
+  line: (n: number) => number,
+  requestGate = false,
+) {
   const routes =
     source.includes("playwright") &&
     source.includes(".unroute") &&
@@ -12,6 +16,7 @@ export function scopeProblem(source: string, line: (n: number) => number) {
   if (
     source.length > 48000 ||
     (!routes &&
+      !(requestGate && source.includes("armRequest")) &&
       !source.includes("deliberatorChecks") &&
       !source.includes(".boundingBox(") &&
       !/\b(?:const|let)\s+\w+\s*=\s*await\b/.test(source) &&
@@ -59,7 +64,53 @@ export function scopeProblem(source: string, line: (n: number) => number) {
     let missingField:
       | { pos: number; key: string; helper: string; fields: string[] }
       | undefined;
+    let invalidRelease: number | undefined;
     function collect(node: Node) {
+      if (
+        requestGate &&
+        invalidRelease === undefined &&
+        ts.isCallExpression(node) &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        node.expression.name.text === "release" &&
+        ts.isIdentifier(node.expression.expression) &&
+        node.arguments[0] &&
+        (ts.isObjectLiteralExpression(node.arguments[0]) ||
+          ts.isStringLiteral(node.arguments[0]))
+      ) {
+        const checker = program.getTypeChecker();
+        const decl = checker.getSymbolAtLocation(
+          node.expression.expression,
+        )?.valueDeclaration;
+        if (
+          decl &&
+          ts.isVariableDeclaration(decl) &&
+          decl.parent.flags & ts.NodeFlags.Const &&
+          decl.initializer
+        ) {
+          let init = decl.initializer;
+          if (
+            ts.isConditionalExpression(init) &&
+            init.whenFalse.kind === ts.SyntaxKind.NullKeyword
+          )
+            init = init.whenTrue;
+          if (
+            ts.isAwaitExpression(init) &&
+            ts.isCallExpression(init.expression)
+          ) {
+            const call = init.expression,
+              mode = call.arguments[3];
+            if (
+              ts.isIdentifier(call.expression) &&
+              call.expression.text === "armRequest" &&
+              !checker.getSymbolAtLocation(call.expression)?.valueDeclaration &&
+              mode &&
+              ts.isStringLiteral(mode) &&
+              mode.text === "response"
+            )
+              invalidRelease = node.getStart(file);
+          }
+        }
+      }
       // Only a direct awaited local function with one fixed object result.
       // No project types, inferred API schemas or external dependencies.
       if (
@@ -305,6 +356,12 @@ export function scopeProblem(source: string, line: (n: number) => number) {
     collect(file);
     const at = (pos: number) =>
       line(file.getLineAndCharacterOfPosition(pos).line + 1);
+    if (invalidRelease !== undefined)
+      return (
+        "Line " +
+        at(invalidRelease) +
+        ": armRequest in response mode must deliver the real response with release(). For a separate simulated error or abort use before mode, wait for the request only and release the simulation. Check real status only in the real-response branch."
+      );
     if (missingField)
       return (
         "Line " +

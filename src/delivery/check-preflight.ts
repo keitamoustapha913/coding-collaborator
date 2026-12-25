@@ -332,6 +332,7 @@ ${embeddedScripts}
         landing,
         methods,
         requestHints,
+        /\bplaywright_routes\b/.test(check.script),
       );
       if (issue) return issue;
     } else if (row !== "parsed")

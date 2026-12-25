@@ -18648,6 +18648,17 @@ test("read-only aggregate runs reviewed suite and standalone scripts afresh in o
   procedure.repeatCases = [one.id];
   assert.throws(() => selectReplays(p.tasks), /explicitly repeats.*R-002/);
   assert.deepEqual(procedure.repeatCases, [one.id]);
+  for (const phrase of [
+    "Repeat R-001's complete independent backend matrix",
+    "Rerun R-001’s full CLI suite",
+    "Run the entire R-001 API script",
+  ]) {
+    procedure.repeatCases = [];
+    procedure.supplement = phrase;
+    assert.throws(() => selectReplays(p.tasks), /explicitly repeats.*R-001/);
+    assert.deepEqual(procedure.repeatCases, []);
+  }
+  procedure.repeatCases = [one.id];
   procedure.supplement =
     "Do not repeat the full " +
     two.id +
@@ -19525,4 +19536,21 @@ test("a checkpoint correction can target all reviewed variants including its bou
   assert.deepEqual(targets(["S1", "S2"]), ["S1", "S2"]);
   for (const ids of [[], ["S1"], ["S2", "unknown"]])
     assert.deepEqual(targets(ids), ["S2"]);
+});
+test("response gates reject synthetic releases only for the same fixed binding", async () => {
+  const { scopeProblem } = await import("./delivery/script-scope.ts");
+  const script =
+    "const held=shouldHold?await armRequest(page,'GET','/items','response'):null;\nif(held)await held.release({status:503});";
+  const check = (s: string) => scopeProblem(s, (n) => n, true);
+  assert.match(check(script)!, /Line 2: armRequest in response mode/);
+  assert.equal(check(script.replace("'response'", "'before'")), undefined);
+  assert.equal(check(script.replace("{status:503}", "")), undefined);
+  assert.equal(
+    check(script.replace("if(held)", "async function other(held){") + "}"),
+    undefined,
+  );
+  assert.equal(
+    scopeProblem(script, (n) => n),
+    undefined,
+  );
 });

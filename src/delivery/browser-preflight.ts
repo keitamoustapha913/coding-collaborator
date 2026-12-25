@@ -138,6 +138,7 @@ export function browserProblem(
   landing: string[] = [],
   methods?: ReadonlyMap<string, string>,
   requestHints = true,
+  requestGate = false,
 ) {
   const source = parts.map(([, text]) => text).join("");
   const line = (n: number) => {
@@ -274,7 +275,7 @@ export function browserProblem(
     );
   }
   return (
-    scopeProblem(source, line) ??
+    scopeProblem(source, line, requestGate) ??
     (methods && responseConflict(source, methods, line)) ??
     reloadConflict(source, controls, line) ??
     activeViewConflict(source, landing, line) ??

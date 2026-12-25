@@ -1440,6 +1440,42 @@ export function selectReplays(tasks: Task[]) {
         ),
         (m) => (m[1] ?? m[2]).toUpperCase(),
       );
+      // A separately requested full owner matrix may have no browser
+      // startup at all. Never make every isolated body run two conflicting
+      // fixtures. Require an explicit planning decision before approval.
+      const separate = procedure.supplement.matchAll(
+        /(?:^|[.;]\s+)\s*separately\s+(?:run|execute|replay|repeat|rerun)\s+(?:the\s+)?(?:full\s+|entire\s+|complete\s+)?(R-\d+)\s+(?:[a-z][\w-]*\s+)?(?:matrix|suite|script)\b/gi,
+      );
+      for (const match of separate) {
+        const owner = match[1].toUpperCase();
+        if (ids?.includes(owner)) continue;
+        if (t.depends.includes(owner)) {
+          named.push(owner);
+          continue;
+        }
+        if (
+          !procedure.setupCalls?.length ||
+          !t.permissions?.includes("local-server")
+        )
+          continue;
+        const candidate = { ...t, depends: [...t.depends, owner] };
+        if (
+          tasks.some(
+            (x) =>
+              x !== t &&
+              x.id === owner &&
+              !x.suite &&
+              compatibleReplay(candidate, x, true),
+          ) &&
+          standaloneOptions(tasks, candidate).includes(owner)
+        )
+          throw Error(
+            t.id +
+              " separately repeats " +
+              owner +
+              " without a dependency. Its mandatory browser startup applies to every isolated supplemental case. Schedule the separate script through an approved direct dependency and repeatCases if ordering allows. Otherwise preserve the independent run at its owner and compare its evidence where approved, or specify a compatible independent setup for every required rerun. Retain all observations and fresh FINAL.",
+          );
+      }
       if (named.length) {
         const missing = standaloneOptions(tasks, t).filter(
           (id) =>

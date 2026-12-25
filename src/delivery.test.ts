@@ -17440,6 +17440,12 @@ test("verification drafting distinguishes actual storage isolation from fixture-
     }),
     "",
   );
+  const multi = verificationGuide({
+    requiredChecks: ["change", "sharedCheck"],
+    task: { acceptance: "different record ID and owner ID" },
+  });
+  assert.match(multi, /seed an unrelated record/);
+  assert.match(multi, /sharedCheck\(\)/);
   assert.match(
     verificationGuide({ requiredChecks: ["change", "sharedCheck"] }),
     /sharedCheck\(\)/,
@@ -18854,12 +18860,28 @@ test("read-only aggregate runs reviewed suite and standalone scripts afresh in o
     "Repeat R-001's complete independent backend matrix",
     "Rerun R-001’s full CLI suite",
     "Run the entire R-001 API script",
+    "Check the UI. Separately rerun the R-001 ASGI matrix with fresh storage",
   ]) {
     procedure.repeatCases = [];
     procedure.supplement = phrase;
     assert.throws(() => selectReplays(p.tasks), /explicitly repeats.*R-001/);
     assert.deepEqual(procedure.repeatCases, []);
   }
+  const independent = {
+    ...consumer,
+    depends: [],
+    permissions: [
+      "workspace-write",
+      "local-server",
+    ] as typeof consumer.permissions,
+  };
+  procedure.setupCalls = ["start"];
+  assert.throws(
+    () => selectReplays([one, two, independent]),
+    /without a dependency/,
+  );
+  assert.deepEqual(independent.depends, []);
+  delete procedure.setupCalls;
   procedure.repeatCases = [one.id];
   procedure.supplement =
     "Do not repeat the full " +

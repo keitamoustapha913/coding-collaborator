@@ -1,0 +1,136 @@
+{
+  "R-005.preserve3": [
+    "signInHeading",
+    "identityControls",
+    "loginFailureStatus",
+    "loginFailureDetail",
+    "visibleAlert",
+    "memberName",
+    "navigation",
+    "historyHeading",
+    "catalogueHeading",
+    "logoutStatus",
+    "logoutResult",
+    "signedOutControls",
+    "reloadedControls",
+    "meStatus",
+    "meDetail"
+  ],
+  "R-005.preserve4": [
+    "loadingHeading",
+    "loadingRows",
+    "loadingNavigation",
+    "loadedTitles",
+    "titleControls",
+    "navigationAboveRows",
+    "emptyHeading",
+    "emptyRows",
+    "emptyNavigation"
+  ],
+  "R-005.preserve5": [
+    "failureStatus",
+    "failureDetail",
+    "visibleAlert",
+    "navigation",
+    "failedRows",
+    "recoveredHeading",
+    "recoveredRows",
+    "recoveredAlert"
+  ],
+  "R-005.preserve6": [
+    "loadingHeading",
+    "loadingEmptyText",
+    "loadingRows",
+    "emptyHeading",
+    "emptyText",
+    "emptyRows",
+    "navigation",
+    "returnHeading"
+  ],
+  "R-005.preserve7": [
+    "failureStatus",
+    "failureDetail",
+    "visibleAlert",
+    "failureEmptyText",
+    "navigation",
+    "recoveredHeading",
+    "recoveredRows",
+    "recoveredEmptyText",
+    "recoveredAlert"
+  ],
+  "R-005.preserve8": [
+    "loadingHeading",
+    "loadingEmptyText",
+    "loadingRows",
+    "emptyText",
+    "emptyRows",
+    "queueHeading",
+    "headingAboveRows",
+    "requestTitle",
+    "requestMember",
+    "approvalControl"
+  ],
+  "R-005.preserve9": [
+    "failureStatus",
+    "failureDetail",
+    "visibleAlert",
+    "failureEmptyText",
+    "navigation",
+    "recoveredHeading",
+    "recoveredRows",
+    "recoveredEmptyText",
+    "recoveredAlert"
+  ],
+  "R-007.preserve3": [
+    "loadingHeading",
+    "loadingEmptyText",
+    "loadingRows",
+    "emptyHeading",
+    "emptyText",
+    "emptyRows",
+    "navigation",
+    "returnHeading"
+  ],
+  "R-007.preserve4": [
+    "requestIds",
+    "titles",
+    "statuses",
+    "articleCount",
+    "historyOrder",
+    "heading",
+    "headingAboveRows",
+    "navigationAboveRows",
+    "approvedCancelCount",
+    "catalogueHeading",
+    "reopenedIds",
+    "reopenedStatuses"
+  ],
+  "R-007.preserve5": [
+    "failureStatus",
+    "failureDetail",
+    "visibleAlert",
+    "failureEmptyText",
+    "navigation",
+    "recoveredHeading",
+    "recoveredRows",
+    "recoveredEmptyText",
+    "recoveredAlert"
+  ],
+  "R-009.preserve3": [
+    "adaRequestId",
+    "approvedStatus",
+    "approvedCancelCount",
+    "benAvailability",
+    "benReservedText",
+    "benRequestCount",
+    "duplicateStatus",
+    "duplicateDetail",
+    "finalAdaId",
+    "finalAdaStatus",
+    "queueIds",
+    "queueEmptyText"
+  ],
+  "R-009.preserve4": [
+    "runnerHash"
+  ]
+}

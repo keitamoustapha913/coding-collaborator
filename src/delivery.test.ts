@@ -20038,3 +20038,35 @@ test("browser report reuses one response reading without combining distinct resp
   assert.equal(check(script.replace("log(", "if(ok){log(") + "}"), undefined);
   assert.equal(check(script.replace("p.waitForResponse", "fetch")), undefined);
 });
+
+test("review observations retain every repeated snapshot and line reference without mutating evidence", async () => {
+  const { reviewOutput } = await import("./delivery/review-sharing.ts");
+  const state = JSON.stringify({
+    pending: "x".repeat(500),
+    name: '"quoted" ]',
+  });
+  const rows = Array.from(
+    { length: 10 },
+    (_, i) => '{"number":' + i + ',"state":' + state + "}",
+  );
+  for (const output of [rows.join("\n"), { reportLines: [0, ...rows, 1] }]) {
+    const original = { observation: { output, ok: true, exit: 0 } };
+    const copy = structuredClone(original);
+    const encoded = reviewOutput(original);
+    assert.deepEqual(original, copy);
+    assert.deepEqual(encoded.observation.outputBlocks, [state]);
+    const expand = (s: unknown) =>
+      typeof s === "string"
+        ? s.replace(/«(\d+)»/g, (_, n) => encoded.observation.outputBlocks[n])
+        : s;
+    const body = encoded.observation.output;
+    assert.deepEqual(
+      typeof body === "string"
+        ? expand(body)
+        : { reportLines: body.reportLines.map(expand) },
+      output,
+    );
+    const delta = { ...original, correctionDelta: true };
+    assert.equal(reviewOutput(delta), delta);
+  }
+});

@@ -77,7 +77,7 @@ export function setupExcerpt(script: string, limit: number) {
 
 // Use only complete JSON lines and original substrings. Never normalize a
 // number, key order, whitespace or escape sequence through serialization.
-function repeatedBlocks(output: string) {
+export function repeatedBlocks(output: string) {
   if (output.length < 2000 || output.length > 200000 || output.includes("«"))
     return;
   const spans: { start: number; end: number; text: string }[] = [];

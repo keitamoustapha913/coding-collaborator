@@ -19,6 +19,7 @@ import {
   correctionDelta,
   shareReviewData,
   shareReportLines,
+  reviewOutput,
 } from "./review-sharing.ts";
 import { operations, walkGuide, compactWalk } from "./walkthrough.ts";
 import { compactReadings, compactDesign, shareReadSets } from "./compact.ts";
@@ -2053,6 +2054,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
     )
   )
     data.playwright_routes = requestGate;
+  const wire = role === "reviewer" ? reviewOutput(data) : data;
   const input = JSON.stringify(
     numbered
       ? {
@@ -2063,7 +2065,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
             ...numbered.packet,
           },
         }
-      : data,
+      : wire,
     (key, value) =>
       key === "linkedCases" && Array.isArray(value)
         ? linkedPacket(value)
@@ -2526,6 +2528,9 @@ export const codexAgent: Agent = async (role, context, signal) => {
           : role === "verifier" && data.repairTemplate
             ? "repairTemplate is a rejected check, never proof. Return only minimal exact edits to its script for the stated correction. Each before must occur once in the original, edits must not overlap. Preserve setup, all required assertions, unrelated steps and permissions. Do not mask failures. The full suite will run afresh. "
             : "") +
+        (wire !== data
+          ? "In observation.output replace every «n» in literal strings with observation.outputBlocks[n] (zero-based) before resolving reportLines. The blocks contain exact repeated JSON. Count each occurrence and compare changes in context. "
+          : "") +
         (data.reportDictionary
           ? "For reportLines replace each integer with reportDictionary at that zero-based index. Strings are literal lines. Join in order with newlines. Preserve repeated observations and distinguish prior evidence from the current run. "
           : "") +

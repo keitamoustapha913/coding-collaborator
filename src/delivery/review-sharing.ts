@@ -1,3 +1,4 @@
+import { repeatedBlocks } from "./evidence.ts";
 import { riskInOutcome, specialistReview } from "../routing.ts";
 import type { Task } from "./graph.ts";
 import { localSuite } from "./suite-runner.ts";
@@ -352,4 +353,44 @@ export function correctionDelta(data: any) {
     return;
   prior.output = delta;
   data.correctionDelta = true;
+}
+
+// Outgoing copy only. Keep the primary line dictionary references and
+// their order. A block never refers to another block or a different case.
+export function reviewOutput(data: any) {
+  const obs = data.observation;
+  if (
+    !obs ||
+    data.jobs ||
+    data.proof ||
+    data.correctionDelta ||
+    obs.outputBlocks
+  )
+    return data;
+  const lines = obs.output?.reportLines;
+  const raw =
+    typeof obs.output === "string"
+      ? obs.output
+      : Array.isArray(lines) &&
+          lines.every(
+            (x: unknown) => typeof x === "string" || Number.isInteger(x),
+          )
+        ? lines.map((x: unknown) => (typeof x === "string" ? x : "")).join("\n")
+        : undefined;
+  if (!raw) return data;
+  const packed = repeatedBlocks(raw);
+  if (!packed || packed.size + 1200 >= raw.length) return data;
+  const mapped = packed.body.split("\n");
+  if (lines && lines.length !== mapped.length) return data;
+  const output = lines
+    ? {
+        reportLines: lines.map((x: unknown, i: number) =>
+          typeof x === "string" ? mapped[i] : x,
+        ),
+      }
+    : packed.body;
+  return {
+    ...data,
+    observation: { ...obs, output, outputBlocks: packed.outputBlocks },
+  };
 }

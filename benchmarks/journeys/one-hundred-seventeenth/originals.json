@@ -1,0 +1,177 @@
+{
+  "R-001.preserve1": {
+    "navigationOrder": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationPlacement": "above",
+    "emptyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "headingRelativePosition": "above",
+    "pendingTitle": "Atlas",
+    "pendingStatus": "pending",
+    "historyRelativePosition": "above"
+  },
+  "R-002.preserve1": {
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "approvedCancelCount": 0,
+    "historyRelativePosition": "above"
+  },
+  "R-006.preserve2": {
+    "signedOutControls": {
+      "labels": [
+        "Name",
+        "Password"
+      ],
+      "button": "Sign in"
+    },
+    "signedOutPlacement": {
+      "nameToPassword": {
+        "dx": 261,
+        "dy": 0,
+        "horizontal": "right",
+        "vertical": "aligned"
+      },
+      "passwordToSignIn": {
+        "dx": 261,
+        "dy": -13,
+        "horizontal": "right",
+        "vertical": "above"
+      }
+    },
+    "signedInIdentity": "Ada",
+    "signedInControls": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationOrder": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationPlacement": {
+      "dx": 0,
+      "dy": 65,
+      "horizontal": "aligned",
+      "vertical": "below"
+    },
+    "emptyHeading": "My requests",
+    "emptyText": "No requests yet",
+    "headingRelativePosition": {
+      "dx": 0,
+      "dy": 53,
+      "horizontal": "aligned",
+      "vertical": "below"
+    },
+    "catalogueOrder": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "requestRelativePosition": [
+      {
+        "title": "Atlas",
+        "dx": 687,
+        "dy": -11,
+        "horizontal": "right",
+        "vertical": "above"
+      },
+      {
+        "title": "Birch",
+        "dx": 687,
+        "dy": -11,
+        "horizontal": "right",
+        "vertical": "above"
+      },
+      {
+        "title": "Coral",
+        "dx": 687,
+        "dy": -11,
+        "horizontal": "right",
+        "vertical": "above"
+      },
+      {
+        "title": "Delta",
+        "dx": 687,
+        "dy": -11,
+        "horizontal": "right",
+        "vertical": "above"
+      }
+    ],
+    "borrowingFeedback": "Reserved",
+    "pendingTitle": "Atlas",
+    "pendingStatus": "pending",
+    "historyRelativePosition": {
+      "dx": 709,
+      "dy": 0,
+      "horizontal": "right",
+      "vertical": "aligned"
+    },
+    "queueTitle": "Atlas",
+    "queueMember": "Ada",
+    "approveRelativePosition": {
+      "title": {
+        "dx": 685,
+        "dy": -11,
+        "horizontal": "right",
+        "vertical": "above"
+      },
+      "member": {
+        "dx": 48,
+        "dy": -11,
+        "horizontal": "right",
+        "vertical": "above"
+      }
+    },
+    "approvalResult": "Queue empty",
+    "approvedStatus": "approved",
+    "approvedCancelCount": 0,
+    "reservedText": "Reserved",
+    "signOutResult": "Sign in"
+  },
+  "R-008.preserve1": {
+    "navigationOrder": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationPlacement": {
+      "dx": 0,
+      "dy": 65,
+      "horizontal": "aligned",
+      "vertical": "below"
+    },
+    "historyOrder": [
+      "Birch",
+      "Atlas"
+    ],
+    "pendingTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "pendingStatuses": [
+      "pending",
+      "pending"
+    ],
+    "historyRelativePosition": [
+      {
+        "title": "Birch",
+        "dx": 709,
+        "dy": 0,
+        "horizontal": "right",
+        "vertical": "aligned"
+      },
+      {
+        "title": "Atlas",
+        "dx": 709,
+        "dy": 0,
+        "horizontal": "right",
+        "vertical": "aligned"
+      }
+    ]
+  }
+}

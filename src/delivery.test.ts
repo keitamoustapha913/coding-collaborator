@@ -6908,6 +6908,17 @@ test("preflight catches setup and readiness mistakes without running the propose
   const early =
     "assert.equal(await row(p,t).count(),1);\n await row(p,t).getByText(text).waitFor();";
   assert.match((await problem('browser="""' + early + '"""'))!, /readiness/);
+  const measure = (script: string) =>
+    scriptProblem(
+      root,
+      { runtime: "node", script },
+      x,
+      opts.signal,
+      "measure-original",
+    );
+  const original = "async function inspect(){" + early + "}";
+  assert.equal(await measure(original), undefined);
+  assert.match((await measure(original + "\nif ("))!, /Line|SyntaxError/);
   const repaired = "await row(p,t).first().waitFor();\n" + early;
   assert.equal(await problem('browser="""\n' + repaired + '"""'), undefined);
   for (const prefix of [

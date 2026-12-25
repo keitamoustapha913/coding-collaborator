@@ -702,7 +702,13 @@ export async function collectOriginals(
               const task = { ...t, readiness: r };
               let fixed = part.check;
               if (parts) {
-                const problem = await scriptProblem(root, fixed, task, signal);
+                const problem = await scriptProblem(
+                  root,
+                  fixed,
+                  task,
+                  signal,
+                  "measure-original",
+                );
                 if (
                   problem &&
                   /^Line \d+: (?:SyntaxError:|invalid syntax|unmatched |unterminated |expected ':'|unexpected indent|.* was never closed)/i.test(

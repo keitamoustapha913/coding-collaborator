@@ -23,7 +23,7 @@ export async function scriptProblem(
   check: Check,
   t: Task,
   signal: AbortSignal,
-  calls: string[] = [],
+  setupCalls: string[] | "measure-original" = [],
   controls: string[] = [],
   landing: string[] = [],
   methods?: ReadonlyMap<string, string>,
@@ -32,6 +32,7 @@ export async function scriptProblem(
   requestHints = true,
   caseFunctions: string[] = [],
 ) {
+  const calls = setupCalls === "measure-original" ? [] : setupCalls;
   if (check.runtime !== "python" && check.runtime !== "node")
     return calls.length
       ? "Use the approved script runtime for mandatory setup calls."
@@ -61,22 +62,26 @@ export async function scriptProblem(
   // count() snapshot does not wait for the locator to appear.
   const earlyCounts =
     /assert\.(?:strictEqual|equal)\(\s*await\s+([^;\n]+?)\.count\(\)\s*,\s*1\s*\)\s*;?\s*await\s+\1\.[^;\n]*?waitFor\(/g;
-  for (const match of check.script.matchAll(earlyCounts)) {
-    // A child wait can serve a different purpose. A repair that already
-    // waited for the parent before counting must keep the child wait too.
-    const before = check.script.slice(0, match.index).trimEnd();
-    const locator = match[1];
-    const prior =
-      /(?:^|[;\n{}])\s*await\s+([^;\n]+?)\.waitFor\(\s*(?:\{\s*state\s*:\s*["'](?:visible|attached)["']\s*\})?\s*\);?$/.exec(
-        before,
+  // An isolated original is measured immediately. A potential race is
+  // not a missing reading: execute the exact assertion and child wait.
+  // Still inspect the entire program for syntax, scope and setup defects.
+  if (setupCalls !== "measure-original")
+    for (const match of check.script.matchAll(earlyCounts)) {
+      // A child wait can serve a different purpose. A repair that already
+      // waited for the parent before counting must keep the child wait too.
+      const before = check.script.slice(0, match.index).trimEnd();
+      const locator = match[1];
+      const prior =
+        /(?:^|[;\n{}])\s*await\s+([^;\n]+?)\.waitFor\(\s*(?:\{\s*state\s*:\s*["'](?:visible|attached)["']\s*\})?\s*\);?$/.exec(
+          before,
+        );
+      if (prior && [locator, locator + ".first()"].includes(prior[1])) continue;
+      return (
+        "Line " +
+        check.script.slice(0, match.index).split("\n").length +
+        ": A positive locator count is asserted before its readiness wait. Insert a separate await on the same locator immediately before the count, e.g. await locator.first().waitFor(); Keep the exact count assertion and the later wait."
       );
-    if (prior && [locator, locator + ".first()"].includes(prior[1])) continue;
-    return (
-      "Line " +
-      check.script.slice(0, match.index).split("\n").length +
-      ": A positive locator count is asserted before its readiness wait. Insert a separate await on the same locator immediately before the count, e.g. await locator.first().waitFor(); Keep the exact count assertion and the later wait."
-    );
-  }
+    }
   if (check.runtime === "node") {
     // A conservative spelling check only. Review still checks the origin
     // and use of the helper, including for module scripts.

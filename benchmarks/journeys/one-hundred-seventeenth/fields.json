@@ -1,0 +1,58 @@
+{
+  "R-001.preserve1": [
+    "navigationOrder",
+    "navigationPlacement",
+    "emptyHeading",
+    "emptyText",
+    "headingRelativePosition",
+    "pendingTitle",
+    "pendingStatus",
+    "historyRelativePosition"
+  ],
+  "R-002.preserve1": [
+    "approvedTitle",
+    "approvedStatus",
+    "approvedCancelCount",
+    "historyRelativePosition"
+  ],
+  "R-003.preserve1": [
+    "catalogueOrder",
+    "requestRelativePosition",
+    "queueTitle",
+    "queueMember",
+    "approveRelativePosition"
+  ],
+  "R-006.preserve2": [
+    "signedOutControls",
+    "signedOutPlacement",
+    "signedInIdentity",
+    "signedInControls",
+    "navigationOrder",
+    "navigationPlacement",
+    "emptyHeading",
+    "emptyText",
+    "headingRelativePosition",
+    "catalogueOrder",
+    "requestRelativePosition",
+    "borrowingFeedback",
+    "pendingTitle",
+    "pendingStatus",
+    "historyRelativePosition",
+    "queueTitle",
+    "queueMember",
+    "approveRelativePosition",
+    "approvalResult",
+    "approvedStatus",
+    "approvedCancelCount",
+    "reservedText",
+    "signOutResult"
+  ],
+  "R-008.preserve1": [
+    "navigationOrder",
+    "navigationPlacement",
+    "historyOrder",
+    "pendingTitles",
+    "pendingStatuses",
+    "historyRelativePosition"
+  ]
+}

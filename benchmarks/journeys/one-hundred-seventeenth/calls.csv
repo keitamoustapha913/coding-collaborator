@@ -1,0 +1,23 @@
+project,offset_ms,duration_ms,role,task,model,effort,total,cached,output,estimated_USD,compactions,peak,ok
+web,548,5943,readback,,gpt-6-luna,medium,5504,3712,179,0.00028792,0,5504,True
+web,6618,12186,Discussing,,gpt-6.3-astra,low,14488,0,467,0.130848,0,14488,True
+web,18885,2750,readback,,gpt-6-luna,medium,5626,0,47,0.0005813999999999999,0,5626,True
+web,21756,6022,Discussing,,gpt-6.3-astra,low,14658,0,164,0.122512,0,14658,True
+web,28068,3876,readback,,gpt-6-luna,medium,5398,0,106,0.0005822000000000001,0,5398,True
+web,32386,4149,readback,,gpt-6-luna,medium,5476,3712,105,0.00025552,0,5476,True
+web,39275,64674,Writing SPEC,,gpt-6.3-astra,medium,12076,0,3104,0.195936,0,12076,True
+web,103971,35606,Writing BLUEPRINT,,gpt-6.3-astra,medium,13336,0,1606,0.15808,0,13336,True
+web,145823,5827,analyst,,gpt-6-luna,medium,11434,0,216,0.0012297999999999999,0,11434,True
+web,152746,71976,planner,,gpt-6.3-astra,medium,25787,0,3407,0.31532,0,25787,True
+web,225418,12152,planReview,,gpt-6.3-astra,medium,28793,0,340,0.241224,0,28793,True
+web,237579,28718,planner,,gpt-6-luna,high,25549,0,1475,0.0031449,0,25549,True
+web,266305,31475,planner,,gpt-6-luna,high,25794,0,1634,0.003233,0,25794,True
+web,297792,100995,planReview,,gpt-6.3-astra,medium,34319,0,4870,0.430392,0,34319,True
+web,398793,10401,planner,,gpt-6-luna,high,25445,0,447,0.0027233,0,25445,True
+web,409205,104986,planReview,,gpt-6.3-astra,medium,39716,0,5074,0.480096,0,39716,True
+web,532549,36512,verifier,"baseline R-001, R-002",gpt-6-luna,high,15256,0,1855,0.0022676000000000003,0,15256,True
+web,532554,54892,verifier,"baseline R-003, R-006, R-008",gpt-6-luna,high,16775,0,2921,0.0028459,0,16775,True
+web,534079,25962,verifier,baseline R-004,gpt-6-luna,high,15509,3712,1312,0.00174162,0,15509,True
+web,604082,4064,verifier,"baseline R-003, R-006, R-008",gpt-6-luna,high,10901,3712,45,0.00077402,0,10901,True
+web,608149,8007,repairAdvice,"baseline R-003, R-006, R-008",gpt-6.3-astra,medium,7178,0,257,0.065648,0,7178,True
+web,616157,27081,verifier,"baseline R-003, R-006, R-008",gpt-6-luna,high,14876,0,1380,0.0020396,0,14876,True

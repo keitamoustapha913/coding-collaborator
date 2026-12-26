@@ -254,7 +254,7 @@ export async function repairSelection(
   )
     return;
   const retained = rows.filter((r) => r.id !== "FINAL");
-  // At most five complete matrices are permitted. Price every subset with
+  // At most six complete matrices are permitted. Price every subset with
   // the actual expansion logic including deduplication and regression cases.
   const ids = procedure.repeatCases;
   if (ids.length > replayLimits.maxMatrices) return;

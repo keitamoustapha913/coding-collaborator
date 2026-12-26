@@ -15280,7 +15280,46 @@ test("linked case tables preserve literal actions, source order and optional fie
   assert.equal(linkedPacket(extended), extended);
 });
 
-test("only five fully eligible groups receive extra space for fresh local replay", async (t) => {
+test("six reviewed groups can replay within the same full local evidence budget", async (t) => {
+  const { prepare } = setup(t, 7);
+  const { tasks } = await prepare();
+  const { linkFinalCases } = await import("./delivery/acceptance.ts");
+  const { selectReplays, linkedLimits, replayLimits } =
+    await import("./delivery/procedures.ts");
+  for (const x of tasks) {
+    x.tools = ["cmd:node"];
+    x.permissions = ["workspace-write"];
+    x.suite = {
+      isolated: true,
+      check: {
+        runtime: "command",
+        script: JSON.stringify([{ argv: ["node", "app.js"], stdout: "ok" }]),
+      },
+    };
+    x.acceptance!.procedure = { ...sampleProcedure };
+  }
+  const proc = tasks.at(-1)!.acceptance!.procedure!;
+  const ids = tasks
+    .slice(0, 6)
+    .map((t) => t.id)
+    .reverse();
+  proc.repeatCases = ids;
+  linkFinalCases(tasks);
+  selectReplays(tasks);
+  assert.deepEqual(proc.replayScripts, ids);
+  assert.deepEqual(linkedLimits(tasks), {
+    maxChecks: 56,
+    maxCharacters: 14400,
+  });
+  tasks[5].permissions!.push("external-network");
+  assert.throws(() => linkFinalCases(tasks), /fifth matrix/);
+  tasks[5].permissions!.pop();
+  proc.repeatCases = [...ids, tasks[6].id];
+  assert.equal(linkedLimits(tasks).maxChecks, replayLimits.maxChecks);
+  assert.throws(() => linkFinalCases(tasks));
+});
+
+test("five fully eligible groups receive extra space for fresh local replay", async (t) => {
   const { prepare } = setup(t, 5);
   const { tasks } = await prepare();
   const { linkFinalCases, exampleKeys } =

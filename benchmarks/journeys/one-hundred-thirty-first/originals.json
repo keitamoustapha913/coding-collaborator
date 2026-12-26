@@ -1,0 +1,217 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "headingRelativeToNavigation": "below",
+    "signOutPosition": {
+      "x": 322,
+      "y": 0
+    },
+    "loadingText": [
+      "No requests yet"
+    ],
+    "emptyText": "No requests yet",
+    "articleCount": 0
+  },
+  "R-001.preserve2": {
+    "errorStatus": 503,
+    "errorDetail": "History unavailable",
+    "alertText": "History unavailable",
+    "emptyText": "No requests yet",
+    "reopenedStatus": 200,
+    "reopenedRows": 0
+  },
+  "R-002.preserve1": {
+    "heading": "My requests",
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "headingRelativeToNavigation": "below",
+    "signOutPosition": {
+      "x": 322,
+      "y": 0
+    },
+    "loadingText": [
+      "No requests yet"
+    ],
+    "emptyText": "No requests yet",
+    "articleCount": 0
+  },
+  "R-002.preserve2": {
+    "errorStatus": 503,
+    "errorDetail": "History unavailable",
+    "alertText": "History unavailable",
+    "emptyText": "No requests yet",
+    "reopenedStatus": 200,
+    "reopenedRows": 0
+  },
+  "R-004.preserve1": {
+    "initialHistoryIds": [
+      2,
+      1
+    ],
+    "initialTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "initialStatuses": [
+      "pending",
+      "pending"
+    ],
+    "initialArticleOrder": [
+      {
+        "id": 2,
+        "title": "Birch",
+        "status": "pending"
+      },
+      {
+        "id": 1,
+        "title": "Atlas",
+        "status": "pending"
+      }
+    ],
+    "reloadedHistoryIds": [
+      2,
+      1
+    ],
+    "reloadedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "reloadedStatuses": [
+      "pending",
+      "pending"
+    ],
+    "reloadedArticleOrder": [
+      {
+        "id": 2,
+        "title": "Birch",
+        "status": "pending"
+      },
+      {
+        "id": 1,
+        "title": "Atlas",
+        "status": "pending"
+      }
+    ]
+  },
+  "R-005.preserve1": {
+    "loadingText": "Catalogue",
+    "titles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "authors": [
+      "M. Turner",
+      "L. Day",
+      "E. Cole",
+      "V. Shaw"
+    ],
+    "availability": [
+      "available",
+      "Reserved",
+      "available",
+      "available"
+    ],
+    "requestLabels": [
+      "Request",
+      "Request",
+      "Request"
+    ],
+    "requestRelativeToTitle": [
+      {
+        "dx": 687,
+        "dy": -11
+      },
+      {
+        "dx": 687,
+        "dy": -11
+      },
+      {
+        "dx": 687,
+        "dy": -11
+      }
+    ],
+    "reservedText": "Reserved"
+  },
+  "R-005.preserve2": {
+    "errorStatus": 503,
+    "errorDetail": "Catalogue temporarily unavailable",
+    "alertText": "Catalogue temporarily unavailable",
+    "reopenedStatus": 200,
+    "reopenedTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ]
+  },
+  "R-005.preserve4": {
+    "errorStatus": 503,
+    "errorDetail": "Queue temporarily unavailable",
+    "alertText": "Queue temporarily unavailable",
+    "reloadedStatus": 200,
+    "reloadedRows": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "status": "pending",
+        "title": "Atlas"
+      }
+    ]
+  },
+  "R-005.preserve3": {
+    "loadingText": "Queue empty",
+    "emptyText": "Queue empty",
+    "queueId": 1,
+    "title": "Atlas",
+    "member": "Ada",
+    "approveLabel": "Approve",
+    "approveRelativeToTitle": {
+      "dx": 685,
+      "dy": -11
+    }
+  },
+  "R-006.preserve3": {
+    "initialForm": {
+      "name": true,
+      "password": true,
+      "signIn": true
+    },
+    "initialSessionStatus": 401,
+    "failedLoginStatus": 401,
+    "failedLoginDetail": "Sign-in failed",
+    "alertText": "Sign-in failed",
+    "successfulLoginStatus": 200,
+    "memberNavigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "logoutStatus": 200,
+    "signedOutForm": {
+      "name": true,
+      "password": true,
+      "signIn": true
+    },
+    "reloadedSessionStatus": 401
+  },
+  "R-006.preserve4": {
+    "librarianNavigation": "Liv\nSign out",
+    "requestId": 1,
+    "pendingStatus": "pending",
+    "queueRequestId": 1,
+    "approvalId": 1,
+    "approvalStatus": "approved",
+    "approvedControls": [],
+    "benAvailability": "Reserved",
+    "benControls": [],
+    "competingStatus": 409,
+    "competingDetail": "Book already reserved",
+    "storedRequests": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "status": "approved"
+      }
+    ],
+    "logoutStatus": 200,
+    "signedOutForm": true
+  }
+}

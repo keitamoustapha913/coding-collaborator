@@ -7,7 +7,7 @@ import { currentReuse, localSuite, localSuitePlan } from "./suite-runner.ts";
 import { redact } from "./services.ts";
 
 export const replayLimits = {
-  maxMatrices: 5,
+  maxMatrices: 6,
   maxMixedMatrices: 4,
   maxChecks: 24,
   maxReplayChecks: 48,
@@ -1564,7 +1564,7 @@ export function linkedLimits(tasks: Task[]) {
   return ids?.length &&
     ids.length <= replayLimits.maxMatrices &&
     replayCandidates(tasks).length === ids.length
-    ? ids.length === replayLimits.maxMatrices
+    ? ids.length > replayLimits.maxMixedMatrices
       ? replayLimits.fullLocalReplay
       : {
           maxChecks: replayLimits.maxReplayChecks,

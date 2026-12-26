@@ -1,0 +1,106 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "navigation",
+    "headingRelativeToNavigation",
+    "signOutPosition",
+    "loadingText",
+    "emptyText",
+    "articleCount"
+  ],
+  "R-001.preserve2": [
+    "errorStatus",
+    "errorDetail",
+    "alertText",
+    "emptyText",
+    "reopenedStatus",
+    "reopenedRows"
+  ],
+  "R-002.preserve1": [
+    "heading",
+    "navigation",
+    "headingRelativeToNavigation",
+    "signOutPosition",
+    "loadingText",
+    "emptyText",
+    "articleCount"
+  ],
+  "R-002.preserve2": [
+    "errorStatus",
+    "errorDetail",
+    "alertText",
+    "emptyText",
+    "reopenedStatus",
+    "reopenedRows"
+  ],
+  "R-004.preserve1": [
+    "initialHistoryIds",
+    "initialTitles",
+    "initialStatuses",
+    "initialArticleOrder",
+    "reloadedHistoryIds",
+    "reloadedTitles",
+    "reloadedStatuses",
+    "reloadedArticleOrder"
+  ],
+  "R-005.preserve1": [
+    "loadingText",
+    "titles",
+    "authors",
+    "availability",
+    "requestLabels",
+    "requestRelativeToTitle",
+    "reservedText"
+  ],
+  "R-005.preserve2": [
+    "errorStatus",
+    "errorDetail",
+    "alertText",
+    "reopenedStatus",
+    "reopenedTitles"
+  ],
+  "R-005.preserve3": [
+    "loadingText",
+    "emptyText",
+    "queueId",
+    "title",
+    "member",
+    "approveLabel",
+    "approveRelativeToTitle"
+  ],
+  "R-005.preserve4": [
+    "errorStatus",
+    "errorDetail",
+    "alertText",
+    "reloadedStatus",
+    "reloadedRows"
+  ],
+  "R-006.preserve3": [
+    "initialForm",
+    "initialSessionStatus",
+    "failedLoginStatus",
+    "failedLoginDetail",
+    "alertText",
+    "successfulLoginStatus",
+    "memberNavigation",
+    "logoutStatus",
+    "signedOutForm",
+    "reloadedSessionStatus"
+  ],
+  "R-006.preserve4": [
+    "librarianNavigation",
+    "requestId",
+    "pendingStatus",
+    "queueRequestId",
+    "approvalId",
+    "approvalStatus",
+    "approvedControls",
+    "benAvailability",
+    "benControls",
+    "competingStatus",
+    "competingDetail",
+    "storedRequests",
+    "logoutStatus",
+    "signedOutForm"
+  ]
+}

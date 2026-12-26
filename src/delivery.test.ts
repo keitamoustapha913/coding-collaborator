@@ -20676,3 +20676,29 @@ test("response gates resolve explicit and omitted modes in a direct forwarding h
   assert.equal(check(",...args"), undefined);
   assert.equal(check("", "flag ? mode : 'before'"), undefined);
 });
+
+test("original observation format errors identify only the approved case and response shape", async () => {
+  const { parseOriginalOutput } = await import("./delivery/original-checks.ts");
+  const ids = ["R-001.preserve2"];
+  const row = { [ids[0]]: { count: 0 } };
+  assert.deepEqual(parseOriginalOutput(JSON.stringify(row), ids), row);
+  for (const [raw, pattern] of [
+    ['{"secret":"private"}', /0 assigned and 1 unexpected/],
+    [
+      JSON.stringify({ ...row, secret: "private" }),
+      /1 assigned and 1 unexpected/,
+    ],
+    ['["private"]', /received array/],
+    ['{"secret":private}', /Invalid original JSON/],
+  ] as const) {
+    assert.throws(
+      () => parseOriginalOutput(raw, ids),
+      (error: Error) => {
+        assert.match(error.message, pattern);
+        assert.match(error.message, /R-001.preserve2/);
+        assert.doesNotMatch(error.message, /secret|private/);
+        return true;
+      },
+    );
+  }
+});

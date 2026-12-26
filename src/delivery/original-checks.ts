@@ -108,6 +108,50 @@ export function declaredScript(t: Task, check: Check) {
 
 // A runner can report an object (for example a JSON response) instead of
 // stringifying it twice. Keep the entire value or request smaller evidence.
+// Show the shape of the response, never unknown property names, values or
+// parser excerpts. Only controller-assigned identifiers may be echoed.
+export function parseOriginalOutput(
+  raw: string,
+  allowed: string[],
+): Record<string, unknown> {
+  let parsed: unknown;
+  const expected =
+    allowed.length === 1
+      ? "Print one JSON object with only " +
+        JSON.stringify(allowed[0]) +
+        " as its top-level key. Nest all measured fields under that key. Do not emit sibling cases or raw child output."
+      : "Print one JSON object keyed by assigned case IDs only.";
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw Error("Invalid original JSON. " + expected);
+  }
+  if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+    const keys = Object.keys(parsed);
+    if (keys.every((key) => allowed.includes(key)))
+      return parsed as Record<string, unknown>;
+    const matched = keys.filter((key) => allowed.includes(key)).length;
+    throw Error(
+      "Unexpected original observations: " +
+        matched +
+        " assigned and " +
+        (keys.length - matched) +
+        " unexpected top-level keys. " +
+        expected,
+    );
+  }
+  throw Error(
+    "Unexpected original observations: received " +
+      (Array.isArray(parsed)
+        ? "array"
+        : parsed === null
+          ? "null"
+          : typeof parsed) +
+      ". " +
+      expected,
+  );
+}
+
 export function originalReading(value: unknown, structured = false) {
   if (typeof value === "string")
     return value.trim() && value.length <= 1600 ? value : undefined;
@@ -741,15 +785,8 @@ export async function collectOriginals(
                   "Original example check failed " + output.output.slice(-170),
                 );
               }
-              const values = JSON.parse(output.output);
               const allowed = part.id ? [part.id] : cases.map((c) => c.id);
-              if (
-                !values ||
-                typeof values !== "object" ||
-                Array.isArray(values) ||
-                Object.keys(values).some((id) => !allowed.includes(id))
-              )
-                throw Error("Unexpected original observations");
+              const values = parseOriginalOutput(output.output, allowed);
               for (const id of allowed) {
                 const original = cases.find((c) => c.id === id)!;
                 const value = originalReading(

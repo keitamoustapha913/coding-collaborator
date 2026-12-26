@@ -1,0 +1,488 @@
+{
+  "R-001.preserve1": {
+    "historyHeading": "My requests",
+    "headingAboveRows": true,
+    "orderedRequestIds": [
+      2,
+      1
+    ],
+    "orderedTitles": [
+      "Atlas",
+      "Birch"
+    ],
+    "orderedStatuses": [
+      "pending",
+      "approved"
+    ],
+    "catalogueControl": "Catalogue",
+    "catalogueHeading": "Catalogue"
+  },
+  "R-005.preserve1": {
+    "viewport": {
+      "width": 1280,
+      "height": 720
+    },
+    "zoom": 1,
+    "historyOrder": [
+      "Birch",
+      "Atlas"
+    ],
+    "historyHeadingPosition": [
+      [
+        230,
+        222.8125,
+        820,
+        31
+      ],
+      [
+        230,
+        276.21875,
+        820,
+        59
+      ]
+    ],
+    "twoRowTitles": [
+      "Atlas",
+      "Birch"
+    ],
+    "twoRowOwners": [
+      "Ada",
+      "Ada"
+    ],
+    "twoRowBounds": [
+      [
+        230,
+        276.21875,
+        820,
+        81
+      ],
+      [
+        230,
+        369.21875,
+        820,
+        81
+      ]
+    ],
+    "twoApproveBounds": [
+      [
+        934.078125,
+        295.21875,
+        96.921875,
+        43
+      ],
+      [
+        934.078125,
+        388.21875,
+        96.921875,
+        43
+      ]
+    ],
+    "twoRowAlignment": [
+      [
+        0,
+        19
+      ],
+      [
+        0,
+        19
+      ]
+    ],
+    "singleTitle": "Birch",
+    "singleOwner": "Ada",
+    "singleRowBounds": [
+      230,
+      276.21875,
+      820,
+      81
+    ],
+    "singleApproveBounds": [
+      934.078125,
+      295.21875,
+      96.921875,
+      43
+    ],
+    "singleAlignment": [
+      0,
+      19
+    ],
+    "mixedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "mixedOwners": [
+      "Ada",
+      "Ben"
+    ],
+    "mixedRowBounds": [
+      [
+        230,
+        276.21875,
+        820,
+        81
+      ],
+      [
+        230,
+        369.21875,
+        820,
+        81
+      ]
+    ],
+    "mixedApproveBounds": [
+      [
+        934.078125,
+        295.21875,
+        96.921875,
+        43
+      ],
+      [
+        934.078125,
+        388.21875,
+        96.921875,
+        43
+      ]
+    ],
+    "mixedAlignment": [
+      [
+        0,
+        19
+      ],
+      [
+        0,
+        19
+      ]
+    ]
+  },
+  "R-006.preserve4": {
+    "viewport": {
+      "width": 1280,
+      "height": 720
+    },
+    "zoom": 1,
+    "historyOrder": [
+      "Birch",
+      "Atlas"
+    ],
+    "historyHeadingPosition": [
+      [
+        230,
+        222.8125,
+        820,
+        31
+      ],
+      [
+        230,
+        276.21875,
+        820,
+        59
+      ]
+    ],
+    "twoRowTitles": [
+      "Atlas",
+      "Birch"
+    ],
+    "twoRowOwners": [
+      "Ada",
+      "Ada"
+    ],
+    "twoRowBounds": [
+      [
+        230,
+        276.21875,
+        820,
+        81
+      ],
+      [
+        230,
+        369.21875,
+        820,
+        81
+      ]
+    ],
+    "twoApproveBounds": [
+      [
+        934.078125,
+        295.21875,
+        96.921875,
+        43
+      ],
+      [
+        934.078125,
+        388.21875,
+        96.921875,
+        43
+      ]
+    ],
+    "twoRowAlignment": [
+      [
+        0,
+        19
+      ],
+      [
+        0,
+        19
+      ]
+    ],
+    "singleTitle": "Birch",
+    "singleOwner": "Ada",
+    "singleRowBounds": [
+      230,
+      276.21875,
+      820,
+      81
+    ],
+    "singleApproveBounds": [
+      934.078125,
+      295.21875,
+      96.921875,
+      43
+    ],
+    "singleAlignment": [
+      0,
+      19
+    ],
+    "mixedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "mixedOwners": [
+      "Ada",
+      "Ben"
+    ],
+    "mixedRowBounds": [
+      [
+        230,
+        276.21875,
+        820,
+        81
+      ],
+      [
+        230,
+        369.21875,
+        820,
+        81
+      ]
+    ],
+    "mixedApproveBounds": [
+      [
+        934.078125,
+        295.21875,
+        96.921875,
+        43
+      ],
+      [
+        934.078125,
+        388.21875,
+        96.921875,
+        43
+      ]
+    ],
+    "mixedAlignment": [
+      [
+        0,
+        19
+      ],
+      [
+        0,
+        19
+      ]
+    ]
+  },
+  "R-006.preserve3": {
+    "catalogueRows": [
+      "Atlas\nM. Turner\nRequest",
+      "Birch\nL. Day\nRequest",
+      "Coral\nE. Cole\nRequest",
+      "Delta\nV. Shaw\nRequest"
+    ],
+    "catalogueBounds": [
+      {
+        "x": 230,
+        "y": 276,
+        "width": 820,
+        "height": 81
+      },
+      {
+        "x": 230,
+        "y": 369,
+        "width": 820,
+        "height": 81
+      },
+      {
+        "x": 230,
+        "y": 462,
+        "width": 820,
+        "height": 81
+      },
+      {
+        "x": 230,
+        "y": 555,
+        "width": 820,
+        "height": 81
+      }
+    ],
+    "requestControlBounds": {
+      "x": 936,
+      "y": 295,
+      "width": 95,
+      "height": 43
+    },
+    "requestStatus": 200,
+    "requestBody": {
+      "id": 1,
+      "status": "pending"
+    },
+    "pendingId": 1,
+    "pendingReservation": {
+      "text": "Reserved",
+      "available": 0
+    },
+    "historyHeadingPosition": {
+      "x": 230,
+      "y": 223,
+      "width": 820,
+      "height": 31
+    },
+    "pendingHistory": "Atlas\npending",
+    "queueId": 1,
+    "queueOwner": "Ada",
+    "approvalStatus": 200,
+    "approvalBody": {
+      "id": 1,
+      "status": "approved"
+    },
+    "approvedId": 1,
+    "approvedHistory": "Atlas\napproved",
+    "approvedActions": [],
+    "queueAfterApproval": [],
+    "reservedText": "Reserved",
+    "reservedBounds": {
+      "x": 947,
+      "y": 295,
+      "width": 84,
+      "height": 21
+    }
+  },
+  "R-006.preserve2": {
+    "signedOutText": "Chapter House\nMember and librarian sign in\nName\nPassword\nSign in",
+    "signInBounds": [
+      771,
+      243.3125,
+      83.40625,
+      43
+    ],
+    "failureStatus": 401,
+    "failureAlert": "Sign-in failed",
+    "signedInIdentity": "Ada",
+    "navigationLabels": [
+      "Catalogue",
+      "My requests"
+    ],
+    "navigationBounds": [
+      [
+        278.453125,
+        157.40625,
+        113.609375,
+        43
+      ],
+      [
+        406.0625,
+        157.40625,
+        131.71875,
+        43
+      ]
+    ],
+    "signOutBounds": [
+      551.78125,
+      157.40625,
+      96.46875,
+      43
+    ],
+    "catalogueHeading": "Catalogue",
+    "mineHeading": "My requests",
+    "logoutStatus": 200,
+    "restoredSignedOutText": "Chapter House\nMember and librarian sign in\nName\nPassword\nSign in"
+  },
+  "R-006.preserve7": {
+    "loadingText": "Chapter House\nLiv\nSign out\nPending requests\n\nQueue empty",
+    "loadingControls": [
+      {
+        "text": "Sign out",
+        "rect": {
+          "x": 270,
+          "y": 157,
+          "width": 96,
+          "height": 43
+        }
+      }
+    ],
+    "loadingBounds": {
+      "x": 230,
+      "y": 223,
+      "width": 820,
+      "height": 31
+    },
+    "emptyText": "Chapter House\nLiv\nSign out\nPending requests\n\nQueue empty",
+    "emptyControls": [
+      {
+        "text": "Sign out",
+        "rect": {
+          "x": 270,
+          "y": 157,
+          "width": 96,
+          "height": 43
+        }
+      }
+    ],
+    "emptyBounds": {
+      "x": 230,
+      "y": 223,
+      "width": 820,
+      "height": 31
+    },
+    "errorText": "Chapter House\nLiv\nSign out\nPending requests\n\nList read failed\n\nQueue empty",
+    "errorControls": [
+      {
+        "text": "Sign out",
+        "rect": {
+          "x": 270,
+          "y": 157,
+          "width": 96,
+          "height": 43
+        }
+      }
+    ],
+    "errorBounds": {
+      "x": 230,
+      "y": 223,
+      "width": 820,
+      "height": 31
+    },
+    "recoveryText": "Chapter House\nLiv\nSign out\nPending requests\nAtlas\nAda\nApprove",
+    "recoveryControls": [
+      {
+        "text": "Sign out",
+        "rect": {
+          "x": 270,
+          "y": 157,
+          "width": 96,
+          "height": 43
+        }
+      },
+      {
+        "text": "Approve",
+        "rect": {
+          "x": 934,
+          "y": 295,
+          "width": 97,
+          "height": 43
+        }
+      }
+    ],
+    "recoveryBounds": {
+      "x": 230,
+      "y": 223,
+      "width": 820,
+      "height": 31
+    }
+  }
+}

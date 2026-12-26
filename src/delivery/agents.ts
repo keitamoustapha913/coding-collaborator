@@ -2337,6 +2337,9 @@ export const codexAgent: Agent = async (role, context, signal) => {
         ((role === "planReview" || role === "planExamples") && !confirmingReplay
           ? "For preserve rows, use @same in before.action or before.expected to copy that field literally from its enclosing row when identical. Spell out any difference. Keep before=null only for no original example. "
           : "") +
+        (["planner", "planReview", "planExamples"].includes(role)
+          ? "When a standalone inventory audit is planned on fully indexed files, the controller automatically appends Fresh controller inventory after successful executable FINAL checks and rechecks scope before completion. It reports changed paths and outsideCount against original hashes and allowed writes. Keep separate diff inspection. Never assign inventory to executable FINAL or request a new phase for this built-in audit. "
+          : "") +
         (role === "planner"
           ? "Use inventory alone only for a standalone read-only audit without writes, suites, permissions or services. Never put inventory in FINAL. In tools, pair python and py:module with pyroot:relative/path for PYTHONPATH directories evidenced by the runner (one ../ allowed for adjacent dependencies). Declare them on every relevant task and FINAL before approval. Never invent locations. Assign permissions only to consumers. Set suite permissions for the actual runner including local-server for listeners and workspace-write for transient files. For a pure source scope audit use tools=['inventory'] alone with no writes, services or permissions and depend on all changes under audit. This compares indexed text files with the original inventory and lists edits outside approved writes. Never use inventory for behavior checks. "
           : "") +

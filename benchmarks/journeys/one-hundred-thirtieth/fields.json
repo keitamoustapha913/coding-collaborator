@@ -1,0 +1,96 @@
+{
+  "R-001.preserve1": [
+    "historyHeading",
+    "emptyHistory",
+    "pendingTitle",
+    "pendingStatus",
+    "historyHeadingAboveRows",
+    "historyTitleStatusTogether"
+  ],
+  "R-001.preserve2": [
+    "approvedTitle",
+    "approvedStatus",
+    "approvedCancelCount"
+  ],
+  "R-002.preserve1": [
+    "catalogueOrder",
+    "requestBesideTitle",
+    "queueHeading",
+    "queueHeadingAboveRows",
+    "queueTitle",
+    "queueMember",
+    "approveBesideRow"
+  ],
+  "R-003.preserve2": [
+    "signedOutHeading",
+    "formOrder",
+    "loginFailureStatus",
+    "loginFailureBody",
+    "loginError",
+    "signedInName",
+    "navigationOrder",
+    "navigationAboveCatalogue",
+    "accountPlacement",
+    "historyHeading",
+    "emptyHistory",
+    "catalogueHeading",
+    "logoutStatus",
+    "signedOutAfterLogout"
+  ],
+  "R-003.preserve3": [
+    "catalogueOrder",
+    "requestBesideTitle",
+    "requestStatus",
+    "requestBody",
+    "pendingId",
+    "pendingTitle",
+    "pendingStatus",
+    "historyHeadingAboveRows",
+    "historyTitleStatusTogether",
+    "queueHeadingAboveRows",
+    "queueMember",
+    "queueRequestId",
+    "approveBesideRow",
+    "approvalStatus",
+    "approvalBody",
+    "approvedId",
+    "approvedStatus",
+    "approvedCancelCount",
+    "reservedLabel",
+    "emptyQueue"
+  ],
+  "R-003.preserve4": [
+    "pendingReservation",
+    "pendingRequestCount",
+    "approvedReservation",
+    "approvedRequestCount",
+    "duplicateStatus",
+    "duplicateBody",
+    "adaHistoryBefore",
+    "adaHistoryAfter",
+    "benHistoryBefore",
+    "benHistoryAfter",
+    "availabilityBefore",
+    "availabilityAfter"
+  ],
+  "R-003.preserve5": [
+    "catalogueLoading",
+    "catalogueError",
+    "catalogueRecovered",
+    "historyLoading",
+    "historyError",
+    "historyRecovered",
+    "queueLoading",
+    "queueError",
+    "queueRecovered"
+  ],
+  "R-007.preserve1": [
+    "atlasId",
+    "birchId",
+    "atlasTitle",
+    "birchTitle",
+    "atlasStatus",
+    "birchStatus",
+    "historyOrder"
+  ]
+}

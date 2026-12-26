@@ -20545,3 +20545,34 @@ test("repeated aggregate review keeps FINAL and owners fixed without changing ev
   c.acceptance!.procedure!.replayScripts = [a.id];
   assert.equal(repeatedReview(tasks, examples), undefined);
 });
+
+test("a rejected standalone literal follows its first unique label only for the disputed key", async () => {
+  const { followMovedLabels } =
+    await import("./delivery/verification-contract.ts");
+  const ref = "await approve(other)";
+  const label = "asyncio.run(journey()) # @checks preserve1,change";
+  const base = {
+    runtime: "python" as const,
+    script: ref,
+    bindings: { preserve1: ref, change: ref },
+  };
+  for (const [prior, extra, keys, move] of [
+    ["", "", ["preserve1"], true],
+    ["", "", [], false],
+    ["", "\nverify() # @checks preserve1", ["preserve1"], false],
+    [
+      "\na() # @checks preserve1\nb() # @checks preserve1",
+      "",
+      ["preserve1"],
+      false,
+    ],
+  ] as const) {
+    const updated = { ...base, script: ref + "\n" + label + extra };
+    followMovedLabels({ ...base, script: ref + prior }, updated, [...keys]);
+    assert.deepEqual(updated.bindings, {
+      preserve1: move ? label : ref,
+      change: ref,
+    });
+    assert.equal(base.bindings.preserve1, ref);
+  }
+});

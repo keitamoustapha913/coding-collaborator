@@ -1912,7 +1912,16 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                 throw Error("Expected edits only");
               const updated = patchProcedure(base, answer.edits);
               guardRepair(base, updated, direction.category === "setup");
-              followMovedLabels(base, updated);
+              followMovedLabels(
+                base,
+                updated,
+                direction.category === "coverage"
+                  ? [
+                      ...(missingChecks ?? []).map((gap) => gap.key),
+                      direction.target.replace(/^(?:script\.)?bindings\./, ""),
+                    ]
+                  : [],
+              );
               if (standaloneStamp(p, t, updated)) return updated;
             } catch (error) {
               // A rejected numbered proposal is never a new edit base.

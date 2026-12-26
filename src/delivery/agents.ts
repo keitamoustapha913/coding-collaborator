@@ -1808,6 +1808,12 @@ export const codexAgent: Agent = async (role, context, signal) => {
   const remainingCharacters =
     verificationScriptLimit - (data.repairTemplate?.script?.length ?? 0);
   const editGuide =
+    (data.focusedRepair &&
+    data.direction?.category === "coverage" &&
+    data.repairTemplate?.bindings &&
+    !data.repairTemplate.caseIds?.length
+      ? "If a rejected binding points at the wrong scenario, put # @checks key (Node // @checks key) once on the correct executable call or assertion. Use the exact binding key and remove its old marker. Keep all other checks. "
+      : "") +
     (remainingCharacters < 4000
       ? "Net growth across all edits must stay within " +
         remainingCharacters +

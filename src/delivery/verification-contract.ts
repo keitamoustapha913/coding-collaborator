@@ -144,7 +144,11 @@ export function resolveLocations(
 
 // During a standalone repair an old executable fragment may still exist
 // after its label was deliberately moved to a different assertion.
-export function followMovedLabels(base: Check, updated: Check) {
+export function followMovedLabels(
+  base: Check,
+  updated: Check,
+  rejected: string[] = [],
+) {
   if (
     !base.bindings ||
     !updated.bindings ||
@@ -153,7 +157,7 @@ export function followMovedLabels(base: Check, updated: Check) {
   )
     return;
   const keys = Object.keys(base.bindings);
-  function tagged(check: Check) {
+  function tagged(check: Check, existing?: Set<string>) {
     const lines = locationLines(check);
     const tags = new Map<string, string[]>();
     for (const row of check.script.split("\n")) {
@@ -163,6 +167,7 @@ export function followMovedLabels(base: Check, updated: Check) {
       for (const key of label[1].split(/[ ,]+/))
         tags.set(key, [...(tags.get(key) ?? []), fragment]);
     }
+    for (const key of tags.keys()) existing?.add(key);
     const resolved = resolveLocations({ ...check, bindings: {} }, keys, lines);
     return (key: string) => {
       const rows = tags.get(key);
@@ -185,7 +190,8 @@ export function followMovedLabels(base: Check, updated: Check) {
   }
   const oldCalls = named(base),
     newCalls = named(updated);
-  const before = tagged(base),
+  const existing = new Set<string>();
+  const before = tagged(base, existing),
     after = tagged(updated);
   const bindings = { ...updated.bindings };
   for (const [key, ref] of Object.entries(base.bindings)) {
@@ -210,14 +216,16 @@ export function followMovedLabels(base: Check, updated: Check) {
     const old = before(key),
       next = after(key);
     if (
-      old &&
+      // A rejected literal can acquire its first explicit label during repair.
+      // Never pick a winner among ambiguous original tags.
+      ((old && old.includes(ref)) ||
+        (!existing.has(key) && rejected.includes(key))) &&
       next &&
       old !== next &&
       ref &&
       ref === bindings[key] &&
-      old.includes(ref) &&
       !next.includes(ref) &&
-      !/^(?:primary|command|case):/.test(ref) &&
+      !/^(?:primary|command|case|replay):/.test(ref) &&
       !missingBindings([key], { ...updated, bindings: { [key]: next } }).length
     )
       bindings[key] = next;

@@ -17,8 +17,11 @@ export function original(p: Project) {
 }
 
 export function bindInventory(p: Project) {
-  if (!p.tasks.some((t) => t.tools?.includes("inventory"))) return;
+  const mandatory = p.tasks.some((t) => t.tools?.includes("inventory"));
+  if (!mandatory && !p.tasks.some((t) => t.localJourney)) return;
   const { digest, entries } = original(p);
+  if (!mandatory && (entries.length > 120 || entries.some((e) => !e.digest)))
+    return;
   if (entries.some((e) => !e.digest))
     throw Error(
       "Use a targeted check instead of inventory when the repository contains unindexed files.",

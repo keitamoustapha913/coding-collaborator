@@ -73,7 +73,8 @@ import {
   previewCapability,
   previewDescription,
 } from "./browser-plan.ts";
-import { automateLocal } from "./direct-file.ts";
+import { planLocalChecks } from "./local-journey.ts";
+import { automateLocal, fileCapability } from "./direct-file.ts";
 import {
   briefing,
   promptFor,
@@ -336,6 +337,13 @@ function reports(p: Project, s: Store) {
           t.id +
           " · Automatic direct-file browser verification · " +
           t.directFile!.join(" "),
+      ),
+    ...p.tasks
+      .filter((t) => t.localJourney)
+      .map(
+        (t) =>
+          t.id +
+          " · Fresh local Chromium tests and HTTP preview, with recorded browser checkpoints",
       ),
     "## Planning conversation",
     ...(p.planFeedback ?? []),
@@ -720,6 +728,8 @@ export async function plan(
   const features = featureMemory(s, id, repo);
   const discoveryClues = featureHints(features);
   const discussion = reviewedSources(s, id, items, notes);
+  let localProbe: Promise<boolean> | undefined;
+  const probeLocal = () => (localProbe ??= fileCapability(signal));
   const progress = planningCheckpoint(s, id, digest, ask, notify);
   const map = await progress.call(
     "analyst",
@@ -1027,6 +1037,26 @@ export async function plan(
       ];
       checkBaselineInputs(tasks);
       planJourneys(tasks);
+      const localReady =
+        tasks.some(
+          (t) =>
+            t.previewEntry && t.readiness?.browser === "deliberator_browser",
+        ) && !process.env.DELIBERATOR_PREVIEW_URL
+          ? await probeLocal()
+          : false;
+      await automateLocal(
+        s.project,
+        { tasks, briefing: setup, status: "proposed" },
+        signal,
+        probeLocal,
+      );
+      if (localReady)
+        planLocalChecks(
+          tasks,
+          setup.manual
+            .filter((m) => m.kind === "later")
+            .flatMap((m) => m.tasks),
+        );
       checkingDraft = false;
       notify("Reviewer · checking the plan");
       const regressions = relevantCases(s, tasks, requiredCases);
@@ -1070,7 +1100,7 @@ export async function plan(
         ],
         proposal: {
           ...proposal,
-          manual,
+          manual: setup.manual,
           journey: tasks.at(-1)!.action,
           browserPlan: proposal.browserPlan
             ? {
@@ -1085,6 +1115,9 @@ export async function plan(
             : proposal.browserPlan,
         },
         browserCoverage,
+        localBrowserCapabilities: localReady
+          ? "Probed local Chromium file launch and control interaction. Eligible standalone browser-only tasks sharing a direct HTML entry can use fresh in-page tests, DOM checkpoints, fault timing and separate HTTP navigation. Each verificationPlan.localJourney is already scheduled automatically with these capabilities, including FINAL. Do not request duplicate manual steps."
+          : "No verified direct-file driver. Require an alternative for internal browser checks. HTTP MCP cannot inspect JavaScript or open file URLs.",
         verificationPlan: tasks.map((task) => {
           const { id, tools, readiness, permissions, verifyAfter, suite } =
             task;
@@ -1118,6 +1151,14 @@ export async function plan(
                     })),
                 }
               : {}),
+            localJourney: task.localJourney
+              ? {
+                  entry: task.previewEntry,
+                  automatic:
+                    "Open directly in Chromium with local assets. Run the entire assigned action, acceptance examples and recovery checks in disposable pages, capture live state and layout, independently review evidence.",
+                  additional: task.directFile,
+                }
+              : undefined,
             sharedJourneys: task.journeys,
             baselineInputs: task.baselineInputs,
             linkedInputs: linked.get(id),
@@ -1480,7 +1521,6 @@ export async function plan(
       if (prior) inheritPermissions(prior, p);
       if (!issue) {
         setup.manual.push(...setupGaps(tasks, setup.manual));
-        await automateLocal(s.project, p, signal);
         p.baseline = baselinePlan(s.project, tasks, inventory);
         p.behaviour = prepareBehaviour(s.project, p);
         for (const t of tasks) {

@@ -93,6 +93,8 @@ import {
 } from "./procedures.ts";
 import { confirmedCases } from "./regressions.ts";
 import { audit } from "./inventory.ts";
+import { LocalJourneys, eligible as localEligible } from "./local-journey.ts";
+import { executionFlags } from "./permissions.ts";
 import { directCheck } from "./direct-file.ts";
 import {
   linkedEvidence,
@@ -417,7 +419,11 @@ export function validateIntegrationBrief(
 
 function correction(t: Task, issue: string) {
   t.finding = issue;
-  if (++t.failures > 2 || t.origin === "integration") {
+  if (
+    ++t.failures > 2 ||
+    t.origin === "integration" ||
+    (t.localJourney && !t.writes.length)
+  ) {
     route(t, t.stage, issue);
   } else t.stage = "edit";
 }
@@ -462,6 +468,7 @@ function context(p: Project, t: Task) {
       })),
     analysis: t.analysis,
     manualBrowser: t.manualBrowser,
+    localJourney: t.localJourney,
     directFile: t.directFile ?? t.directManual,
     verifyAfter: t.verifyAfter,
     fixedPrimary:
@@ -657,6 +664,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
   const manager = environment(root, stop);
   const runSuite = suiteRunner(root, stop);
   const pool = new VerificationEnvironment(stop);
+  const journeys = new LocalJourneys(pool);
   const runCases = isolatedRunner();
   const featureCases = featureCaseRunner(root, stop);
   function waitForTools(t: Task, reason: string) {
@@ -3009,49 +3017,82 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               )
             : undefined;
           const supplement = t.finding && local?.ok ? local.output : undefined;
-          observed = inventory
-            ? audit(root, p)
-            : manual
-              ? {
-                  ok: manual.ok,
-                  exit: manual.ok ? 0 : 1,
-                  output: manual.output,
-                }
-              : !viaTools && !local && t.suite && !fix
-                ? early && (failedEarly || earlyStamp === fingerprint(root))
-                  ? early
-                  : await primary()
-                : opts.verify
-                  ? await opts.verify(root, checkScript, stop)
-                  : local && !t.finding
-                    ? local
-                    : viaTools
-                      ? await exercise(
-                          root,
-                          t.readiness,
-                          {
-                            ...handoff({ task: input() }).task,
-                            freshLocalObservations:
-                              supplement && compactWalk(supplement),
-                            escalations: t.escalations,
-                            includeForReplay: replayRequirements(t, p.tasks),
-                          },
-                          stop,
-                          procedure,
-                          pinned
-                            ? undefined
-                            : scenarioImpact(root, p, t, !!saved && !fix),
-                          warm,
-                        )
-                      : await execute(
-                          root,
-                          checkScript,
-                          stop,
-                          t.readiness.access,
-                          t.tools,
-                        );
+          const scripted =
+            t.localJourney &&
+            localEligible(t) &&
+            viaTools &&
+            !manual &&
+            !inventory &&
+            !opts.verify &&
+            !procedure &&
+            !local;
+          if (scripted) {
+            executionFlags(t.readiness.access);
+            if (
+              !t.approvedPermissions?.includes("browser") ||
+              !t.readiness.access?.authorized
+            )
+              throw Error("Browser permission required");
+            label(
+              "Running local browser cases and collecting fresh observations",
+            );
+            observed = await journeys.run(
+              root,
+              p,
+              t,
+              stop,
+              label,
+              fingerprint(root),
+            );
+          } else
+            observed = inventory
+              ? audit(root, p)
+              : manual
+                ? {
+                    ok: manual.ok,
+                    exit: manual.ok ? 0 : 1,
+                    output: manual.output,
+                  }
+                : !viaTools && !local && t.suite && !fix
+                  ? early && (failedEarly || earlyStamp === fingerprint(root))
+                    ? early
+                    : await primary()
+                  : opts.verify
+                    ? await opts.verify(root, checkScript, stop)
+                    : local && !t.finding
+                      ? local
+                      : viaTools
+                        ? await exercise(
+                            root,
+                            t.readiness,
+                            {
+                              ...handoff({ task: input() }).task,
+                              freshLocalObservations:
+                                supplement && compactWalk(supplement),
+                              escalations: t.escalations,
+                              includeForReplay: replayRequirements(t, p.tasks),
+                            },
+                            stop,
+                            procedure,
+                            pinned
+                              ? undefined
+                              : scenarioImpact(root, p, t, !!saved && !fix),
+                            warm,
+                          )
+                        : await execute(
+                            root,
+                            checkScript,
+                            stop,
+                            t.readiness.access,
+                            t.tools,
+                          );
           const directActions = t.directFile ?? t.directManual;
-          if (directActions?.length && observed.ok && observed.exit === 0) {
+          if (
+            !scripted &&
+            directActions?.length &&
+            observed.ok &&
+            observed.exit === 0
+          ) {
             if (
               !t.previewEntry ||
               !t.approvedPermissions?.includes("browser") ||
@@ -4488,7 +4529,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             result.failure ?? "product",
             // The handoff already carries the requirement and expected result.
             // Full interaction logs stay in evidence for independent review.
-            t.observation.journey?.length &&
+            (t.observation.journey?.length || t.localJourney) &&
               result.reason?.trim() &&
               result.correction?.trim()
               ? evidence.diagnosis

@@ -20741,3 +20741,35 @@ test("folder confirmation stays in planning, same-scope revision preserves permi
   assert.equal(load(s, id)?.status, "proposed");
   assert.equal(existsSync(join(root, "R-001.js")), false);
 });
+
+test("review sees automatic local HTML coverage for each linked task before giving approval", async (t) => {
+  const { fileCapability } = await import("./delivery/direct-file.ts");
+  if (!(await fileCapability(AbortSignal.timeout(15000))))
+    return t.skip("No local browser");
+  const { prepare, assignments, ask } = setup(
+    t,
+    1,
+    "Open the application in a browser",
+  );
+  assignments[0].writes = ["index.html"];
+  assignments[0].tools = ["browser"];
+  let seen = false;
+  const p = await prepare(async (role, ctx: any, signal) => {
+    if (role === "planner")
+      return {
+        tasks: assignments,
+        journeyTools: ["browser"],
+        journey: "Open index.html directly and inspect the page",
+      };
+    if (role === "planReview") {
+      seen = true;
+      assert.equal(ctx.proposal.manual.length, 0);
+      for (const row of ctx.verificationPlan)
+        assert.equal(row.localJourney?.entry, "index.html");
+    }
+    return ask(role, ctx, signal);
+  });
+  assert.ok(seen);
+  assert.ok(p.tasks.every((x) => x.localJourney));
+  assert.ok(p.inventoryHash);
+});

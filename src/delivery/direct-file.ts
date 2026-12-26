@@ -18,7 +18,7 @@ import type { Project } from "./graph.ts";
 import type { Page } from "playwright";
 
 const require = createRequire(import.meta.url);
-function chrome() {
+export function chrome() {
   const { chromium } = require("playwright") as typeof import("playwright");
   return (
     ["google-chrome", "chromium", "chromium-browser"]
@@ -84,7 +84,7 @@ export function folderRequest(action: string) {
 }
 export async function automateLocal(
   root: string,
-  p: Project,
+  p: Pick<Project, "briefing" | "tasks" | "status" | "reviewIssue">,
   signal: AbortSignal,
   probe = fileCapability,
 ) {

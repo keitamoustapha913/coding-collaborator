@@ -33,6 +33,12 @@ All modes keep the plan approval step. Changing modes never starts work. The con
 
 When the plan changes, matching permission approvals carry forward for the same project, documents, tasks and access scope. Additional access needs review. Deliberator checks the current folder and can test a local HTML entry directly using Playwright and Chrome or Chromium. It records file-based observations separately from HTTP checks. Explicit human checks and unsupported environments can still require your help. Resume an older proposed plan with `/resume` or say “check again” during planning to refresh local checks.
 
+### Local browser verification
+
+Planning probes local Chromium on a temporary page before any project code runs. For eligible standalone HTML projects, the plan identifies tasks sharing a direct HTML entry. After approval, Deliberator opens the local preview and file separately. Luna supplies browser test cases that run inside disposable Chromium pages. No test script runs as a Node program. The reviewer receives the actual case source, recorded page text, control states, layout, local resources and application readings. A successful script run still needs independent review.
+
+If a browser case breaks, the project manager can request up to two targeted repairs while keeping the other cases. Reuse is limited to the same run and unchanged inputs. FINAL runs fresh browser cases. For small, fully indexed projects the controller also checks the changed files against approved writes. Playwright MCP writes temporary output outside the project. Named providers, external services, pinned replays and human checks retain their own verification paths.
+
 ## Try a conversation
 
 1. “I want a local notes app. SQLite is decided. Tags are a possibility.”

@@ -71,6 +71,7 @@ export type Task = Assignment & {
   waitingManual?: boolean;
   manualBrowser?: boolean;
   directFile?: string[];
+  localJourney?: boolean;
   directManual?: string[];
   previewEntry?: string;
   analysis?: string;
@@ -288,8 +289,29 @@ export function dependencyIssues(
           invalid.get(id)!.add(t.id);
           continue;
         }
-        for (const parent of writer.depends)
-          if (map.has(parent)) before.add(parent);
+        for (const parent of writer.depends) {
+          if (parent === t.id) {
+            issues.push({
+              owners: [t.id, writer.id],
+              reason:
+                "Circular verification dependency at " +
+                t.id +
+                " → " +
+                writer.id +
+                " → " +
+                t.id +
+                ". " +
+                t.id +
+                " needs the edits of " +
+                writer.id +
+                " to verify, but " +
+                writer.id +
+                " depends on the verdict of " +
+                t.id +
+                " before editing. Repair both assignments together. Preserve genuine edit prerequisites. For independent files with an agreed interface use verifyAfter on both instead of depends. Otherwise make the first edit self-contained, including every referenced asset. Never omit required behavior or tolerate missing files.",
+            });
+          } else if (map.has(parent)) before.add(parent);
+        }
       }
     for (const id of before) {
       const parent = map.get(id);

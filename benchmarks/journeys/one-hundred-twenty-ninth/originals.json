@@ -1,0 +1,174 @@
+{
+  "R-001.preserve2": {
+    "emptyText": "No requests yet",
+    "navigationAboveHeading": true,
+    "headingAboveEntries": true,
+    "heading": "My requests",
+    "historyStatus": 200,
+    "historyRows": [
+      {
+        "id": 2,
+        "member": "Ada",
+        "book": 2,
+        "status": "pending",
+        "title": "Birch"
+      },
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "pending",
+        "title": "Atlas"
+      }
+    ],
+    "visibleTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "visibleStatuses": [
+      "pending",
+      "pending"
+    ],
+    "articleOrder": [
+      [
+        "Birch",
+        "pending"
+      ],
+      [
+        "Atlas",
+        "pending"
+      ]
+    ]
+  },
+  "R-001.preserve3": {
+    "failedReadStatus": 503,
+    "failedReadBody": {
+      "detail": "History unavailable"
+    },
+    "alertText": "History unavailable",
+    "emptyText": "No requests yet",
+    "reopenedReadStatus": 200,
+    "reopenedHistory": [
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "pending",
+        "title": "Atlas"
+      }
+    ],
+    "reopenedVisibleState": {
+      "heading": "My requests",
+      "records": [
+        {
+          "title": "Atlas",
+          "status": "pending"
+        }
+      ],
+      "alertCount": 0,
+      "emptyCount": 0
+    }
+  },
+  "R-002.preserve2": {
+    "emptyText": "No requests yet",
+    "navigationAboveHeading": true,
+    "headingAboveEntries": true,
+    "heading": "My requests",
+    "historyStatus": 200,
+    "historyRows": [
+      {
+        "id": 2,
+        "member": "Ada",
+        "book": 2,
+        "status": "pending",
+        "title": "Birch"
+      },
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "pending",
+        "title": "Atlas"
+      }
+    ],
+    "visibleTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "visibleStatuses": [
+      "pending",
+      "pending"
+    ],
+    "articleOrder": [
+      [
+        "Birch",
+        "pending"
+      ],
+      [
+        "Atlas",
+        "pending"
+      ]
+    ]
+  },
+  "R-004.preserve3": {
+    "loadingHeading": "Catalogue",
+    "loadingArticles": 0,
+    "loadingVisibleText": "Chapter House\nAda\nCatalogue\nMy requests\nSign out\nCatalogue",
+    "emptyResponseStatus": 200,
+    "emptyArticles": 0,
+    "emptyVisibleText": "Chapter House\nAda\nCatalogue\nMy requests\nSign out\nCatalogue",
+    "errorStatus": 503,
+    "errorBody": {
+      "detail": "Controlled catalogue read error"
+    },
+    "errorAlert": "Controlled catalogue read error",
+    "recoveredTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "recoveredControls": 4
+  },
+  "R-005.preserve3": {
+    "emptyText": "No requests yet",
+    "navigationAboveHeading": true,
+    "headingAboveEntries": true,
+    "heading": "My requests",
+    "historyStatus": 200,
+    "historyRows": [
+      {
+        "id": 2,
+        "member": "Ada",
+        "book": 2,
+        "status": "pending",
+        "title": "Birch"
+      },
+      {
+        "id": 1,
+        "member": "Ada",
+        "book": 1,
+        "status": "pending",
+        "title": "Atlas"
+      }
+    ],
+    "visibleTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "visibleStatuses": [
+      "pending",
+      "pending"
+    ],
+    "articleOrder": [
+      [
+        "Birch",
+        "pending"
+      ],
+      [
+        "Atlas",
+        "pending"
+      ]
+    ]
+  }
+}

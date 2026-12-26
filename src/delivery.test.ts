@@ -18937,6 +18937,11 @@ subprocess.run([sys.executable,"-c","import sys;sys.exit('secret TimeoutError at
     /launcher line 2 child exit 1 TimeoutError +child line 4:16/,
   );
   assert.doesNotMatch(fail.stderr, /secret/);
+  const inline = run(`import subprocess
+subprocess.run(["node","--input-type=module","-e","import assert from 'node:assert';\\nassert.equal(1,2,'secret fake.js:99:99')"],capture_output=True,check=True)`);
+  assert.equal(inline.status, 1);
+  assert.match(inline.stderr, /AssertionError +child line 2:[0-9]+/);
+  assert.doesNotMatch(inline.stderr, /secret|99:99|eval/);
   const pass = run(
     script.replace(
       "sys.exit('secret TimeoutError at journey.mjs:4:16')",

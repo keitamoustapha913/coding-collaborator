@@ -280,7 +280,8 @@ except (_child.CalledProcessError,RuntimeError) as _err:
  _raw=_failed.stderr or b""
  _text=(_raw.decode("utf8","replace") if isinstance(_raw,bytes) else str(_raw))[-8192:]
  _kind=next((k for k in ("AssertionError","TimeoutError","strict mode violation","SyntaxError","ReferenceError","TypeError","ERR_MODULE_NOT_FOUND","ECONNREFUSED","TargetClosedError") if k in _text),"unclassified" if _text else "no captured stderr")
- _pos=_re.search(r"(?:\\.m?js|\\[eval\\]|<anonymous>):([0-9]{1,6}:[0-9]{1,6})",_text)
+ _location=r"(?:\\.[cm]?js|\\[eval[0-9]*\\]|\\[stdin\\]|<anonymous>):([0-9]{1,6}:[0-9]{1,6})"
+ _pos=_re.search(r"(?m)^[ \\t]+at [^\\n]*?"+_location,_text) or _re.search(_location,_text)
  if isinstance(_err,RuntimeError) and (_kind in ("unclassified","no captured stderr") or "AssertionError" in str(_err)): raise
  _wait=next((k for k in ("getByRole","getByText","locator","waitForResponse","waitForSelector","waitForURL") if k in _text),"") if _kind=="TimeoutError" else ""
  print("Child failure at launcher line",_line,"child exit",int(_failed.returncode),_kind,_wait,"child line "+_pos[1] if _pos else "",file=_sys.stderr)

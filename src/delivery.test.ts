@@ -8849,6 +8849,15 @@ test("numbered repairs distinguish repeated lines, restrict visibility and rejec
     resolve([replace])[0].after,
     before.slice(0, -part.length) + "print('fixed')",
   );
+  const context = { first: 303, last: 303, replacement: "def read_status():" };
+  assert.deepEqual(resolve([context, replace], true), resolve([replace]));
+  assert.deepEqual(resolve([context]), []);
+  assert.deepEqual(resolve([context, context, replace]), []);
+  assert.throws(
+    () =>
+      resolve([{ ...replace, replacement: "# __DELIBERATOR_CASE__ x" }], true),
+    /lines 304–304/,
+  );
   for (const invalid of [
     [replace, replace],
     [{ ...replace, first: 1, last: 1 }],
@@ -20648,4 +20657,22 @@ test("a reviewer timeout retries current evidence without manager intervention o
   assert.equal(managers, 0);
   assert.equal(executions, 2);
   assert.equal(p.tasks.at(-1)?.stage, "done");
+});
+
+test("response gates resolve explicit and omitted modes in a direct forwarding helper", async () => {
+  const { scopeProblem } = await import("./delivery/script-scope.ts");
+  const check = (arg: string, mode = "mode") =>
+    scopeProblem(
+      `async function hold(p,id,mode='response'){return await armRequest(p,'POST',path(id),${mode})}
+ const g=await hold(page,item${arg});
+ await g.release('abort');`,
+      (n) => n,
+      true,
+    );
+  assert.match(check("")!, /Line 3: armRequest in response mode/);
+  assert.match(check(",'response'")!, /Line 3/);
+  assert.equal(check(",'before'"), undefined);
+  assert.equal(check(",dynamic"), undefined);
+  assert.equal(check(",...args"), undefined);
+  assert.equal(check("", "flag ? mode : 'before'"), undefined);
 });

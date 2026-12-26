@@ -210,16 +210,59 @@ export function scopeProblem(
             ts.isAwaitExpression(init) &&
             ts.isCallExpression(init.expression)
           ) {
-            const call = init.expression,
-              mode = call.arguments[3];
-            if (
-              ts.isIdentifier(call.expression) &&
-              call.expression.text === "armRequest" &&
-              !checker.getSymbolAtLocation(call.expression)?.valueDeclaration &&
-              mode &&
-              ts.isStringLiteral(mode) &&
-              mode.text === "response"
-            )
+            const call = init.expression;
+            // Resolve one transparent helper only. A computed mode, spread
+            // or conditional wrapper needs runtime evidence.
+            const gateMode = () => {
+              if (
+                !ts.isIdentifier(call.expression) ||
+                call.arguments.some(ts.isSpreadElement)
+              )
+                return;
+              const fn = checker.getSymbolAtLocation(
+                call.expression,
+              )?.valueDeclaration;
+              if (!fn && call.expression.text === "armRequest")
+                return call.arguments[3];
+              if (
+                !fn ||
+                !ts.isFunctionDeclaration(fn) ||
+                fn.body?.statements.length !== 1
+              )
+                return;
+              const statement = fn.body.statements[0];
+              if (!ts.isReturnStatement(statement) || !statement.expression)
+                return;
+              const inner = ts.isAwaitExpression(statement.expression)
+                ? statement.expression.expression
+                : statement.expression;
+              if (
+                !ts.isCallExpression(inner) ||
+                !ts.isIdentifier(inner.expression) ||
+                inner.expression.text !== "armRequest" ||
+                checker.getSymbolAtLocation(inner.expression)
+                  ?.valueDeclaration ||
+                inner.arguments.some(ts.isSpreadElement)
+              )
+                return;
+              const arg = inner.arguments[3];
+              if (!arg || !ts.isIdentifier(arg)) return arg;
+              const parameter =
+                checker.getSymbolAtLocation(arg)?.valueDeclaration;
+              if (
+                !parameter ||
+                !ts.isParameter(parameter) ||
+                parameter.parent !== fn ||
+                parameter.dotDotDotToken
+              )
+                return;
+              return (
+                call.arguments[fn.parameters.indexOf(parameter)] ??
+                parameter.initializer
+              );
+            };
+            const mode = gateMode();
+            if (mode && ts.isStringLiteral(mode) && mode.text === "response")
               invalidRelease = node.getStart(file);
           }
         }

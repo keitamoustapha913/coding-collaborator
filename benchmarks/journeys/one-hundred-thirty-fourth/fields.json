@@ -1,0 +1,127 @@
+{
+  "R-001.preserve1": [
+    "navigation",
+    "heading",
+    "navigationAboveHistory",
+    "requestIds",
+    "titles",
+    "statuses",
+    "foreignRowVisible"
+  ],
+  "R-001.preserve2": [
+    "initialText",
+    "initialRowCount",
+    "settledText",
+    "settledRowCount"
+  ],
+  "R-001.preserve3": [
+    "alertText",
+    "emptyText",
+    "rowCount"
+  ],
+  "R-002.preserve1": [
+    "navigation",
+    "heading",
+    "navigationAboveHistory",
+    "requestIds",
+    "titles",
+    "statuses",
+    "foreignRowVisible"
+  ],
+  "R-002.preserve2": [
+    "initialText",
+    "initialRowCount",
+    "settledText",
+    "settledRowCount"
+  ],
+  "R-002.preserve3": [
+    "alertText",
+    "emptyText",
+    "rowCount"
+  ],
+  "R-004.preserve2": [
+    "failureStatus",
+    "failureDetail",
+    "alertText",
+    "memberNavigation",
+    "librarianNavigation"
+  ],
+  "R-005.preserve1": [
+    "catalogueNavigation",
+    "catalogueHeading",
+    "catalogueHeadingAboveRows",
+    "requestBesideTitle",
+    "queueNavigation",
+    "queueHeading",
+    "queueHeadingAboveRows",
+    "initialQueueText",
+    "queueRows",
+    "approveBesideRequest"
+  ],
+  "R-005.preserve2": [
+    "catalogueInitial",
+    "catalogueSettled",
+    "catalogueAlert",
+    "queueInitial",
+    "queueEmpty",
+    "queueAlert"
+  ],
+  "R-005.preserve3": [
+    "requestStatus",
+    "requestDetail",
+    "requestAlert",
+    "catalogueState",
+    "approvalStatus",
+    "approvalDetail",
+    "approvalAlert",
+    "queueState",
+    "storedStatus"
+  ],
+  "R-006.preserve3": [
+    "failureStatus",
+    "failureDetail",
+    "alertText",
+    "memberNavigation",
+    "librarianNavigation"
+  ],
+  "R-006.preserve4": [
+    "navigation",
+    "heading",
+    "navigationAboveHistory",
+    "requestIds",
+    "titles",
+    "statuses",
+    "foreignRowVisible"
+  ],
+  "R-006.preserve5": [
+    "initialText",
+    "initialRowCount",
+    "settledText",
+    "settledRowCount"
+  ],
+  "R-006.preserve6": [
+    "alertText",
+    "emptyText",
+    "rowCount"
+  ],
+  "R-006.preserve7": [
+    "catalogueInitial",
+    "catalogueSettled",
+    "catalogueAlert",
+    "queueInitial",
+    "queueEmpty",
+    "queueAlert"
+  ],
+  "R-006.preserve8": [
+    "requestId",
+    "queueOwner",
+    "approvalId",
+    "approvedStatus",
+    "cancelCount",
+    "benAvailability",
+    "benRequestCount",
+    "signOutScreen",
+    "signedOutNavigation",
+    "meStatus"
+  ]
+}

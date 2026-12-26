@@ -1,0 +1,206 @@
+{
+  "R-001.preserve1": {
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "heading": "My requests",
+    "navigationAboveHistory": true,
+    "requestIds": [
+      2,
+      1
+    ],
+    "titles": [
+      "Birch",
+      "Atlas"
+    ],
+    "statuses": [
+      "approved",
+      "pending"
+    ],
+    "foreignRowVisible": false
+  },
+  "R-001.preserve2": {
+    "initialText": "No requests yet",
+    "initialRowCount": 0,
+    "settledText": "No requests yet",
+    "settledRowCount": 0
+  },
+  "R-001.preserve3": {
+    "alertText": "Failed to fetch",
+    "emptyText": "No requests yet",
+    "rowCount": 0
+  },
+  "R-002.preserve1": {
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "heading": "My requests",
+    "navigationAboveHistory": true,
+    "requestIds": [
+      2,
+      1
+    ],
+    "titles": [
+      "Birch",
+      "Atlas"
+    ],
+    "statuses": [
+      "approved",
+      "pending"
+    ],
+    "foreignRowVisible": false
+  },
+  "R-002.preserve2": {
+    "initialText": "No requests yet",
+    "initialRowCount": 0,
+    "settledText": "No requests yet",
+    "settledRowCount": 0
+  },
+  "R-002.preserve3": {
+    "alertText": "Failed to fetch",
+    "emptyText": "No requests yet",
+    "rowCount": 0
+  },
+  "R-004.preserve2": {
+    "failureStatus": 401,
+    "failureDetail": "Sign-in failed",
+    "alertText": "Sign-in failed",
+    "memberNavigation": [
+      "Ada",
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "librarianNavigation": [
+      "Liv",
+      "Sign out"
+    ]
+  },
+  "R-005.preserve2": {
+    "catalogueInitial": {
+      "articles": 0,
+      "empty": false
+    },
+    "catalogueSettled": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "catalogueAlert": "Failed to fetch",
+    "queueInitial": {
+      "articles": 0,
+      "empty": true
+    },
+    "queueEmpty": "Queue empty",
+    "queueAlert": "Failed to fetch"
+  },
+  "R-005.preserve3": {
+    "requestStatus": 409,
+    "requestDetail": "Book already reserved",
+    "requestAlert": "Book already reserved",
+    "catalogueState": "Reserved",
+    "approvalStatus": 409,
+    "approvalDetail": "Request no longer pending",
+    "approvalAlert": "Request no longer pending",
+    "queueState": "Queue empty",
+    "storedStatus": "approved"
+  },
+  "R-005.preserve1": {
+    "catalogueNavigation": [
+      "Ada",
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "catalogueHeading": "Catalogue",
+    "catalogueHeadingAboveRows": true,
+    "requestBesideTitle": "Request",
+    "queueNavigation": [
+      "Liv",
+      "Sign out"
+    ],
+    "queueHeading": "Pending requests",
+    "queueHeadingAboveRows": true,
+    "initialQueueText": "Queue empty",
+    "queueRows": [
+      "Atlas\nAda\nApprove"
+    ],
+    "approveBesideRequest": "Approve"
+  },
+  "R-006.preserve4": {
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "heading": "My requests",
+    "navigationAboveHistory": true,
+    "requestIds": [
+      2,
+      1
+    ],
+    "titles": [
+      "Birch",
+      "Atlas"
+    ],
+    "statuses": [
+      "approved",
+      "pending"
+    ],
+    "foreignRowVisible": false
+  },
+  "R-006.preserve5": {
+    "initialText": "No requests yet",
+    "initialRowCount": 0,
+    "settledText": "No requests yet",
+    "settledRowCount": 0
+  },
+  "R-006.preserve6": {
+    "alertText": "Failed to fetch",
+    "emptyText": "No requests yet",
+    "rowCount": 0
+  },
+  "R-006.preserve7": {
+    "catalogueInitial": {
+      "articles": 0,
+      "empty": false
+    },
+    "catalogueSettled": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "catalogueAlert": "Failed to fetch",
+    "queueInitial": {
+      "articles": 0,
+      "empty": true
+    },
+    "queueEmpty": "Queue empty",
+    "queueAlert": "Failed to fetch"
+  },
+  "R-006.preserve3": {
+    "failureStatus": 401,
+    "failureDetail": "Sign-in failed",
+    "alertText": "Sign-in failed",
+    "memberNavigation": [
+      "Ada",
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "librarianNavigation": [
+      "Liv",
+      "Sign out"
+    ]
+  },
+  "R-006.preserve8": {
+    "requestId": 1,
+    "queueOwner": "Ada",
+    "approvalId": 1,
+    "approvedStatus": "approved",
+    "cancelCount": 0,
+    "benAvailability": "Reserved",
+    "benRequestCount": 0,
+    "signOutScreen": "Member and librarian sign in",
+    "signedOutNavigation": {
+      "signIn": true,
+      "signOut": 0,
+      "catalogue": 0
+    },
+    "meStatus": 401
+  }
+}

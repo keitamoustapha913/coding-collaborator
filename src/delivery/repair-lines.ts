@@ -112,13 +112,16 @@ export function repairLines(
           return reject(
             `Line ${i} cannot be edited. Leave omitted lines and case separators intact.`,
           );
-      if (
-        replacement.includes("__DELIBERATOR_CASE__") ||
-        replacement === lines.slice(first - 1, last).join("\n")
-      )
+      if (replacement.includes("__DELIBERATOR_CASE__"))
         return reject(
-          "Replace changed lines only and preserve all case separators.",
+          `Replacement for lines ${first}–${last} introduces a case separator. Keep each edit within a single case.`,
         );
+      // A repeated context range still reserves its original lines. Ignore it
+      // only after checking visibility, separators and disjointness.
+      if (replacement === lines.slice(first - 1, last).join("\n")) {
+        limit = first;
+        continue;
+      }
       result.splice(
         first - 1,
         last - first + 1,

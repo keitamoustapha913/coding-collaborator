@@ -16750,6 +16750,24 @@ subprocess.run(['node'],input="async function open(){return b.newPage()} async f
     ),
     undefined,
   );
+  const launcher = `import json, subprocess
+def launch(code):
+    result=subprocess.run(['node','-e',code],check=True,capture_output=True)
+    return json.loads(result.stdout)
+launch('console.log(1); console.log(2)')`;
+  assert.match(
+    (await inspect(launcher))!,
+    /every caller discards.*multiple JSON lines/,
+  );
+  assert.equal(
+    await inspect(
+      launcher.replace(
+        "launch('console.log(1); console.log(2)')",
+        "assert launch('console.log(1)') == 1",
+      ),
+    ),
+    undefined,
+  );
   const doubled = `import subprocess
 from deliberator_runner import playwright_routes
 helpers="const client = 1;async function login(){}"
@@ -20469,4 +20487,30 @@ test("isolated browser helpers cannot be assumed visible from another scenario",
     }),
     undefined,
   );
+});
+test("repeated aggregate review keeps FINAL and owners fixed without changing evidence requirements", async (t) => {
+  const { repeatedReview } = await import("./delivery/plan-examples.ts");
+  const { tasks } = await setup(t, 3).prepare();
+  const [a, b, c, f] = tasks;
+  c.writes = [];
+  c.suite = { isolated: true, check: { runtime: "command", script: "[]" } };
+  for (const task of [c, f])
+    task.acceptance!.procedure = {
+      ...sampleProcedure,
+      replayScripts: [a.id, b.id],
+    };
+  const examples = tasks.map((x) => ({ ...x.acceptance!, id: x.id }));
+  const before = structuredClone(tasks);
+  const result = repeatedReview(tasks, examples)!;
+  assert.deepEqual(result.focus.reviewIds, [c.id]);
+  assert.deepEqual(
+    result.focus.retained.map((x) => x.id),
+    [a.id, b.id, f.id],
+  );
+  assert.deepEqual(tasks, before);
+  c.writes = ["a.py"];
+  assert.equal(repeatedReview(tasks, examples), undefined);
+  c.writes = [];
+  c.acceptance!.procedure!.replayScripts = [a.id];
+  assert.equal(repeatedReview(tasks, examples), undefined);
 });

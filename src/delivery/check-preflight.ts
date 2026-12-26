@@ -120,6 +120,27 @@ else:
                 and ast.dump(loop.iter.func.value)==ast.dump(ast.parse("os.environ",mode="eval").body)):
                 print("Line %d: Do not enumerate process settings to locate a test database. Use the exact disposable path returned by the approved runner configuration. Keep all read-only comparisons." % loop.iter.lineno)
                 break
+    if "loads" in calls and "run" in calls and not (calls & {"print","compare","write","report"}):
+        # A launcher returning decoded stdout to bare expression calls loses
+        # every result. Look only at direct, undecorated Node wrappers.
+        for fn in tree.body:
+            if not isinstance(fn,ast.FunctionDef) or fn.decorator_list: continue
+            ret=fn.body[-1]
+            if not isinstance(ret,ast.Return) or not isinstance(ret.value,ast.Call): continue
+            decoder=ret.value
+            if (ast.dump(decoder.func)!=ast.dump(ast.parse("json.loads",mode="eval").body) or len(decoder.args)!=1
+                or not isinstance(decoder.args[0],ast.Attribute) or decoder.args[0].attr!="stdout"): continue
+            name=getattr(decoder.args[0].value,"id",None)
+            if not name or not any(isinstance(v,ast.Assign) and len(v.targets)==1
+                and getattr(v.targets[0],"id",None)==name and isinstance(v.value,ast.Call)
+                and ast.dump(v.value.func)==ast.dump(ast.parse("subprocess.run",mode="eval").body) and v.value.args
+                and isinstance(v.value.args[0],(ast.List,ast.Tuple)) and v.value.args[0].elts
+                and getattr(v.value.args[0].elts[0],"value",None)=="node" for v in fn.body): continue
+            uses=[n for n in ast.walk(tree) if isinstance(n,ast.Call) and getattr(n.func,"id",None)==fn.name]
+            discarded={n.value for n in ast.walk(tree) if isinstance(n,ast.Expr)}
+            if uses and all(n in discarded for n in uses):
+                print("Line %d: Node launcher returns parsed stdout but every caller discards it. Require successful child exit and nonempty measured output. For multiple JSON lines parse each nonblank line separately, or emit one JSON array. Report the checked observations from Python without secrets. Keep all assertions." % ret.lineno)
+                break
     helpers={a.asname or a.name for imp in ast.walk(tree) if isinstance(imp,ast.ImportFrom)
              and imp.module=="deliberator_checks" and not imp.level for a in imp.names if a.name=="compare"}
     direct={a.asname or a.name for imp in tree.body if isinstance(imp,ast.ImportFrom)

@@ -15,6 +15,41 @@ import {
 import type { Task, Project } from "./graph.ts";
 import type { Agent } from "./agents.ts";
 
+// Before approval, let the independent reviewer distinguish required
+// repetition from accidental duplication. Never rewrite a selected check.
+export function repeatedReview(tasks: Task[], rows: Acceptance[]) {
+  const final = tasks.find((t) => t.origin === "integration");
+  const fresh = new Set(final?.acceptance?.procedure?.replayScripts);
+  if (!final || fresh.size < 2) return;
+  const reviewIds = tasks
+    .filter(
+      (t) =>
+        t.origin === "planned" &&
+        !t.writes.length &&
+        t.suite?.isolated &&
+        (t.acceptance?.procedure?.replayScripts ?? []).filter((id) =>
+          fresh.has(id),
+        ).length >= 2,
+    )
+    .map((t) => t.id);
+  if (!reviewIds.length) return;
+  const correction =
+    "Check repeated execution in " +
+    reviewIds.join(", ") +
+    " against FINAL. Identify what the approved examples require afresh at each stage. Keep all primary commands, independent checks, comparisons, explicit reruns and fresh FINAL. Where the aggregate only compares prior results, cite current reviewed evidence in timing instead of repeating whole matrices or generating substitutes. Preserve distinct actions and every required observation. Keep both runs if each is required.";
+  return {
+    correction,
+    focus: {
+      reviewIds,
+      replayReplacements: undefined,
+      replayBudget: undefined,
+      originalErrors: [],
+      retained: rows.filter((r) => !reviewIds.includes(r.id)),
+      candidates: rows.filter((r) => reviewIds.includes(r.id)),
+    },
+  };
+}
+
 // Keep per-row validation identical to the final gate. Cross-row replay
 // constraints are checked on the combined set before returning a candidate.
 export function exampleErrors(

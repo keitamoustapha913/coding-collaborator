@@ -1,0 +1,34 @@
+{
+  "R-002.preserve1": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "navigation": "Catalogue",
+    "catalogueHeading": "Catalogue"
+  },
+  "R-002.preserve2": {
+    "heading": "My requests",
+    "alertText": "History unavailable",
+    "emptyText": "No requests yet"
+  },
+  "R-006.preserve3": {
+    "adaStatus": "approved",
+    "adaCancelCount": 0,
+    "benAvailability": "Reserved",
+    "benRequestCount": 0
+  },
+  "R-008.preserve2": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "catalogueHeading": "Catalogue"
+  },
+  "R-008.preserve3": {
+    "heading": "My requests",
+    "alertText": "Unable to load requests",
+    "emptyText": "No requests yet"
+  }
+}

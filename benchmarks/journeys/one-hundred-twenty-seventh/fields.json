@@ -1,0 +1,30 @@
+{
+  "R-002.preserve1": [
+    "heading",
+    "emptyText",
+    "navigation",
+    "catalogueHeading"
+  ],
+  "R-002.preserve2": [
+    "heading",
+    "alertText",
+    "emptyText"
+  ],
+  "R-006.preserve3": [
+    "adaStatus",
+    "adaCancelCount",
+    "benAvailability",
+    "benRequestCount"
+  ],
+  "R-008.preserve2": [
+    "heading",
+    "emptyText",
+    "navigation",
+    "catalogueHeading"
+  ],
+  "R-008.preserve3": [
+    "heading",
+    "alertText",
+    "emptyText"
+  ]
+}

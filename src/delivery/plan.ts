@@ -1,6 +1,10 @@
 import { prepareBehaviour, behaviourReport } from "./behaviour.ts";
 import { replayLimits } from "./acceptance.ts";
-import { repairExamples, repairSelection } from "./plan-examples.ts";
+import {
+  repairExamples,
+  repairSelection,
+  repeatedReview,
+} from "./plan-examples.ts";
 import { featureReportLines } from "./features.ts";
 import { retryGeneration } from "../retry-generation.ts";
 import {
@@ -1197,6 +1201,21 @@ export async function plan(
           selecting = false;
           selectReplays(tasks);
           checkFinalReplay(tasks);
+          const overlap =
+            attempt === 0 && repeatedReview(tasks, review.examples);
+          if (overlap) {
+            notify(
+              "Reviewer · checking which repeated runs are required before final verification",
+            );
+            priorReview = {
+              reason: review.reason,
+              correction: overlap.correction,
+              examples: review.examples,
+            };
+            focused = overlap.focus;
+            review = await reviewWithRetry();
+            continue;
+          }
           for (const task of tasks) delete task.walk;
           if (environmentInfo.preview && review.walks)
             attachWalks(

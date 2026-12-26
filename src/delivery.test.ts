@@ -6944,6 +6944,24 @@ test("preflight catches setup and readiness mistakes without running the propose
   const original = "async function inspect(){" + early + "}";
   assert.equal(await measure(original), undefined);
   assert.match((await measure(original + "\nif ("))!, /Line|SyntaxError/);
+  const program =
+    "async function run(){const browser=await chromium.launch({})}";
+  const unused = "script=r'" + program + "'";
+  assert.match((await problem(unused))!, /unused browser program/);
+  assert.equal(await problem(unused + "\nprint(len(script))"), undefined);
+  const { scopeProblem } = await import("./delivery/script-scope.ts");
+  assert.match(
+    scopeProblem(program, (n) => n)!,
+    /only defined/,
+  );
+  assert.equal(
+    scopeProblem(program + ";run().catch(fail)", (n) => n),
+    undefined,
+  );
+  assert.equal(
+    scopeProblem("run();" + program, (n) => n),
+    undefined,
+  );
   const repaired = "await row(p,t).first().waitFor();\n" + early;
   assert.equal(await problem('browser="""\n' + repaired + '"""'), undefined);
   for (const prefix of [
@@ -19791,6 +19809,51 @@ test("only FINAL preservation can reference a scheduled linked preservation owne
   const fix =
     "Keep other checks. Rebind preserve1 to replay:R-003. Rerun FINAL.";
   assert.deepEqual(link(fix)?.bindings, check.bindings);
+  assert.deepEqual(
+    link("Replace preserve1: case:S1 with preserve1: replay:R-003.")?.bindings,
+    check.bindings,
+  );
+  assert.equal(
+    link("Replace preserve1: case:S2 with preserve1: replay:R-003."),
+    undefined,
+  );
+  const { bindingRequest, repairCapability } =
+    await import("./delivery/repair-capability.ts");
+  const ticket = bindingRequest(base, ["preserve1"], true, [], "R-003")!;
+  const restored = repairCapability(
+    {
+      observation: { ok: true, exit: 0, output: "observed" },
+      diagnosis: "incorrect link",
+      bindingRepair: ticket,
+    } as Parameters<typeof repairCapability>[0],
+    base,
+  )!;
+  assert.deepEqual(
+    reviewedReplay(
+      base,
+      restored,
+      undefined,
+      [{ id: "R-003" }],
+      undefined,
+      acceptance,
+      [],
+    )?.bindings,
+    check.bindings,
+  );
+  assert.equal(
+    reviewedReplay(base, restored, undefined, [], undefined, acceptance, []),
+    undefined,
+  );
+  assert.throws(() => bindingRequest(base, ["preserve1"], true, [], "case:S1"));
+  assert.throws(() =>
+    bindingRequest(
+      { ...base, bindings: { change: "case:S1" } },
+      ["change"],
+      true,
+      [],
+      "R-003",
+    ),
+  );
   assert.equal(base.bindings.preserve1, "case:S1");
   assert.equal(link(fix, []), undefined);
   assert.equal(link(fix, undefined, "preserve1"), undefined);
@@ -20115,4 +20178,45 @@ test("review observations retain every repeated snapshot and line reference with
     const delta = { ...original, correctionDelta: true };
     assert.equal(reviewOutput(delta), delta);
   }
+});
+
+test("speculative integration analysis waits for a prepared sibling edit on its input", async (t) => {
+  const { prepare, assignments } = setup(t, 3);
+  assignments[1].depends = assignments[2].depends = [];
+  const { tasks } = await prepare();
+  const { ready } = await import("./delivery/graph.ts");
+  const [up, a, b] = tasks;
+  up.stage = "review";
+  up.reads = [];
+  up.writes = [];
+  a.depends = b.depends = [up.id];
+  a.stage = "analyze";
+  a.integration = {
+    id: a.id,
+    interfaces: "input",
+    changes: "use it",
+    preserve: "old",
+    combined: "check",
+    quick: [],
+  };
+  b.stage = "edit";
+  b.integrationBrief = {
+    snapshot: "current",
+    steps: [],
+    interfaces: "input",
+    preserve: "old",
+    checks: "check",
+  };
+  a.verifyAfter = [b.id];
+  b.verifyAfter = [a.id];
+  a.reads = [...b.writes];
+  const queued = () => ready(tasks, new Set([up.id]), true);
+  assert.ok(!queued().includes(a));
+  a.reads = [];
+  assert.ok(queued().includes(a));
+  a.reads = [...b.writes];
+  up.stage = "done";
+  assert.equal(ready(tasks, new Set(), true)[0], b);
+  b.stage = "done";
+  assert.ok(ready(tasks, new Set(), true).includes(a));
 });

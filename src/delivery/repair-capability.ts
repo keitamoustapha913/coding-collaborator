@@ -3,7 +3,11 @@ import { verificationScriptLimit, type Check } from "./workspace.ts";
 import type { Task, Project } from "./graph.ts";
 import { validateBindings, guardRepair } from "./verification-contract.ts";
 
-export type BindingRepair = { keys: string[]; only: boolean };
+export type BindingRepair = {
+  keys: string[];
+  only: boolean;
+  replayOwner?: string;
+};
 type Evidence = Project["evidence"][number];
 
 // A reviewer may redirect an existing case reference. It cannot change a
@@ -17,6 +21,7 @@ export function bindingRequest(
   keys: unknown,
   only: unknown,
   gaps: unknown,
+  replayOwner?: unknown,
 ): BindingRepair | undefined {
   if (!Array.isArray(keys) || !keys.length) return;
   if (
@@ -33,7 +38,20 @@ export function bindingRequest(
     )
   )
     throw Error("Review must identify distinct existing case bindings.");
-  return { keys, only: only === true && !(Array.isArray(gaps) && gaps.length) };
+  if (
+    replayOwner &&
+    (typeof replayOwner !== "string" ||
+      !/^R-\d+$/.test(replayOwner) ||
+      keys.length !== 1 ||
+      !/^preserve[1-9]\d*$/.test(keys[0]) ||
+      !check.bindings[keys[0]]?.startsWith("case:"))
+  )
+    throw Error("Expected one preservation case to redirect to a replay.");
+  return {
+    keys,
+    ...(typeof replayOwner === "string" && replayOwner ? { replayOwner } : {}),
+    only: only === true && !(Array.isArray(gaps) && gaps.length),
+  };
 }
 
 export function repairCapability(last: Evidence, base: Check) {
@@ -41,7 +59,13 @@ export function repairCapability(last: Evidence, base: Check) {
     return;
   const ticket = last.bindingRepair;
   if (ticket)
-    return bindingRequest(base, ticket.keys, ticket.only, last.missingChecks);
+    return bindingRequest(
+      base,
+      ticket.keys,
+      ticket.only,
+      last.missingChecks,
+      ticket.replayOwner,
+    );
   // Older saved reviews named the exact field in the correction target.
   // Never infer authority to edit the map from arbitrary test output.
   const match = /^(?:supplement\.)?bindings:\s*([\w, ]+)$/i.exec(
@@ -95,24 +119,28 @@ export function reviewedReplay(
     !/^preserve[1-9]\d*$/.test(key) ||
     !base.bindings?.[key]?.startsWith("case:") ||
     acceptance?.id !== "FINAL" ||
-    gaps?.some((g) => g.key === key) ||
-    !fix
+    gaps?.some((g) => g.key === key)
   )
     return;
-  const match =
-    /(?:^|[.!?]\s+|\n)Rebind (preserve[1-9]\d*) to replay:(R-\d+)(?=\.(?:\s|$)|$)/i.exec(
-      fix,
-    );
-  if (
-    !match ||
-    match[1] !== key ||
-    fix.match(/\breplay:/gi)?.length !== 1 ||
-    !components.some((c) => c.id === match[2])
-  )
-    return;
+  let owner = request.replayOwner;
+  // Older reviews have only free text. Require one explicit affirmative
+  // instruction and check the existing source if the reviewer named it.
+  if (!owner && fix && fix.match(/\breplay:/gi)?.length === 1) {
+    const match =
+      /(?:^|[.!?]\s+|\n)(?:Rebind (preserve[1-9]\d*) to|Replace (preserve[1-9]\d*): (case:[\w.-]+) with \2:) replay:(R-\d+)(?=\.(?:\s|$)|$)/i.exec(
+        fix,
+      );
+    if (
+      match &&
+      (match[1] ?? match[2]) === key &&
+      (!match[3] || match[3] === base.bindings[key])
+    )
+      owner = match[4];
+  }
+  if (!owner || !components.some((c) => c.id === owner)) return;
   const result = {
     ...base,
-    bindings: { ...base.bindings, [key]: "replay:" + match[2] },
+    bindings: { ...base.bindings, [key]: "replay:" + owner },
   };
   validateBindings(Object.keys(base.bindings), result, primary, acceptance);
   return result;

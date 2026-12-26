@@ -1824,6 +1824,24 @@ export const codexAgent: Agent = async (role, context, signal) => {
           (k === "sharedCheck" &&
             /^primary:[1-9]\d*$/.test(job.supplement.bindings?.[k]))),
     );
+    const replayChoices: string[] =
+      job.task?.origin === "integration" &&
+      caseKeys.some(
+        (k) =>
+          k.startsWith("preserve") &&
+          job.supplement.bindings[k].startsWith("case:"),
+      )
+        ? (job.freshComponents ?? [])
+            .filter(
+              (c: any) =>
+                c.executed &&
+                job.task.acceptance?.procedure?.replayScripts?.includes(c.id) &&
+                job.task.acceptance?.linkedCases?.some((l: any) =>
+                  l.source.startsWith(c.id + ".preserve"),
+                ),
+            )
+            .map((c: any) => c.id)
+        : [];
     if (
       role === "reviewer" &&
       job.evidenceOnly &&
@@ -1970,6 +1988,9 @@ export const codexAgent: Agent = async (role, context, signal) => {
       ...(caseKeys.length
         ? {
             bindingKeys: list(options(...caseKeys)),
+            ...(replayChoices.length
+              ? { replayOwner: options("", ...replayChoices) }
+              : {}),
             bindingsOnly: { type: "boolean" },
           }
         : {}),
@@ -2231,7 +2252,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
         (data.jobs ?? [data]).some(
           (j: any) => j.supplement?.caseIds?.length && j.supplement.bindings,
         )
-          ? "Inspect all executable cases even when links are wrong. Report all missing observations in this review so one repair can address them together. Where provided, bindingKeys lists ONLY incorrect existing case:ID or replay:ID links, or sharedCheck pointing to a primary command when an executed supplemental case proves the complete shared example. If sharedCheck points to primary and a single existing case must be extended to finish the journey, include sharedCheck in bindingKeys, name that case in direction.fix and set missingChecks entry editCases to that one ID. Set bindingsOnly=false for this combined correction. Give exact existing replacement case IDs for each in direction.fix. Use [] when a new observation is needed in the currently assigned case. For a new scenario, specify the disposable setup boundary inside an existing case without adding case IDs. A fresh browser context does not reset server data. Set bindingsOnly true solely for a rejection where the script already demonstrated everything and only these links are wrong. List missing real observations separately in missingChecks. When offered, use serialCases=[] and orderOnly=false unless rejecting a wrong execution sequence. For an ordering correction give every existing supplemental ID exactly once in approved execution order. The controller runs them serially with their existing IDs and bindings. Set orderOnly true solely when that is the entire repair. Never tell the editor to move bodies or rename IDs. When offered, set editCases for a supplement, combined change or checkpoint gap (including setup, isolation and timing) to every existing case requiring edits for that observation, excluding passing siblings. For a checkpoint spanning multiple cases include its bound case and all affected variants in one editCases list. If the bound case passed, report the other missing observations under supplement instead. Use [] for other keys except the sharedCheck correction above. Never approve with a pending correction. "
+          ? "Inspect all executable cases even when links are wrong. Report all missing observations in this review so one repair can address them together. When replayOwner is offered, select its exact ID only to redirect a single incorrect preserve key from a local case to a fresh component that fully demonstrated it. List that one key in bindingKeys. Otherwise set replayOwner to the empty string. Where provided, bindingKeys lists ONLY incorrect existing case:ID or replay:ID links, or sharedCheck pointing to a primary command when an executed supplemental case proves the complete shared example. If sharedCheck points to primary and a single existing case must be extended to finish the journey, include sharedCheck in bindingKeys, name that case in direction.fix and set missingChecks entry editCases to that one ID. Set bindingsOnly=false for this combined correction. Give exact existing replacement case IDs for each in direction.fix. Use [] when a new observation is needed in the currently assigned case. For a new scenario, specify the disposable setup boundary inside an existing case without adding case IDs. A fresh browser context does not reset server data. Set bindingsOnly true solely for a rejection where the script already demonstrated everything and only these links are wrong. List missing real observations separately in missingChecks. When offered, use serialCases=[] and orderOnly=false unless rejecting a wrong execution sequence. For an ordering correction give every existing supplemental ID exactly once in approved execution order. The controller runs them serially with their existing IDs and bindings. Set orderOnly true solely when that is the entire repair. Never tell the editor to move bodies or rename IDs. When offered, set editCases for a supplement, combined change or checkpoint gap (including setup, isolation and timing) to every existing case requiring edits for that observation, excluding passing siblings. For a checkpoint spanning multiple cases include its bound case and all affected variants in one editCases list. If the bound case passed, report the other missing observations under supplement instead. Use [] for other keys except the sharedCheck correction above. Never approve with a pending correction. "
           : "") +
         (role === "reviewer" &&
         (data.task?.origin === "integration" ||

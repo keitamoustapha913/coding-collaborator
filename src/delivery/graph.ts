@@ -617,6 +617,21 @@ export function ready(tasks: Task[], active: Set<string>, lookAhead = false) {
     ) &&
     t.depends.some((id) => active.has(id)) &&
     t.depends.every((id) => done.has(id) || active.has(id));
+  // Once a sibling has a prepared edit, a speculative brief reading
+  // its target would immediately expire. Keep unrelated work eligible.
+  const behindPreparedEdit = (t: Task) =>
+    !!t.integration &&
+    !!t.writes.length &&
+    t.depends.length === 1 &&
+    tasks.some(
+      (x) =>
+        x !== t &&
+        x.stage === "edit" &&
+        !!x.integrationBrief &&
+        x.depends.length === 1 &&
+        x.depends[0] === t.depends[0] &&
+        x.writes.some((path) => t.reads.includes(path)),
+    );
   const pending = new Set(tasks.filter(awaitingEdit).map((t) => t.id));
   const order = tasks.filter(
     (t) =>
@@ -626,7 +641,8 @@ export function ready(tasks: Task[], active: Set<string>, lookAhead = false) {
         ["verify", "review"].includes(t.stage) &&
         t.verifyAfter?.some((id) => pending.has(id))
       ) &&
-      (t.depends.every((id) => done.has(id)) || upcoming(t)),
+      (t.depends.every((id) => done.has(id)) ||
+        (upcoming(t) && !behindPreparedEdit(t))),
   );
   const weight = new Map(
     order.map((t) => [t.id, dependents(tasks, [t.id]).size]),
@@ -654,6 +670,8 @@ export function ready(tasks: Task[], active: Set<string>, lookAhead = false) {
     (a, b) =>
       Number(upcoming(a)) - Number(upcoming(b)) ||
       Number(unblocks(b)) - Number(unblocks(a)) ||
+      Number(unblocks(b) && b.stage === "edit" && !!b.integrationBrief) -
+        Number(unblocks(a) && a.stage === "edit" && !!a.integrationBrief) ||
       weight.get(b.id)! - weight.get(a.id)!,
   );
   const busy = tasks.filter((t) => active.has(t.id));

@@ -211,6 +211,13 @@ else:
     missing=[name for name in required if name not in calls]
     if missing:
         print("Missing required setup calls: "+", ".join(missing))
+    last=tree.body[-1] if tree.body else None
+    if (isinstance(last,ast.Assign) and isinstance(last.value,ast.Constant)
+        and isinstance(last.value.value,str) and "chromium.launch(" in last.value.value
+        and len(last.targets)==1 and isinstance(last.targets[0],ast.Name)
+        and not any(isinstance(v,ast.Name) and isinstance(v.ctx,ast.Load)
+                    and v.id==last.targets[0].id for v in ast.walk(tree))):
+        print("Line %s: unused browser program. Python ends at an unread script assignment. Invoke the JavaScript entry with rejection handling inside the string. Run that program via the approved child runner with its environment, require successful exit and measured output, and clean up the server."%last.lineno)
     # Python's own symbol table distinguishes a real closure from a
     # mistaken reference to a sibling's local. Never import project code.
     if not any(token in source for token in ('exec(', 'globals(', 'locals(', 'import *')):
@@ -588,7 +595,9 @@ export async function preflight(
     (!!missingSetup ||
       problem.startsWith("No comparison reference in isolated cases ") ||
       problem.startsWith("Unused comparison wrapper in isolated cases ") ||
-      /Line [0-9]+: call required runner helper/.test(problem));
+      /Line [0-9]+: (?:call required runner helper|unused browser program)/.test(
+        problem,
+      ));
   const affected = untried
     ? splitCases(check)
         ?.filter(

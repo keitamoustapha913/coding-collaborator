@@ -1,0 +1,55 @@
+{
+  "R-001.preserve1": [
+    "navigation",
+    "heading",
+    "headingAboveList",
+    "emptyText",
+    "catalogueHeading",
+    "title",
+    "status"
+  ],
+  "R-002.preserve1": [
+    "navigation",
+    "heading",
+    "headingAboveList",
+    "emptyText",
+    "catalogueHeading",
+    "title",
+    "status"
+  ],
+  "R-007.preserve1": [
+    "navigation",
+    "heading",
+    "headingAboveList",
+    "emptyText",
+    "catalogueHeading",
+    "title",
+    "status"
+  ],
+  "R-007.preserve2": [
+    "signInControls",
+    "identities",
+    "memberNavigation",
+    "librarianNavigation",
+    "catalogueHeading",
+    "initialAvailability",
+    "emptyQueue",
+    "requestId",
+    "requestFeedback",
+    "queueHeading",
+    "queueAboveEntries",
+    "queueMember",
+    "queueTitle",
+    "approveControl",
+    "approvalId",
+    "approvedStatus",
+    "cancelCount",
+    "finalQueue",
+    "benAvailability",
+    "benRequestCount",
+    "benResponseStatus",
+    "benResponseBody",
+    "storedApproval",
+    "signedOutControls"
+  ]
+}

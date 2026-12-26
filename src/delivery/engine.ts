@@ -4295,6 +4295,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               result.bindingKeys,
               result.bindingsOnly,
               result.missingChecks,
+              result.replayOwner,
             );
           }
           const isolatedGap =

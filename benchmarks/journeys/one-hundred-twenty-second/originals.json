@@ -1,0 +1,82 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "headingAboveList": true,
+    "catalogueHeading": "Catalogue",
+    "title": "Atlas",
+    "status": "pending"
+  },
+  "R-002.preserve1": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "headingAboveList": true,
+    "catalogueHeading": "Catalogue",
+    "title": "Atlas",
+    "status": "pending"
+  },
+  "R-007.preserve1": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "headingAboveList": true,
+    "catalogueHeading": "Catalogue",
+    "title": "Atlas",
+    "status": "pending"
+  },
+  "R-007.preserve2": {
+    "signInControls": {
+      "name": true,
+      "password": true,
+      "signIn": "Sign in"
+    },
+    "identities": [
+      {
+        "name": "Ada",
+        "role": "member"
+      },
+      {
+        "name": "Ben",
+        "role": "member"
+      },
+      {
+        "name": "Liv",
+        "role": "librarian"
+      }
+    ],
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "librarianNavigation": "Sign out",
+    "catalogueHeading": "Catalogue",
+    "initialAvailability": "Request",
+    "emptyQueue": "Queue empty",
+    "requestId": 1,
+    "requestFeedback": "Reserved",
+    "queueHeading": "Pending requests",
+    "queueMember": "Ada",
+    "queueTitle": "Atlas",
+    "queueAboveEntries": true,
+    "approveControl": "Approve",
+    "approvalId": 1,
+    "finalQueue": "Queue empty",
+    "approvedStatus": "approved",
+    "cancelCount": 0,
+    "benAvailability": "Reserved",
+    "benRequestCount": 0,
+    "benResponseStatus": 409,
+    "benResponseBody": {
+      "detail": "Book already reserved"
+    },
+    "storedApproval": "approved",
+    "signedOutControls": {
+      "name": true,
+      "password": true,
+      "signIn": "Sign in"
+    }
+  }
+}

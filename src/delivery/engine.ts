@@ -93,9 +93,13 @@ import {
 } from "./procedures.ts";
 import { confirmedCases } from "./regressions.ts";
 import { audit } from "./inventory.ts";
-import { LocalJourneys, eligible as localEligible } from "./local-journey.ts";
+import {
+  canUpgrade,
+  LocalJourneys,
+  eligible as localEligible,
+} from "./local-journey.ts";
 import { executionFlags } from "./permissions.ts";
-import { directCheck } from "./direct-file.ts";
+import { fileCapability, directCheck } from "./direct-file.ts";
 import {
   linkedEvidence,
   linkedOriginalIds,
@@ -649,6 +653,8 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
   let limit = 0;
   const active = new Map<string, Promise<void>>();
   const deferredAnalysis = new Set<Task>();
+  let localProbe: Promise<boolean> | undefined;
+  const driftRetries = new Set<string>();
   const replayRecovery = new Set<string>();
   const say = (msg: string) => {
     event(p, msg);
@@ -1068,9 +1074,15 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
     if (stage === "verify" && !t.readiness) delete t.check;
     if (stage === "verify" && t.origin !== "integration") {
       t.imported = imports(root, paths(t));
-      t.snapshot = signature(root, scope(p, t));
     }
-    let start = signature(root, scope(p, t));
+    const before = new Map<string, string | null>();
+    let start = signature(
+      root,
+      scope(p, t),
+      undefined,
+      stage === "verify" ? before : undefined,
+    );
+    if (stage === "verify" && t.origin !== "integration") t.snapshot = start;
     const { prior, fix, direct } = correctionContext(p, t);
     const incremental = !!prior && candidate(p, t, direct?.report);
     function recordDirection(result: any, entry?: Project["evidence"][number]) {
@@ -1821,6 +1833,20 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         if (t.readiness.missing.length || t.readiness.access?.missing.length) {
           waitForTools(t, describe(t.readiness));
           return;
+        }
+        // Upgrade lazily. A completed check may reopen after a later edit.
+        // Never reinterpret an old approval until current access is confirmed.
+        if (
+          !opts.verify &&
+          viaTools &&
+          !opts.manual &&
+          t.readiness.access?.authorized &&
+          canUpgrade(p, t) &&
+          (await (localProbe ??= fileCapability(stop)))
+        ) {
+          if (!fresh()) return;
+          t.localJourney = true;
+          say(t.id + " · Updated approved local browser check");
         }
         // Older saved sessions only measured styles. Recover coordinates
         // only for an unambiguous single-file baseline with matching styles.
@@ -3441,11 +3467,39 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             stage === t.stage &&
             start !== signature(root, scope(p, t))
           ) {
-            waitForTools(
-              t,
-              "Project files changed during verification. Check the workspace before resuming.",
-            );
             delete t.check;
+            const after = new Map<string, string | null>();
+            signature(root, scope(p, t), undefined, after);
+            const changed = [...before]
+              .filter(([path, stamp]) => after.get(path) !== stamp)
+              .map(([path]) => path);
+            // Never undo an outside edit. Retry once on existing approved
+            // sources only. All readers must discard stale evidence.
+            if (
+              changed.length &&
+              !manual &&
+              before.size === after.size &&
+              !driftRetries.has(t.id) &&
+              changed.every(
+                (path) =>
+                  t.writes.includes(path) &&
+                  before.get(path) &&
+                  after.get(path),
+              )
+            ) {
+              driftRetries.add(t.id);
+              say(
+                t.id +
+                  " · Project manager found changes to " +
+                  changed.join(", ") +
+                  ". Rechecking current files.",
+              );
+              refresh(s, p);
+            } else
+              waitForTools(
+                t,
+                "Project files changed during verification. Check the workspace before resuming.",
+              );
           }
           return;
         }
@@ -3655,8 +3709,30 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             label(
               "Retrying verification without the unavailable optional client",
             );
-          } else if (observed.exit === null) waitForTools(t, issue);
-          else if (manual || (opts.verify && !primaryFailed))
+          } else if (observed.exit === null) {
+            // Keep the blocked observation in history. A transient capability
+            // failure may have cleared since the shared preflight probe.
+            if (
+              viaTools &&
+              !opts.verify &&
+              !manual &&
+              !inventory &&
+              !procedure &&
+              t.readiness.access?.authorized &&
+              canUpgrade(p, t) &&
+              (await fileCapability(stop))
+            ) {
+              if (!fresh()) return;
+              t.localJourney = true;
+              delete t.observation;
+              say(
+                t.id +
+                  " · Browser tool blocked · retrying with local browser cases",
+              );
+              return;
+            }
+            waitForTools(t, issue);
+          } else if (manual || (opts.verify && !primaryFailed))
             correction(t, issue);
           else if (!observed.output.trim())
             classifyFailure(t, "evidence", issue);
@@ -4649,6 +4725,25 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
     check();
     for (const t of p.tasks) {
       if (t.waitingForTools) {
+        if (
+          t.finding?.startsWith("Project files changed during verification")
+        ) {
+          const peer = p.tasks.find(
+            (x) =>
+              x.stage === "done" &&
+              x.snapshot &&
+              scope(p, t).every((path) => scope(p, x).includes(path)) &&
+              signature(root, scope(p, x)) === x.snapshot &&
+              !coverageGaps(p).includes(x.id),
+          );
+          event(
+            p,
+            t.id +
+              " · Project manager checked current files" +
+              (peer ? " against " + peer.id : "") +
+              " · repeating verification",
+          );
+        }
         t.stage = t.previous === "edit" ? "edit" : "verify";
         delete t.waitingForTools;
         delete t.finding;

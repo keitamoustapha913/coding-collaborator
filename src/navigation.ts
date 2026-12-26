@@ -3,11 +3,12 @@ import { question as discoveryQuestion } from "./discovery.ts";
 import { pendingReadback, readbackPrompt } from "./readback.ts";
 import { revisionHint } from "./revision.ts";
 import type { Store } from "./store.ts";
-import { contract, load } from "./delivery/plan.ts";
+import { briefIssue, contract, load } from "./delivery/plan.ts";
 import { promptFor, remaining, questionNumber } from "./delivery/briefing.ts";
 import type { Project } from "./delivery/graph.ts";
 import { missedRevision } from "./delivery/browser-plan.ts";
 import { permissionMode } from "./delivery/permission-mode.ts";
+import { canUpgrade } from "./delivery/local-journey.ts";
 import { grantText } from "./delivery/permissions.ts";
 import { progress } from "./workflow.ts";
 
@@ -82,6 +83,14 @@ export function implementation(p: Project): Guide {
       ].join("\n"),
     );
   }
+  if (task.waitingForTools && canUpgrade(p, task) && !access?.length)
+    return step(
+      5,
+      label + " → “resume implementation”",
+      task.id +
+        " · I can retry the approved browser checks locally.\n" +
+        briefIssue(p, task.finding),
+    );
   const action = task.waitingManual
     ? "Report the result"
     : access?.length
@@ -92,7 +101,7 @@ export function implementation(p: Project): Guide {
   const issue =
     access?.length && !task.waitingManual
       ? "This check needs " + access.map(grantText).join(", ") + "."
-      : task.finding || task.title;
+      : briefIssue(p, task.finding) || task.title;
   return step(5, label + " → " + action, task.id + " · " + issue);
 }
 

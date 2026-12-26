@@ -167,6 +167,21 @@ export function executionHistory(p: Project) {
       manual,
   ];
 }
+export function briefIssue(p: Project, finding = "") {
+  if (finding.length <= 420 && finding.split("\n").length <= 6) return finding;
+  const lines = finding.split("\n");
+  const reason =
+    finding.match(/\b(?:blocked|error|failure|reason):[^\r\n]+/i)?.[0] ||
+    lines.find((line) =>
+      /^(?:blocked|error|reason|failure|actual|observed)[: ]/i.test(line),
+    ) ||
+    lines[0];
+  return (
+    (reason.length > 200 ? reason.slice(0, 200) + "…" : reason) +
+    "\nDetails in " +
+    join(p.dir, "VERIFICATION.md")
+  );
+}
 export function summary(p: Project) {
   const done = p.tasks.filter(
     (t) => t.origin === "planned" && t.stage === "done",
@@ -196,7 +211,7 @@ export function summary(p: Project) {
         t.title +
         " · " +
         describe(t.readiness) +
-        (t.stage === "blocked" ? " — " + t.finding : ""),
+        (t.stage === "blocked" ? " — " + briefIssue(p, t.finding) : ""),
     ),
     ...p.tasks
       .filter(
@@ -477,6 +492,9 @@ function reports(p: Project, s: Store) {
   );
   const verification = [
     "# Verification history",
+    ...p.tasks
+      .filter((t) => t.stage === "blocked" && t.finding)
+      .map((t) => "## " + t.id + " · Blocked\n\n" + t.finding),
     ...(p.tasks.some((t) => t.manualBrowser)
       ? [
           "## Manual browser checklist",

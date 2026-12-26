@@ -119,13 +119,20 @@ export function signature(
   root: string,
   paths: string[],
   proposed?: { path: string; content: string },
+  capture?: Map<string, string | null>,
 ) {
   return hash(
     JSON.stringify(
       [...new Set(paths)].sort().map((p) => {
         const f = safePath(root, p);
-        if (proposed?.path === p) return [p, hash(proposed.content)];
-        return [p, existsSync(f) ? hash(readFileSync(f)) : null];
+        const stamp =
+          proposed?.path === p
+            ? hash(proposed.content)
+            : existsSync(f)
+              ? hash(readFileSync(f))
+              : null;
+        capture?.set(p, stamp);
+        return [p, stamp];
       }),
     ),
   );

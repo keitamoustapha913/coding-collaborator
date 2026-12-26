@@ -26,7 +26,7 @@ Type `/permissions` and choose a number. The selection applies to this Deliberat
 
 1. **Ask for approval** is the default. Review additional verification access during planning. Approved edits stay within the plan’s file list.
 2. **Approve for me** covers workspace writes by verification commands and local browser checks. Codex uses automatic review for eligible workspace agent requests. Deliberator still asks about broader network and provider grants.
-3. **Full Access** requires a separate confirmation. Verification commands can write outside the project and use the internet without individual prompts. Use only with trusted projects. Codex policy and operating system limits still apply.
+3. **Full Access** requires a separate confirmation. Interactive verification agents still run read-only. Controller-run verification commands can write outside the project and use the internet without individual prompts. Use only with trusted projects. Codex policy and operating system limits still apply.
 4. **Read Only** allows discussion and planning. Switch modes before starting or resuming implementation. Deliberator still saves its own session records and documents.
 
 All modes keep the plan approval step. Changing modes never starts work. The controls above apply to Deliberator’s workflow. Verification commands run through the Codex app server. Switching modes does not grant administrator privileges or sign you in to services.
@@ -817,3 +817,9 @@ When a verifier gives a line number or quotes an executable reference, Deliberat
 A correction can move one assertion without invalidating the source review for every other check. Deliberator compares the evidence locations individually. Changed or disputed findings need a new assessment. Sensitive tasks and FINAL still require full review.
 
 For evidence corrections, the reviewer gets the current results in full. When shorter, the previous unapproved output refers to matching opening and closing lines of the new result, with all changed or removed lines preserved separately. The controller compares this representation with the existing line dictionary and keeps the smaller request. The stored observations stay intact.
+
+### Resuming older local browser checks
+
+Use `/resume`, choose the session, then say `resume implementation`. Deliberator checks the saved agreement and current sources. When an approved standalone HTML project already includes direct opening, compatible pending checks can use the local browser runner after a capability probe. This keeps existing browser approvals, explicit manual steps, named providers and pinned procedures. Current permissions are checked again before execution.
+
+If a task’s existing assigned sources change during verification, the manager discards stale results and can retry once. Repeated changes, deletions or changes outside the task’s assigned files require inspection. Deliberator never rolls back those edits automatically. See `VERIFICATION.md` in the implementation folder for detailed observations.

@@ -1,4 +1,3 @@
-import { permissionMode } from "./delivery/permission-mode.ts";
 import { turnUpdates } from "./turn-updates.ts";
 import { selection } from "./routing.ts";
 import { meter } from "./usage.ts";
@@ -186,22 +185,26 @@ export async function exchange(
   role = "readback",
 ) {
   const cwd = workspace?.cwd ?? (conversational ? tmpdir() : process.cwd());
-  const flags = workspace?.flags ?? [
-    "-c",
-    "mcp_servers={}",
-    "-c",
-    'web_search="disabled"',
-    ...(conversational
-      ? [
-          "shell_tool",
-          "apps",
-          "multi_agent",
-          "in_app_browser",
-          "plugins",
-          "remote_plugin",
-        ].flatMap((feature) => ["-c", "features." + feature + "=false"])
-      : []),
-  ];
+  // Full Access belongs to the controller. A verification model may inspect
+  // the product and invoke approved browser tools, never author edits.
+  const flags = workspace
+    ? verifierFlags(workspace.flags)
+    : [
+        "-c",
+        "mcp_servers={}",
+        "-c",
+        'web_search="disabled"',
+        ...(conversational
+          ? [
+              "shell_tool",
+              "apps",
+              "multi_agent",
+              "in_app_browser",
+              "plugins",
+              "remote_plugin",
+            ].flatMap((feature) => ["-c", "features." + feature + "=false"])
+          : []),
+      ];
   let writing = false,
     raw = "",
     shown = "",
@@ -223,17 +226,8 @@ export async function exchange(
           : {}),
         cwd,
         ephemeral: true,
-        approvalPolicy:
-          workspace && permissionMode() !== "Full Access"
-            ? "on-request"
-            : "never",
-        ...(workspace
-          ? {
-              approvalsReviewer:
-                permissionMode() === "Approve for me" ? "auto_review" : "user",
-            }
-          : {}),
-        ...(workspace ? {} : { sandbox: "read-only" }),
+        approvalPolicy: "never",
+        sandbox: "read-only",
         // Pure transformations have no workspace, execution or plugin duties.
         ...(conversational && !workspace
           ? {
@@ -243,6 +237,8 @@ export async function exchange(
           : {}),
         developerInstructions: instructions,
       });
+      if (workspace && started.sandbox?.type !== "readOnly")
+        throw Error("Codex did not confirm read-only verification access.");
       const { thread } = started;
       measure.selected(
         started.model,
@@ -324,4 +320,18 @@ export function generationDeadline(role: string, input: string) {
   return role === "planReplay" || role === "planExamples" || role === "readback"
     ? 120000
     : 240000;
+}
+
+export function verifierFlags(flags: string[]) {
+  return [
+    ...flags.filter(
+      (arg, i) =>
+        !arg.startsWith("default_permissions=") &&
+        !(arg === "-c" && flags[i + 1]?.startsWith("default_permissions=")),
+    ),
+    "-c",
+    'default_permissions=":read-only"',
+    "-c",
+    "features.multi_agent=false",
+  ];
 }

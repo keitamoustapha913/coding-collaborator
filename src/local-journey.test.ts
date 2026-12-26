@@ -1,9 +1,14 @@
+import { briefIssue } from "./delivery/plan.ts";
+import { verifierFlags } from "./server.ts";
+import { flagsFor } from "./delivery/permissions.ts";
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, rmSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import {
+  canUpgrade,
   LocalJourneys,
   planLocalChecks,
   playCase,
@@ -233,4 +238,92 @@ test("a verification-only local task immediately routes a product defect to the 
   assert.equal(task.stage, "manager");
   assert.equal(task.failedAt, "review");
   assert.deepEqual(task.writes, []);
+});
+
+test("legacy local recovery honors saved approvals, completed work and pinned checks", () => {
+  const approved = {
+    ...base,
+    approvedPermissions: ["browser"],
+    stage: "verify",
+    readiness: {
+      ...base.readiness,
+      access: {
+        authorized: false,
+        pending: [],
+        available: [],
+        approval: [],
+        missing: [],
+        unconfirmed: [],
+      },
+    },
+  } as Task;
+  const p = { tasks: [approved] } as Project;
+  const snapshot = JSON.stringify(p);
+  assert.ok(canUpgrade(p, approved));
+  assert.ok(canUpgrade(p, { ...approved, id: "FINAL", directFile: undefined }));
+  for (const change of [
+    { stage: "done" },
+    { approvedPermissions: [] },
+    { localJourney: true },
+    { manualBrowser: true },
+    { waitingManual: true },
+    { approvedSteps: {} },
+    { repeatBrowserTask: "A" },
+    { walk: {} },
+    { tools: ["browser", "mcp:other/foo"] },
+    { readiness: { browser: "custom" } },
+    {
+      readiness: {
+        browser: "deliberator_browser",
+        access: { pending: ["browser"] },
+      },
+    },
+  ])
+    assert.ok(!canUpgrade(p, { ...approved, ...change } as Task));
+  assert.equal(JSON.stringify(p), snapshot);
+  assert.ok(
+    !canUpgrade(
+      { ...p, tasks: [{ ...approved, directFile: undefined }] },
+      approved,
+    ),
+  );
+  assert.ok(
+    !canUpgrade(
+      {
+        ...p,
+        briefing: {
+          manual: [{ kind: "later", tasks: ["A"] }],
+        } as Project["briefing"],
+      },
+      approved,
+    ),
+  );
+});
+test("browser model gets a single read-only profile even under full access", () => {
+  const mcp = ["-c", "mcp_servers.test.enabled=true"];
+  for (const profile of [
+    "full",
+    "workspace",
+    "workspace-network",
+    "read",
+  ] as const) {
+    const flags = verifierFlags([...flagsFor({ profile }), ...mcp]);
+    assert.deepEqual(
+      flags.filter((x) => x.startsWith("default_permissions=")),
+      ['default_permissions=":read-only"'],
+    );
+    assert.ok(flags.includes(mcp[1]));
+  }
+});
+test("long browser output surfaces the blocker and evidence path", () => {
+  const msg = briefIssue(
+    { dir: "/reports" } as Project,
+    "Observed: " +
+      "passed ".repeat(120) +
+      "Blocked: cannot open file.\n### Snapshot\nsecret details",
+  );
+  assert.equal(
+    msg,
+    "Blocked: cannot open file.\nDetails in /reports/VERIFICATION.md",
+  );
 });

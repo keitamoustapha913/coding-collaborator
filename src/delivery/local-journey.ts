@@ -33,6 +33,35 @@ export function planLocalChecks(tasks: Task[], reserved: string[] = []) {
       t.localJourney = true;
   }
 }
+// Resume only an already approved local entry. Never infer a new file grant
+// from free text or replace a promised manual check or pinned replay.
+export function canUpgrade(p: Project, t: Task) {
+  return (
+    !t.localJourney &&
+    t.stage !== "done" &&
+    eligible(t) &&
+    !t.walk &&
+    !t.approvedSteps &&
+    !t.approvedSupplement &&
+    !t.repeatBrowserTask &&
+    !t.waitingManual &&
+    !p.briefing?.manual.some(
+      (m) => m.kind === "later" && m.tasks.includes(t.id),
+    ) &&
+    t.approvedPermissions?.includes("browser") &&
+    // Readiness is refreshed before execution. Saved approvals are durable,
+    // while the last environment probe may predate those approvals.
+    !t.readiness?.access?.pending?.length &&
+    p.tasks.some(
+      (x) =>
+        x.previewEntry === t.previewEntry &&
+        x.directFile?.length &&
+        eligible(x) &&
+        x.approvedPermissions?.includes("browser"),
+    )
+  );
+}
+
 export function eligible(t: Task) {
   return (
     !!t.previewEntry &&
@@ -293,6 +322,7 @@ export class LocalJourneys {
       entry,
       permissions: t.approvedPermissions,
       instructions: t.instructions,
+      priorCorrections: t.previousDirections?.slice(-2).map((d) => d.reason),
       additional: t.extraChecks?.map((c) => c.script),
       sources,
     };
@@ -340,7 +370,7 @@ export class LocalJourneys {
               ? " Fix only the broken test case."
               : append
                 ? " Existing cases are retained and independently reviewed. Only produce new cases for the reviewDirection and latestCorrection. Include every requested action and collect the actual before/during/after observations."
-                : "If supplied, explicitly cover reviewDirection and latestCorrection in addition to the complete acceptance record."),
+                : "If supplied, explicitly cover priorCorrections, reviewDirection and latestCorrection in addition to the complete acceptance record."),
           schema,
           true,
           () => {},

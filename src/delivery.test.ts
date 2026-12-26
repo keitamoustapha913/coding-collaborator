@@ -20773,3 +20773,34 @@ test("review sees automatic local HTML coverage for each linked task before givi
   assert.ok(p.tasks.every((x) => x.localJourney));
   assert.ok(p.inventoryHash);
 });
+
+for (const repeat of [false, true])
+  test(
+    "verification drift on an assigned file is retried once, repeat=" + repeat,
+    async (t) => {
+      const { s, root, prepare, opts, calls } = setup(t, 1);
+      const p = await prepare();
+      p.status = "running";
+      let n = 0;
+      const file = join(root, "R-001.js");
+      await run(s, p, {
+        ...opts,
+        verify: async () => {
+          if (p.tasks[0].stage === "verify" && (++n === 1 || repeat))
+            writeFileSync(
+              file,
+              readFileSync(file, "utf8") + "// external " + n + "\n",
+            );
+          return pass();
+        },
+      });
+      assert.equal(n, 2);
+      assert.equal(p.status, repeat ? "blocked" : "complete");
+      assert.equal(calls.filter((c) => c === "implementer R-001").length, 1);
+      assert.match(readFileSync(file, "utf8"), /external 1/);
+      assert.equal(
+        p.evidence.filter((e) => e.id === "R-001").length,
+        repeat ? 0 : 1,
+      );
+    },
+  );

@@ -94,10 +94,25 @@ export function verificationGuide(
     )
   )
     guide +=
-      "For every approved overlap order, including failures, inspect BOTH controls together after the second request arrives and before either release. Recheck both after each settlement. Wait for recovery to finish before checking retry availability, keeping all required immediate observations. ";
+      "For every approved overlap order, including failures, inspect BOTH controls together after the second request arrives and before either release. Wait for the completing control to settle, then recheck both in one synchronous DOM snapshot. Avoid separate count and enabled reads while a control may disappear. Wait for recovery to finish before checking retry availability, keeping all required immediate observations. ";
   if (/sign[ -]?in|log[ -]?in|authenticat/i.test(contract))
     guide +=
       "A successful login helper must await an authenticated, role-specific view before returning the page, reloading or reading session data. Keep failed login checks separate. ";
+  if (
+    job.sources?.some((src) =>
+      /\baria-label(?:ledby)?\s*=/.test(
+        src.content ??
+          (src.featureSource === undefined
+            ? ""
+            : (shared[src.featureSource]?.content ?? "")),
+      ),
+    ) ||
+    /\b(?:getByRole|get_by_role)\s*\(/.test(
+      (job.repairTemplate as { script?: string } | undefined)?.script ?? "",
+    )
+  )
+    guide +=
+      "Role locators use the accessible name. An aria-label can stay fixed while visible text changes. Scope to the intended record and check visible text, accessible name and enabled state separately as required. Never infer one from another. ";
   const overlaps = overlappingLabels(job.sources ?? [], shared);
   if (overlaps.length)
     guide +=

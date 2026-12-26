@@ -113,6 +113,13 @@ except SyntaxError as e:
     print("Line %s: %s" % (e.lineno,e.msg))
 else:
     calls={getattr(n.func,"id",getattr(n.func,"attr","")) for n in ast.walk(tree) if isinstance(n,ast.Call)}
+    if "connect" in calls and "sqlite3" in source and "environ" in source:
+        for loop in ast.walk(tree):
+            if (isinstance(loop,(ast.For,ast.comprehension)) and isinstance(loop.iter,ast.Call)
+                and isinstance(loop.iter.func,ast.Attribute) and loop.iter.func.attr in ("values","items")
+                and ast.dump(loop.iter.func.value)==ast.dump(ast.parse("os.environ",mode="eval").body)):
+                print("Line %d: Do not enumerate process settings to locate a test database. Use the exact disposable path returned by the approved runner configuration. Keep all read-only comparisons." % loop.iter.lineno)
+                break
     helpers={a.asname or a.name for imp in ast.walk(tree) if isinstance(imp,ast.ImportFrom)
              and imp.module=="deliberator_checks" and not imp.level for a in imp.names if a.name=="compare"}
     direct={a.asname or a.name for imp in tree.body if isinstance(imp,ast.ImportFrom)
@@ -362,6 +369,35 @@ ${embeddedScripts}
   if (lines.at(-1) !== "parsed") return "Incomplete Python preflight";
 }
 
+// JavaScript in isolated runner strings can reference a helper added
+// inside another case. Dynamic prelude assembly makes this advisory only.
+export function siblingHelper(check: Check) {
+  const cases = splitCases(check);
+  if (!cases || cases.length < 2) return;
+  for (const match of check.script.matchAll(
+    /^[ \t]*async\s+function\s+([a-zA-Z_]\w*)\s*\(/gm,
+  )) {
+    const name = match[1];
+    const declaration = new RegExp(
+      "\\b(?:function|const|let|var)\\s+" + name + "\\b",
+    );
+    const use = new RegExp("\\bawait\\s+" + name + "\\s*\\(");
+    const missing = cases.filter(
+      (x) => !declaration.test(x.check.script) && use.test(x.check.script),
+    );
+    if (missing.length)
+      return (
+        "Line " +
+        check.script.slice(0, match.index).split("\n").length +
+        ": Potential isolated helper. " +
+        name +
+        " is declared inside a sibling, but awaited without that declaration in " +
+        missing.map((x) => x.id).join(", ") +
+        ". If missing, move the helper and its required constants into the common prelude exactly once. Keep all scenario calls, observations and separators in their original cases."
+      );
+  }
+}
+
 // A bad script must not trigger an expensive primary journey just to
 // discover a parse error. Repair only its bytes and check them again.
 export async function preflight(
@@ -533,6 +569,7 @@ export async function preflight(
         unused.join(", ") +
         ". The Python parent defines the helper but never calls it. Child output alone cannot register comparisons. After verifying child success, parse its measured readings and call compare in the parent with independent expectations for each affected case. Preserve every assertion and keep working comparisons."
       );
+    if (useHints) return siblingHelper(input);
   }
   let problem = runtimeProblem ?? (await inspect(check, true, true));
   // Normalize only an AST-confirmed single assignment on an unexecuted
@@ -587,7 +624,7 @@ export async function preflight(
   // view can legitimately disagree. Never waive a mandatory check.
   const advisory =
     !runtimeProblem &&
-    /Line \d+: (?:Reload alone waits for|Potential active view|Potential premature count\.|Potential missing navigation\.|Potential stale view|Potential response mismatch\.|Potential relative request\.) /.test(
+    /Line \d+: (?:Reload alone waits for|Potential active view|Potential premature count\.|Potential isolated helper\.|Potential missing navigation\.|Potential stale view|Potential response mismatch\.|Potential relative request\.) /.test(
       problem,
     ) &&
     !(await inspect(check, false));

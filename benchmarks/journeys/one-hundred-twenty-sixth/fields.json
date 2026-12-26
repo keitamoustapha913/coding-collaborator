@@ -1,0 +1,114 @@
+{
+  "R-001.preserve2": [
+    "failureStatus",
+    "failureMessage",
+    "signedInIdentity",
+    "navigationLabels",
+    "catalogueHeading"
+  ],
+  "R-003.preserve1": [
+    "emptyHeading",
+    "emptyText",
+    "navigationLabels",
+    "historyHeading",
+    "headingAboveList",
+    "requestIds",
+    "bookOrder",
+    "statusTexts",
+    "articleCount"
+  ],
+  "R-003.preserve2": [
+    "failedGetPath",
+    "alertVisible",
+    "alertText",
+    "reopenedHeading",
+    "recoveredTitles",
+    "recoveredStatuses"
+  ],
+  "R-004.preserve1": [
+    "emptyHeading",
+    "emptyText",
+    "navigationLabels",
+    "historyHeading",
+    "headingAboveList",
+    "requestIds",
+    "bookOrder",
+    "statusTexts",
+    "articleCount"
+  ],
+  "R-005.preserve1": [
+    "catalogueOrder",
+    "catalogueDetailsLeftOfAction",
+    "catalogueActionAlignment",
+    "catalogueArticleStyles",
+    "initialQueueText",
+    "pendingIds",
+    "queueOrder",
+    "queueMembers",
+    "queueDetailsLeftOfAction",
+    "queueActionAlignment",
+    "queueArticleStyles",
+    "reservedTitles",
+    "finalQueueText"
+  ],
+  "R-006.preserve2": [
+    "failureStatus",
+    "failureMessage",
+    "signedInIdentity",
+    "navigationLabels",
+    "catalogueHeading"
+  ],
+  "R-006.preserve3": [
+    "signedOutHeading",
+    "signInPosition",
+    "memberIdentity",
+    "memberNavigation",
+    "memberAccountPosition",
+    "historyHeading",
+    "catalogueHeading",
+    "logoutStatus",
+    "signedOutControls",
+    "reloadedIdentityStatus",
+    "librarianIdentity",
+    "librarianNavigation",
+    "librarianAccountPosition",
+    "queueHeading"
+  ],
+  "R-006.preserve4": [
+    "emptyHeading",
+    "emptyText",
+    "navigationLabels",
+    "historyHeading",
+    "headingAboveList",
+    "requestIds",
+    "bookOrder",
+    "statusTexts",
+    "articleCount"
+  ],
+  "R-006.preserve5": [
+    "catalogueOrder",
+    "catalogueDetailsLeftOfAction",
+    "catalogueActionAlignment",
+    "catalogueArticleStyles",
+    "initialQueueText",
+    "pendingIds",
+    "queueOrder",
+    "queueMembers",
+    "queueDetailsLeftOfAction",
+    "queueActionAlignment",
+    "queueArticleStyles",
+    "reservedTitles",
+    "finalQueueText"
+  ],
+  "R-006.preserve6": [
+    "pendingRequestId",
+    "pendingBenAvailability",
+    "pendingBenActions",
+    "approvalId",
+    "approvedStatus",
+    "approvedAdaActions",
+    "approvedBenAvailability",
+    "approvedBenActions",
+    "storedReservation"
+  ]
+}

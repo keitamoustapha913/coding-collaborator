@@ -16730,6 +16730,26 @@ test("embedded browser scope handles default stdin and JSON-encoded loop labels 
 subprocess.run(['node'],input="async function open(){return b.newPage()} async function main(){const b=await chromium.launch()}",text=True)`))!,
     /out of scope/,
   );
+  const fsCheck =
+    "const source=(await import('node:fs/promises')).readFileSync;source('entry.ts','utf8')";
+  const { scopeProblem } = await import("./delivery/script-scope.ts");
+  assert.match(
+    scopeProblem(fsCheck, (n) => n)!,
+    /readFileSync is not exported/,
+  );
+  assert.equal(
+    scopeProblem(fsCheck.replace("fs/promises", "fs"), (n) => n),
+    undefined,
+  );
+  const discovery =
+    "import os,sqlite3\nfor value in os.environ.values():\n    con=sqlite3.connect(value)";
+  assert.match((await inspect(discovery))!, /Line 2: Do not enumerate/);
+  assert.equal(
+    await inspect(
+      discovery.replace("os.environ.values()", "[os.environ['TEST_DATABASE']]"),
+    ),
+    undefined,
+  );
   const doubled = `import subprocess
 from deliberator_runner import playwright_routes
 helpers="const client = 1;async function login(){}"
@@ -17498,6 +17518,20 @@ test("browser handoffs flag repeated navigation labels only inside assigned sour
     { content: "<button>Reports</button>" },
   ];
   const hint = verificationGuide(job, shared);
+  assert.doesNotMatch(hint, /accessible name/);
+  const control = [
+    { content: '<button aria-label="Private label">{state}</button>' },
+  ];
+  const scoped = verificationGuide(job, control);
+  assert.match(scoped, /accessible name/);
+  assert.doesNotMatch(scoped, /Private label/);
+  assert.match(
+    verificationGuide({
+      task: job.task,
+      repairTemplate: { script: "page.getByRole('button')" },
+    }),
+    /accessible name/,
+  );
   assert.match(hint, /Orders/);
   const inline = verificationGuide(job, [
     {
@@ -20412,6 +20446,27 @@ test("browser hints flag positive counts before a matching wait while preserving
   );
   assert.equal(
     inspect(a.replace("A.equal", "await row.waitFor(); A.equal")),
+    undefined,
+  );
+});
+test("isolated browser helpers cannot be assumed visible from another scenario", async () => {
+  const { siblingHelper } = await import("./delivery/check-preflight.ts");
+  const { packCases } = await import("./delivery/isolated.ts");
+  const helper = "async function inspectBoth(){return read()}";
+  const check = packCases({ runtime: "python", script: "prelude=''" }, [
+    { id: "A", body: "prelude += r'''\n" + helper + "\n'''" },
+    { id: "B", body: "run('await inspectBoth()')" },
+    { id: "C", body: "run('await inspectBoth()')" },
+  ]);
+  assert.match(
+    siblingHelper(check)!,
+    /Potential isolated helper.*inspectBoth.*B, C/,
+  );
+  assert.equal(
+    siblingHelper({
+      ...check,
+      script: "prelude=r'''\n" + helper + "\n'''\n" + check.script,
+    }),
     undefined,
   );
 });

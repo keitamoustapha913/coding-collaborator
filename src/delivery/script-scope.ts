@@ -17,6 +17,7 @@ export function scopeProblem(
     source.length > 48000 ||
     (!routes &&
       !source.includes("armRequest") &&
+      !source.includes("fs/promises") &&
       !source.includes("deliberatorChecks") &&
       !source.includes(".boundingBox(") &&
       !/\b(?:const|let)\s+\w+\s*=\s*await\b/.test(source) &&
@@ -134,7 +135,38 @@ export function scopeProblem(
         reread = { first: prior.getStart(file), second: node.getStart(file) };
     }
     const hasResponses = source.includes("waitForResponse");
+    let invalidSync: number | undefined;
     function collect(node: Node) {
+      if (
+        source.includes("fs/promises") &&
+        ts.isCallExpression(node) &&
+        ts.isIdentifier(node.expression)
+      ) {
+        const decl = program
+          .getTypeChecker()
+          .getSymbolAtLocation(node.expression)?.valueDeclaration;
+        if (
+          decl &&
+          ts.isVariableDeclaration(decl) &&
+          ts.isVariableDeclarationList(decl.parent) &&
+          decl.parent.flags & ts.NodeFlags.Const &&
+          decl.initializer &&
+          ts.isPropertyAccessExpression(decl.initializer) &&
+          decl.initializer.name.text === "readFileSync" &&
+          ts.isParenthesizedExpression(decl.initializer.expression) &&
+          ts.isAwaitExpression(decl.initializer.expression.expression)
+        ) {
+          const call = decl.initializer.expression.expression.expression;
+          if (
+            ts.isCallExpression(call) &&
+            call.expression.kind === ts.SyntaxKind.ImportKeyword &&
+            call.arguments.length === 1 &&
+            ts.isStringLiteral(call.arguments[0]) &&
+            ["node:fs/promises", "fs/promises"].includes(call.arguments[0].text)
+          )
+            invalidSync = decl.getStart(file);
+        }
+      }
       if (hasResponses) inspectBody(node);
       if (
         requestGate === false &&
@@ -437,6 +469,12 @@ export function scopeProblem(
     collect(file);
     const at = (pos: number) =>
       line(file.getLineAndCharacterOfPosition(pos).line + 1);
+    if (invalidSync !== undefined)
+      return (
+        "Line " +
+        at(invalidSync) +
+        ": readFileSync is not exported by fs/promises. Import it from node:fs or await readFile on the promises module. Preserve every file comparison."
+      );
     if (reread)
       return (
         "Line " +

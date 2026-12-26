@@ -21,6 +21,22 @@ export const embeddedScripts = String.raw`
         elif isinstance(n,ast.BinOp) and isinstance(n.op,ast.Add):
             yield from resolve(n.left,args,depth+1)
             yield from resolve(n.right,args,depth+1)
+        elif (isinstance(n,ast.Subscript) and isinstance(n.slice,ast.Constant)
+              and type(n.slice.value) is int and n.slice.value==0
+              and isinstance(n.value,ast.Call) and isinstance(n.value.func,ast.Attribute)
+              and n.value.func.attr=="split" and len(n.value.args)==1 and not n.value.keywords
+              and isinstance(n.value.args[0],ast.Constant) and isinstance(n.value.args[0].value,str)
+              and n.value.args[0].value):
+            # Literal prelude extraction retains the original source location.
+            base=n.value.func.value
+            if isinstance(base,ast.Name):
+                vals=bindings.get(base.id,[])
+                if (base.id in args or len(vals)!=1 or
+                    any(isinstance(v,ast.AugAssign) and getattr(v.target,"id",None)==base.id for v in nodes)):
+                    raise ValueError()
+                base=vals[0]
+            if not isinstance(base,ast.Constant) or not isinstance(base.value,str): raise ValueError()
+            yield [base.lineno,base.value.partition(n.value.args[0].value)[0]]
         elif (isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id=="repr"
               and len(n.args)==1 and not n.keywords and isinstance(n.args[0],ast.Name)):
             # Only literal tuple rows and simple assignment positions. Never

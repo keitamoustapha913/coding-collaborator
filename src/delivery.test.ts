@@ -15984,20 +15984,33 @@ test("preflight identifies every isolated process missing a comparison without r
     }),
     false,
   );
-  await assert.rejects(
-    preflight(
-      root,
-      x,
-      check,
-      opts.signal,
-      async (_, ctx: any) => {
-        assert.match(ctx.preflight, /isolated cases S1, S3\./);
-        throw Error("caught before replay");
-      },
-      p,
-    ),
-    /caught before replay/,
-  );
+  for (const invalidHash of [false, true])
+    await assert.rejects(
+      preflight(
+        root,
+        x,
+        invalidHash
+          ? {
+              ...check,
+              script: check.script.replace(
+                "print(first)",
+                "print(first, '__PLAN_HASH_8__')",
+              ),
+            }
+          : check,
+        opts.signal,
+        async (_, ctx: any) => {
+          assert.match(ctx.preflight, /isolated cases S1, S3\./);
+          assert.equal(
+            ctx.preflight.includes("Use an exact path"),
+            invalidHash,
+          );
+          throw Error("caught before replay");
+        },
+        p,
+      ),
+      /caught before replay/,
+    );
 });
 
 test("an early FINAL draft executes only after independent approval and a matching snapshot", async (t) => {
@@ -16475,10 +16488,9 @@ test("linked runtime corrections teach the mixed suite without inheriting result
   writeFileSync(join(root, "fixture.js"), "changed");
   assert.equal(hints(), undefined);
 });
-for (const valid of [true, false])
+for (const valid of [true, false, "retry", "exhaust"] as const)
   test(
-    "standalone coverage repair reruns and reviews " +
-      (valid ? "exact edits" : "a full replacement on invalid edits"),
+    "standalone coverage repair reruns and reviews " + String(valid),
     async (t) => {
       const { s, prepare, opts, ask } = setup(t, 1);
       const p = await prepare();
@@ -16499,6 +16511,17 @@ for (const valid of [true, false])
               if (c.focusedRepair) {
                 edits++;
                 assert.equal(c.repairTemplate.script, base);
+                if (typeof valid === "string") {
+                  assert.equal(
+                    c.repairFeedback,
+                    edits === 1 ? undefined : "Overlapping replacement",
+                  );
+                  if (edits === 1 || valid === "exhaust")
+                    return {
+                      edits: [],
+                      repairFeedback: "Overlapping replacement",
+                    };
+                }
                 return {
                   edits: [{ before: valid ? base : "missing", after: updated }],
                 };
@@ -16529,7 +16552,14 @@ for (const valid of [true, false])
         },
       });
       assert.equal(p.status, "complete", JSON.stringify(p.events.slice(-3)));
-      assert.deepEqual([reviews, edits, replacements], [2, 1, valid ? 0 : 1]);
+      assert.deepEqual(
+        [reviews, edits, replacements],
+        [
+          2,
+          typeof valid === "string" ? 2 : 1,
+          valid === true || valid === "retry" ? 0 : 1,
+        ],
+      );
       assert.deepEqual(
         p.evidence.filter((e) => e.id === x.id).map((e) => e.check.script),
         [base, updated],
@@ -16650,7 +16680,8 @@ test("browser scope preflight identifies inaccessible launch bindings and shadow
       [
         1,
         outer.replace("login()", "login(browser)") +
-          inner.replace("login()", "login(browser)"),
+          inner.replace("login()", "login(browser)") +
+          "\nrun();",
       ],
     ]),
     undefined,
@@ -16694,6 +16725,17 @@ test("embedded browser scope handles default stdin and JSON-encoded loop labels 
     (await inspect(`import subprocess
 subprocess.run(['node'],input="async function open(){return b.newPage()} async function main(){const b=await chromium.launch()}",text=True)`))!,
     /out of scope/,
+  );
+  const doubled = `import subprocess
+from deliberator_runner import playwright_routes
+helpers="const client = 1;async function login(){}"
+source=helpers.split('async function login')[0]+playwright_routes+helpers
+subprocess.run(['node','-e',source])`;
+  assert.match((await inspect(doubled))!, /already been declared/);
+  assert.equal(await inspect(doubled.replace("+helpers\n", "\n")), undefined);
+  assert.equal(
+    await inspect(doubled.replace("'async function login'", "dynamic()")),
+    undefined,
   );
   const loop = `import subprocess, json
 def run(body):
@@ -17309,6 +17351,7 @@ for (const escalate of [false, true])
         { id: "S1", body: "console.log('working')" },
         { id: "S2", body: "throw Error('broken')" },
       ]);
+      if (escalate) check.bindings = { change: "case:S1" };
       const direction = {
         category: "selector",
         target: "S2",
@@ -17411,10 +17454,18 @@ for (const escalate of [false, true])
               } else {
                 assert.ok(c.specialistReview);
                 assert.equal(c.supplement.script, check.script);
+                return {
+                  ...correction,
+                  caseRedirects: [{ key: "change", id: "S2" }],
+                };
               }
               return correction;
             }
-            if (role === "reviewer") log.push("review");
+            if (role === "reviewer") {
+              if (escalate)
+                assert.equal(c.supplement.bindings.change, "case:S2");
+              log.push("review");
+            }
           }
           return ask(role, c, signal);
         },
@@ -19950,6 +20001,38 @@ test("review can redirect a shared primary link to a real supplemental case with
     caseIds: ["first", "second"],
     bindings: { sharedCheck: "primary:1", change: "case:first" },
   };
+  const { diagnosedLinks, repairCapability } =
+    await import("./delivery/repair-capability.ts");
+  const failed = {
+    diagnosis: "repair timing and links",
+    observation: { ok: false, failedCases: ["first"] },
+    supplement: base,
+    caseRedirects: [
+      { key: "sharedCheck", id: "second" },
+      { key: "change", id: "second" },
+    ],
+  } as unknown as Parameters<typeof diagnosedLinks>[0];
+  const redirected = diagnosedLinks(failed, base, x.suite!.check, x);
+  assert.deepEqual(redirected?.bindings, {
+    sharedCheck: "case:second",
+    change: "case:second",
+  });
+  assert.equal(redirected?.script, base.script);
+  assert.equal(repairCapability(failed, base), undefined);
+  assert.equal(
+    diagnosedLinks(failed, { ...base, script: "changed" }, x.suite!.check, x),
+    undefined,
+  );
+  for (const id of ["unknown", "primary:2", "first"])
+    assert.equal(
+      diagnosedLinks(
+        { ...failed, caseRedirects: [{ key: "change", id }] },
+        base,
+        x.suite!.check,
+        x,
+      ),
+      undefined,
+    );
   const ticket = bindingRequest(base, ["sharedCheck"], true, [])!;
   assert.equal(ticket.only, true);
   const fixed = applyBindings(

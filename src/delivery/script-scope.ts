@@ -437,27 +437,6 @@ export function scopeProblem(
     collect(file);
     const at = (pos: number) =>
       line(file.getLineAndCharacterOfPosition(pos).line + 1);
-    const last = file.statements.at(-1);
-    if (
-      last &&
-      ts.isFunctionDeclaration(last) &&
-      last.body &&
-      last.name &&
-      ["run", "main"].includes(last.name.text) &&
-      last.modifiers?.some((m) => m.kind === ts.SyntaxKind.AsyncKeyword) &&
-      !last.modifiers.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) &&
-      last.body.getText(file).includes("chromium.launch(") &&
-      !new RegExp("\\b" + last.name.text + "\\b").test(
-        source.slice(0, last.getStart(file)),
-      )
-    )
-      return (
-        "Line " +
-        at(last.getStart(file)) +
-        ": Browser entry " +
-        last.name.text +
-        " is only defined. Invoke it, propagate rejection to the process exit and require real observations."
-      );
     if (reread)
       return (
         "Line " +
@@ -591,6 +570,27 @@ export function scopeProblem(
         );
       }
     }
+    const last = file.statements.at(-1);
+    if (
+      last &&
+      ts.isFunctionDeclaration(last) &&
+      last.body &&
+      last.name &&
+      ["run", "main"].includes(last.name.text) &&
+      last.modifiers?.some((m) => m.kind === ts.SyntaxKind.AsyncKeyword) &&
+      !last.modifiers.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) &&
+      last.body.getText(file).includes("chromium.launch(") &&
+      !new RegExp("\\b" + last.name.text + "\\b").test(
+        source.slice(0, last.getStart(file)),
+      )
+    )
+      return (
+        "Line " +
+        at(last.getStart(file)) +
+        ": Browser entry " +
+        last.name.text +
+        " is only defined. Invoke it, propagate rejection to the process exit and require real observations."
+      );
   } catch {
     // TypeScript is a development dependency. Runtime checks remain authoritative.
   }

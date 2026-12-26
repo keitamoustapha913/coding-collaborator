@@ -9,6 +9,7 @@ import { layoutPages } from "../visuals.ts";
 import {
   bindingRequest,
   repairCapability,
+  diagnosedLinks,
   applyBindings,
   sharedDestination,
   reviewedReplay,
@@ -1889,28 +1890,44 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           const priorCheck = standaloneRepair(p, t, start);
           if (!priorCheck) return;
           const { base, direction, missingChecks } = priorCheck;
-          const answer = await call("verifier", {
-            task: { ...input(), correction: t.finding },
-            sources: packet(root, scope(p, t), 120000),
-            focusedRepair: true,
-            repairTemplate: structuredClone(base),
-            direction,
-            missingChecks,
-          });
-          if (!fresh()) return base; // outer freshness gate discards the attempt
-          try {
-            if (
-              Object.keys(answer).some(
-                (k) => k !== "edits" && k !== "repairFeedback",
+          let repairFeedback: string | undefined;
+          for (let attempt = 0; attempt < 2; attempt++) {
+            const answer = await call("verifier", {
+              task: { ...input(), correction: t.finding },
+              sources: packet(root, scope(p, t), 120000),
+              focusedRepair: true,
+              repairFeedback,
+              repairTemplate: structuredClone(base),
+              direction,
+              missingChecks,
+            });
+            if (!fresh()) return base; // outer freshness gate discards the attempt
+            try {
+              if (
+                Object.keys(answer).some(
+                  (k) => k !== "edits" && k !== "repairFeedback",
+                )
               )
-            )
-              throw Error("Expected edits only");
-            const updated = patchProcedure(base, answer.edits);
-            guardRepair(base, updated, direction.category === "setup");
-            followMovedLabels(base, updated);
-            if (standaloneStamp(p, t, updated)) return updated;
-          } catch {
-            /* Ambiguous anchors or changed setup need a full verifier draft. */
+                throw Error("Expected edits only");
+              const updated = patchProcedure(base, answer.edits);
+              guardRepair(base, updated, direction.category === "setup");
+              followMovedLabels(base, updated);
+              if (standaloneStamp(p, t, updated)) return updated;
+            } catch (error) {
+              // A rejected numbered proposal is never a new edit base.
+              if (
+                attempt === 0 &&
+                (answer.repairFeedback ||
+                  (base.script.length >= 4000 && answer.edits?.length))
+              ) {
+                repairFeedback = answer.repairFeedback || String(error);
+                label(
+                  "Retrying the rejected verification edit against the original script",
+                );
+                continue;
+              }
+            }
+            break;
           }
           label("Requesting a full verification check after an unusable edit");
         };
@@ -2257,6 +2274,11 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           let mapOnly = false;
           let extension: string | undefined;
           if (template && previous) {
+            const linked = diagnosedLinks(previous, template, checkScript, t);
+            if (linked) {
+              template = linked;
+              label("Carrying diagnosed case links into verification repair");
+            }
             const request = repairCapability(previous, template);
             if (request) {
               label(
@@ -3814,6 +3836,17 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               delete direct.extra;
               direct.probed = false;
             }
+            if (
+              failed &&
+              !primaryFailed &&
+              !observed.combinedFailure &&
+              diagnosis.failure === "verification" &&
+              diagnosis.approved === false &&
+              diagnosis.uncertain === false &&
+              Array.isArray(diagnosis.caseRedirects) &&
+              diagnosis.caseRedirects.length
+            )
+              failed.caseRedirects = diagnosis.caseRedirects;
             if (failed)
               failed.diagnosis = redact(
                 [diagnosis.reason, diagnosis.correction]

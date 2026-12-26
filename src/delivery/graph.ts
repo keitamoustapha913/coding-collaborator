@@ -162,6 +162,7 @@ export type Project = import("./corrections.ts").Corrections & {
     coverageDigest?: string;
     diagnosis?: string;
     direction?: import("./verification-contract.ts").Direction;
+    caseRedirects?: { key: string; id: string }[];
     bindingRepair?: import("./repair-capability.ts").BindingRepair;
     repairKey?: string;
     runnerRetry?: boolean;

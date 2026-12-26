@@ -54,6 +54,45 @@ export function bindingRequest(
   };
 }
 
+// A failed script can also have misplaced labels. Carry only explicit
+// destinations into the next script edit, never a map-only replay.
+export function diagnosedLinks(
+  last: Evidence,
+  base: Check,
+  primary: Check,
+  t: Task,
+) {
+  const rows = last.caseRedirects;
+  if (
+    !rows?.length ||
+    last.observation.ok ||
+    !last.observation.failedCases?.length ||
+    !last.diagnosis ||
+    t.origin !== "planned" ||
+    last.supplement?.script !== base.script ||
+    JSON.stringify(last.supplement.bindings) !== JSON.stringify(base.bindings)
+  )
+    return;
+  try {
+    const ticket = bindingRequest(
+      base,
+      rows.map((r) => r.key),
+      false,
+      [],
+    );
+    if (ticket)
+      return applyBindings(
+        base,
+        ticket,
+        { locations: Object.fromEntries(rows.map((r) => [r.key, r.id])) },
+        primary,
+        t,
+      );
+  } catch {
+    // Invalid optional advice never blocks the original script repair.
+  }
+}
+
 export function repairCapability(last: Evidence, base: Check) {
   if (!last.observation.ok || last.observation.exit !== 0 || !last.diagnosis)
     return;

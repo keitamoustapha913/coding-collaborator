@@ -1770,7 +1770,9 @@ export const codexAgent: Agent = async (role, context, signal) => {
             data.task?.correction,
             JSON.stringify(data.missingChecks),
           ].join(" "),
-          !!data.focusedRepair || (!!data.preflight && !data.specialistRepair),
+          !data.repairFeedback &&
+            (!!data.focusedRepair ||
+              (!!data.preflight && !data.specialistRepair)),
           !data.specialistRepair &&
             !data.repairFeedback &&
             !data.caseRepair?.exactMove
@@ -1970,6 +1972,33 @@ export const codexAgent: Agent = async (role, context, signal) => {
       });
     if (role === "verifier" && job.repairTemplate)
       return record({ edits: list(record({ before: text, after: text })) });
+    if (
+      role === "reviewer" &&
+      job.diagnosisOnly &&
+      job.task?.origin === "planned" &&
+      !job.primaryFailed &&
+      !job.scriptDiagnosis &&
+      job.observation?.failedCases?.length &&
+      job.supplement?.caseIds?.length &&
+      job.supplement.bindings
+    ) {
+      const local = Object.keys(job.supplement.bindings).filter(
+        (k) =>
+          job.supplement.bindings[k].startsWith("case:") ||
+          (k === "sharedCheck" &&
+            /^primary:[1-9]\d*$/.test(job.supplement.bindings[k])),
+      );
+      if (local.length)
+        return record({
+          ...roles.reviewer[0].properties,
+          caseRedirects: list(
+            record({
+              key: options(...local),
+              id: options(...job.supplement.caseIds),
+            }),
+          ),
+        });
+    }
     if (!keys.length) return transferSchema;
     return record({
       ...roles.reviewer[0].properties,
@@ -2151,6 +2180,9 @@ export const codexAgent: Agent = async (role, context, signal) => {
         input,
         editGuide +
           interceptionGuide(data) +
+          (data.repairFeedback
+            ? "Correct repairFeedback against the unmodified original. Repeat every required correction because no proposed edit was applied. "
+            : "") +
           (data.productCorrection
             ? "The application was corrected after independent review. Extend this earlier script with a direct assertion demonstrating productCorrection.confirm against current sources. Retain all working checks and setup. Return empty edits if a safe extension is impossible. "
             : "") +
@@ -2252,7 +2284,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
         (data.jobs ?? [data]).some(
           (j: any) => j.supplement?.caseIds?.length && j.supplement.bindings,
         )
-          ? "Inspect all executable cases even when links are wrong. Report all missing observations in this review so one repair can address them together. When replayOwner is offered, select its exact ID only to redirect a single incorrect preserve key from a local case to a fresh component that fully demonstrated it. List that one key in bindingKeys. Otherwise set replayOwner to the empty string. Where provided, bindingKeys lists ONLY incorrect existing case:ID or replay:ID links, or sharedCheck pointing to a primary command when an executed supplemental case proves the complete shared example. If sharedCheck points to primary and a single existing case must be extended to finish the journey, include sharedCheck in bindingKeys, name that case in direction.fix and set missingChecks entry editCases to that one ID. Set bindingsOnly=false for this combined correction. Give exact existing replacement case IDs for each in direction.fix. Use [] when a new observation is needed in the currently assigned case. For a new scenario, specify the disposable setup boundary inside an existing case without adding case IDs. A fresh browser context does not reset server data. Set bindingsOnly true solely for a rejection where the script already demonstrated everything and only these links are wrong. List missing real observations separately in missingChecks. When offered, use serialCases=[] and orderOnly=false unless rejecting a wrong execution sequence. For an ordering correction give every existing supplemental ID exactly once in approved execution order. The controller runs them serially with their existing IDs and bindings. Set orderOnly true solely when that is the entire repair. Never tell the editor to move bodies or rename IDs. When offered, set editCases for a supplement, combined change or checkpoint gap (including setup, isolation and timing) to every existing case requiring edits for that observation, excluding passing siblings. For a checkpoint spanning multiple cases include its bound case and all affected variants in one editCases list. If the bound case passed, report the other missing observations under supplement instead. Use [] for other keys except the sharedCheck correction above. Never approve with a pending correction. "
+          ? "If caseRedirects is offered during failure diagnosis, list only definite misplaced links with the correct existing case ID, otherwise []. The script must still be repaired and rerun. Inspect all executable cases even when links are wrong. Report all missing observations in this review so one repair can address them together. When replayOwner is offered, select its exact ID only to redirect a single incorrect preserve key from a local case to a fresh component that fully demonstrated it. List that one key in bindingKeys. Otherwise set replayOwner to the empty string. Where provided, bindingKeys lists ONLY incorrect existing case:ID or replay:ID links, or sharedCheck pointing to a primary command when an executed supplemental case proves the complete shared example. If sharedCheck points to primary and a single existing case must be extended to finish the journey, include sharedCheck in bindingKeys, name that case in direction.fix and set missingChecks entry editCases to that one ID. Set bindingsOnly=false for this combined correction. Give exact existing replacement case IDs for each in direction.fix. Use [] when a new observation is needed in the currently assigned case. For a new scenario, specify the disposable setup boundary inside an existing case without adding case IDs. A fresh browser context does not reset server data. Set bindingsOnly true solely for a rejection where the script already demonstrated everything and only these links are wrong. List missing real observations separately in missingChecks. When offered, use serialCases=[] and orderOnly=false unless rejecting a wrong execution sequence. For an ordering correction give every existing supplemental ID exactly once in approved execution order. The controller runs them serially with their existing IDs and bindings. Set orderOnly true solely when that is the entire repair. Never tell the editor to move bodies or rename IDs. When offered, set editCases for a supplement, combined change or checkpoint gap (including setup, isolation and timing) to every existing case requiring edits for that observation, excluding passing siblings. For a checkpoint spanning multiple cases include its bound case and all affected variants in one editCases list. If the bound case passed, report the other missing observations under supplement instead. Use [] for other keys except the sharedCheck correction above. Never approve with a pending correction. "
           : "") +
         (role === "reviewer" &&
         (data.task?.origin === "integration" ||
@@ -2281,7 +2313,7 @@ export const codexAgent: Agent = async (role, context, signal) => {
           ? "Check how the approved runner prepares its environment. Configuration generated internally by a local runner, disposable test accounts, temporary data and controller TMPDIR are not external settings or credentials. Do not list these as required in analysis or planning. For command suites requiring transient files in a read-only system temp environment, request workspace-write to enable disposable TMPDIR. Inventory all external dependencies including APIs, databases, storage, messaging, identity and payment providers from approved documents, package manifests, source references and template variable names. Map each service to ONLY the requirements that use it (analyst requirements are exact IDs or FINAL, planner uses services per task and journeyServices for integration). For task analysis list only that task’s services. Consider how to verify required failure and timing cases before approval, including safe disposable fixtures or later human observations if the planned tools cannot produce them. Use short service names, environment variable NAMES only in credentials for keys/tokens/passwords/connection strings and settings for other configuration. Never include secret values or URLs. Use existing names when specified, otherwise propose clear test configuration names. Set optional true only for nonessential integrations, remote true only for remote connections. DELIBERATOR_PREVIEW_URL is a built-in local loopback preview, never an external dependency. Do not list the preview itself as a service or request external-network for it, same-origin local endpoints or embedded databases. Still identify any separate services they depend on. Do not treat every package or variable as required. Never place missing credentials in missing or request values in chat. Identify essential verification permissions per outcome and journeyPermissions for integration. Use workspace-write only if checks generate files like build caches, local-server for separate backend services (browser preview is handled automatically), external-network for required external connections. Use [] if none. Never request workspace-write for ordinary implementation edits. Use repository.capabilities as candidate signals only. Choose verification per approved outcome and interface. For a native check declare the exact executable following cmd: as used in argv[0]. Never copy a schema placeholder. For multi-step assertions also request the appropriate harness. Use configured desktop tools for native windows, browser only for a web interface, and exercise actual public calls for libraries. List essential verification tools only. Use node, python, browser (Playwright MCP for web UI), cmd: followed by a real installed command name, package: followed by a Node package name, py: followed by the installed top-level Python module name, env: followed by the required variable name only, or mcp: followed by a configured server and tool separated by a slash. Declare optional test-client dependencies used by the chosen method. For isolated runners that provision their own packages, use the actual runner command. Check workspace-write and local-server needs before a command starts a temporary server. Use browser for Playwright instead of naming individual Playwright tools. Never invent MCP server names. Do not list alternatives as requirements. "
           : "") +
         (role === "planner"
-          ? "Use depends for prerequisites that must pass before editing. For separate writers with a fully agreed interface, put its exact inputs, results and failure behavior in sharedDecisions. Before assigning each writer dependency, ask what information the editor would lack without the preceding verdict. For a consumer and provider in different files with an approved contract, use independent edits and verifyAfter on the consumer. Reading the provider or needing its runtime for tests alone is not a reason to serialize edits. For any necessary writer dependency state the blocking artifact or approval in instructions. For read-only isolated tests that can check the changed application directly, put needed writers in verifyAfter so testing can overlap their reviews. Retain depends for any required verdict, evidence reuse, cross-check, replay source or resulting artifact. Never relax the final gate. Keep explicit user ordering, shared-file and unresolved contract dependencies. In verifyAfter list writer IDs whose edits must exist before testing this task, even when both edits can start independently. Use [] otherwise. Keep all required sequencing inside the approved command order or a complete separate ordered supplement. Register before commands for every suite preserving existing behavior, including verification-only tasks. Use only commands that can pass on the unmodified app. Plan tools and permissions for any disposable supplemental checks the existing runner cannot prove. "
+          ? "Use depends for prerequisites that must pass before editing. For separate writers with a fully agreed interface, put its exact inputs, results and failure behavior in sharedDecisions. An independent check is not automatically a prerequisite for edits. Require a prior verdict only when the approved requirements impose that order or the edit needs its result. Name the exact missing information, not just the need for a reviewed prerequisite. For a consumer and provider in different files with an approved contract, use independent edits and verifyAfter on the consumer. Reading the provider or needing its runtime for tests alone is not a reason to serialize edits. For any necessary writer dependency state the blocking artifact or approval in instructions. For read-only isolated tests that can check the changed application directly, put needed writers in verifyAfter so testing can overlap their reviews. Retain depends for any required verdict, evidence reuse, cross-check, replay source or resulting artifact. Never relax the final gate. Keep explicit user ordering, shared-file and unresolved contract dependencies. In verifyAfter list writer IDs whose edits must exist before testing this task, even when both edits can start independently. Use [] otherwise. Keep all required sequencing inside the approved command order or a complete separate ordered supplement. Register before commands for every suite preserving existing behavior, including verification-only tasks. Use only commands that can pass on the unmodified app. Plan tools and permissions for any disposable supplemental checks the existing runner cannot prove. "
           : "") +
         ((role === "planReview" || role === "planExamples") &&
         !confirmingReplay &&
@@ -2446,6 +2478,14 @@ export const codexAgent: Agent = async (role, context, signal) => {
           : "") +
         (["verifier", "reviewer", "repairAdvice"].includes(role)
           ? "When reusing a browser across iterations, navigate to the correct view at each iteration start. For transient states, compare before the response, after it settles and before reload where relevant. When timing explicitly requires execution in journey order or in declaration order, list cases in that order, including any final inventory last. Otherwise isolated cases may overlap. When the approved procedure requires a case to run last, prefix that body with its own first line # @after-others (Node: // @after-others). Marked cases run serially after all unmarked cases in declaration order. Check actual log order. Never move or rename case separators. "
+          : "") +
+        (role === "verifier" &&
+        (data.jobs ?? [data]).some(
+          (j: any) =>
+            !j.originalCases &&
+            j.task?.acceptance?.procedure?.originalChecks?.length,
+        )
+          ? "For each originalChecks key repeat the exact original path on fresh state, with the same actors, inputs and observation points. Measure each field at its original state and against the same target. Keep any different setup or changed journey separate. "
           : "") +
         (role === "verifier" &&
         (data.jobs ?? [data]).some(

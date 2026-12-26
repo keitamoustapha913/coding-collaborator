@@ -1,0 +1,139 @@
+{
+  "R-001.preserve1": {
+    "historyHeading": "My requests",
+    "headingAboveList": true,
+    "emptyHistory": "No requests yet",
+    "catalogueReturn": "Catalogue",
+    "requestControl": "Request",
+    "pendingTitle": "Atlas",
+    "pendingStatus": "pending",
+    "pendingGrouped": true
+  },
+  "R-003.preserve2": {
+    "signedOutControls": [
+      true,
+      true,
+      "Sign in"
+    ],
+    "signedInIdentities": [
+      "Ada",
+      "Ben",
+      "Liv"
+    ],
+    "accountPlacement": [
+      {
+        "name": "Ada",
+        "signOut": true,
+        "belowTitle": true
+      },
+      {
+        "name": "Ben",
+        "signOut": true,
+        "belowTitle": true
+      },
+      {
+        "name": "Liv",
+        "signOut": true,
+        "belowTitle": true
+      }
+    ],
+    "navigationAboveCatalogue": true,
+    "historyHeading": "My requests",
+    "headingAboveList": true,
+    "emptyHistory": "No requests yet",
+    "catalogueReturn": "Catalogue",
+    "requestControl": "Request",
+    "pendingTitle": "Atlas",
+    "pendingStatus": "pending",
+    "pendingGrouped": true,
+    "queueOwner": "Ada",
+    "approvalControl": "Approve",
+    "emptyQueue": "Queue empty",
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "approvedGrouped": true,
+    "approvedCancelCount": 0,
+    "benAvailability": "Reserved",
+    "benRequestCount": 0,
+    "signOutResult": "Sign in"
+  },
+  "R-007.preserve1": {
+    "historyHeading": "My requests",
+    "headingAboveList": true,
+    "emptyHistory": "No requests yet",
+    "catalogueReturn": "Catalogue",
+    "requestControl": "Request",
+    "pendingTitle": "Atlas",
+    "pendingStatus": "pending",
+    "pendingGrouped": true
+  },
+  "R-007.preserve2": {
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "approvedGrouped": true,
+    "approvedCancelCount": 0
+  },
+  "R-008.preserve1": {
+    "pendingRequestId": 1,
+    "pendingOwner": "Ada",
+    "approvalControl": "Approve",
+    "approvalRequestId": 1,
+    "approvalStatus": 200,
+    "approvalBody": {
+      "id": 1,
+      "status": "approved"
+    },
+    "queueAfterApproval": "Queue empty",
+    "approvedHistoryId": 1,
+    "approvedHistoryStatus": "approved",
+    "catalogueReservation": "Reserved"
+  },
+  "R-009.preserve2": {
+    "signedOutControls": [
+      true,
+      true,
+      "Sign in"
+    ],
+    "signedInIdentities": [
+      "Ada",
+      "Ben",
+      "Liv"
+    ],
+    "accountPlacement": [
+      {
+        "name": "Ada",
+        "signOut": true,
+        "belowTitle": true
+      },
+      {
+        "name": "Ben",
+        "signOut": true,
+        "belowTitle": true
+      },
+      {
+        "name": "Liv",
+        "signOut": true,
+        "belowTitle": true
+      }
+    ],
+    "navigationAboveCatalogue": true,
+    "historyHeading": "My requests",
+    "headingAboveList": true,
+    "emptyHistory": "No requests yet",
+    "catalogueReturn": "Catalogue",
+    "requestControl": "Request",
+    "pendingTitle": "Atlas",
+    "pendingStatus": "pending",
+    "pendingGrouped": true,
+    "queueOwner": "Ada",
+    "approvalControl": "Approve",
+    "emptyQueue": "Queue empty",
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "approvedGrouped": true,
+    "approvedCancelCount": 0,
+    "benAvailability": "Reserved",
+    "benRequestCount": 0,
+    "signOutResult": "Sign in"
+  }
+}

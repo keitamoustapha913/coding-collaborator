@@ -399,11 +399,26 @@ export async function preflight(
     : undefined;
   const missingSetupCases: string[] = [];
   const unusedCases: string[] = [];
+  function comparisonProblem(input: Check) {
+    const missing = splitCases(input)
+      ?.filter((part) => missingComparison(part.check))
+      .map((part) => part.id);
+    if (missing?.length)
+      return (
+        "No comparison reference in isolated cases " +
+        missing.join(", ") +
+        ". Each process imports compare and must report actual readings against approved expectations. Use compare(label, actual, expected) in the parent for each affected case. For child checks, capture structured observations and verify child success. Keep existing assertions and comparison reporting."
+      );
+  }
   async function inspect(input: Check, useHints = true, collectSetup = false) {
     try {
       input = bindPlanningHashes(input, hashes);
     } catch (error) {
+      // A digest substitution cannot introduce a comparison call. Report both
+      // defects together so one edit can repair the unchanged draft.
+      const comparisons = comparisonProblem(input);
       return (
+        (comparisons ? comparisons + " " : "") +
         String(error) +
         " Available references: " +
         (hashes ?? [])
@@ -431,15 +446,8 @@ export async function preflight(
       );
     const layout = caseLayout(input);
     if (layout) return layout.issue;
-    const missing = cases
-      .filter((part) => missingComparison(part.check))
-      .map((part) => part.id);
-    if (missing.length)
-      return (
-        "No comparison reference in isolated cases " +
-        missing.join(", ") +
-        ". Each process imports compare and must report actual readings against approved expectations. Use compare(label, actual, expected) in the parent for each affected case. For child checks, capture structured observations and verify child success. Keep existing assertions and comparison reporting."
-      );
+    const comparisons = comparisonProblem(input);
+    if (comparisons) return comparisons;
     // Each isolated case runs as setup + body. Map its parser locations
     // back to the immutable combined script the editor actually receives.
     const lines = input.script.split("\n");

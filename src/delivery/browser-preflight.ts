@@ -328,13 +328,39 @@ export function browserProblem(
   return (
     scopeProblem(source, line, requestGate) ??
     (methods && responseConflict(source, methods, line)) ??
-    (requestHints ? viewTransition(source, line) : undefined) ??
+    (requestHints
+      ? (viewTransition(source, line) ?? earlyCount(source, line))
+      : undefined) ??
     reloadConflict(source, controls, line) ??
     activeViewConflict(source, landing, line) ??
     (landing.length || controls.length
       ? parallelViewConflict(source, line)
       : undefined)
   );
+}
+
+// count() reads immediately. Warn only when a helper asserts a single
+// match as its first await, then waits for content within that same locator.
+function earlyCount(source: string, line: (n: number) => number) {
+  if (!source.includes(".count(") || !source.includes(".waitFor(")) return;
+  for (const m of source.matchAll(
+    /\basync\s+function\s+\w+\s*\([^(){}]*\)\s*\{\s*(?:const\s+\w+\s*=\s*(?!await\b)[\w.]+\([^;{}\n]*\);\s*)?\w+\.(?:strictEqual|equal)\(\s*await\s+(\w+(?:\(\w+\))?)\.count\(\)\s*,\s*1\s*\);\s*([^;\n]{1,200}\.waitFor\()/g,
+  )) {
+    const after = m[2],
+      locator = m[1];
+    if (
+      !after.includes("await " + locator + ".") &&
+      !after.includes("(" + locator + ",")
+    )
+      continue;
+    return (
+      "Line " +
+      line(
+        source.slice(0, m.index! + m[0].indexOf(".count(")).split("\n").length,
+      ) +
+      ": Potential premature count. Playwright count() samples immediately. For asynchronously populated content wait for the intended locator before asserting the exact count. Keep the count and all timing assertions. Leave an intentional immediate reading unchanged."
+    );
+  }
 }
 
 // A repeated source example can flag a likely wait on the wrong page.

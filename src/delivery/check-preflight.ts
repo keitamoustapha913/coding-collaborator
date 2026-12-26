@@ -587,7 +587,7 @@ export async function preflight(
   // view can legitimately disagree. Never waive a mandatory check.
   const advisory =
     !runtimeProblem &&
-    /Line \d+: (?:Reload alone waits for|Potential active view|Potential missing navigation\.|Potential stale view|Potential response mismatch\.|Potential relative request\.) /.test(
+    /Line \d+: (?:Reload alone waits for|Potential active view|Potential premature count\.|Potential missing navigation\.|Potential stale view|Potential response mismatch\.|Potential relative request\.) /.test(
       problem,
     ) &&
     !(await inspect(check, false));

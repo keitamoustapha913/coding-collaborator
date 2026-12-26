@@ -1,0 +1,149 @@
+{
+  "R-001.preserve1": [
+    "navigation",
+    "emptyText",
+    "heading",
+    "headingAboveRows",
+    "requestIds",
+    "titleOrder",
+    "statuses",
+    "titleStatusPositions"
+  ],
+  "R-001.preserve2": [
+    "waitingHeading",
+    "waitingNavigation",
+    "waitingEmptyText",
+    "waitingRows",
+    "loadedTitles",
+    "loadedStatuses"
+  ],
+  "R-001.preserve3": [
+    "failureStatus",
+    "failureBody",
+    "alertText",
+    "emptyText",
+    "navigation",
+    "reopenedTitles",
+    "reopenedStatuses"
+  ],
+  "R-004.preserve1": [
+    "catalogueHeading",
+    "catalogueNavigation",
+    "catalogueHeadingAboveRows",
+    "requestPosition",
+    "requestEnabled",
+    "queueHeading",
+    "queueHeadingAboveRows",
+    "approvePosition",
+    "approveEnabled",
+    "queueEmptyText",
+    "atlasReservation"
+  ],
+  "R-004.preserve2": [
+    "catalogueWaiting",
+    "catalogueEmpty",
+    "catalogueLoaded",
+    "catalogueControls",
+    "queueWaiting",
+    "queueEmpty",
+    "queueLoaded",
+    "queueControls"
+  ],
+  "R-004.preserve3": [
+    "catalogueFailureStatus",
+    "catalogueFailureBody",
+    "catalogueAlert",
+    "catalogueNavigation",
+    "catalogueRecovery",
+    "queueFailureStatus",
+    "queueFailureBody",
+    "queueAlert",
+    "queueNavigation",
+    "queueRecovery"
+  ],
+  "R-005.preserve3": [
+    "signedOutHeading",
+    "formLabels",
+    "waitingForm",
+    "waitingControls",
+    "failureStatus",
+    "failureBody",
+    "failureAlert",
+    "signedInDestination",
+    "memberNavigation",
+    "signedOutDestination"
+  ],
+  "R-005.preserve4": [
+    "requestId",
+    "approvedStatus",
+    "approvedActions",
+    "adaReservation",
+    "adaRequestCount",
+    "benReservation",
+    "benRequestCount",
+    "adaSignedInBeforeExit",
+    "signedOutHeading"
+  ],
+  "R-005.preserve5": [
+    "navigation",
+    "emptyText",
+    "heading",
+    "headingAboveRows",
+    "requestIds",
+    "titleOrder",
+    "statuses",
+    "titleStatusPositions"
+  ],
+  "R-005.preserve6": [
+    "waitingHeading",
+    "waitingNavigation",
+    "waitingEmptyText",
+    "waitingRows",
+    "loadedTitles",
+    "loadedStatuses"
+  ],
+  "R-005.preserve7": [
+    "failureStatus",
+    "failureBody",
+    "alertText",
+    "emptyText",
+    "navigation",
+    "reopenedTitles",
+    "reopenedStatuses"
+  ],
+  "R-005.preserve8": [
+    "catalogueHeading",
+    "catalogueNavigation",
+    "catalogueHeadingAboveRows",
+    "requestPosition",
+    "requestEnabled",
+    "queueHeading",
+    "queueHeadingAboveRows",
+    "approvePosition",
+    "approveEnabled",
+    "queueEmptyText",
+    "atlasReservation"
+  ],
+  "R-005.preserve9": [
+    "catalogueWaiting",
+    "catalogueEmpty",
+    "catalogueLoaded",
+    "catalogueControls",
+    "queueWaiting",
+    "queueEmpty",
+    "queueLoaded",
+    "queueControls"
+  ],
+  "R-005.preserve10": [
+    "catalogueFailureStatus",
+    "catalogueFailureBody",
+    "catalogueAlert",
+    "catalogueNavigation",
+    "catalogueRecovery",
+    "queueFailureStatus",
+    "queueFailureBody",
+    "queueAlert",
+    "queueNavigation",
+    "queueRecovery"
+  ]
+}

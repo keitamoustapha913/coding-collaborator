@@ -1,0 +1,388 @@
+{
+  "R-001.preserve1": {
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "emptyText": "No requests yet",
+    "heading": "My requests",
+    "headingAboveRows": true,
+    "requestIds": [
+      2,
+      1
+    ],
+    "titleOrder": [
+      "Birch",
+      "Atlas"
+    ],
+    "statuses": [
+      "pending",
+      "pending"
+    ],
+    "titleStatusPositions": [
+      {
+        "title": "Birch",
+        "status": "pending",
+        "titleX": 249,
+        "statusX": 958,
+        "beside": true
+      },
+      {
+        "title": "Atlas",
+        "status": "pending",
+        "titleX": 249,
+        "statusX": 958,
+        "beside": true
+      }
+    ]
+  },
+  "R-001.preserve2": {
+    "waitingHeading": "My requests",
+    "waitingNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "waitingEmptyText": "No requests yet",
+    "waitingRows": 0,
+    "loadedTitles": [
+      "Atlas"
+    ],
+    "loadedStatuses": [
+      "pending"
+    ]
+  },
+  "R-001.preserve3": {
+    "failureStatus": 503,
+    "failureBody": {
+      "detail": "Service unavailable"
+    },
+    "alertText": "Service unavailable",
+    "emptyText": "No requests yet",
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "reopenedTitles": [
+      "Atlas"
+    ],
+    "reopenedStatuses": [
+      "pending"
+    ]
+  },
+  "R-004.preserve3": {
+    "catalogueFailureStatus": 503,
+    "catalogueFailureBody": {
+      "detail": "Service unavailable"
+    },
+    "catalogueAlert": "Service unavailable",
+    "catalogueNavigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "catalogueRecovery": {
+      "heading": "Catalogue",
+      "alertCount": 0,
+      "loaded": true
+    },
+    "queueFailureStatus": 503,
+    "queueFailureBody": {
+      "detail": "Service unavailable"
+    },
+    "queueAlert": "Service unavailable",
+    "queueNavigation": "Liv\nSign out",
+    "queueRecovery": {
+      "heading": "Pending requests",
+      "alertCount": 0,
+      "loaded": true
+    }
+  },
+  "R-004.preserve1": {
+    "catalogueHeading": "Catalogue",
+    "catalogueNavigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "catalogueHeadingAboveRows": true,
+    "requestPosition": {
+      "sameRow": true,
+      "adjacentRight": true
+    },
+    "requestEnabled": true,
+    "queueHeading": "Pending requests",
+    "queueHeadingAboveRows": true,
+    "approvePosition": {
+      "sameRow": true,
+      "adjacentRight": true
+    },
+    "approveEnabled": true,
+    "queueEmptyText": "Queue empty",
+    "atlasReservation": "Reserved"
+  },
+  "R-004.preserve2": {
+    "catalogueWaiting": {
+      "heading": "Catalogue",
+      "rows": 0,
+      "controls": [
+        "Catalogue",
+        "My requests",
+        "Sign out"
+      ]
+    },
+    "catalogueEmpty": {
+      "heading": "Catalogue",
+      "rows": 0,
+      "controls": [
+        "Catalogue",
+        "My requests",
+        "Sign out"
+      ]
+    },
+    "catalogueLoaded": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "catalogueControls": [
+      "Catalogue",
+      "My requests",
+      "Sign out",
+      "Request",
+      "Request",
+      "Request",
+      "Request"
+    ],
+    "queueWaiting": {
+      "heading": "Pending requests",
+      "rows": 0,
+      "emptyVisible": true,
+      "controls": [
+        "Sign out"
+      ]
+    },
+    "queueEmpty": "Queue empty",
+    "queueLoaded": {
+      "titles": [
+        "Atlas"
+      ],
+      "members": [
+        "Ada"
+      ]
+    },
+    "queueControls": [
+      "Sign out",
+      "Approve"
+    ]
+  },
+  "R-005.preserve5": {
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "emptyText": "No requests yet",
+    "heading": "My requests",
+    "headingAboveRows": true,
+    "requestIds": [
+      2,
+      1
+    ],
+    "titleOrder": [
+      "Birch",
+      "Atlas"
+    ],
+    "statuses": [
+      "pending",
+      "pending"
+    ],
+    "titleStatusPositions": [
+      {
+        "title": "Birch",
+        "status": "pending",
+        "titleX": 249,
+        "statusX": 958,
+        "beside": true
+      },
+      {
+        "title": "Atlas",
+        "status": "pending",
+        "titleX": 249,
+        "statusX": 958,
+        "beside": true
+      }
+    ]
+  },
+  "R-005.preserve6": {
+    "waitingHeading": "My requests",
+    "waitingNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "waitingEmptyText": "No requests yet",
+    "waitingRows": 0,
+    "loadedTitles": [
+      "Atlas"
+    ],
+    "loadedStatuses": [
+      "pending"
+    ]
+  },
+  "R-005.preserve7": {
+    "failureStatus": 503,
+    "failureBody": {
+      "detail": "Service unavailable"
+    },
+    "alertText": "Service unavailable",
+    "emptyText": "No requests yet",
+    "navigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "reopenedTitles": [
+      "Atlas"
+    ],
+    "reopenedStatuses": [
+      "pending"
+    ]
+  },
+  "R-005.preserve10": {
+    "catalogueFailureStatus": 503,
+    "catalogueFailureBody": {
+      "detail": "Service unavailable"
+    },
+    "catalogueAlert": "Service unavailable",
+    "catalogueNavigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "catalogueRecovery": {
+      "heading": "Catalogue",
+      "alertCount": 0,
+      "loaded": true
+    },
+    "queueFailureStatus": 503,
+    "queueFailureBody": {
+      "detail": "Service unavailable"
+    },
+    "queueAlert": "Service unavailable",
+    "queueNavigation": "Liv\nSign out",
+    "queueRecovery": {
+      "heading": "Pending requests",
+      "alertCount": 0,
+      "loaded": true
+    }
+  },
+  "R-005.preserve8": {
+    "catalogueHeading": "Catalogue",
+    "catalogueNavigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "catalogueHeadingAboveRows": true,
+    "requestPosition": {
+      "sameRow": true,
+      "adjacentRight": true
+    },
+    "requestEnabled": true,
+    "queueHeading": "Pending requests",
+    "queueHeadingAboveRows": true,
+    "approvePosition": {
+      "sameRow": true,
+      "adjacentRight": true
+    },
+    "approveEnabled": true,
+    "queueEmptyText": "Queue empty",
+    "atlasReservation": "Reserved"
+  },
+  "R-005.preserve3": {
+    "signedOutHeading": "Member and librarian sign in",
+    "formLabels": [
+      "Name",
+      "Password"
+    ],
+    "waitingForm": true,
+    "waitingControls": [
+      {
+        "tag": "input",
+        "disabled": false,
+        "required": true,
+        "type": "text"
+      },
+      {
+        "tag": "input",
+        "disabled": false,
+        "required": true,
+        "type": "password"
+      },
+      {
+        "tag": "button",
+        "disabled": false,
+        "type": "submit"
+      }
+    ],
+    "failureStatus": 401,
+    "failureBody": {
+      "detail": "Sign-in failed"
+    },
+    "failureAlert": "Sign-in failed",
+    "signedInDestination": "Catalogue",
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "signedOutDestination": "Member and librarian sign in"
+  },
+  "R-005.preserve9": {
+    "catalogueWaiting": {
+      "heading": "Catalogue",
+      "rows": 0,
+      "controls": [
+        "Catalogue",
+        "My requests",
+        "Sign out"
+      ]
+    },
+    "catalogueEmpty": {
+      "heading": "Catalogue",
+      "rows": 0,
+      "controls": [
+        "Catalogue",
+        "My requests",
+        "Sign out"
+      ]
+    },
+    "catalogueLoaded": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ],
+    "catalogueControls": [
+      "Catalogue",
+      "My requests",
+      "Sign out",
+      "Request",
+      "Request",
+      "Request",
+      "Request"
+    ],
+    "queueWaiting": {
+      "heading": "Pending requests",
+      "rows": 0,
+      "emptyVisible": true,
+      "controls": [
+        "Sign out"
+      ]
+    },
+    "queueEmpty": "Queue empty",
+    "queueLoaded": {
+      "titles": [
+        "Atlas"
+      ],
+      "members": [
+        "Ada"
+      ]
+    },
+    "queueControls": [
+      "Sign out",
+      "Approve"
+    ]
+  },
+  "R-005.preserve4": {
+    "requestId": 1,
+    "approvedStatus": "approved",
+    "approvedActions": [],
+    "adaReservation": "Reserved",
+    "adaRequestCount": 0,
+    "benReservation": "Reserved",
+    "benRequestCount": 0,
+    "adaSignedInBeforeExit": "Ada\nCatalogue\nMy requests\nSign out",
+    "signedOutHeading": "Member and librarian sign in"
+  }
+}

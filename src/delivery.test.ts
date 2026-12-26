@@ -17835,6 +17835,42 @@ test("multi-component final review receives only complete matching fresh scripts
   current[0].check.script = "y".repeat(32000);
   current[0].digest = executed[0].digest = hash(current[0].check.script);
   assert.equal(initialReplaySources(current, executed, 0), undefined);
+  const wide = [19045, 9248, 9171, 20132, 21822].map((n, i) => {
+    const script = "s".repeat(n);
+    return {
+      id: "R-" + i,
+      revision: 1,
+      digest: hash(script),
+      check: { runtime: "node" as const, script },
+    };
+  });
+  const ran = wide.map(({ id, digest, revision }) => ({
+    id,
+    digest,
+    revision,
+    executed: true,
+  }));
+  assert.equal(initialReplaySources(wide, ran, 6075)?.length, 5);
+  assert.equal(initialReplaySources(wide, ran, 18000), undefined);
+  assert.equal(initialReplaySources(wide, ran.slice(0, 4), 6075), undefined);
+  const { requestedReplaySources } = await import("./delivery/procedures.ts");
+  const all = wide.map((x) => x.id);
+  const first = requestedReplaySources(wide, ran, all, [], 32000)!;
+  assert.deepEqual(
+    first.map((x) => x.id),
+    all.slice(0, 4),
+  );
+  const second = requestedReplaySources(wide, ran, [all[4]], first, 32000)!;
+  assert.equal(second.at(-1)?.script, wide[4].check.script);
+  assert.ok(second.reduce((n, x) => n + x.script.length, 0) <= 64000);
+  assert.equal(
+    requestedReplaySources(wide, ran, [all[4]], second, 32000),
+    undefined,
+  );
+  assert.equal(
+    requestedReplaySources(wide, ran.slice(1), [all[4]], first, 32000),
+    undefined,
+  );
 });
 
 test("snapshot-bound integration analysis can overlap a local prerequisite check without permitting edits", async (t) => {
@@ -18918,149 +18954,186 @@ test("inline original assertions retain independent expression checks after a mi
   );
 });
 
-test("read-only aggregate runs reviewed suite and standalone scripts afresh in order", async (t) => {
-  const { s, root, prepare, assignments, ask, opts } = setup(t, 3);
-  assignments[0].tools = ["node"];
-  assignments[1].tools = ["node", "cmd:node"];
-  Object.assign(assignments[2], {
-    writes: [],
-    reads: ["R-001.js", "R-002.js"],
-    tools: ["node", "cmd:node"],
-  });
-  const p = await prepare();
-  p.status = "running";
-  const [one, two, consumer] = p.tasks;
-  consumer.depends = [one.id, two.id];
-  for (const x of [one, two, consumer]) {
-    x.permissions = ["workspace-write"];
-    x.approvedPermissions = ["workspace-write"];
-  }
-  const suite = {
-    isolated: true,
-    check: {
-      runtime: "command" as const,
-      script: JSON.stringify([
-        { argv: ["node", "R-001.js"], stdout: "result 1\n" },
-      ]),
-    },
-  };
-  two.suite = structuredClone(suite);
-  consumer.suite = structuredClone(suite);
-  two.acceptance!.procedure = {
-    ...sampleProcedure,
-    supplement: "check the second result",
-  };
-  const {
-    selectReplays,
-    standaloneOptions,
-    validateProcedure,
-    finalComponents,
-  } = await import("./delivery/procedures.ts");
-  const ids = [two.id, one.id];
-  consumer.acceptance!.procedure = validateProcedure(
-    { ...sampleProcedure, repeatCases: ids },
-    consumer,
-  );
-  assert.deepEqual(standaloneOptions(p.tasks, consumer), [one.id, two.id]);
-  const procedure = consumer.acceptance!.procedure!;
-  const prior = procedure.supplement;
-  procedure.supplement =
-    "Execute the full " +
-    two.id +
-    " browser matrix afresh. Check the combined flow.";
-  procedure.repeatCases = [one.id];
-  assert.throws(() => selectReplays(p.tasks), /explicitly repeats.*R-002/);
-  assert.deepEqual(procedure.repeatCases, [one.id]);
-  for (const phrase of [
-    "Repeat R-001's complete independent backend matrix",
-    "Rerun R-001’s full CLI suite",
-    "Run the entire R-001 API script",
-    "Check the UI. Separately rerun the R-001 ASGI matrix with fresh storage",
-  ]) {
-    procedure.repeatCases = [];
-    procedure.supplement = phrase;
-    assert.throws(() => selectReplays(p.tasks), /explicitly repeats.*R-001/);
-    assert.deepEqual(procedure.repeatCases, []);
-  }
-  const independent = {
-    ...consumer,
-    depends: [],
-    permissions: [
-      "workspace-write",
-      "local-server",
-    ] as typeof consumer.permissions,
-  };
-  procedure.setupCalls = ["start"];
-  assert.throws(
-    () => selectReplays([one, two, independent]),
-    /without a dependency/,
-  );
-  assert.deepEqual(independent.depends, []);
-  delete procedure.setupCalls;
-  procedure.repeatCases = [one.id];
-  procedure.supplement =
-    "Do not repeat the full " +
-    two.id +
-    " suite. Check the " +
-    two.id +
-    " result after a separate interaction.";
-  selectReplays(p.tasks);
-  assert.deepEqual(procedure.replayScripts, [one.id]);
-  procedure.repeatCases = ids;
-  procedure.supplement = prior;
-  selectReplays(p.tasks);
-  assert.deepEqual(consumer.acceptance!.procedure.replayScripts, ids);
-  two.acceptance!.procedure.supplement = "";
-  assert.throws(() => selectReplays(p.tasks), /compatible independent/);
-  two.acceptance!.procedure.supplement = "check the second result";
-  two.suite.check.script = suite.check.script.replace("result 1", "result 2");
-  assert.throws(() => selectReplays(p.tasks), /compatible independent/);
-  two.suite.check.script = suite.check.script;
-  selectReplays(p.tasks);
-  const executed: string[] = [];
-  let reviewed = false;
-  await run(s, p, {
-    ...opts,
-    verify: async (_, c) => {
-      if (c.runtime === "command") return pass();
-      const id = c.script.match(/probe-(R-\d+)/)?.[1];
-      if (!id) return pass();
-      executed.push(id);
-      return {
-        ok: true,
-        exit: 0,
-        output: id + "-run-" + executed.filter((i) => i === id).length,
+for (const tail of [false, true])
+  test(
+    "read-only aggregate runs reviewed scripts afresh " +
+      (tail ? "with a separate supplement" : "without regenerating them"),
+    async (t) => {
+      const { s, root, prepare, assignments, ask, opts } = setup(t, 3);
+      assignments[0].tools = ["node"];
+      assignments[1].tools = ["node", "cmd:node"];
+      Object.assign(assignments[2], {
+        writes: [],
+        reads: ["R-001.js", "R-002.js"],
+        tools: ["node", "cmd:node"],
+      });
+      const p = await prepare();
+      p.status = "running";
+      const [one, two, consumer] = p.tasks;
+      consumer.depends = [one.id, two.id];
+      for (const x of [one, two, consumer]) {
+        x.permissions = ["workspace-write"];
+        x.approvedPermissions = ["workspace-write"];
+      }
+      const suite = {
+        isolated: true,
+        check: {
+          runtime: "command" as const,
+          script: JSON.stringify([
+            { argv: ["node", "R-001.js"], stdout: "result 1\n" },
+          ]),
+        },
       };
-    },
-    ask: async (role, c: any, signal) => {
-      const response = await ask(role, c, signal);
-      if (
-        role === "verifier" &&
-        [one.id, two.id, consumer.id].includes(c.task.id)
-      ) {
-        response.script = "console.log('probe-" + c.task.id + "')";
-        if (c.task.id === consumer.id)
-          assert.deepEqual(c.prerequisiteReview.freshScript, ids);
-      }
-      if (role === "reviewer" && c.task.id === consumer.id) {
-        assert.deepEqual(
-          c.freshComponents.map((x: any) => x.id),
-          ids,
+      two.suite = structuredClone(suite);
+      consumer.suite = structuredClone(suite);
+      two.acceptance!.procedure = {
+        ...sampleProcedure,
+        supplement: "check the second result",
+      };
+      const {
+        selectReplays,
+        standaloneOptions,
+        validateProcedure,
+        finalComponents,
+      } = await import("./delivery/procedures.ts");
+      const ids = [two.id, one.id];
+      consumer.acceptance!.procedure = validateProcedure(
+        { ...sampleProcedure, repeatCases: ids },
+        consumer,
+      );
+      assert.deepEqual(standaloneOptions(p.tasks, consumer), [one.id, two.id]);
+      const procedure = consumer.acceptance!.procedure!;
+      const prior = procedure.supplement;
+      procedure.supplement =
+        "Execute the full " +
+        two.id +
+        " browser matrix afresh. Check the combined flow.";
+      procedure.repeatCases = [one.id];
+      assert.throws(() => selectReplays(p.tasks), /explicitly repeats.*R-002/);
+      assert.deepEqual(procedure.repeatCases, [one.id]);
+      for (const phrase of [
+        "Repeat R-001's complete independent backend matrix",
+        "Rerun R-001’s full CLI suite",
+        "Run the entire R-001 API script",
+        "Freshly execute the R-001 independent HTTP and storage matrix",
+        "Check the UI. Separately rerun the R-001 ASGI matrix with fresh storage",
+      ]) {
+        procedure.repeatCases = [];
+        procedure.supplement = phrase;
+        assert.throws(
+          () => selectReplays(p.tasks),
+          /explicitly repeats.*R-001/,
         );
-        assert.match(c.observation.output, /R-002-run-2/);
-        assert.match(c.observation.output, /R-001-run-2/);
-        reviewed = true;
+        assert.deepEqual(procedure.repeatCases, []);
       }
-      return response;
+      const independent = {
+        ...consumer,
+        depends: [],
+        permissions: [
+          "workspace-write",
+          "local-server",
+        ] as typeof consumer.permissions,
+      };
+      procedure.setupCalls = ["start"];
+      assert.throws(
+        () => selectReplays([one, two, independent]),
+        /without a dependency/,
+      );
+      assert.deepEqual(independent.depends, []);
+      delete procedure.setupCalls;
+      procedure.repeatCases = [one.id];
+      procedure.supplement =
+        "Do not repeat the full " +
+        two.id +
+        " suite. Check the " +
+        two.id +
+        " result after a separate interaction.";
+      selectReplays(p.tasks);
+      assert.deepEqual(procedure.replayScripts, [one.id]);
+      procedure.repeatCases = ids;
+      procedure.supplement = tail ? prior : "";
+      delete procedure.replayScripts;
+      validateProcedure(procedure, consumer);
+      if (!tail) {
+        assert.throws(
+          () =>
+            validateProcedure(
+              { ...procedure, setupCalls: ["build"] },
+              consumer,
+            ),
+          /required helper/,
+        );
+        assert.throws(
+          () =>
+            validateProcedure(procedure, {
+              ...consumer,
+              writes: ["client.ts"],
+            }),
+          /read-only/,
+        );
+      }
+      selectReplays(p.tasks);
+      assert.deepEqual(consumer.acceptance!.procedure.replayScripts, ids);
+      two.acceptance!.procedure.supplement = "";
+      assert.throws(() => selectReplays(p.tasks), /compatible independent/);
+      two.acceptance!.procedure.supplement = "check the second result";
+      two.suite.check.script = suite.check.script.replace(
+        "result 1",
+        "result 2",
+      );
+      assert.throws(() => selectReplays(p.tasks), /compatible independent/);
+      two.suite.check.script = suite.check.script;
+      selectReplays(p.tasks);
+      const executed: string[] = [];
+      let reviewed = false;
+      await run(s, p, {
+        ...opts,
+        verify: async (_, c) => {
+          if (c.runtime === "command") return pass();
+          const id = c.script.match(/probe-(R-\d+)/)?.[1];
+          if (!id) return pass();
+          executed.push(id);
+          return {
+            ok: true,
+            exit: 0,
+            output: id + "-run-" + executed.filter((i) => i === id).length,
+          };
+        },
+        ask: async (role, c: any, signal) => {
+          const response = await ask(role, c, signal);
+          if (
+            role === "verifier" &&
+            [one.id, two.id, consumer.id].includes(c.task.id)
+          ) {
+            if (c.task.id === consumer.id)
+              assert.ok(tail, "unnecessary supplemental draft");
+            response.script = "console.log('probe-" + c.task.id + "')";
+            if (c.task.id === consumer.id)
+              assert.deepEqual(c.prerequisiteReview.freshScript, ids);
+          }
+          if (role === "reviewer" && c.task.id === consumer.id) {
+            assert.deepEqual(
+              c.freshComponents.map((x: any) => x.id),
+              ids,
+            );
+            assert.match(c.observation.output, /R-002-run-2/);
+            assert.match(c.observation.output, /R-001-run-2/);
+            reviewed = true;
+          }
+          return response;
+        },
+      });
+      assert.equal(p.status, "complete", JSON.stringify(p.events.slice(-8)));
+      assert.ok(reviewed);
+      assert.deepEqual(
+        executed.slice(tail ? -3 : -2),
+        tail ? [...ids, consumer.id] : ids,
+      );
+      assert.equal(finalComponents(root, p, consumer).length, 2);
+      two.supplement!.script += " ";
+      assert.equal(finalComponents(root, p, consumer).length, 0);
     },
-  });
-  assert.equal(p.status, "complete", JSON.stringify(p.events.slice(-8)));
-  assert.ok(reviewed);
-  assert.deepEqual(executed.slice(-3), [...ids, consumer.id]);
-  assert.equal(finalComponents(root, p, consumer).length, 2);
-  two.supplement!.script += " ";
-  assert.equal(finalComponents(root, p, consumer).length, 0);
-});
+  );
 test("browser scope catches a measurement escaping the try block", async () => {
   const { scopeProblem } = await import("./delivery/script-scope.ts");
   const script =
@@ -20302,4 +20375,26 @@ test("speculative integration analysis waits for a prepared sibling edit on its 
   assert.equal(ready(tasks, new Set(), true)[0], b);
   b.stage = "done";
   assert.ok(ready(tasks, new Set(), true).includes(a));
+});
+
+test("browser hints flag positive counts before a matching wait while preserving immediate and unrelated readings", async () => {
+  const { browserProblem } = await import("./delivery/browser-preflight.ts");
+  const a =
+    "async function inspect(title){\nconst row=article(page,title);\nA.equal(await row.count(),1);\nawait row.getByText(title).waitFor();}";
+  const b =
+    "async function inspect(p,labels){assert.strictEqual(await row(p).count(),1); for(const label of labels) await text(row(p),label).waitFor();}";
+  const inspect = (script: string, hints = true) =>
+    browserProblem([[11, script]], [], [], undefined, hints);
+  assert.match(inspect(a)!, /Line 13: Potential premature count/);
+  assert.match(inspect(b)!, /Potential premature count/);
+  assert.equal(inspect(a, false), undefined);
+  assert.equal(inspect(a.replace(",1)", ",0)")), undefined);
+  assert.equal(
+    inspect(a.replace("row.getByText", "other.getByText")),
+    undefined,
+  );
+  assert.equal(
+    inspect(a.replace("A.equal", "await row.waitFor(); A.equal")),
+    undefined,
+  );
 });

@@ -235,7 +235,9 @@ export function verificationPlan(p: Project) {
                 ? [
                     "After primary commands, replay in order · " +
                       a.procedure.repeatCases.join(" → "),
-                    "At the first unavailable script, generate the remaining checks together in that order.",
+                    t.origin === "planned"
+                      ? "Run each approved script afresh. If its inputs change, recheck its source before continuing."
+                      : "At the first unavailable script, generate the remaining checks together in that order.",
                   ]
                 : []),
               ...(a.procedure.replayScripts ?? []).map(
@@ -244,7 +246,9 @@ export function verificationPlan(p: Project) {
                   t.id +
                   " · " +
                   id +
-                  " · replay reviewed local script with original access if current, otherwise regenerate",
+                  (t.origin === "planned"
+                    ? " · replay reviewed local script with original access"
+                    : " · replay reviewed local script with original access if current, otherwise regenerate"),
               ),
               "Starting state · " + a.procedure.setup,
               "When to check · " + a.procedure.timing,

@@ -106,14 +106,13 @@ export function validateProcedure(p: Procedure, t: Task) {
       t.origin === "planned" &&
       !t.writes.length &&
       t.suite?.isolated &&
-      p.supplement.trim() &&
       values.every((id) => t.depends.includes(id))
     )
       continue;
     if (field === "repeatCases" && t.origin === "planned")
       throw Error(
         t.id +
-          " repeatCases requires an isolated read-only check, direct prerequisites from freshOptions and a distinct executable supplement. Otherwise use [] and describe any required executions directly. Compare reviewed evidence in timing.",
+          " repeatCases requires an isolated read-only check, direct prerequisites from freshOptions and execution in the selected order. Otherwise use [] and describe any required executions directly. Compare reviewed evidence in timing.",
       );
     if (field !== "setupCalls" && t.origin !== "integration")
       throw Error(field + " applies only to FINAL.");
@@ -1218,6 +1217,50 @@ export function replayCheck(root: string, p: Project, x: Task) {
   return c;
 }
 
+// Four or more replays can exhaust the expansion allowance before the
+// last owner is visible. Borrow only unused space from the generated tail.
+// Total script text stays within two expanded scripts plus one supplement.
+export function replaySourceBudget(count: number, tail: number) {
+  return (
+    2 * verificationScriptLimit +
+    (count >= 4 ? Math.max(0, verificationScriptLimit - Math.max(0, tail)) : 0)
+  );
+}
+
+// A later request may concern just the owner that did not fit. Prioritize
+// the newly requested whole scripts, then keep other sources when possible.
+// This is a new independent review, never a partial approval.
+export function requestedReplaySources(
+  current: Parameters<typeof initialReplaySources>[0],
+  executed: Parameters<typeof initialReplaySources>[1],
+  ids: string[],
+  supplied: { id: string; digest: string; script: string }[],
+  tail: number,
+) {
+  if (!sameReplay(current, executed)) return;
+  let remaining = replaySourceBudget(current.length, tail);
+  const priority = (id: string) =>
+    ids.includes(id) ? (supplied.some((s) => s.id === id) ? 1 : 0) : 2;
+  const selected = new Set<string>();
+  for (const { id, check } of [...current].sort(
+    (a, b) => priority(a.id) - priority(b.id),
+  )) {
+    if (
+      (priority(id) === 2 && !supplied.some((s) => s.id === id)) ||
+      check.script.length > verificationScriptLimit ||
+      check.script.length > remaining
+    )
+      continue;
+    selected.add(id);
+    remaining -= check.script.length;
+  }
+  if (!supplied.length && !selected.size) return;
+  if (!current.some((x) => selected.has(x.id) && priority(x.id) === 0)) return;
+  return current
+    .filter((x) => selected.has(x.id))
+    .map(({ id, digest, check }) => ({ id, digest, script: check.script }));
+}
+
 // Multi-component and isolated multi-case reviews distinguish assertions that
 // run in separate processes. Supply a complete bounded set or use the
 // existing on-demand path. Never send partial scripts as proof.
@@ -1228,10 +1271,13 @@ export function initialReplaySources(
 ) {
   // Share unused supplement space with complete replay sources. Respect
   // both the original total and the on-demand source expansion ceiling.
-  const budget = Math.min(
-    2 * verificationScriptLimit,
-    48000 + verificationScriptLimit - Math.max(0, supplementLength),
-  );
+  const budget =
+    current.length >= 4
+      ? replaySourceBudget(current.length, supplementLength)
+      : Math.min(
+          2 * verificationScriptLimit,
+          48000 + verificationScriptLimit - Math.max(0, supplementLength),
+        );
   if (
     (current.length < 2 && (current[0]?.check.caseIds?.length ?? 0) < 2) ||
     !sameReplay(current, executed) ||
@@ -1266,7 +1312,8 @@ export function finalComponents(root: string, p: Project, t: Task) {
       )) ||
     !t.suite?.isolated ||
     !localSuite(t) ||
-    !procedure?.supplement ||
+    !procedure ||
+    (t.origin !== "planned" && !procedure.supplement) ||
     t.readiness?.missing.length ||
     !t.readiness?.access?.authorized ||
     t.readiness.access.missing.length ||
@@ -1444,7 +1491,7 @@ export function selectReplays(tasks: Task[]) {
       // startup at all. Never make every isolated body run two conflicting
       // fixtures. Require an explicit planning decision before approval.
       const separate = procedure.supplement.matchAll(
-        /(?:^|[.;]\s+)\s*separately\s+(?:run|execute|replay|repeat|rerun)\s+(?:the\s+)?(?:full\s+|entire\s+|complete\s+)?(R-\d+)\s+(?:[a-z][\w-]*\s+)?(?:matrix|suite|script)\b/gi,
+        /(?:^|[.;]\s+)\s*(?:separately|freshly)\s+(?:run|execute|replay|repeat|rerun)\s+(?:the\s+)?(?:(?:full|entire|complete)\s+)?(R-\d+)\s+(?:independent\s+)?(?:[a-z][\w-]*\s+(?:and\s+[a-z][\w-]*\s+)?)?(?:matrix|suite|script)\b/gi,
       );
       for (const match of separate) {
         const owner = match[1].toUpperCase();
@@ -1488,12 +1535,12 @@ export function selectReplays(tasks: Task[]) {
             t.id +
               " explicitly repeats the complete checks of " +
               missing.join(", ") +
-              ". Schedule compatible whole scripts in repeatCases in required order and describe only distinct remaining work in supplement. If only comparing existing proof, cite the owner and observations in timing, leaving supplement empty only when every executable check is covered. For a required fresh repeat without a distinct supplement, or different sequencing, state or independent implementation, spell out the exact independent actions and comparisons instead. Keep every acceptance check and fresh FINAL.",
+              ". Schedule compatible whole scripts in repeatCases in required order and describe only distinct remaining work in supplement. If only comparing existing proof, cite the owner and observations in timing, leaving supplement empty only when every executable check is covered. For a fresh repeat alone, use repeatCases with empty supplement and setupCalls. For different sequencing, state or independent implementation, spell out the exact independent actions and comparisons instead. Keep every acceptance check and fresh FINAL.",
           );
       }
     }
     if (!ids?.length) continue;
-    if (!procedure.supplement?.trim() || !validAggregateReplays(tasks, t, ids))
+    if (!validAggregateReplays(tasks, t, ids))
       throw Error(
         "Choose compatible independent prerequisites with executable scripts for " +
           t.id +

@@ -71,6 +71,7 @@ import {
   replayCheck,
   sameReplay,
   initialReplaySources,
+  requestedReplaySources,
   directVerificationFix,
   productCheckDraft,
   repairStamp,
@@ -2189,13 +2190,54 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         }
         const failedEarly =
           early && (!early.ok || early.exit !== 0 || !early.output.trim());
+        // The approved commands and fresh component runs may cover the
+        // entire read-only task. No generated tail is necessary in that case.
+        const requiredReplays =
+          !failedEarly &&
+          (plannedExtra ||
+            (t.origin === "planned" && t.suite && !manual && !viaTools))
+            ? replayPrefix(p, t)
+            : [];
+        if (requiredReplays.length) {
+          for (const component of finalComponents(root, p, t)) {
+            const x = component.source;
+            const ready = await manager.inspect(x.tools ?? [], {
+              pythonPath: x.readiness?.pythonPath,
+              permissions: x.permissions,
+              approvedPermissions: x.approvedPermissions ?? [],
+              writes: [],
+              services: x.services,
+              plannedFiles: p.tasks.flatMap((x) => x.writes),
+            });
+            if (!fresh()) return;
+            if (JSON.stringify(ready) !== JSON.stringify(x.readiness)) {
+              recoverReplay(
+                x.id,
+                "verification environment changed",
+                "environment",
+              );
+              return;
+            }
+            components.push(component);
+          }
+        }
+        const missing = requiredReplays.find(
+          (id, i) => components[i]?.id !== id,
+        );
+        if (missing) {
+          recoverReplay(
+            missing,
+            "saved check no longer matches approved replay inputs",
+            true,
+          );
+          return;
+        }
         if (plannedExtra && !failedEarly) {
           // A failed primary never launched the supplement. Reuse its
           // proposed bytes once on the same inputs, never a result.
           const previous = p.evidence.findLast((e) => e.id === t.id);
-          const required = replayPrefix(p, t);
           const deferred =
-            !required.length &&
+            !requiredReplays.length &&
             !previous?.components?.length &&
             previous?.primaryKey &&
             previous.deferredKey &&
@@ -2205,11 +2247,11 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             previous.deferredKey === repairStamp(p, t, previous.supplement)
               ? structuredClone(previous.supplement)
               : undefined;
-          const own = required.length
+          const own = requiredReplays.length
             ? undefined
             : (reusableSupplement(p, t) ?? finalSupplement(root, p, t));
           const peer =
-            !required.length && !own && !fix && !deferred && !opts.verify
+            !requiredReplays.length && !own && !fix && !deferred && !opts.verify
               ? featureProcedure(root, p, t)
               : undefined;
           if (peer)
@@ -2224,38 +2266,6 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
           else if (saved)
             label("Replaying reviewed supplemental procedure on current files");
           let template = saved ? undefined : repairTemplate(p, t, start);
-          if (required.length || (!saved && !deferred && !fix)) {
-            for (const component of finalComponents(root, p, t)) {
-              const x = component.source;
-              const ready = await manager.inspect(x.tools ?? [], {
-                pythonPath: x.readiness?.pythonPath,
-                permissions: x.permissions,
-                approvedPermissions: x.approvedPermissions ?? [],
-                writes: [],
-                services: x.services,
-                plannedFiles: p.tasks.flatMap((x) => x.writes),
-              });
-              if (!fresh()) return;
-              if (JSON.stringify(ready) !== JSON.stringify(x.readiness)) {
-                recoverReplay(
-                  x.id,
-                  "verification environment changed",
-                  "environment",
-                );
-                return;
-              }
-              components.push(component);
-            }
-          }
-          const missing = required.find((id, i) => components[i]?.id !== id);
-          if (missing) {
-            recoverReplay(
-              missing,
-              "saved check no longer matches approved replay inputs",
-              true,
-            );
-            return;
-          }
           // Reuse a repair template only for the identical, executed prefix.
           if (!sameReplay(components, previous?.components))
             template = undefined;
@@ -2636,7 +2646,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             draft.record === previous &&
             previous.revision + 1 === version &&
             !components.length &&
-            !required.length &&
+            !requiredReplays.length &&
             !fix &&
             !direct &&
             previous.repairKey === repairStamp(p, t, draft.base) &&
@@ -3103,7 +3113,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
             };
           }
           primaryFailed =
-            (!!t.supplement || !!failedEarly) &&
+            (!!t.supplement || !!failedEarly || components.length > 0) &&
             (!observed.ok || observed.exit !== 0 || !observed.output.trim());
           if (
             t.supplement &&
@@ -4100,12 +4110,7 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         // forward for independent review before requesting another execution.
         let records = reviewInput.task.linkedEvidence;
         const requests: string[] = [];
-        const replaySources = [...(initialSources ?? [])];
-        // Requests can span more than one script. Retain the individual
-        // script limit and bound the whole reviewer expansion separately.
-        let remainingSource =
-          2 * verificationScriptLimit -
-          replaySources.reduce((sum, x) => sum + x.script.length, 0);
+        let replaySources = [...(initialSources ?? [])];
         for (let attempt = 0; attempt < 2; attempt++) {
           const gaps = Array.isArray(result.missingChecks)
             ? result.missingChecks.filter(
@@ -4138,30 +4143,23 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
               : undefined;
           // A reviewer can request the actual assertions behind a fresh
           // replay. Only send complete, sealed sources for this exact run.
-          const supplied = replaySources.length;
-          if (
+          const expandedSources =
             rejected &&
             targeted &&
             ids.length &&
             reviewInput.freshComponents?.length &&
             fresh()
-          ) {
-            const current = finalComponents(root, p, t);
-            if (sameReplay(current, reviewInput.freshComponents)) {
-              for (const { id, digest, check } of current) {
-                if (
-                  !ids.includes(id) ||
-                  replaySources.some((x) => x.id === id) ||
-                  check.script.length > remainingSource
+              ? requestedReplaySources(
+                  finalComponents(root, p, t),
+                  reviewInput.freshComponents,
+                  ids,
+                  replaySources,
+                  t.supplement?.script.length ?? 0,
                 )
-                  continue;
-                replaySources.push({ id, digest, script: check.script });
-                remainingSource -= check.script.length;
-              }
-            }
-          }
+              : undefined;
+          if (expandedSources) replaySources = expandedSources;
           const expanded =
-            replaySources.length > supplied ||
+            !!expandedSources ||
             requestedEvidence?.some((e) => {
               const old = records?.find((x) => x.id === e.id);
               return (

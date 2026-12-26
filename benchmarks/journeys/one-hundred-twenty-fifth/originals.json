@@ -1,0 +1,78 @@
+{
+  "R-001.preserve2": {
+    "emptyMessage": "No requests yet",
+    "heading": "My requests",
+    "navigationLabels": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationAboveList": true,
+    "requestIds": [
+      2,
+      1
+    ],
+    "orderedTitles": [
+      "Birch",
+      "Atlas"
+    ],
+    "orderedStatuses": [
+      "pending",
+      "pending"
+    ],
+    "titleStatusPositions": [
+      {
+        "title": "Birch",
+        "titleLeftOfStatus": true,
+        "sameRow": true
+      },
+      {
+        "title": "Atlas",
+        "titleLeftOfStatus": true,
+        "sameRow": true
+      }
+    ]
+  },
+  "R-001.preserve3": {
+    "alertText": "Failed to fetch",
+    "emptyMessage": "No requests yet",
+    "rowCount": 0
+  },
+  "R-006.preserve3": {
+    "signInControls": {
+      "labels": [
+        "Name",
+        "Password"
+      ],
+      "button": "Sign in"
+    },
+    "signInAlignment": {
+      "inputsSameTop": true,
+      "inputsSameHeight": true,
+      "buttonSameTop": false,
+      "formBelowHeading": true
+    },
+    "adaNavigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "benNavigation": "Ben\nCatalogue\nMy requests\nSign out",
+    "livNavigation": "Liv\nSign out",
+    "navigationAboveContent": [
+      true,
+      true,
+      true
+    ],
+    "memberHeading": "Catalogue",
+    "librarianHeading": "Pending requests",
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "approvedCancelCount": 0,
+    "benAvailability": "Reserved",
+    "benRequestCount": 0,
+    "signedOutControls": {
+      "labels": [
+        "Name",
+        "Password"
+      ],
+      "button": "Sign in"
+    }
+  }
+}

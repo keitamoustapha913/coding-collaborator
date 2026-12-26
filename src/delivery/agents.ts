@@ -88,6 +88,13 @@ export function verificationGuide(
   let guide = job.isolateScenarios
     ? "Return values from page.evaluate to the driver before using Node assertions. For inline browser subprocesses, fail on every nonzero exit or timeout with a bounded error excerpt and status. Never dump command arguments or embedded source. Keep real per-case values compact. Match direct text on its container rather than assuming a child element exists. "
     : "";
+  if (
+    /overlap|concurrent|simultaneous|both (?:requests|orders)|in.flight|completion order/i.test(
+      contract,
+    )
+  )
+    guide +=
+      "For every approved overlap order, including failures, inspect BOTH controls together after the second request arrives and before either release. Recheck both after each settlement. Wait for recovery to finish before checking retry availability, keeping all required immediate observations. ";
   if (/sign[ -]?in|log[ -]?in|authenticat/i.test(contract))
     guide +=
       "A successful login helper must await an authenticated, role-specific view before returning the page, reloading or reading session data. Keep failed login checks separate. ";
@@ -115,6 +122,9 @@ export function verificationGuide(
   if (/identifier|\bIDs?\b|[a-z]Id\b/.test(contract))
     guide +=
       "When proving which identifier was sent, trace the generated keys and reserve unrelated fixture records when needed to arrange distinct candidate values in that same bound scenario. Assert they differ before comparing the actual outgoing request. ";
+  if (job.isolateScenarios)
+    guide +=
+      "A new page or browser context does not reset server data. If one scenario consumes records needed by another, run the independent scenarios on separate fresh fixtures. Preserve state within continuous journeys. ";
   if (
     !/database|storage|sqlite/i.test(contract) ||
     !/teardown|cleanup|clean.up|isolat|separate temporary/i.test(contract)
@@ -122,7 +132,7 @@ export function verificationGuide(
     return guide;
   return (
     guide +
-    "For independent scenarios create fresh disposable state inside each iteration. A new browser context does not reset server data. Repeat the disposable backend setup when earlier actions consume required records. Where storage isolation is required, trace actual application requests to the configured stores in each environment. Correlate distinct test records with each store, compare identities privately and verify removal after cleanup when required. Empty stand-in databases prove nothing. Check private destinations on actual requests. Report only safe comparisons. "
+    "For independent scenarios create fresh disposable state inside each iteration. Where storage isolation is required, trace actual application requests to the configured stores in each environment. Correlate distinct test records with each store, compare identities privately and verify removal after cleanup when required. Empty stand-in databases prove nothing. Check private destinations on actual requests. Report only safe comparisons. "
   );
 }
 

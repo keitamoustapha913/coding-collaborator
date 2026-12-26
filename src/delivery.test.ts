@@ -7529,13 +7529,17 @@ test("read-only dependent reruns a sealed standalone prerequisite before its own
       .properties.repeatCases.maxItems,
     1,
   );
+  const replayOnly = {
+    ...sampleProcedure,
+    supplement: "",
+    repeatCases: [owner.id],
+  };
+  assert.deepEqual(validateProcedure(replayOnly, consumer).repeatCases, [
+    owner.id,
+  ]);
   assert.throws(
-    () =>
-      validateProcedure(
-        { ...sampleProcedure, supplement: "", repeatCases: [owner.id] },
-        consumer,
-      ),
-    /R-002 repeatCases.*distinct executable supplement/,
+    () => validateProcedure(replayOnly, { ...consumer, depends: [] }),
+    /direct prerequisites/,
   );
   consumer.acceptance!.procedure = validateProcedure(
     { ...sampleProcedure, repeatCases: [owner.id] },
@@ -17530,6 +17534,19 @@ test("verification drafting distinguishes actual storage isolation from fixture-
     isolateScenarios: true,
   });
   assert.match(cross, /nonzero exit or timeout/);
+  assert.match(cross, /separate fresh fixtures/);
+  assert.doesNotMatch(cross, /before either release/);
+  const overlap = verificationGuide({
+    task: {
+      acceptance: "Concurrent browser requests in both completion orders",
+    },
+    isolateScenarios: true,
+  });
+  assert.match(
+    overlap,
+    /including failures.*after the second request arrives and before either release/,
+  );
+  assert.match(overlap, /recovery to finish/);
   assert.match(cross, /direct text/);
   assert.match(cross, /pre-refresh/);
   assert.match(cross, /actual query/);

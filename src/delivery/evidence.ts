@@ -167,6 +167,13 @@ export function linkedEvidence(
   };
   const named = references(request);
   const explicit = new Set(named);
+  // These approved checks are intentionally absent from the fresh FINAL
+  // scripts. Their original task is the only source of that evidence.
+  const ownerOnly =
+    t.origin === "integration" && t.stage === "review" && !request
+      ? references(t.acceptance?.taskOnlyChecks?.join(" ") ?? "")
+      : new Set<string>();
+  for (const id of ownerOnly) if (ids.has(id)) named.add(id);
   const requested = references(
     [
       t.finding,
@@ -283,7 +290,8 @@ export function linkedEvidence(
   )
     for (const id of t.depends) named.add(id);
   const targets = candidates.filter((e) => named.has(e.id)).length;
-  let remaining = aggregate ? 40000 : targets ? 32000 : 12000;
+  const priority = ownerOnly.size > 0 && targets > 0;
+  let remaining = aggregate ? 40000 : targets && !priority ? 32000 : 12000;
   // Spend small named records first so their unused shares also reach
   // larger records that happen to be earlier in dependency order.
   candidates.sort((a, b) =>
@@ -346,7 +354,11 @@ export function linkedEvidence(
       const count = (index < targets ? targets : candidates.length) - index;
       // A short follow-up can otherwise crowd the original matrix out of
       // the initial packet. Reserve a share for every other prerequisite.
-      const share = Math.floor(remaining / count);
+      const reserve =
+        priority && index < targets
+          ? Math.min(6000, (candidates.length - targets) * 750)
+          : 0;
+      const share = Math.floor((remaining - reserve) / count);
       const limit = Math.min(
         !targets && e.supporting?.length
           ? remaining - (count - 1) * Math.min(share, 1000)

@@ -6232,6 +6232,31 @@ test("aggregate review keeps complete live observations when expanding only requ
     ),
   );
   report.output = "a".repeat(39000);
+  const final = {
+    ...task,
+    id: "FINAL",
+    origin: "integration" as const,
+    acceptance: {
+      ...task.acceptance!,
+      taskOnlyChecks: [c.id + ".regression1"],
+    },
+  };
+  const priority = linkedEvidence(root, p, final)!;
+  assert.equal(priority[0].id, c.id);
+  assert.equal(priority.length, 3);
+  assert.ok(
+    priority.reduce((n, r) => n + ("output" in r ? r.output.length : 0), 0) <=
+      12000,
+  );
+  assert.equal(linkedEvidence(root, p, final, b.id)![0].id, b.id);
+  const record = p.evidence.findLast((row) => row.id === c.id)!.observation;
+  const previous = record.output;
+  record.output = "y".repeat(6800) + "terminal observation";
+  const first = linkedEvidence(root, p, final)![0];
+  assert.ok(
+    "output" in first && !first.truncated && first.output === record.output,
+  );
+  record.output = previous;
   const expanded = linkedEvidence(root, p, pair, a.id)!;
   assert.ok(
     expanded.reduce((n, r) => n + ("output" in r ? r.output.length : 0), 0) <=

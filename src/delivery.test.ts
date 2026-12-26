@@ -15362,6 +15362,11 @@ test("five fully eligible groups receive extra space for fresh local replay", as
   selectReplays(trial);
   assert.throws(() => checkFinalReplay(trial), /FINAL begins.*R-005/);
   assert.deepEqual(mixed.repeatCases, ids.slice(0, 4));
+  delete mixed.setupCalls;
+  mixed.supplement =
+    "Execute R-005’s full independent service matrix on fresh data. Inspect the UI.";
+  assert.throws(() => checkFinalReplay(trial), /FINAL begins.*R-005/);
+  assert.deepEqual(mixed.replayScripts, ids.slice(0, 4));
   owner.permissions!.push("external-network");
   checkFinalReplay(trial);
   owner.permissions!.pop();

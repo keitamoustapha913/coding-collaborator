@@ -1,0 +1,55 @@
+{
+  "R-001.preserve1": [
+    "heading",
+    "headingAboveRows",
+    "requestIds",
+    "titles",
+    "statuses",
+    "owners",
+    "foreignEntryAbsent",
+    "catalogueNavigation"
+  ],
+  "R-001.preserve2": [
+    "emptyText",
+    "loadFailureStatus",
+    "alertText",
+    "alertVisible"
+  ],
+  "R-002.preserve1": [
+    "queueHeading",
+    "headingAboveQueue",
+    "queueRequestId",
+    "queueTitle",
+    "queueOwner",
+    "approvalControl",
+    "approvalId",
+    "approvalStatus"
+  ],
+  "R-005.preserve2": [
+    "entryHeading",
+    "signInVisible",
+    "failedStatus",
+    "failureAlert",
+    "signedInIdentity",
+    "catalogueHeading",
+    "navigationAboveBooks",
+    "historyHeading",
+    "signOutVisible",
+    "exitHeading",
+    "exitSignInVisible"
+  ],
+  "R-005.preserve3": [
+    "requestId",
+    "pendingReservation",
+    "pendingRequestAbsent",
+    "queueHeading",
+    "headingAboveQueue",
+    "queueRequestId",
+    "queueOwner",
+    "approvalId",
+    "approvedStatus",
+    "approvedCancelAbsent",
+    "approvedReservation",
+    "approvedRequestAbsent"
+  ]
+}

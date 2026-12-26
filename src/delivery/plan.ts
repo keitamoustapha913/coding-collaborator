@@ -1561,8 +1561,7 @@ export function checkFinalReplay(tasks: Task[]) {
   const p = final?.acceptance?.procedure;
   const ids = p?.repeatCases ?? [];
   if (
-    !p?.setupCalls?.length ||
-    !p.supplement ||
+    !p?.supplement ||
     ids.length >= replayLimits.maxMatrices ||
     ids.length !== (p.replayScripts?.length ?? 0)
   )
@@ -1573,8 +1572,7 @@ export function checkFinalReplay(tasks: Task[]) {
     );
   if (!match) return;
   const owner = match[1].toUpperCase();
-  if (ids.includes(owner) || !tasks.some((x) => x.id === owner && !x.suite))
-    return;
+  if (ids.includes(owner)) return;
   const trial = structuredClone(tasks);
   const next = trial.find((t) => t.origin === "integration")!.acceptance!
     .procedure!;
@@ -1595,6 +1593,6 @@ export function checkFinalReplay(tasks: Task[]) {
   throw Error(
     "FINAL begins its supplement with a complete rerun of " +
       owner +
-      " under unrelated mandatory setup calls. The complete script fits as the next repeatCases entry. Schedule that fresh replay in order and retain all additional observations in the supplement. If independent implementation or a different setup is essential, specify the distinct required steps and compatible setup explicitly. Preserve all original comparisons and checkpoints.",
+      ". The complete script fits as the next repeatCases entry. Schedule that fresh replay in order and retain all additional observations in the supplement. If independent implementation or a different setup is essential, specify the distinct required steps and compatible setup explicitly. Preserve all original comparisons and checkpoints.",
   );
 }

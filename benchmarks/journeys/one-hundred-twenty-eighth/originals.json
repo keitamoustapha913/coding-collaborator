@@ -1,0 +1,173 @@
+{
+  "R-001.preserve1": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "catalogueHeading": "Catalogue",
+    "historyIds": [
+      2,
+      1
+    ],
+    "historyTitles": [
+      "Atlas",
+      "Birch"
+    ],
+    "historyStatuses": [
+      "pending",
+      "pending"
+    ],
+    "articleOrder": [
+      "Atlaspending",
+      "Birchpending"
+    ]
+  },
+  "R-001.preserve2": {
+    "heading": "My requests",
+    "alertText": "History temporarily unavailable",
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "emptyText": "No requests yet"
+  },
+  "R-004.preserve1": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "catalogueHeading": "Catalogue",
+    "historyIds": [
+      2,
+      1
+    ],
+    "historyTitles": [
+      "Atlas",
+      "Birch"
+    ],
+    "historyStatuses": [
+      "pending",
+      "pending"
+    ],
+    "articleOrder": [
+      "Atlaspending",
+      "Birchpending"
+    ]
+  },
+  "R-005.preserve2": {
+    "catalogueHeading": "Catalogue",
+    "title": "Atlas",
+    "author": "M. Turner",
+    "requestLabel": "Request",
+    "requestRelativePosition": {
+      "horizontal": "right",
+      "vertical": "aligned"
+    },
+    "reservedText": "Reserved"
+  },
+  "R-005.preserve1": {
+    "queueHeading": "Pending requests",
+    "initialEmptyText": "Queue empty",
+    "bookTitle": "Atlas",
+    "memberLabel": "Ada",
+    "approveLabel": "Approve",
+    "approveEnabled": true,
+    "approvalRelativePosition": {
+      "rightOfContent": true,
+      "sameRow": true
+    },
+    "contentWidth": 671.078125,
+    "actionWidth": 96.921875,
+    "finalEmptyText": "Queue empty"
+  },
+  "R-006.preserve3": {
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "catalogueHeading": "Catalogue",
+    "historyIds": [
+      2,
+      1
+    ],
+    "historyTitles": [
+      "Atlas",
+      "Birch"
+    ],
+    "historyStatuses": [
+      "pending",
+      "pending"
+    ],
+    "articleOrder": [
+      "Atlaspending",
+      "Birchpending"
+    ]
+  },
+  "R-006.preserve5": {
+    "catalogueHeading": "Catalogue",
+    "title": "Atlas",
+    "author": "M. Turner",
+    "requestLabel": "Request",
+    "requestRelativePosition": {
+      "horizontal": "right",
+      "vertical": "aligned"
+    },
+    "reservedText": "Reserved"
+  },
+  "R-006.preserve2": {
+    "signInHeading": "Member and librarian sign in",
+    "formLabels": [
+      "Name",
+      "Password"
+    ],
+    "signInLabel": "Sign in",
+    "failureStatus": 401,
+    "failureText": "Sign-in failed",
+    "signedInIdentity": "Ada",
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "signOutRelativePosition": {
+      "horizontal": "right",
+      "vertical": "aligned"
+    },
+    "signedOutHeading": "Member and librarian sign in",
+    "reloadSignedOut": true
+  },
+  "R-006.preserve4": {
+    "queueHeading": "Pending requests",
+    "initialEmptyText": "Queue empty",
+    "bookTitle": "Atlas",
+    "memberLabel": "Ada",
+    "approveLabel": "Approve",
+    "approveEnabled": true,
+    "approvalRelativePosition": {
+      "rightOfContent": true,
+      "sameRow": true
+    },
+    "contentWidth": 671.078125,
+    "actionWidth": 96.921875,
+    "finalEmptyText": "Queue empty"
+  },
+  "R-006.preserve6": {
+    "requestId": 1,
+    "approvedStatus": "approved",
+    "approvedCancelCount": 0,
+    "benAtlasState": "Reserved",
+    "benAtlasRequestCount": 0,
+    "benBirchRequestEnabled": true,
+    "adaSignedOut": true
+  }
+}

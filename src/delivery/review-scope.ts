@@ -50,10 +50,35 @@ export function isolatedRejection(
     ) ||
     !result.direction?.fix?.trim() ||
     result.expandOnRejection?.length ||
-    !Array.isArray(result.missingChecks) ||
-    !result.missingChecks.length
+    !Array.isArray(result.missingChecks)
   )
     return false;
+  // A links-only rejection intentionally has no missing observations.
+  // Limit it to existing isolated cases. The corrected map still requires
+  // execution and independent review, even if the script stays identical.
+  if (!result.missingChecks.length) {
+    const keys = result.bindingKeys;
+    return (
+      result.bindingsOnly === true &&
+      result.failure === "evidence" &&
+      result.direction.category === "coverage" &&
+      !result.orderOnly &&
+      !result.serialCases?.length &&
+      !result.replayOwner &&
+      check.caseIds.length > 1 &&
+      Array.isArray(keys) &&
+      keys.length > 0 &&
+      new Set(keys).size === keys.length &&
+      keys.every((key: string) => {
+        const value = check.bindings?.[key];
+        return (
+          gapKeys.includes(key) &&
+          value?.startsWith("case:") &&
+          check.caseIds!.includes(value.slice(5))
+        );
+      })
+    );
+  }
   return result.missingChecks.every((g: { key: string; observe: string }) => {
     const location = check.bindings?.[g?.key];
     return (

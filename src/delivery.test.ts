@@ -20309,6 +20309,32 @@ test("only explicit isolated rejections can bypass a duplicate shared-command re
   };
   const match = (update: object) =>
     isolatedRejection(check, { ...result, ...update }, ["edge1", "change"]);
+  const mapping = (change: object) =>
+    isolatedRejection(
+      { ...check, caseIds: ["S1", "S2"] },
+      {
+        ...result,
+        failure: "evidence",
+        direction: { category: "coverage", fix: "link to S2" },
+        bindingsOnly: true,
+        bindingKeys: ["edge1"],
+        missingChecks: [],
+        ...change,
+      },
+      ["edge1", "change"],
+    );
+  assert.equal(mapping({}), true);
+  for (const invalid of [
+    { bindingKeys: ["change"] },
+    { bindingKeys: ["edge1", "edge1"] },
+    { bindingKeys: [] },
+    { bindingsOnly: false },
+    { uncertain: true },
+    { supplementOnly: false },
+    { replayOwner: "R-001" },
+    { expandOnRejection: ["A"] },
+  ])
+    assert.equal(mapping(invalid), false);
   assert.ok(match({}));
   for (const update of [
     { approved: true },

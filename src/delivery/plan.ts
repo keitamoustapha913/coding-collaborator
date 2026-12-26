@@ -73,7 +73,14 @@ import {
   previewCapability,
   previewDescription,
 } from "./browser-plan.ts";
-import { briefing, promptFor, topics } from "./briefing.ts";
+import { automateLocal } from "./direct-file.ts";
+import {
+  briefing,
+  promptFor,
+  topics,
+  inheritPermissions,
+  coveredByMode,
+} from "./briefing.ts";
 import {
   previewScope,
   dependencyHints,
@@ -322,11 +329,23 @@ function reports(p: Project, s: Store) {
     ...environmentLines,
     "## External dependencies",
     ...dependencyReport(p),
+    ...p.tasks
+      .filter((t) => t.directFile)
+      .map(
+        (t) =>
+          t.id +
+          " · Automatic direct-file browser verification · " +
+          t.directFile!.join(" "),
+      ),
     "## Planning conversation",
     ...(p.planFeedback ?? []),
     ...topics(p).map(
       (q) =>
-        (p.briefing?.accepted.includes(q.key) ? "Confirmed" : "Review") +
+        (p.briefing?.accepted.includes(q.key)
+          ? "Confirmed"
+          : coveredByMode(q, p)
+            ? "Covered by terminal permissions"
+            : "Review") +
         " · " +
         q.title +
         " · " +
@@ -736,6 +755,7 @@ export async function plan(
   progress.remember(planningFiles());
   notify("Verification · checking required permissions and project tools");
   const context = {
+    projectFolder: s.project,
     replayLimits,
     projectChecks: requiredCases.length ? requiredCases : undefined,
     repository: repo.focus(sources.map((x) => x.path)),
@@ -986,7 +1006,7 @@ export async function plan(
         manual,
         tasks.map((t) => t.id),
       );
-      // Only carry forward identical built-in setup answers, never grants or later commitments.
+      // Carry built-in setup answers here. Check grant scopes after the complete plan exists.
       if (prior?.briefing) {
         const accepted = prior.briefing.accepted;
         setup.accepted = topics({ briefing: setup, tasks })
@@ -1457,8 +1477,10 @@ export async function plan(
         events: [],
         evidence: [],
       };
+      if (prior) inheritPermissions(prior, p);
       if (!issue) {
         setup.manual.push(...setupGaps(tasks, setup.manual));
+        await automateLocal(s.project, p, signal);
         p.baseline = baselinePlan(s.project, tasks, inventory);
         p.behaviour = prepareBehaviour(s.project, p);
         for (const t of tasks) {

@@ -7,6 +7,7 @@ import { contract, load } from "./delivery/plan.ts";
 import { promptFor, remaining, questionNumber } from "./delivery/briefing.ts";
 import type { Project } from "./delivery/graph.ts";
 import { missedRevision } from "./delivery/browser-plan.ts";
+import { permissionMode } from "./delivery/permission-mode.ts";
 import { grantText } from "./delivery/permissions.ts";
 import { progress } from "./workflow.ts";
 
@@ -237,7 +238,9 @@ function currentStep(store: Store, id: number): Guide {
     p.reviewIssue || missedRevision(p)
       ? "Plan review → “retry planning”"
       : !topic
-        ? "Plan ready → Implementation"
+        ? permissionMode() === "Read Only"
+          ? "Read Only → /permissions"
+          : "Plan ready → Implementation"
         : topic.type === "check"
           ? "Check setup → “check again”"
           : "Planning · Question " + questionNumber(p) + " → Answer or ask why";

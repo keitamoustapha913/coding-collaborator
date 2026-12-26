@@ -10,6 +10,8 @@ import { createHash } from "node:crypto";
 import { exchange } from "./server.ts";
 import type { Store } from "./store.ts";
 import { load } from "./delivery/plan.ts";
+import { folderReply } from "./delivery/direct-file.ts";
+import { permissionMode } from "./delivery/permission-mode.ts";
 import { isDelivery, planningIntent } from "./delivery/control.ts";
 import { promptFor, remaining } from "./delivery/briefing.ts";
 import { revisionRequest } from "./revision.ts";
@@ -105,6 +107,15 @@ export async function readback(
     };
   const p = load(s, id);
   const pass = { prompt: text };
+  if (
+    !old &&
+    p?.status === "proposed" &&
+    !p.briefing?.paused &&
+    folderReply(s.project, text)
+  )
+    return {
+      reply: "That matches the current project folder. " + promptFor(p),
+    };
   const current = stamp(s, id);
   function remove() {
     return (
@@ -223,6 +234,10 @@ export async function readback(
     if (delivery) {
       if (plan === "control") return pass;
       if (plan === "start") {
+        if (permissionMode() === "Read Only")
+          return {
+            reply: "Read Only · Use /permissions to enable implementation.",
+          };
         if (
           !p ||
           p.status !== "proposed" ||

@@ -93,6 +93,7 @@ import {
 } from "./procedures.ts";
 import { confirmedCases } from "./regressions.ts";
 import { audit } from "./inventory.ts";
+import { directCheck } from "./direct-file.ts";
 import {
   linkedEvidence,
   linkedOriginalIds,
@@ -461,6 +462,7 @@ function context(p: Project, t: Task) {
       })),
     analysis: t.analysis,
     manualBrowser: t.manualBrowser,
+    directFile: t.directFile ?? t.directManual,
     verifyAfter: t.verifyAfter,
     fixedPrimary:
       t.suite && t.acceptance?.procedure?.supplement ? true : undefined,
@@ -3048,6 +3050,51 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
                           t.readiness.access,
                           t.tools,
                         );
+          const directActions = t.directFile ?? t.directManual;
+          if (directActions?.length && observed.ok && observed.exit === 0) {
+            if (
+              !t.previewEntry ||
+              !t.approvedPermissions?.includes("browser") ||
+              !t.readiness.access?.authorized
+            )
+              throw Error(
+                "Direct file checks require approved browser access.",
+              );
+            const report =
+              opts.manual?.id === t.id && opts.manual.snapshot === start
+                ? opts.manual
+                : undefined;
+            if (!report)
+              label("Checking the HTML file directly in a fresh local browser");
+            const directResult = report
+              ? {
+                  ok: report.ok,
+                  exit: report.ok ? 0 : 1,
+                  output: "Direct file manual observations: " + report.output,
+                }
+              : await directCheck(root, t.previewEntry, directActions, stop);
+            if (!fresh()) return;
+            if ("unavailable" in directResult && directResult.unavailable) {
+              t.stage = "blocked";
+              t.waitingManual = true;
+              t.snapshot = start;
+              t.finding =
+                "Direct browser unavailable. " +
+                directActions.join(" ") +
+                " Report the actions and results using “manual result " +
+                t.id +
+                " pass <observations>” or “manual result " +
+                t.id +
+                " fail <observations>”.";
+              return;
+            }
+            observed = {
+              ...observed,
+              ok: directResult.ok,
+              exit: directResult.exit,
+              output: observed.output + "\n" + directResult.output,
+            };
+          }
           if (supplement)
             observed = {
               ...observed,

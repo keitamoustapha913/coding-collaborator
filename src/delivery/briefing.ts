@@ -1,3 +1,4 @@
+import { automaticGrant, permissionMode } from "./permission-mode.ts";
 import {
   browserChecks,
   missedRevision,
@@ -21,6 +22,7 @@ export type Briefing = {
 };
 export type Topic = {
   key: string;
+  grant?: Grant;
   step?: ManualStep;
   type: "replacement" | "permission" | "manual" | "later" | "check";
   title: string;
@@ -89,11 +91,13 @@ export function topics(p: Pick<Project, "tasks" | "briefing">) {
     why: string,
     tasks: string[],
     step?: ManualStep,
+    grant?: Grant,
   ) {
     const key = type + " " + id;
     const prior = all.get(key);
     all.set(key, {
       type,
+      ...(grant ? { grant } : {}),
       key,
       step,
       title,
@@ -111,7 +115,7 @@ export function topics(p: Pick<Project, "tasks" | "briefing">) {
         [t.id],
       );
     for (const g of t.readiness?.access?.requested ?? [])
-      add("permission", g, grantText(g), reason(g), [t.id]);
+      add("permission", g, grantText(g), reason(g), [t.id], undefined, g);
   }
   for (const m of p.briefing?.manual ?? []) {
     if (m.kind === "later") {
@@ -190,7 +194,9 @@ export function topics(p: Pick<Project, "tasks" | "briefing">) {
         continue;
       add("check", "tool " + tool, "Missing " + tool, toolAdvice(tool), [t.id]);
     }
-    for (const tool of r.available.filter((n) => n.startsWith("mcp:")))
+    for (const tool of r.available.filter(
+      (n) => n.startsWith("mcp:") && !r.authenticatedTools?.includes(n),
+    ))
       add(
         "manual",
         tool,
@@ -207,8 +213,19 @@ export function topics(p: Pick<Project, "tasks" | "briefing">) {
     }));
 }
 
+export function coveredByMode(item: Topic, p: Project) {
+  return (
+    item.type === "permission" &&
+    item.key !== p.briefing?.declined &&
+    !!item.grant &&
+    automaticGrant(item.grant)
+  );
+}
+function asked(p: Project) {
+  return topics(p).filter((item) => !coveredByMode(item, p));
+}
 export function remaining(p: Project) {
-  return topics(p).filter(
+  return asked(p).filter(
     (item) => item.type === "check" || !p.briefing?.accepted.includes(item.key),
   );
 }
@@ -238,7 +255,7 @@ export function currentTopics(p: Project) {
 }
 
 export function questionNumber(p: Project) {
-  const total = questions(topics(p)).length;
+  const total = questions(asked(p)).length;
   return total - questions(remaining(p)).length + 1 + "/" + total;
 }
 
@@ -253,8 +270,13 @@ export function promptFor(p: Project) {
     );
   const current = currentTopics(p);
   const next = current[0];
+  if (!next && permissionMode() === "Read Only")
+    return "Plan saved. Use /permissions to allow implementation.";
   if (!next)
     return [
+      p.tasks.some((t) => t.directFile)
+        ? "I’ll also open the local HTML file directly and record browser interactions."
+        : "",
       p.briefing?.manual.some((m) => m.kind === "later")
         ? "I’ll ask for your help with the agreed checks later."
         : "",
@@ -263,7 +285,9 @@ export function promptFor(p: Project) {
           join(p.dir, "BASELINE.md")
         : "",
       "Ready to begin? Say “show plan” to review the details or “approve plan” to let me edit the project and run checks automatically.",
-      "I’ll ask before expanding the scope or using new permissions.",
+      permissionMode() === "Full Access"
+        ? "Full Access is enabled for verification commands."
+        : "I’ll ask before expanding the scope or using new permissions.",
     ]
       .filter(Boolean)
       .join("\n");
@@ -342,7 +366,9 @@ export function planDetails(p: Project) {
     ),
     ...list.map(
       (i) =>
-        (p.briefing?.accepted.includes(i.key) ? "✓ " : "• ") +
+        (p.briefing?.accepted.includes(i.key) || coveredByMode(i, p)
+          ? "✓ "
+          : "• ") +
         i.title +
         " · " +
         i.tasks.join(", "),
@@ -355,4 +381,56 @@ export function planDetails(p: Project) {
     "",
     p.briefing?.paused ? "Say “continue planning” to return." : promptFor(p),
   ].join("\n");
+}
+
+// Call only for the same project, session and approved document digest.
+export function inheritPermissions(prior: Project, p: Project) {
+  if (
+    prior.session !== p.session ||
+    prior.contract !== p.contract ||
+    prior.status !== "proposed" ||
+    !prior.briefing ||
+    !p.briefing
+  )
+    return;
+  const scope = (plan: Project, ids: string[]) =>
+    JSON.stringify(
+      ids.map((id) => {
+        const t = plan.tasks.find((t) => t.id === id)!;
+        return [
+          id,
+          t.previewEntry,
+          t.manualBrowser,
+          t.tools?.slice().sort(),
+          t.permissions?.slice().sort(),
+          t.writes.slice().sort(),
+          t.services,
+          t.runnerSettings,
+          t.suite,
+          t.readiness?.browser,
+          t.readiness?.access?.requested?.slice().sort(),
+          t.readiness?.access?.profile,
+          plan.environmentPlan?.preview,
+        ];
+      }),
+    );
+  const old = topics(prior);
+  for (const q of topics(p)) {
+    if (
+      q.type !== "permission" ||
+      !prior.briefing.accepted.includes(q.key) ||
+      prior.briefing.declined === q.key ||
+      !old.some((o) => o.key === q.key) ||
+      scope(prior, q.tasks) !== scope(p, q.tasks)
+    )
+      continue;
+    if (!p.briefing.accepted.includes(q.key)) {
+      p.briefing.accepted.push(q.key);
+      p.briefing.history.push({
+        question: q.title,
+        answer:
+          "Retained approval for unchanged access on " + q.tasks.join(", "),
+      });
+    }
+  }
 }

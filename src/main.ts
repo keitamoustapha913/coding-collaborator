@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { permissionMenu, permissionMode } from "./delivery/permission-mode.ts";
 import { createInterface } from "node:readline";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
@@ -13,6 +14,7 @@ import { turn, recall, reviewApproval } from "./workflow.ts";
 import {
   delivery,
   deliveryApproval,
+  refreshLocalPlan,
   inspect,
   isDelivery,
   pauseRequest,
@@ -70,6 +72,12 @@ async function manualPreview() {
   if (!p || !t) return;
   try {
     verifyContract(store, p);
+    if (t.directFile || t.directManual) {
+      console.log(
+        "  Open directly · " + clean(join(store.project, t.previewEntry!)),
+      );
+      return;
+    }
     site = await preview(store.project, t.previewEntry);
     console.log(
       site
@@ -83,7 +91,12 @@ async function manualPreview() {
 async function readInput() {
   const p = interactive && session ? load(store, session) : undefined;
   pendingLine ??= lines.next();
-  if (!picking && p?.status === "complete") {
+  if (
+    !permissions.pending() &&
+    !picking &&
+    permissionMode() !== "Read Only" &&
+    p?.status === "complete"
+  ) {
     try {
       verifyContract(store, p);
     } catch {
@@ -118,7 +131,8 @@ function interrupt() {
 rl.on("SIGINT", interrupt);
 process.on("SIGINT", interrupt);
 const showUsage = /^(?:show )?(?:token |agent )?usage[?.!]?$/i;
-const commands = "/new   /resume   /help   /exit";
+const permissions = permissionMenu();
+const commands = "/new   /resume   /help   /exit   /permissions";
 let offer = false;
 function documents(saved: string[]) {
   if (!saved.length) return;
@@ -140,9 +154,9 @@ try {
   while (true) {
     const here = guide(store, session);
     const waiting = pendingReadback(store, session);
-    const asking = offer && !!here.offer && !picking && !queued;
+    const asking: boolean = offer && !!here.offer && !picking && !queued;
     offer = false;
-    if (!picking && !queued) {
+    if (!permissions.pending() && !picking && !queued) {
       console.log(
         accent(
           "  " +
@@ -153,7 +167,15 @@ try {
     await manualPreview();
     if (interactive && !queued) {
       out.write("\n");
-      rl.setPrompt(accent(picking ? "  Session # › " : "  You › "));
+      rl.setPrompt(
+        accent(
+          permissions.pending()
+            ? "  Permissions › "
+            : picking
+              ? "  Session # › "
+              : "  You › ",
+        ),
+      );
       if (rl.line) rl.write(null, { ctrl: true, name: "e" });
       rl.prompt(true);
     }
@@ -168,6 +190,20 @@ try {
       console.log(accent("  You › ") + clean(prompt));
     }
     if (prompt === "/exit") break;
+    const permissionReply = permissions(prompt, fromQueue);
+    if (permissionReply !== undefined) {
+      offer = asking;
+      console.log("  " + permissionReply);
+      if (
+        session &&
+        !picking &&
+        !waiting &&
+        here.stage === 4 &&
+        !permissions.pending()
+      )
+        console.log("  " + clean(guide(store, session).hint));
+      continue;
+    }
     if (
       fromQueue &&
       ((session &&
@@ -191,6 +227,12 @@ try {
         continue;
       }
       session = id;
+      if (!pendingReadback(store, id))
+        try {
+          await refreshLocalPlan(store, id, AbortSignal.timeout(15000));
+        } catch (e) {
+          console.log("  Local check unavailable · " + clean(String(e)));
+        }
       const resumed = guide(store, session);
       const flow = store.flow(session);
       if (resumed.offer) {
@@ -246,6 +288,7 @@ try {
     if (prompt === "/help") {
       console.log(`
   /new      Start a fresh discussion
+  /permissions   View or change this terminal’s permission mode
   /resume   Choose a saved discussion in this directory
   /help     Show this guide
   /exit     Close Deliberator

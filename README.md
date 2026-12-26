@@ -18,6 +18,20 @@ To discuss a different project, change to its directory and run `/absolute/path/
 | `/resume` | Select a saved discussion by number, or press Enter to cancel |
 | `/help` | Show examples and the local storage location |
 | `/exit` | Close the app |
+| `/permissions` | Choose permission behavior for this terminal |
+
+## Permissions and automatic checks
+
+Type `/permissions` and choose a number. The selection applies to this Deliberator process, including resumed discussions. It leaves the global Codex configuration alone.
+
+1. **Ask for approval** is the default. Review additional verification access during planning. Approved edits stay within the plan’s file list.
+2. **Approve for me** covers workspace writes by verification commands and local browser checks. Codex uses automatic review for eligible workspace agent requests. Deliberator still asks about broader network and provider grants.
+3. **Full Access** requires a separate confirmation. Verification commands can write outside the project and use the internet without individual prompts. Use only with trusted projects. Codex policy and operating system limits still apply.
+4. **Read Only** allows discussion and planning. Switch modes before starting or resuming implementation. Deliberator still saves its own session records and documents.
+
+All modes keep the plan approval step. Changing modes never starts work. The controls above apply to Deliberator’s workflow. Verification commands run through the Codex app server. Switching modes does not grant administrator privileges or sign you in to services.
+
+When the plan changes, matching permission approvals carry forward for the same project, documents, tasks and access scope. Additional access needs review. Deliberator checks the current folder and can test a local HTML entry directly using Playwright and Chrome or Chromium. It records file-based observations separately from HTTP checks. Explicit human checks and unsupported environments can still require your help. Resume an older proposed plan with `/resume` or say “check again” during planning to refresh local checks.
 
 ## Try a conversation
 
@@ -42,7 +56,7 @@ The line above the input shows your current step and the next action. The six st
 The app saves the next step in SQLite. Its discussion prompts focus on the goal, an example, scope and then open exploration. These are prompts to guide the discussion, not proof that your answers are complete. Ask for drafts whenever ready.
 
 1. Say “Generate both documents.” Before the recap, Deliberator asks about unresolved requirements one at a time. For example, when a web app needs a mobile layout, it asks whether to simulate a phone in the browser or test on a real device. Ask “why” for an explanation. Say “leave open” to defer an ordinary question or assumption. Answers are saved separately from approval of the recap. With no idea yet it asks what you want to design.
-2. Correct the recap as often as needed. Say “yes” after checking it, or “keep discussing” to pause drafting. These are ordinary replies. There are still only four slash commands.
+2. Correct the recap as often as needed. Say “yes” after checking it, or “keep discussing” to pause drafting. These are ordinary replies.
 3. The app requests the specification first. It checks for a worked example, scope, numbered requirements, references to your discussion, and an action and expected result for each requirement.
 4. The checked specification is saved as a checkpoint before drafting the blueprint. The blueprint must match the requirement IDs and source references and contain a test for each one. The app publishes the requested pair together after both pass. A specification-only request ends after the first file. A blueprint request requires a checked specification and will prepare one first if necessary.
 5. The app asks for one repair if a draft fails its checks. After an interruption or repeated failure, use `/resume` if needed and say “retry”. The app continues at the saved step. A correction invalidates the earlier review. Revisions preserve prior files.

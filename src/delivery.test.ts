@@ -20702,3 +20702,42 @@ test("original observation format errors identify only the approved case and res
     );
   }
 });
+
+test("folder confirmation stays in planning, same-scope revision preserves permission and read only prevents launch", async (t) => {
+  const { s, id, prepare, opts, root, assignments } = setup(t, 1);
+  assignments[0].permissions = ["workspace-write"];
+  const { readback } = await import("./readback.ts");
+  const { permissionMenu } = await import("./delivery/permission-mode.ts");
+  const menu = permissionMenu();
+  t.after(() => {
+    menu("/permissions 1");
+  });
+  await prepare();
+  const before = load(s, id)!;
+  const reply = await readback(
+    s,
+    id,
+    "the selected project folder is " + root,
+    opts.signal,
+    async () => {
+      throw Error("unexpected model turn");
+    },
+  );
+  assert.ok("reply" in reply && reply.reply.includes("matches"));
+  assert.deepEqual(load(s, id), before);
+  await delivery(s, id, "yes", opts);
+  assert.match(
+    await delivery(
+      s,
+      id,
+      "revise implementation plan: retain the same files",
+      opts,
+    ),
+    /Ready to begin/,
+  );
+  assert.equal(load(s, id)?.tasks[0].approvedPermissions, undefined);
+  menu("/permissions read-only");
+  assert.match(await delivery(s, id, "approve plan", opts), /Read Only/);
+  assert.equal(load(s, id)?.status, "proposed");
+  assert.equal(existsSync(join(root, "R-001.js")), false);
+});

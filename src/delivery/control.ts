@@ -1,3 +1,5 @@
+import { automateLocal, folderRequest, folderMatches } from "./direct-file.ts";
+import { permissionMode } from "./permission-mode.ts";
 import { baselineWait } from "./original-checks.ts";
 import { confirmRunnerSettings } from "./services.ts";
 import { beginCorrection } from "./corrections.ts";
@@ -223,6 +225,31 @@ function authorize(p: Project, mode: Mode, id?: string) {
       (mode === "autonomous" ? "approved graph" : p.approved.join(", ")),
   );
 }
+export async function refreshLocalPlan(
+  s: Store,
+  id: number,
+  signal: AbortSignal,
+) {
+  const p = load(s, id);
+  if (
+    !p ||
+    p.status !== "proposed" ||
+    p.reviewIssue ||
+    !p.briefing?.manual.length
+  )
+    return;
+  const unlock = acquire(s);
+  try {
+    verifyContract(s, p);
+    if (await automateLocal(s.project, p, signal)) {
+      verifyContract(s, p);
+      persist(s, p);
+      return promptFor(p);
+    }
+  } finally {
+    unlock();
+  }
+}
 export async function delivery(
   s: Store,
   id: number,
@@ -283,6 +310,11 @@ export async function delivery(
       next = resume.exec(text),
       extra = extraApproval.exec(text),
       resolve = resolveIssue.exec(text);
+    if (
+      permissionMode() === "Read Only" &&
+      (start || next || extra || resolve || result)
+    )
+      return "Read Only · Use /permissions to allow implementation, then confirm the plan.";
     if (readyOnly && !proposed)
       throw Error("Partial handoff is available during planning only.");
     const setup = (p.briefing ??= briefing());
@@ -336,6 +368,7 @@ export async function delivery(
       }
       c.signal.throwIfAborted();
       verifyContract(s, p);
+      if (proposed) await automateLocal(s.project, p, c.signal);
       event(p, "Verification permissions and dependencies rechecked");
       persist(s, p);
       if (!start) {
@@ -382,6 +415,15 @@ export async function delivery(
         topic.type !== "check" &&
         (yes.test(text) || (topic.type === "manual" && done.test(text)))
       ) {
+        const path =
+          topic.step?.kind === "setup" &&
+          folderRequest(topic.step.action)?.path;
+        if (path && !folderMatches(s.project, path))
+          return (
+            "I can’t verify that folder. This session uses " +
+            s.project +
+            ". Open Deliberator from the intended folder or revise the destination before approving."
+          );
         for (const item of current) {
           setup.accepted.push(item.key);
           delete setup.declined;

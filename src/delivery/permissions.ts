@@ -1,3 +1,4 @@
+import { permissionMode } from "./permission-mode.ts";
 import { accessSync, constants, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createServer } from "node:net";
@@ -20,7 +21,7 @@ export type Access = {
   approval: string[];
   missing: string[];
   unconfirmed: string[];
-  profile?: "workspace" | "network" | "workspace-network";
+  profile?: "read" | "full" | "workspace" | "network" | "workspace-network";
 };
 export type Scope = {
   previewEntry?: string;
@@ -37,6 +38,10 @@ export function required(...sets: (Permission[] | undefined)[]) {
   return result;
 }
 export function flagsFor(access?: Pick<Access, "profile">) {
+  if (access?.profile === "read")
+    return ["-c", 'default_permissions=":read-only"'];
+  if (access?.profile === "full")
+    return ["-c", 'default_permissions=":danger-full-access"'];
   if (access?.profile === "workspace")
     return ["-c", 'default_permissions=":workspace"'];
   if (access?.profile !== "network" && access?.profile !== "workspace-network")
@@ -70,6 +75,12 @@ export function executionFlags(access?: Access) {
     ((access?.profile || access?.requested?.length) && !access.authorized)
   )
     throw Error("Verification permissions have not been approved");
+  if (permissionMode() === "Read Only")
+    throw Error(
+      "Read Only blocks execution. Use /permissions to change modes.",
+    );
+  if (access?.profile === "full" && permissionMode() !== "Full Access")
+    throw Error("Recheck permissions after leaving Full Access.");
   return flagsFor(access);
 }
 
@@ -102,6 +113,7 @@ export function permissionManager(root: string, signal: AbortSignal) {
       network: boolean;
       canSelect: boolean;
       standard: boolean;
+      unrestricted: boolean;
     }>
   >();
   let canPreview: Promise<boolean> | undefined;
@@ -145,7 +157,10 @@ export function permissionManager(root: string, signal: AbortSignal) {
                 (profile === "network" ? "readOnly" : "workspaceWrite"))
           )
             throw Error("Network profile unavailable");
+          if (profile === "full" && sandbox.type !== "dangerFullAccess")
+            throw Error("Codex refused Full Access");
           return {
+            unrestricted: sandbox.type === "dangerFullAccess",
             standard: [":workspace", ":read-only"].includes(
               activePermissionProfile?.id,
             ),
@@ -225,10 +240,17 @@ export function permissionManager(root: string, signal: AbortSignal) {
       else a.approval.push(grantText(grant));
     }
     try {
-      let current = await check(undefined, listen);
+      if (permissionMode() === "Full Access") a.profile = "full";
+      let current = await check(a.profile, listen);
       const write = p.includes("workspace-write"),
         external = p.includes("external-network");
       if (a.pending.length) return a;
+      if (current.unrestricted && a.profile !== "full") {
+        a.profile = write ? "workspace" : "read";
+        current = await check(a.profile, listen);
+        if (current.unrestricted)
+          throw Error("Codex did not restrict the configured profile");
+      }
       if (write && !current.write) {
         if (!current.canSelect || !current.standard)
           a.missing.push(

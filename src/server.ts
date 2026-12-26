@@ -1,3 +1,4 @@
+import { permissionMode } from "./delivery/permission-mode.ts";
 import { turnUpdates } from "./turn-updates.ts";
 import { selection } from "./routing.ts";
 import { meter } from "./usage.ts";
@@ -222,7 +223,16 @@ export async function exchange(
           : {}),
         cwd,
         ephemeral: true,
-        approvalPolicy: workspace ? "on-request" : "never",
+        approvalPolicy:
+          workspace && permissionMode() !== "Full Access"
+            ? "on-request"
+            : "never",
+        ...(workspace
+          ? {
+              approvalsReviewer:
+                permissionMode() === "Approve for me" ? "auto_review" : "user",
+            }
+          : {}),
         ...(workspace ? {} : { sandbox: "read-only" }),
         // Pure transformations have no workspace, execution or plugin duties.
         ...(conversational && !workspace

@@ -92,12 +92,13 @@ test("revisions include manual edits in context and leave existing files intact"
   assert.equal(readFileSync(first, "utf8"), "edited");
   assert.equal(s.docs().length, 1);
 });
-test("only four commands and no dependency on Codex for session navigation", (t) => {
+test("permissions and session navigation need no Codex model turn", (t) => {
   const s = fixture(t);
   s.project = process.cwd();
   s.log(s.start("Saved"), "unfinished prompt");
   const result = spawnSync(process.execPath, ["main.ts"], {
-    input: "/help\n/spec\n/new\n/resume\n1\n/exit\n",
+    input:
+      "/help\n/spec\n/permissions\n2\n/permissions 3\nno\n/new\n/resume\n1\n/exit\n",
     encoding: "utf8",
     env: { ...process.env, PATH: "", DELIBERATOR_HOME: s.root },
   });
@@ -106,6 +107,8 @@ test("only four commands and no dependency on Codex for session navigation", (t)
     result.stdout,
     /Available commands  \/new   \/resume   \/help   \/exit/,
   );
+  assert.match(result.stdout, /Permissions unchanged · Approve for me/);
+  assert.match(result.stdout, /4. Read Only/);
   assert.match(result.stdout, /unfinished prompt/);
 });
 

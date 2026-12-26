@@ -70,6 +70,8 @@ export type Task = Assignment & {
   origin: "planned" | "prerequisite" | "integration";
   waitingManual?: boolean;
   manualBrowser?: boolean;
+  directFile?: string[];
+  directManual?: string[];
   previewEntry?: string;
   analysis?: string;
   direction?: { question: string; answer: string; snapshot: string };

@@ -1,0 +1,41 @@
+{
+  "R-001.preserve2": [
+    "historyHeading",
+    "navigationOrder",
+    "navigationAboveHistory",
+    "emptyMessage",
+    "articleCount",
+    "catalogueHeading",
+    "bookTitles"
+  ],
+  "R-005.preserve2": [
+    "loginHeading",
+    "loginControlOrder",
+    "failureStatus",
+    "failureAlert",
+    "signedOut",
+    "memberDestination",
+    "memberNavigation",
+    "librarianDestination",
+    "librarianNavigation"
+  ],
+  "R-005.preserve3": [
+    "historyHeading",
+    "navigationOrder",
+    "navigationAboveHistory",
+    "emptyMessage",
+    "articleCount",
+    "catalogueHeading",
+    "bookTitles"
+  ],
+  "R-005.preserve4": [
+    "requestFeedback",
+    "approvedTitle",
+    "approvedStatus",
+    "cancelCount",
+    "reservationText",
+    "signedOutHeading",
+    "sessionStatus",
+    "sessionDetail"
+  ]
+}

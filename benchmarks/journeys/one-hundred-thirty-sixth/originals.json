@@ -1,0 +1,69 @@
+{
+  "R-001.preserve2": {
+    "historyHeading": "My requests",
+    "navigationOrder": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationAboveHistory": true,
+    "emptyMessage": "No requests yet",
+    "articleCount": 0,
+    "catalogueHeading": "Catalogue",
+    "bookTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ]
+  },
+  "R-005.preserve3": {
+    "historyHeading": "My requests",
+    "navigationOrder": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "navigationAboveHistory": true,
+    "emptyMessage": "No requests yet",
+    "articleCount": 0,
+    "catalogueHeading": "Catalogue",
+    "bookTitles": [
+      "Atlas",
+      "Birch",
+      "Coral",
+      "Delta"
+    ]
+  },
+  "R-005.preserve2": {
+    "loginHeading": "Member and librarian sign in",
+    "loginControlOrder": [
+      "Name",
+      "Password",
+      "Sign in"
+    ],
+    "failureStatus": 401,
+    "failureAlert": "Sign-in failed",
+    "signedOut": true,
+    "memberDestination": "Catalogue",
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "librarianDestination": "Pending requests",
+    "librarianNavigation": [
+      "Sign out"
+    ]
+  },
+  "R-005.preserve4": {
+    "requestFeedback": "Reserved",
+    "approvedTitle": "Atlas",
+    "approvedStatus": "approved",
+    "cancelCount": 0,
+    "reservationText": "Reserved",
+    "signedOutHeading": "Member and librarian sign in",
+    "sessionStatus": 401,
+    "sessionDetail": "Please sign in"
+  }
+}

@@ -1,0 +1,93 @@
+{
+  "R-001.preserve1": {
+    "navigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ],
+    "heading": "My requests",
+    "emptyText": "No requests yet",
+    "catalogueHeading": "Catalogue",
+    "title": "Atlas",
+    "status": "pending"
+  },
+  "R-001.preserve2": {
+    "initialText": "No requests yet",
+    "errorText": "History unavailable",
+    "emptyText": "No requests yet"
+  },
+  "R-001.preserve3": {
+    "title": "Atlas",
+    "status": "approved",
+    "cancelCount": 0
+  },
+  "R-004.preserve1": {
+    "catalogueHeading": "Catalogue",
+    "memberNavigation": "Ada\nCatalogue\nMy requests\nSign out",
+    "catalogueNavPosition": "above",
+    "requestPosition": "left",
+    "queueHeading": "Pending requests",
+    "librarianNavigation": "Liv\nSign out",
+    "queueNavPosition": "above",
+    "emptyText": "Queue empty",
+    "queueTitle": "Atlas",
+    "requester": "Ada",
+    "approvePosition": "left"
+  },
+  "R-004.preserve2": {
+    "pendingAvailability": "Reserved",
+    "pendingRequestCount": 0,
+    "approvedAvailability": "Reserved",
+    "approvedRequestCount": 0
+  },
+  "R-005.preserve4": {
+    "title": "Atlas",
+    "status": "approved",
+    "cancelCount": 0
+  },
+  "R-005.preserve6": {
+    "pendingAvailability": "Reserved",
+    "pendingRequestCount": 0,
+    "approvedAvailability": "Reserved",
+    "approvedRequestCount": 0
+  },
+  "R-005.preserve5": {
+    "initialRequestCount": 1,
+    "adaRequestId": 1,
+    "conflictStatus": 409,
+    "conflictDetail": "Book already reserved",
+    "visibleError": "Book already reserved",
+    "refreshedAvailability": "Reserved",
+    "refreshedRequestCount": 0,
+    "queueOwner": "Ada",
+    "queueRequestId": 1,
+    "benHistoryCount": 0,
+    "approvalStatus": 200,
+    "approvedRequestId": 1,
+    "finalAvailability": "Reserved",
+    "finalRequestCount": 0
+  },
+  "R-005.preserve2": {
+    "signedOutHeading": "Member and librarian sign in",
+    "formControls": {
+      "name": true,
+      "password": true,
+      "signIn": true
+    },
+    "failureStatus": 401,
+    "failureText": "Sign-in failed",
+    "memberHeading": "Catalogue",
+    "memberNavigation": [
+      "Catalogue",
+      "My requests",
+      "Sign out"
+    ]
+  },
+  "R-005.preserve3": {
+    "queueHeading": "Pending requests",
+    "librarianNavigation": "Liv\nSign out",
+    "logoutStatus": 200,
+    "signedOutHeading": "Member and librarian sign in",
+    "sessionStatus": 401
+  }
+}

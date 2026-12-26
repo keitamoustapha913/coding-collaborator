@@ -1,0 +1,81 @@
+{
+  "R-001.preserve1": [
+    "navigation",
+    "heading",
+    "emptyText",
+    "catalogueHeading",
+    "title",
+    "status"
+  ],
+  "R-001.preserve2": [
+    "initialText",
+    "errorText",
+    "emptyText"
+  ],
+  "R-001.preserve3": [
+    "title",
+    "status",
+    "cancelCount"
+  ],
+  "R-004.preserve1": [
+    "catalogueHeading",
+    "memberNavigation",
+    "catalogueNavPosition",
+    "requestPosition",
+    "queueHeading",
+    "librarianNavigation",
+    "queueNavPosition",
+    "emptyText",
+    "queueTitle",
+    "requester",
+    "approvePosition"
+  ],
+  "R-004.preserve2": [
+    "pendingAvailability",
+    "pendingRequestCount",
+    "approvedAvailability",
+    "approvedRequestCount"
+  ],
+  "R-005.preserve2": [
+    "signedOutHeading",
+    "formControls",
+    "failureStatus",
+    "failureText",
+    "memberHeading",
+    "memberNavigation"
+  ],
+  "R-005.preserve3": [
+    "queueHeading",
+    "librarianNavigation",
+    "logoutStatus",
+    "signedOutHeading",
+    "sessionStatus"
+  ],
+  "R-005.preserve4": [
+    "title",
+    "status",
+    "cancelCount"
+  ],
+  "R-005.preserve5": [
+    "initialRequestCount",
+    "adaRequestId",
+    "conflictStatus",
+    "conflictDetail",
+    "visibleError",
+    "refreshedAvailability",
+    "refreshedRequestCount",
+    "queueOwner",
+    "queueRequestId",
+    "benHistoryCount",
+    "approvalStatus",
+    "approvedRequestId",
+    "finalAvailability",
+    "finalRequestCount"
+  ],
+  "R-005.preserve6": [
+    "pendingAvailability",
+    "pendingRequestCount",
+    "approvedAvailability",
+    "approvedRequestCount"
+  ]
+}

@@ -20620,3 +20620,32 @@ test("a rejected standalone literal follows its first unique label only for the 
     assert.equal(base.bindings.preserve1, ref);
   }
 });
+
+test("a reviewer timeout retries current evidence without manager intervention or new tests", async (t) => {
+  const { s, prepare, ask, opts } = setup(t, 1);
+  const p = await prepare();
+  p.status = "running";
+  let executions = 0,
+    managers = 0;
+  const reviews: string[] = [];
+  await run(s, p, {
+    ...opts,
+    verify: async () => {
+      executions++;
+      return pass();
+    },
+    ask: async (role, c: any, signal) => {
+      if (role === "manager") managers++;
+      if (role === "reviewer" && c.task.id === "R-001") {
+        reviews.push(JSON.stringify(c));
+        if (reviews.length === 1) throw Error("Codex timed out");
+      }
+      return ask(role, c, signal);
+    },
+  });
+  assert.equal(reviews.length, 2);
+  assert.equal(reviews[0], reviews[1]);
+  assert.equal(managers, 0);
+  assert.equal(executions, 2);
+  assert.equal(p.tasks.at(-1)?.stage, "done");
+});

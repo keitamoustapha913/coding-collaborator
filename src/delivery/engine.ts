@@ -4048,22 +4048,34 @@ export async function run(s: Store, p: Project, opts: RunOptions) {
         if (first)
           label("Independent local review · specialist on uncertainty");
         let fullReview = !narrow;
-        let result = await call("reviewer", {
+        const reviewRequest = {
           ...reviewInput,
           ...narrow,
           ...(narrow ? { checkSourceScope: false } : {}),
           ...(first ? { localFirst: true } : {}),
           ...(routine ? { evidenceOnly: true } : {}),
-        }).catch((error) => {
-          stop.throwIfAborted();
-          if (!routine) throw error;
-          return {
-            approved: false,
-            uncertain: true,
-            reason:
-              "Read-only review unavailable. Assess the original record independently.",
-          };
-        });
+        };
+        let result = await call("reviewer", reviewRequest).catch(
+          async (error) => {
+            stop.throwIfAborted();
+            if (!routine) {
+              if (
+                !(error instanceof Error) ||
+                error.message !== "Codex timed out"
+              )
+                throw error;
+              if (!fresh() || staleReuse()) return;
+              label("Review timed out · retrying once with the same evidence");
+              return ask("reviewer", reviewRequest, stop);
+            }
+            return {
+              approved: false,
+              uncertain: true,
+              reason:
+                "Read-only review unavailable. Assess the original record independently.",
+            };
+          },
+        );
         if (!fresh()) return;
         const keys = exampleKeys(t.acceptance);
         // An aggregate check can have a separate assigned case for its
